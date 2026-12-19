@@ -1,0 +1,401 @@
+{
+  "schema_version": "1.0.0",
+  "cues": [
+    {
+      "id": "sfx_ui_click",
+      "category": "ui",
+      "label": "UI Click",
+      "description": "Crisp mechanical keycap tick for buttons and tabs.",
+      "durationSec": 0.061,
+      "ogg": "assets/audio/sfx/sfx_ui_click.ogg",
+      "mp3": "assets/audio/sfx/sfx_ui_click.mp3"
+    },
+    {
+      "id": "sfx_ui_hover",
+      "category": "ui",
+      "label": "UI Hover",
+      "description": "Delicate high micro-tick on pointer hover.",
+      "durationSec": 0.043,
+      "ogg": "assets/audio/sfx/sfx_ui_hover.ogg",
+      "mp3": "assets/audio/sfx/sfx_ui_hover.mp3"
+    },
+    {
+      "id": "sfx_ui_confirm",
+      "category": "ui",
+      "label": "Order Confirm",
+      "description": "Execute-order harmonic double tick.",
+      "durationSec": 0.227,
+      "ogg": "assets/audio/sfx/sfx_ui_confirm.ogg",
+      "mp3": "assets/audio/sfx/sfx_ui_confirm.mp3"
+    },
+    {
+      "id": "sfx_ui_draft_pick",
+      "category": "ui",
+      "label": "Draft Pick",
+      "description": "Card-lock snap with warm marimba fifth.",
+      "durationSec": 0.306,
+      "ogg": "assets/audio/sfx/sfx_ui_draft_pick.ogg",
+      "mp3": "assets/audio/sfx/sfx_ui_draft_pick.mp3"
+    },
+    {
+      "id": "sfx_ui_drawer_open",
+      "category": "ui",
+      "label": "Drawer Open",
+      "description": "Soft upward velvet paper-slide whoosh.",
+      "durationSec": 0.267,
+      "ogg": "assets/audio/sfx/sfx_ui_drawer_open.ogg",
+      "mp3": "assets/audio/sfx/sfx_ui_drawer_open.mp3"
+    },
+    {
+      "id": "sfx_ui_drawer_close",
+      "category": "ui",
+      "label": "Drawer Close",
+      "description": "Soft downward velvet paper-slide whoosh.",
+      "durationSec": 0.227,
+      "ogg": "assets/audio/sfx/sfx_ui_drawer_close.ogg",
+      "mp3": "assets/audio/sfx/sfx_ui_drawer_close.mp3"
+    },
+    {
+      "id": "sfx_ui_invalid",
+      "category": "ui",
+      "label": "Invalid Action",
+      "description": "Muted double-buzz error tone.",
+      "durationSec": 0.286,
+      "ogg": "assets/audio/sfx/sfx_ui_invalid.ogg",
+      "mp3": "assets/audio/sfx/sfx_ui_invalid.mp3"
+    },
+    {
+      "id": "sfx_cam_switch",
+      "category": "ui",
+      "label": "Camera Switch",
+      "description": "Camera shutter click and subtle lens whirr.",
+      "durationSec": 0.267,
+      "ogg": "assets/audio/sfx/sfx_cam_switch.ogg",
+      "mp3": "assets/audio/sfx/sfx_cam_switch.mp3"
+    },
+    {
+      "id": "sfx_unit_select",
+      "category": "ui",
+      "label": "Unit Select",
+      "description": "Clean wooden tabletop piece pick-up clack.",
+      "durationSec": 0.146,
+      "ogg": "assets/audio/sfx/sfx_unit_select.ogg",
+      "mp3": "assets/audio/sfx/sfx_unit_select.mp3"
+    },
+    {
+      "id": "sfx_unit_place",
+      "category": "ui",
+      "label": "Unit Place",
+      "description": "Weighted wooden standee drop onto tile.",
+      "durationSec": 0.186,
+      "ogg": "assets/audio/sfx/sfx_unit_place.ogg",
+      "mp3": "assets/audio/sfx/sfx_unit_place.mp3"
+    },
+    {
+      "id": "sfx_undo_move",
+      "category": "ui",
+      "label": "Undo Move",
+      "description": "Crisp reverse-whoosh with tile snap-back.",
+      "durationSec": 0.306,
+      "ogg": "assets/audio/sfx/sfx_undo_move.ogg",
+      "mp3": "assets/audio/sfx/sfx_undo_move.mp3"
+    },
+    {
+      "id": "sfx_deploy_lock",
+      "category": "ui",
+      "label": "Deploy Lock",
+      "description": "Magnetic lock latch and affirmative chime.",
+      "durationSec": 0.426,
+      "ogg": "assets/audio/sfx/sfx_deploy_lock.ogg",
+      "mp3": "assets/audio/sfx/sfx_deploy_lock.mp3"
+    },
+    {
+      "id": "sfx_move_step_light",
+      "category": "movement",
+      "label": "Move (Light)",
+      "description": "Quick wooden standee slide and tap for 1x1 units.",
+      "durationSec": 0.197,
+      "ogg": "assets/audio/sfx/sfx_move_step_light.ogg",
+      "mp3": "assets/audio/sfx/sfx_move_step_light.mp3"
+    },
+    {
+      "id": "sfx_move_step_heavy",
+      "category": "movement",
+      "label": "Move (Heavy 2x2)",
+      "description": "Resonant tabletop thud with bass weight for Signatures.",
+      "durationSec": 0.426,
+      "ogg": "assets/audio/sfx/sfx_move_step_heavy.ogg",
+      "mp3": "assets/audio/sfx/sfx_move_step_heavy.mp3"
+    },
+    {
+      "id": "sfx_flank_cross_toll",
+      "category": "movement",
+      "label": "Flank Toll",
+      "description": "Metallic turnstile latch click and toll chime (-3 MOV).",
+      "durationSec": 0.447,
+      "ogg": "assets/audio/sfx/sfx_flank_cross_toll.ogg",
+      "mp3": "assets/audio/sfx/sfx_flank_cross_toll.mp3"
+    },
+    {
+      "id": "sfx_exchange_capture",
+      "category": "movement",
+      "label": "Exchange Capture",
+      "description": "Bright stock-bell ding with rising brass/vibe chord.",
+      "durationSec": 1.056,
+      "ogg": "assets/audio/sfx/sfx_exchange_capture.ogg",
+      "mp3": "assets/audio/sfx/sfx_exchange_capture.mp3"
+    },
+    {
+      "id": "sfx_monopoly_tick",
+      "category": "movement",
+      "label": "Monopoly Tick",
+      "description": "Escalating harmonic bell for 1/3, 2/3, 3/3 countdown.",
+      "durationSec": 0.786,
+      "ogg": "assets/audio/sfx/sfx_monopoly_tick.ogg",
+      "mp3": "assets/audio/sfx/sfx_monopoly_tick.mp3"
+    },
+    {
+      "id": "sfx_monopoly_warning",
+      "category": "movement",
+      "label": "Monopoly Warning",
+      "description": "Urgent double bell and low orchestral warning stab.",
+      "durationSec": 1.056,
+      "ogg": "assets/audio/sfx/sfx_monopoly_warning.ogg",
+      "mp3": "assets/audio/sfx/sfx_monopoly_warning.mp3"
+    },
+    {
+      "id": "sfx_fow_reveal",
+      "category": "movement",
+      "label": "Forecast Reveal",
+      "description": "Sonar/radar ping shimmer when spotting concealed units.",
+      "durationSec": 0.786,
+      "ogg": "assets/audio/sfx/sfx_fow_reveal.ogg",
+      "mp3": "assets/audio/sfx/sfx_fow_reveal.mp3"
+    },
+    {
+      "id": "sfx_atk_melee",
+      "category": "combat",
+      "label": "Melee Attack",
+      "description": "Punchy blade/impact slash and tabletop clack.",
+      "durationSec": 0.366,
+      "ogg": "assets/audio/sfx/sfx_atk_melee.ogg",
+      "mp3": "assets/audio/sfx/sfx_atk_melee.mp3"
+    },
+    {
+      "id": "sfx_atk_ranged",
+      "category": "combat",
+      "label": "Ranged Attack",
+      "description": "Crisp laser/dart zip with snappy impact pop.",
+      "durationSec": 0.346,
+      "ogg": "assets/audio/sfx/sfx_atk_ranged.ogg",
+      "mp3": "assets/audio/sfx/sfx_atk_ranged.mp3"
+    },
+    {
+      "id": "sfx_atk_siege",
+      "category": "combat",
+      "label": "Siege Artillery",
+      "description": "Deep mortar launch thump and distant boom.",
+      "durationSec": 0.926,
+      "ogg": "assets/audio/sfx/sfx_atk_siege.ogg",
+      "mp3": "assets/audio/sfx/sfx_atk_siege.mp3"
+    },
+    {
+      "id": "sfx_hit_crit",
+      "category": "combat",
+      "label": "Critical Hit",
+      "description": "Glass shatter with mechanical cash-register cha-ching!",
+      "durationSec": 1.026,
+      "ogg": "assets/audio/sfx/sfx_hit_crit.ogg",
+      "mp3": "assets/audio/sfx/sfx_hit_crit.mp3"
+    },
+    {
+      "id": "sfx_hit_miss",
+      "category": "combat",
+      "label": "Miss",
+      "description": "Quick Doppler air whoosh.",
+      "durationSec": 0.286,
+      "ogg": "assets/audio/sfx/sfx_hit_miss.ogg",
+      "mp3": "assets/audio/sfx/sfx_hit_miss.mp3"
+    },
+    {
+      "id": "sfx_shield_block",
+      "category": "combat",
+      "label": "Shield Block",
+      "description": "Metallic ceramic clang deflection.",
+      "durationSec": 0.447,
+      "ogg": "assets/audio/sfx/sfx_shield_block.ogg",
+      "mp3": "assets/audio/sfx/sfx_shield_block.mp3"
+    },
+    {
+      "id": "sfx_model_ko",
+      "category": "combat",
+      "label": "Model KO",
+      "description": "Downward pop and bouncing piece rattle.",
+      "durationSec": 0.366,
+      "ogg": "assets/audio/sfx/sfx_model_ko.ogg",
+      "mp3": "assets/audio/sfx/sfx_model_ko.mp3"
+    },
+    {
+      "id": "sfx_unit_defeat",
+      "category": "combat",
+      "label": "Unit Defeat",
+      "description": "Dramatic shatter, sub drop, and fading somber chime.",
+      "durationSec": 1.226,
+      "ogg": "assets/audio/sfx/sfx_unit_defeat.ogg",
+      "mp3": "assets/audio/sfx/sfx_unit_defeat.mp3"
+    },
+    {
+      "id": "sfx_hype_gain",
+      "category": "hype",
+      "label": "Hype Gain",
+      "description": "Ascending coin/sparkle arpeggio chime.",
+      "durationSec": 0.626,
+      "ogg": "assets/audio/sfx/sfx_hype_gain.ogg",
+      "mp3": "assets/audio/sfx/sfx_hype_gain.mp3"
+    },
+    {
+      "id": "sfx_hype_drain",
+      "category": "hype",
+      "label": "Hype Drain",
+      "description": "Descending power-down warble.",
+      "durationSec": 0.626,
+      "ogg": "assets/audio/sfx/sfx_hype_drain.ogg",
+      "mp3": "assets/audio/sfx/sfx_hype_drain.mp3"
+    },
+    {
+      "id": "sfx_hyperscale_transform",
+      "category": "hype",
+      "label": "Hyperscale Transform",
+      "description": "Dramatic anime power surge, choir chord, and supersaw swell.",
+      "durationSec": 1.956,
+      "ogg": "assets/audio/sfx/sfx_hyperscale_transform.ogg",
+      "mp3": "assets/audio/sfx/sfx_hyperscale_transform.mp3"
+    },
+    {
+      "id": "sfx_hyperscale_revert",
+      "category": "hype",
+      "label": "Hyperscale Revert",
+      "description": "Power-down de-energize sweep and fading choir sigh.",
+      "durationSec": 1.256,
+      "ogg": "assets/audio/sfx/sfx_hyperscale_revert.ogg",
+      "mp3": "assets/audio/sfx/sfx_hyperscale_revert.mp3"
+    },
+    {
+      "id": "sfx_cutin_ultimate",
+      "category": "hype",
+      "label": "Ultimate Cut-In",
+      "description": "Anime blade slash, orchestra/choir hit, and sub boom.",
+      "durationSec": 1.657,
+      "ogg": "assets/audio/sfx/sfx_cutin_ultimate.ogg",
+      "mp3": "assets/audio/sfx/sfx_cutin_ultimate.mp3"
+    },
+    {
+      "id": "sfx_skill_buff_heal",
+      "category": "skill",
+      "label": "Buff / Heal Skill",
+      "description": "Warm shimmering harp arpeggio and voice oohs swell.",
+      "durationSec": 1.056,
+      "ogg": "assets/audio/sfx/sfx_skill_buff_heal.ogg",
+      "mp3": "assets/audio/sfx/sfx_skill_buff_heal.mp3"
+    },
+    {
+      "id": "sfx_skill_debuff_freeze",
+      "category": "skill",
+      "label": "Debuff / Freeze Skill",
+      "description": "Digital glitch lock stutter and icy crystal snap.",
+      "durationSec": 0.886,
+      "ogg": "assets/audio/sfx/sfx_skill_debuff_freeze.ogg",
+      "mp3": "assets/audio/sfx/sfx_skill_debuff_freeze.mp3"
+    },
+    {
+      "id": "sfx_skill_steal_hijack",
+      "category": "skill",
+      "label": "Takeover / Steal",
+      "description": "Corporate stamp thud and hostile takeover siren chirp.",
+      "durationSec": 0.967,
+      "ogg": "assets/audio/sfx/sfx_skill_steal_hijack.ogg",
+      "mp3": "assets/audio/sfx/sfx_skill_steal_hijack.mp3"
+    },
+    {
+      "id": "sfx_sunset_sacrifice",
+      "category": "skill",
+      "label": "Sunset Sacrifice",
+      "description": "Melancholic power-off choir fade and +1H ding.",
+      "durationSec": 1.486,
+      "ogg": "assets/audio/sfx/sfx_sunset_sacrifice.ogg",
+      "mp3": "assets/audio/sfx/sfx_sunset_sacrifice.mp3"
+    },
+    {
+      "id": "sfx_closing_bell_ring",
+      "category": "event",
+      "label": "Closing Bell",
+      "description": "Authentic 3-ring rapid brass NYSE trading floor bell.",
+      "durationSec": 2.256,
+      "ogg": "assets/audio/sfx/sfx_closing_bell_ring.ogg",
+      "mp3": "assets/audio/sfx/sfx_closing_bell_ring.mp3"
+    },
+    {
+      "id": "sfx_opening_bell_ring",
+      "category": "event",
+      "label": "Opening Bell",
+      "description": "Resonant double brass Opening Bell with chime swell.",
+      "durationSec": 1.907,
+      "ogg": "assets/audio/sfx/sfx_opening_bell_ring.ogg",
+      "mp3": "assets/audio/sfx/sfx_opening_bell_ring.mp3"
+    },
+    {
+      "id": "sfx_turn_start",
+      "category": "event",
+      "label": "Turn Start",
+      "description": "Crisp two-note chime with ticker scroll clicks.",
+      "durationSec": 0.486,
+      "ogg": "assets/audio/sfx/sfx_turn_start.ogg",
+      "mp3": "assets/audio/sfx/sfx_turn_start.mp3"
+    },
+    {
+      "id": "sfx_enemy_turn_start",
+      "category": "event",
+      "label": "Opponent Turn",
+      "description": "Muted minor-third caution chime.",
+      "durationSec": 0.467,
+      "ogg": "assets/audio/sfx/sfx_enemy_turn_start.ogg",
+      "mp3": "assets/audio/sfx/sfx_enemy_turn_start.mp3"
+    },
+    {
+      "id": "sfx_earnings_ping",
+      "category": "event",
+      "label": "Earnings Ping",
+      "description": "Bloomberg telemetry double-ping and coin shimmer.",
+      "durationSec": 0.526,
+      "ogg": "assets/audio/sfx/sfx_earnings_ping.ogg",
+      "mp3": "assets/audio/sfx/sfx_earnings_ping.mp3"
+    },
+    {
+      "id": "sfx_tutorial_step",
+      "category": "event",
+      "label": "Tutorial Step",
+      "description": "Encouraging warm marimba and celesta interval.",
+      "durationSec": 0.447,
+      "ogg": "assets/audio/sfx/sfx_tutorial_step.ogg",
+      "mp3": "assets/audio/sfx/sfx_tutorial_step.mp3"
+    },
+    {
+      "id": "sfx_p2p_connected",
+      "category": "event",
+      "label": "P2P Connected",
+      "description": "Harmonic handshake triad lock-in chime.",
+      "durationSec": 0.626,
+      "ogg": "assets/audio/sfx/sfx_p2p_connected.ogg",
+      "mp3": "assets/audio/sfx/sfx_p2p_connected.mp3"
+    },
+    {
+      "id": "sfx_vix_alert",
+      "category": "event",
+      "label": "VIX Alert",
+      "description": "Tense volatility ticker alarm pulse.",
+      "durationSec": 0.586,
+      "ogg": "assets/audio/sfx/sfx_vix_alert.ogg",
+      "mp3": "assets/audio/sfx/sfx_vix_alert.mp3"
+    }
+  ]
+}

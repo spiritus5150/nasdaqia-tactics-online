@@ -1,0 +1,1008 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-19T03:18:36Z",
+  "sprites": {
+    "APP-SOL-1": {
+      "idle": "assets/sprites/APP-SOL-1.webp",
+      "attack": "assets/sprites/atk_APP-SOL-1.webp",
+      "reaction": "assets/sprites/rct_APP-SOL-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-SOL-2": {
+      "idle": "assets/sprites/APP-SOL-2.webp",
+      "attack": "assets/sprites/atk_APP-SOL-2.webp",
+      "reaction": "assets/sprites/rct_APP-SOL-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-SOL-3": {
+      "idle": "assets/sprites/APP-SOL-3.webp",
+      "attack": "assets/sprites/atk_APP-SOL-3.webp",
+      "reaction": "assets/sprites/rct_APP-SOL-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-TNK-1": {
+      "idle": "assets/sprites/APP-TNK-1.webp",
+      "attack": "assets/sprites/atk_APP-TNK-1.webp",
+      "reaction": "assets/sprites/rct_APP-TNK-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-TNK-2": {
+      "idle": "assets/sprites/APP-TNK-2.webp",
+      "attack": "assets/sprites/atk_APP-TNK-2.webp",
+      "reaction": "assets/sprites/rct_APP-TNK-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-TNK-3": {
+      "idle": "assets/sprites/APP-TNK-3.webp",
+      "attack": "assets/sprites/atk_APP-TNK-3.webp",
+      "reaction": "assets/sprites/rct_APP-TNK-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-RNG-1": {
+      "idle": "assets/sprites/APP-RNG-1.webp",
+      "attack": "assets/sprites/atk_APP-RNG-1.webp",
+      "reaction": "assets/sprites/rct_APP-RNG-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-RNG-2": {
+      "idle": "assets/sprites/APP-RNG-2.webp",
+      "attack": "assets/sprites/atk_APP-RNG-2.webp",
+      "reaction": "assets/sprites/rct_APP-RNG-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-RNG-3": {
+      "idle": "assets/sprites/APP-RNG-3.webp",
+      "attack": "assets/sprites/atk_APP-RNG-3.webp",
+      "reaction": "assets/sprites/rct_APP-RNG-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-CAV-1": {
+      "idle": "assets/sprites/APP-CAV-1.webp",
+      "attack": "assets/sprites/atk_APP-CAV-1.webp",
+      "reaction": "assets/sprites/rct_APP-CAV-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-CAV-2": {
+      "idle": "assets/sprites/APP-CAV-2.webp",
+      "attack": "assets/sprites/atk_APP-CAV-2.webp",
+      "reaction": "assets/sprites/rct_APP-CAV-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-CAV-3": {
+      "idle": "assets/sprites/APP-CAV-3.webp",
+      "attack": "assets/sprites/atk_APP-CAV-3.webp",
+      "reaction": "assets/sprites/rct_APP-CAV-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-DMG-1": {
+      "idle": "assets/sprites/APP-DMG-1.webp",
+      "attack": "assets/sprites/atk_APP-DMG-1.webp",
+      "reaction": "assets/sprites/rct_APP-DMG-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-DMG-2": {
+      "idle": "assets/sprites/APP-DMG-2.webp",
+      "attack": "assets/sprites/atk_APP-DMG-2.webp",
+      "reaction": "assets/sprites/rct_APP-DMG-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-DMG-3": {
+      "idle": "assets/sprites/APP-DMG-3.webp",
+      "attack": "assets/sprites/atk_APP-DMG-3.webp",
+      "reaction": "assets/sprites/rct_APP-DMG-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-FOD-1": {
+      "idle": "assets/sprites/APP-FOD-1.webp",
+      "attack": "assets/sprites/atk_APP-FOD-1.webp",
+      "reaction": "assets/sprites/rct_APP-FOD-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-FOD-2": {
+      "idle": "assets/sprites/APP-FOD-2.webp",
+      "attack": "assets/sprites/atk_APP-FOD-2.webp",
+      "reaction": "assets/sprites/rct_APP-FOD-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-FOD-3": {
+      "idle": "assets/sprites/APP-FOD-3.webp",
+      "attack": "assets/sprites/atk_APP-FOD-3.webp",
+      "reaction": "assets/sprites/rct_APP-FOD-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-SPC-1": {
+      "idle": "assets/sprites/APP-SPC-1.webp",
+      "attack": "assets/sprites/atk_APP-SPC-1.webp",
+      "reaction": "assets/sprites/rct_APP-SPC-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-SPC-2": {
+      "idle": "assets/sprites/APP-SPC-2.webp",
+      "attack": "assets/sprites/atk_APP-SPC-2.webp",
+      "reaction": "assets/sprites/rct_APP-SPC-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-SPC-3": {
+      "idle": "assets/sprites/APP-SPC-3.webp",
+      "attack": "assets/sprites/atk_APP-SPC-3.webp",
+      "reaction": "assets/sprites/rct_APP-SPC-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-SGE-1": {
+      "idle": "assets/sprites/APP-SGE-1.webp",
+      "attack": "assets/sprites/atk_APP-SGE-1.webp",
+      "reaction": "assets/sprites/rct_APP-SGE-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-SGE-2": {
+      "idle": "assets/sprites/APP-SGE-2.webp",
+      "attack": "assets/sprites/atk_APP-SGE-2.webp",
+      "reaction": "assets/sprites/rct_APP-SGE-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-SGE-3": {
+      "idle": "assets/sprites/APP-SGE-3.webp",
+      "attack": "assets/sprites/atk_APP-SGE-3.webp",
+      "reaction": "assets/sprites/rct_APP-SGE-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-SOL-1": {
+      "idle": "assets/sprites/MIC-SOL-1.webp",
+      "attack": "assets/sprites/atk_MIC-SOL-1.webp",
+      "reaction": "assets/sprites/rct_MIC-SOL-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-SOL-2": {
+      "idle": "assets/sprites/MIC-SOL-2.webp",
+      "attack": "assets/sprites/atk_MIC-SOL-2.webp",
+      "reaction": "assets/sprites/rct_MIC-SOL-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-SOL-3": {
+      "idle": "assets/sprites/MIC-SOL-3.webp",
+      "attack": "assets/sprites/atk_MIC-SOL-3.webp",
+      "reaction": "assets/sprites/rct_MIC-SOL-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-TNK-1": {
+      "idle": "assets/sprites/MIC-TNK-1.webp",
+      "attack": "assets/sprites/atk_MIC-TNK-1.webp",
+      "reaction": "assets/sprites/rct_MIC-TNK-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-TNK-2": {
+      "idle": "assets/sprites/MIC-TNK-2.webp",
+      "attack": "assets/sprites/atk_MIC-TNK-2.webp",
+      "reaction": "assets/sprites/rct_MIC-TNK-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-TNK-3": {
+      "idle": "assets/sprites/MIC-TNK-3.webp",
+      "attack": "assets/sprites/atk_MIC-TNK-3.webp",
+      "reaction": "assets/sprites/rct_MIC-TNK-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-RNG-1": {
+      "idle": "assets/sprites/MIC-RNG-1.webp",
+      "attack": "assets/sprites/atk_MIC-RNG-1.webp",
+      "reaction": "assets/sprites/rct_MIC-RNG-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-RNG-2": {
+      "idle": "assets/sprites/MIC-RNG-2.webp",
+      "attack": "assets/sprites/atk_MIC-RNG-2.webp",
+      "reaction": "assets/sprites/rct_MIC-RNG-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-RNG-3": {
+      "idle": "assets/sprites/MIC-RNG-3.webp",
+      "attack": "assets/sprites/atk_MIC-RNG-3.webp",
+      "reaction": "assets/sprites/rct_MIC-RNG-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-CAV-1": {
+      "idle": "assets/sprites/MIC-CAV-1.webp",
+      "attack": "assets/sprites/atk_MIC-CAV-1.webp",
+      "reaction": "assets/sprites/rct_MIC-CAV-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-CAV-2": {
+      "idle": "assets/sprites/MIC-CAV-2.webp",
+      "attack": "assets/sprites/atk_MIC-CAV-2.webp",
+      "reaction": "assets/sprites/rct_MIC-CAV-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-CAV-3": {
+      "idle": "assets/sprites/MIC-CAV-3.webp",
+      "attack": "assets/sprites/atk_MIC-CAV-3.webp",
+      "reaction": "assets/sprites/rct_MIC-CAV-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-DMG-1": {
+      "idle": "assets/sprites/MIC-DMG-1.webp",
+      "attack": "assets/sprites/atk_MIC-DMG-1.webp",
+      "reaction": "assets/sprites/rct_MIC-DMG-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-DMG-2": {
+      "idle": "assets/sprites/MIC-DMG-2.webp",
+      "attack": "assets/sprites/atk_MIC-DMG-2.webp",
+      "reaction": "assets/sprites/rct_MIC-DMG-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-DMG-3": {
+      "idle": "assets/sprites/MIC-DMG-3.webp",
+      "attack": "assets/sprites/atk_MIC-DMG-3.webp",
+      "reaction": "assets/sprites/rct_MIC-DMG-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-FOD-1": {
+      "idle": "assets/sprites/MIC-FOD-1.webp",
+      "attack": "assets/sprites/atk_MIC-FOD-1.webp",
+      "reaction": "assets/sprites/rct_MIC-FOD-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-FOD-2": {
+      "idle": "assets/sprites/MIC-FOD-2.webp",
+      "attack": "assets/sprites/atk_MIC-FOD-2.webp",
+      "reaction": "assets/sprites/rct_MIC-FOD-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-FOD-3": {
+      "idle": "assets/sprites/MIC-FOD-3.webp",
+      "attack": "assets/sprites/atk_MIC-FOD-3.webp",
+      "reaction": "assets/sprites/rct_MIC-FOD-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-SPC-1": {
+      "idle": "assets/sprites/MIC-SPC-1.webp",
+      "attack": "assets/sprites/atk_MIC-SPC-1.webp",
+      "reaction": "assets/sprites/rct_MIC-SPC-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-SPC-2": {
+      "idle": "assets/sprites/MIC-SPC-2.webp",
+      "attack": "assets/sprites/atk_MIC-SPC-2.webp",
+      "reaction": "assets/sprites/rct_MIC-SPC-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-SPC-3": {
+      "idle": "assets/sprites/MIC-SPC-3.webp",
+      "attack": "assets/sprites/atk_MIC-SPC-3.webp",
+      "reaction": "assets/sprites/rct_MIC-SPC-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-SGE-1": {
+      "idle": "assets/sprites/MIC-SGE-1.webp",
+      "attack": "assets/sprites/atk_MIC-SGE-1.webp",
+      "reaction": "assets/sprites/rct_MIC-SGE-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-SGE-2": {
+      "idle": "assets/sprites/MIC-SGE-2.webp",
+      "attack": "assets/sprites/atk_MIC-SGE-2.webp",
+      "reaction": "assets/sprites/rct_MIC-SGE-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MIC-SGE-3": {
+      "idle": "assets/sprites/MIC-SGE-3.webp",
+      "attack": "assets/sprites/atk_MIC-SGE-3.webp",
+      "reaction": "assets/sprites/rct_MIC-SGE-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-SOL-1": {
+      "idle": "assets/sprites/ALP-SOL-1.webp",
+      "attack": "assets/sprites/atk_ALP-SOL-1.webp",
+      "reaction": "assets/sprites/rct_ALP-SOL-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-SOL-2": {
+      "idle": "assets/sprites/ALP-SOL-2.webp",
+      "attack": "assets/sprites/atk_ALP-SOL-2.webp",
+      "reaction": "assets/sprites/rct_ALP-SOL-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-SOL-3": {
+      "idle": "assets/sprites/ALP-SOL-3.webp",
+      "attack": "assets/sprites/atk_ALP-SOL-3.webp",
+      "reaction": "assets/sprites/rct_ALP-SOL-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-TNK-1": {
+      "idle": "assets/sprites/ALP-TNK-1.webp",
+      "attack": "assets/sprites/atk_ALP-TNK-1.webp",
+      "reaction": "assets/sprites/rct_ALP-TNK-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-TNK-2": {
+      "idle": "assets/sprites/ALP-TNK-2.webp",
+      "attack": "assets/sprites/atk_ALP-TNK-2.webp",
+      "reaction": "assets/sprites/rct_ALP-TNK-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-TNK-3": {
+      "idle": "assets/sprites/ALP-TNK-3.webp",
+      "attack": "assets/sprites/atk_ALP-TNK-3.webp",
+      "reaction": "assets/sprites/rct_ALP-TNK-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-RNG-1": {
+      "idle": "assets/sprites/ALP-RNG-1.webp",
+      "attack": "assets/sprites/atk_ALP-RNG-1.webp",
+      "reaction": "assets/sprites/rct_ALP-RNG-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-RNG-2": {
+      "idle": "assets/sprites/ALP-RNG-2.webp",
+      "attack": "assets/sprites/atk_ALP-RNG-2.webp",
+      "reaction": "assets/sprites/rct_ALP-RNG-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-RNG-3": {
+      "idle": "assets/sprites/ALP-RNG-3.webp",
+      "attack": "assets/sprites/atk_ALP-RNG-3.webp",
+      "reaction": "assets/sprites/rct_ALP-RNG-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-CAV-1": {
+      "idle": "assets/sprites/ALP-CAV-1.webp",
+      "attack": "assets/sprites/atk_ALP-CAV-1.webp",
+      "reaction": "assets/sprites/rct_ALP-CAV-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-CAV-2": {
+      "idle": "assets/sprites/ALP-CAV-2.webp",
+      "attack": "assets/sprites/atk_ALP-CAV-2.webp",
+      "reaction": "assets/sprites/rct_ALP-CAV-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-CAV-3": {
+      "idle": "assets/sprites/ALP-CAV-3.webp",
+      "attack": "assets/sprites/atk_ALP-CAV-3.webp",
+      "reaction": "assets/sprites/rct_ALP-CAV-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-DMG-1": {
+      "idle": "assets/sprites/ALP-DMG-1.webp",
+      "attack": "assets/sprites/atk_ALP-DMG-1.webp",
+      "reaction": "assets/sprites/rct_ALP-DMG-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-DMG-2": {
+      "idle": "assets/sprites/ALP-DMG-2.webp",
+      "attack": "assets/sprites/atk_ALP-DMG-2.webp",
+      "reaction": "assets/sprites/rct_ALP-DMG-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-DMG-3": {
+      "idle": "assets/sprites/ALP-DMG-3.webp",
+      "attack": "assets/sprites/atk_ALP-DMG-3.webp",
+      "reaction": "assets/sprites/rct_ALP-DMG-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-FOD-1": {
+      "idle": "assets/sprites/ALP-FOD-1.webp",
+      "attack": "assets/sprites/atk_ALP-FOD-1.webp",
+      "reaction": "assets/sprites/rct_ALP-FOD-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-FOD-2": {
+      "idle": "assets/sprites/ALP-FOD-2.webp",
+      "attack": "assets/sprites/atk_ALP-FOD-2.webp",
+      "reaction": "assets/sprites/rct_ALP-FOD-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-FOD-3": {
+      "idle": "assets/sprites/ALP-FOD-3.webp",
+      "attack": "assets/sprites/atk_ALP-FOD-3.webp",
+      "reaction": "assets/sprites/rct_ALP-FOD-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-SPC-1": {
+      "idle": "assets/sprites/ALP-SPC-1.webp",
+      "attack": "assets/sprites/atk_ALP-SPC-1.webp",
+      "reaction": "assets/sprites/rct_ALP-SPC-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-SPC-2": {
+      "idle": "assets/sprites/ALP-SPC-2.webp",
+      "attack": "assets/sprites/atk_ALP-SPC-2.webp",
+      "reaction": "assets/sprites/rct_ALP-SPC-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-SPC-3": {
+      "idle": "assets/sprites/ALP-SPC-3.webp",
+      "attack": "assets/sprites/atk_ALP-SPC-3.webp",
+      "reaction": "assets/sprites/rct_ALP-SPC-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-SGE-1": {
+      "idle": "assets/sprites/ALP-SGE-1.webp",
+      "attack": "assets/sprites/atk_ALP-SGE-1.webp",
+      "reaction": "assets/sprites/rct_ALP-SGE-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-SGE-2": {
+      "idle": "assets/sprites/ALP-SGE-2.webp",
+      "attack": "assets/sprites/atk_ALP-SGE-2.webp",
+      "reaction": "assets/sprites/rct_ALP-SGE-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "ALP-SGE-3": {
+      "idle": "assets/sprites/ALP-SGE-3.webp",
+      "attack": "assets/sprites/atk_ALP-SGE-3.webp",
+      "reaction": "assets/sprites/rct_ALP-SGE-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-SOL-1": {
+      "idle": "assets/sprites/MET-SOL-1.webp",
+      "attack": "assets/sprites/atk_MET-SOL-1.webp",
+      "reaction": "assets/sprites/rct_MET-SOL-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-SOL-2": {
+      "idle": "assets/sprites/MET-SOL-2.webp",
+      "attack": "assets/sprites/atk_MET-SOL-2.webp",
+      "reaction": "assets/sprites/rct_MET-SOL-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-SOL-3": {
+      "idle": "assets/sprites/MET-SOL-3.webp",
+      "attack": "assets/sprites/atk_MET-SOL-3.webp",
+      "reaction": "assets/sprites/rct_MET-SOL-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-TNK-1": {
+      "idle": "assets/sprites/MET-TNK-1.webp",
+      "attack": "assets/sprites/atk_MET-TNK-1.webp",
+      "reaction": "assets/sprites/rct_MET-TNK-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-TNK-2": {
+      "idle": "assets/sprites/MET-TNK-2.webp",
+      "attack": "assets/sprites/atk_MET-TNK-2.webp",
+      "reaction": "assets/sprites/rct_MET-TNK-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-TNK-3": {
+      "idle": "assets/sprites/MET-TNK-3.webp",
+      "attack": "assets/sprites/atk_MET-TNK-3.webp",
+      "reaction": "assets/sprites/rct_MET-TNK-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-RNG-1": {
+      "idle": "assets/sprites/MET-RNG-1.webp",
+      "attack": "assets/sprites/atk_MET-RNG-1.webp",
+      "reaction": "assets/sprites/rct_MET-RNG-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-RNG-2": {
+      "idle": "assets/sprites/MET-RNG-2.webp",
+      "attack": "assets/sprites/atk_MET-RNG-2.webp",
+      "reaction": "assets/sprites/rct_MET-RNG-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-RNG-3": {
+      "idle": "assets/sprites/MET-RNG-3.webp",
+      "attack": "assets/sprites/atk_MET-RNG-3.webp",
+      "reaction": "assets/sprites/rct_MET-RNG-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-CAV-1": {
+      "idle": "assets/sprites/MET-CAV-1.webp",
+      "attack": "assets/sprites/atk_MET-CAV-1.webp",
+      "reaction": "assets/sprites/rct_MET-CAV-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-CAV-2": {
+      "idle": "assets/sprites/MET-CAV-2.webp",
+      "attack": "assets/sprites/atk_MET-CAV-2.webp",
+      "reaction": "assets/sprites/rct_MET-CAV-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-CAV-3": {
+      "idle": "assets/sprites/MET-CAV-3.webp",
+      "attack": "assets/sprites/atk_MET-CAV-3.webp",
+      "reaction": "assets/sprites/rct_MET-CAV-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-DMG-1": {
+      "idle": "assets/sprites/MET-DMG-1.webp",
+      "attack": "assets/sprites/atk_MET-DMG-1.webp",
+      "reaction": "assets/sprites/rct_MET-DMG-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-DMG-2": {
+      "idle": "assets/sprites/MET-DMG-2.webp",
+      "attack": "assets/sprites/atk_MET-DMG-2.webp",
+      "reaction": "assets/sprites/rct_MET-DMG-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-DMG-3": {
+      "idle": "assets/sprites/MET-DMG-3.webp",
+      "attack": "assets/sprites/atk_MET-DMG-3.webp",
+      "reaction": "assets/sprites/rct_MET-DMG-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-FOD-1": {
+      "idle": "assets/sprites/MET-FOD-1.webp",
+      "attack": "assets/sprites/atk_MET-FOD-1.webp",
+      "reaction": "assets/sprites/rct_MET-FOD-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-FOD-2": {
+      "idle": "assets/sprites/MET-FOD-2.webp",
+      "attack": "assets/sprites/atk_MET-FOD-2.webp",
+      "reaction": "assets/sprites/rct_MET-FOD-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-FOD-3": {
+      "idle": "assets/sprites/MET-FOD-3.webp",
+      "attack": "assets/sprites/atk_MET-FOD-3.webp",
+      "reaction": "assets/sprites/rct_MET-FOD-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-SPC-1": {
+      "idle": "assets/sprites/MET-SPC-1.webp",
+      "attack": "assets/sprites/atk_MET-SPC-1.webp",
+      "reaction": "assets/sprites/rct_MET-SPC-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-SPC-2": {
+      "idle": "assets/sprites/MET-SPC-2.webp",
+      "attack": "assets/sprites/atk_MET-SPC-2.webp",
+      "reaction": "assets/sprites/rct_MET-SPC-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-SPC-3": {
+      "idle": "assets/sprites/MET-SPC-3.webp",
+      "attack": "assets/sprites/atk_MET-SPC-3.webp",
+      "reaction": "assets/sprites/rct_MET-SPC-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-SGE-1": {
+      "idle": "assets/sprites/MET-SGE-1.webp",
+      "attack": "assets/sprites/atk_MET-SGE-1.webp",
+      "reaction": "assets/sprites/rct_MET-SGE-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-SGE-2": {
+      "idle": "assets/sprites/MET-SGE-2.webp",
+      "attack": "assets/sprites/atk_MET-SGE-2.webp",
+      "reaction": "assets/sprites/rct_MET-SGE-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "MET-SGE-3": {
+      "idle": "assets/sprites/MET-SGE-3.webp",
+      "attack": "assets/sprites/atk_MET-SGE-3.webp",
+      "reaction": "assets/sprites/rct_MET-SGE-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-SOL-1": {
+      "idle": "assets/sprites/NIV-SOL-1.webp",
+      "attack": "assets/sprites/atk_NIV-SOL-1.webp",
+      "reaction": "assets/sprites/rct_NIV-SOL-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-SOL-2": {
+      "idle": "assets/sprites/NIV-SOL-2.webp",
+      "attack": "assets/sprites/atk_NIV-SOL-2.webp",
+      "reaction": "assets/sprites/rct_NIV-SOL-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-SOL-3": {
+      "idle": "assets/sprites/NIV-SOL-3.webp",
+      "attack": "assets/sprites/atk_NIV-SOL-3.webp",
+      "reaction": "assets/sprites/rct_NIV-SOL-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-TNK-1": {
+      "idle": "assets/sprites/NIV-TNK-1.webp",
+      "attack": "assets/sprites/atk_NIV-TNK-1.webp",
+      "reaction": "assets/sprites/rct_NIV-TNK-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-TNK-2": {
+      "idle": "assets/sprites/NIV-TNK-2.webp",
+      "attack": "assets/sprites/atk_NIV-TNK-2.webp",
+      "reaction": "assets/sprites/rct_NIV-TNK-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-TNK-3": {
+      "idle": "assets/sprites/NIV-TNK-3.webp",
+      "attack": "assets/sprites/atk_NIV-TNK-3.webp",
+      "reaction": "assets/sprites/rct_NIV-TNK-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-RNG-1": {
+      "idle": "assets/sprites/NIV-RNG-1.webp",
+      "attack": "assets/sprites/atk_NIV-RNG-1.webp",
+      "reaction": "assets/sprites/rct_NIV-RNG-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-RNG-2": {
+      "idle": "assets/sprites/NIV-RNG-2.webp",
+      "attack": "assets/sprites/atk_NIV-RNG-2.webp",
+      "reaction": "assets/sprites/rct_NIV-RNG-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-RNG-3": {
+      "idle": "assets/sprites/NIV-RNG-3.webp",
+      "attack": "assets/sprites/atk_NIV-RNG-3.webp",
+      "reaction": "assets/sprites/rct_NIV-RNG-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-CAV-1": {
+      "idle": "assets/sprites/NIV-CAV-1.webp",
+      "attack": "assets/sprites/atk_NIV-CAV-1.webp",
+      "reaction": "assets/sprites/rct_NIV-CAV-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-CAV-2": {
+      "idle": "assets/sprites/NIV-CAV-2.webp",
+      "attack": "assets/sprites/atk_NIV-CAV-2.webp",
+      "reaction": "assets/sprites/rct_NIV-CAV-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-CAV-3": {
+      "idle": "assets/sprites/NIV-CAV-3.webp",
+      "attack": "assets/sprites/atk_NIV-CAV-3.webp",
+      "reaction": "assets/sprites/rct_NIV-CAV-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-DMG-1": {
+      "idle": "assets/sprites/NIV-DMG-1.webp",
+      "attack": "assets/sprites/atk_NIV-DMG-1.webp",
+      "reaction": "assets/sprites/rct_NIV-DMG-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-DMG-2": {
+      "idle": "assets/sprites/NIV-DMG-2.webp",
+      "attack": "assets/sprites/atk_NIV-DMG-2.webp",
+      "reaction": "assets/sprites/rct_NIV-DMG-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-DMG-3": {
+      "idle": "assets/sprites/NIV-DMG-3.webp",
+      "attack": "assets/sprites/atk_NIV-DMG-3.webp",
+      "reaction": "assets/sprites/rct_NIV-DMG-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-FOD-1": {
+      "idle": "assets/sprites/NIV-FOD-1.webp",
+      "attack": "assets/sprites/atk_NIV-FOD-1.webp",
+      "reaction": "assets/sprites/rct_NIV-FOD-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-FOD-2": {
+      "idle": "assets/sprites/NIV-FOD-2.webp",
+      "attack": "assets/sprites/atk_NIV-FOD-2.webp",
+      "reaction": "assets/sprites/rct_NIV-FOD-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-FOD-3": {
+      "idle": "assets/sprites/NIV-FOD-3.webp",
+      "attack": "assets/sprites/atk_NIV-FOD-3.webp",
+      "reaction": "assets/sprites/rct_NIV-FOD-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-SPC-1": {
+      "idle": "assets/sprites/NIV-SPC-1.webp",
+      "attack": "assets/sprites/atk_NIV-SPC-1.webp",
+      "reaction": "assets/sprites/rct_NIV-SPC-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-SPC-2": {
+      "idle": "assets/sprites/NIV-SPC-2.webp",
+      "attack": "assets/sprites/atk_NIV-SPC-2.webp",
+      "reaction": "assets/sprites/rct_NIV-SPC-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-SPC-3": {
+      "idle": "assets/sprites/NIV-SPC-3.webp",
+      "attack": "assets/sprites/atk_NIV-SPC-3.webp",
+      "reaction": "assets/sprites/rct_NIV-SPC-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-SGE-1": {
+      "idle": "assets/sprites/NIV-SGE-1.webp",
+      "attack": "assets/sprites/atk_NIV-SGE-1.webp",
+      "reaction": "assets/sprites/rct_NIV-SGE-1.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-SGE-2": {
+      "idle": "assets/sprites/NIV-SGE-2.webp",
+      "attack": "assets/sprites/atk_NIV-SGE-2.webp",
+      "reaction": "assets/sprites/rct_NIV-SGE-2.webp",
+      "width": 256,
+      "height": 256
+    },
+    "NIV-SGE-3": {
+      "idle": "assets/sprites/NIV-SGE-3.webp",
+      "attack": "assets/sprites/atk_NIV-SGE-3.webp",
+      "reaction": "assets/sprites/rct_NIV-SGE-3.webp",
+      "width": 256,
+      "height": 256
+    },
+    "APP-SIG-1": {
+      "idle": "assets/sprites/APP-SIG-1.webp",
+      "attack": "assets/sprites/atk_APP-SIG-1.webp",
+      "reaction": "assets/sprites/rct_APP-SIG-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "MIC-SIG-1": {
+      "idle": "assets/sprites/MIC-SIG-1.webp",
+      "attack": "assets/sprites/atk_MIC-SIG-1.webp",
+      "reaction": "assets/sprites/rct_MIC-SIG-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "ALP-SIG-1": {
+      "idle": "assets/sprites/ALP-SIG-1.webp",
+      "attack": "assets/sprites/atk_ALP-SIG-1.webp",
+      "reaction": "assets/sprites/rct_ALP-SIG-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "MET-SIG-1": {
+      "idle": "assets/sprites/MET-SIG-1.webp",
+      "attack": "assets/sprites/atk_MET-SIG-1.webp",
+      "reaction": "assets/sprites/rct_MET-SIG-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "NIV-SIG-1": {
+      "idle": "assets/sprites/NIV-SIG-1.webp",
+      "attack": "assets/sprites/atk_NIV-SIG-1.webp",
+      "reaction": "assets/sprites/rct_NIV-SIG-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "MET-TOK-1": {
+      "idle": "assets/sprites/MET-TOK-1.webp",
+      "attack": "assets/sprites/atk_MET-TOK-1.webp",
+      "reaction": "assets/sprites/rct_MET-TOK-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "APP-EXC-1": {
+      "idle": "assets/sprites/APP-EXC-1.webp",
+      "attack": "assets/sprites/atk_APP-EXC-1.webp",
+      "reaction": "assets/sprites/rct_APP-EXC-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "APP-EXC-2": {
+      "idle": "assets/sprites/APP-EXC-2.webp",
+      "attack": "assets/sprites/atk_APP-EXC-2.webp",
+      "reaction": "assets/sprites/rct_APP-EXC-2.webp",
+      "width": 360,
+      "height": 360
+    },
+    "MIC-EXC-1": {
+      "idle": "assets/sprites/MIC-EXC-1.webp",
+      "attack": "assets/sprites/atk_MIC-EXC-1.webp",
+      "reaction": "assets/sprites/rct_MIC-EXC-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "MIC-EXC-2": {
+      "idle": "assets/sprites/MIC-EXC-2.webp",
+      "attack": "assets/sprites/atk_MIC-EXC-2.webp",
+      "reaction": "assets/sprites/rct_MIC-EXC-2.webp",
+      "width": 360,
+      "height": 360
+    },
+    "ALP-EXC-1": {
+      "idle": "assets/sprites/ALP-EXC-1.webp",
+      "attack": "assets/sprites/atk_ALP-EXC-1.webp",
+      "reaction": "assets/sprites/rct_ALP-EXC-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "ALP-EXC-2": {
+      "idle": "assets/sprites/ALP-EXC-2.webp",
+      "attack": "assets/sprites/atk_ALP-EXC-2.webp",
+      "reaction": "assets/sprites/rct_ALP-EXC-2.webp",
+      "width": 360,
+      "height": 360
+    },
+    "MET-EXC-1": {
+      "idle": "assets/sprites/MET-EXC-1.webp",
+      "attack": "assets/sprites/atk_MET-EXC-1.webp",
+      "reaction": "assets/sprites/rct_MET-EXC-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "MET-EXC-2": {
+      "idle": "assets/sprites/MET-EXC-2.webp",
+      "attack": "assets/sprites/atk_MET-EXC-2.webp",
+      "reaction": "assets/sprites/rct_MET-EXC-2.webp",
+      "width": 360,
+      "height": 360
+    },
+    "NIV-EXC-1": {
+      "idle": "assets/sprites/NIV-EXC-1.webp",
+      "attack": "assets/sprites/atk_NIV-EXC-1.webp",
+      "reaction": "assets/sprites/rct_NIV-EXC-1.webp",
+      "width": 360,
+      "height": 360
+    },
+    "NIV-EXC-2": {
+      "idle": "assets/sprites/NIV-EXC-2.webp",
+      "attack": "assets/sprites/atk_NIV-EXC-2.webp",
+      "reaction": "assets/sprites/rct_NIV-EXC-2.webp",
+      "width": 360,
+      "height": 360
+    },
+    "APP-GOD-1": {
+      "idle": "assets/sprites/goddess_appla_human.webp",
+      "attack": "assets/sprites/goddess_appla_human_atk.webp",
+      "reaction": null,
+      "hyperscaleIdle": "assets/sprites/goddess_appla_hyper.webp",
+      "hyperscaleAttack": "assets/sprites/goddess_appla_hyper_atk.webp",
+      "hyperscaleCutin": "assets/sprites/cutin_appla.webp",
+      "width": 384,
+      "height": 384
+    },
+    "MIC-GOD-1": {
+      "idle": "assets/sprites/goddess_micro_human.webp",
+      "attack": "assets/sprites/goddess_micro_human_atk.webp",
+      "reaction": null,
+      "hyperscaleIdle": "assets/sprites/goddess_micro_hyper.webp",
+      "hyperscaleAttack": "assets/sprites/goddess_micro_hyper_atk.webp",
+      "hyperscaleCutin": "assets/sprites/cutin_micro.webp",
+      "width": 384,
+      "height": 384
+    },
+    "ALP-GOD-1": {
+      "idle": "assets/sprites/goddess_alpha_human.webp",
+      "attack": "assets/sprites/goddess_alpha_human_atk.webp",
+      "reaction": null,
+      "hyperscaleIdle": "assets/sprites/goddess_alpha_hyper.webp",
+      "hyperscaleAttack": "assets/sprites/goddess_alpha_hyper_atk.webp",
+      "hyperscaleCutin": "assets/sprites/cutin_alpha.webp",
+      "width": 384,
+      "height": 384
+    },
+    "MET-GOD-1": {
+      "idle": "assets/sprites/goddess_metty_human.webp",
+      "attack": "assets/sprites/goddess_metty_human_atk.webp",
+      "reaction": null,
+      "hyperscaleIdle": "assets/sprites/goddess_metty_hyper.webp",
+      "hyperscaleAttack": "assets/sprites/goddess_metty_hyper_atk.webp",
+      "hyperscaleCutin": "assets/sprites/cutin_metty.webp",
+      "width": 384,
+      "height": 384
+    },
+    "NIV-GOD-1": {
+      "idle": "assets/sprites/goddess_nivi_human.webp",
+      "attack": "assets/sprites/goddess_nivi_human_atk.webp",
+      "reaction": null,
+      "hyperscaleIdle": "assets/sprites/goddess_nivi_hyper.webp",
+      "hyperscaleAttack": "assets/sprites/goddess_nivi_hyper_atk.webp",
+      "hyperscaleCutin": "assets/sprites/cutin_nivi.webp",
+      "width": 384,
+      "height": 384
+    }
+  }
+}

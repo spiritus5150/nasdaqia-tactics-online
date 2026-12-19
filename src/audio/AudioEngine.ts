@@ -1,0 +1,1112 @@
+/**
+ * Nasdaqia Tactics Online v1 — AAA Web Audio Engine
+ *
+ * - Loads `data/music_manifest.json` and `data/sfx_manifest.json` via `assetUrl()`
+ *   so every fetch works on both localhost (`/`) and GitHub Pages subpaths.
+ * - Unlocks Web Audio cleanly on the first pointer/key/touch gesture.
+ * - Streams music on dual crossfading HTMLAudio decks routed through Web Audio
+ *   `GainNode`s and an `AnalyserNode` for real-time Jukebox frequency bars.
+ * - Lazily fetches and decodes SFX (`fetch` + `decodeAudioData`, preferring
+ *   `.ogg` Opus with automatic `.mp3` fallback) with polyphony pooling.
+ * - Persists `masterVolume`, `musicVolume`, `sfxVolume`, and `muted` under
+ *   `localStorage["nasdaqia_audio_prefs_v1"]`.
+ */
+
+import { assetUrl } from '../core/dataLoader';
+
+export const AUDIO_PREFS_STORAGE_KEY = 'nasdaqia_audio_prefs_v1';
+const DEFAULT_CROSSFADE_MS = 1200;
+const DEFAULT_STOP_FADE_MS = 350;
+const MAX_TOTAL_SFX_VOICES = 24;
+const DEFAULT_MAX_VOICES_PER_CUE = 4;
+const ANALYSER_FFT_SIZE = 256; // 128 frequency bins
+
+export interface MusicTrackEntry {
+  id: string;
+  title: string;
+  genre: string;
+  mapId?: string;
+  bpm: number;
+  durationSec: number;
+  loop: boolean;
+  hasChoir: boolean;
+  mood: string;
+  ogg: string;
+  mp3: string;
+  description: string;
+}
+
+export interface MusicManifestData {
+  schemaVersion?: string;
+  tracks: MusicTrackEntry[];
+}
+
+export type SfxCategory =
+  | 'ui'
+  | 'movement'
+  | 'combat'
+  | 'hype'
+  | 'skill'
+  | 'event'
+  | string;
+
+export interface SfxCueEntry {
+  id: string;
+  category: SfxCategory;
+  label: string;
+  description: string;
+  durationSec: number;
+  ogg: string;
+  mp3: string;
+}
+
+export interface SfxManifestData {
+  schemaVersion?: string;
+  cues: SfxCueEntry[];
+}
+
+export interface AudioPrefs {
+  masterVolume: number;
+  musicVolume: number;
+  sfxVolume: number;
+  muted: boolean;
+}
+
+export interface AudioStateSnapshot extends AudioPrefs {
+  unlocked: boolean;
+  manifestsLoaded: boolean;
+  currentTrackId: string | null;
+  playing: boolean;
+  musicCount: number;
+  sfxCount: number;
+}
+
+export interface PlayMusicOptions {
+  fadeMs?: number;
+  restart?: boolean;
+  loop?: boolean;
+}
+
+export interface PlaySfxOptions {
+  volume?: number;
+  pitchJitter?: number;
+  playbackRate?: number;
+  maxVoices?: number;
+  cooldownMs?: number;
+}
+
+export interface MusicPlaybackProgress {
+  currentTime: number;
+  duration: number;
+  progress: number;
+}
+
+export type AudioListener = (snapshot: AudioStateSnapshot) => void;
+
+const DEFAULT_PREFS: AudioPrefs = {
+  masterVolume: 0.85,
+  musicVolume: 0.65,
+  sfxVolume: 0.85,
+  muted: false,
+};
+
+const MAP_MUSIC_FALLBACKS: Readonly<Record<string, string>> = {
+  small_silicon_strip: 'mus_map_silicon_strip',
+  small_data_center_bridges: 'mus_map_data_center_bridges',
+  small_garage_startup: 'mus_map_garage_startup',
+  medium_ipo_trading_floor: 'mus_map_ipo_trading_floor',
+  medium_antitrust_canyon: 'mus_map_antitrust_canyon',
+  medium_cloud_campus: 'mus_map_cloud_campus',
+  large_wall_street_corridor: 'mus_map_wall_street_corridor',
+  large_fab_foundry: 'mus_map_fab_foundry',
+  large_metaverse_plaza: 'mus_map_metaverse_plaza',
+};
+
+interface MusicDeck {
+  index: 0 | 1;
+  audio: HTMLAudioElement;
+  source: MediaElementAudioSourceNode;
+  gain: GainNode;
+  trackId: string | null;
+  fallbackAttempted: boolean;
+  fadeTimer: number | null;
+  onEnded: () => void;
+  onError: () => void;
+}
+
+interface ActiveSfxVoice {
+  cueId: string;
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  startedAt: number;
+}
+
+type AudioContextConstructor = new () => AudioContext;
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
+}
+
+function getAudioContextCtor(): AudioContextConstructor | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    AudioContext?: AudioContextConstructor;
+    webkitAudioContext?: AudioContextConstructor;
+  };
+  return w.AudioContext ?? w.webkitAudioContext ?? null;
+}
+
+function safeLoadPrefs(): AudioPrefs {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_PREFS };
+  }
+  try {
+    const raw = window.localStorage.getItem(AUDIO_PREFS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_PREFS };
+    const parsed = JSON.parse(raw) as Partial<AudioPrefs>;
+    return {
+      masterVolume:
+        typeof parsed.masterVolume === 'number'
+          ? clamp01(parsed.masterVolume)
+          : DEFAULT_PREFS.masterVolume,
+      musicVolume:
+        typeof parsed.musicVolume === 'number'
+          ? clamp01(parsed.musicVolume)
+          : DEFAULT_PREFS.musicVolume,
+      sfxVolume:
+        typeof parsed.sfxVolume === 'number'
+          ? clamp01(parsed.sfxVolume)
+          : DEFAULT_PREFS.sfxVolume,
+      muted: typeof parsed.muted === 'boolean' ? parsed.muted : DEFAULT_PREFS.muted,
+    };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+}
+
+function safeSavePrefs(prefs: AudioPrefs): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(AUDIO_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
+function normalizeTracks(raw: unknown): MusicTrackEntry[] {
+  if (Array.isArray(raw)) return raw as MusicTrackEntry[];
+  if (
+    raw &&
+    typeof raw === 'object' &&
+    Array.isArray((raw as { tracks?: unknown }).tracks)
+  ) {
+    return (raw as { tracks: MusicTrackEntry[] }).tracks;
+  }
+  return [];
+}
+
+function normalizeCues(raw: unknown): SfxCueEntry[] {
+  if (Array.isArray(raw)) return raw as SfxCueEntry[];
+  if (raw && typeof raw === 'object') {
+    const cuesField = (raw as { cues?: unknown }).cues;
+    if (Array.isArray(cuesField)) return cuesField as SfxCueEntry[];
+    if (cuesField && typeof cuesField === 'object') {
+      return Object.values(cuesField) as SfxCueEntry[];
+    }
+  }
+  return [];
+}
+
+export class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private analyser: AnalyserNode | null = null;
+  private freqScratch = new Uint8Array(ANALYSER_FFT_SIZE / 2);
+
+  private decks: [MusicDeck, MusicDeck] | null = null;
+  private activeDeckIndex: 0 | 1 = 0;
+
+  private prefs: AudioPrefs = safeLoadPrefs();
+  private unlocked = false;
+  private unlockListenersBound = false;
+  private readonly handleUnlockGestureBound: () => void;
+
+  private musicTracks: MusicTrackEntry[] = [];
+  private musicById = new Map<string, MusicTrackEntry>();
+  private sfxCues: SfxCueEntry[] = [];
+  private sfxById = new Map<string, SfxCueEntry>();
+  private manifestsLoaded = false;
+  private manifestsPromise: Promise<void> | null = null;
+
+  private sfxBuffers = new Map<string, AudioBuffer>();
+  private sfxLoading = new Map<string, Promise<AudioBuffer | null>>();
+  private activeVoices: ActiveSfxVoice[] = [];
+  private lastCuePlayMs = new Map<string, number>();
+
+  private currentTrackId: string | null = null;
+  private playing = false;
+  private pendingMusic: { id: string; opts: PlayMusicOptions } | null = null;
+  private transitionSeq = 0;
+
+  private supportsOpusOggCached: boolean | null = null;
+  private listeners = new Set<AudioListener>();
+
+  constructor() {
+    this.handleUnlockGestureBound = () => {
+      void this.unlock();
+    };
+    this.bindUnlockListeners();
+  }
+
+  // -------------------------------------------------------------------------
+  // Public Preference Properties & Controls
+  // -------------------------------------------------------------------------
+
+  get masterVolume(): number {
+    return this.prefs.masterVolume;
+  }
+
+  set masterVolume(value: number) {
+    this.setMasterVolume(value);
+  }
+
+  get musicVolume(): number {
+    return this.prefs.musicVolume;
+  }
+
+  set musicVolume(value: number) {
+    this.setMusicVolume(value);
+  }
+
+  get sfxVolume(): number {
+    return this.prefs.sfxVolume;
+  }
+
+  set sfxVolume(value: number) {
+    this.setSfxVolume(value);
+  }
+
+  get muted(): boolean {
+    return this.prefs.muted;
+  }
+
+  set muted(value: boolean) {
+    this.setMuted(value);
+  }
+
+  setMasterVolume(value: number): void {
+    const next = clamp01(value);
+    if (this.prefs.masterVolume === next) return;
+    this.prefs = { ...this.prefs, masterVolume: next };
+    this.applyGainTargets();
+    safeSavePrefs(this.prefs);
+    this.emit();
+  }
+
+  setMusicVolume(value: number): void {
+    const next = clamp01(value);
+    if (this.prefs.musicVolume === next) return;
+    this.prefs = { ...this.prefs, musicVolume: next };
+    this.applyGainTargets();
+    safeSavePrefs(this.prefs);
+    this.emit();
+  }
+
+  setSfxVolume(value: number): void {
+    const next = clamp01(value);
+    if (this.prefs.sfxVolume === next) return;
+    this.prefs = { ...this.prefs, sfxVolume: next };
+    this.applyGainTargets();
+    safeSavePrefs(this.prefs);
+    this.emit();
+  }
+
+  setMuted(muted: boolean): void {
+    const next = Boolean(muted);
+    if (this.prefs.muted === next) return;
+    this.prefs = { ...this.prefs, muted: next };
+    this.applyGainTargets();
+    safeSavePrefs(this.prefs);
+    this.emit();
+  }
+
+  toggleMute(): boolean {
+    this.setMuted(!this.prefs.muted);
+    return this.prefs.muted;
+  }
+
+  getPrefs(): AudioPrefs {
+    return { ...this.prefs };
+  }
+
+  // -------------------------------------------------------------------------
+  // Manifest Loading & Autoplay Unlock
+  // -------------------------------------------------------------------------
+
+  async init(): Promise<void> {
+    await this.loadManifests();
+  }
+
+  loadManifests(force = false): Promise<void> {
+    if (this.manifestsPromise && !force) {
+      return this.manifestsPromise;
+    }
+    this.manifestsPromise = (async () => {
+      if (typeof fetch !== 'function') return;
+      const [musicRes, sfxRes] = await Promise.allSettled([
+        fetch(assetUrl('data/music_manifest.json')).then(async (res) => {
+          if (!res.ok) throw new Error(`music_manifest HTTP ${res.status}`);
+          return res.json() as Promise<unknown>;
+        }),
+        fetch(assetUrl('data/sfx_manifest.json')).then(async (res) => {
+          if (!res.ok) throw new Error(`sfx_manifest HTTP ${res.status}`);
+          return res.json() as Promise<unknown>;
+        }),
+      ]);
+
+      if (musicRes.status === 'fulfilled') {
+        const tracks = normalizeTracks(musicRes.value);
+        this.musicTracks = tracks;
+        this.musicById.clear();
+        for (const t of tracks) {
+          this.musicById.set(t.id, t);
+        }
+      } else {
+        console.warn('[AudioEngine] Failed to load music_manifest.json:', musicRes.reason);
+      }
+
+      if (sfxRes.status === 'fulfilled') {
+        const cues = normalizeCues(sfxRes.value);
+        this.sfxCues = cues;
+        this.sfxById.clear();
+        for (const c of cues) {
+          this.sfxById.set(c.id, c);
+        }
+      } else {
+        console.warn('[AudioEngine] Failed to load sfx_manifest.json:', sfxRes.reason);
+      }
+
+      this.manifestsLoaded =
+        musicRes.status === 'fulfilled' || sfxRes.status === 'fulfilled';
+      this.emit();
+
+      // If caller queued music before manifests finished loading, kick it off now.
+      if (this.pendingMusic && this.unlocked && this.musicById.has(this.pendingMusic.id)) {
+        const queued = this.pendingMusic;
+        this.pendingMusic = null;
+        await this.playMusic(queued.id, queued.opts);
+      }
+    })();
+
+    return this.manifestsPromise;
+  }
+
+  private bindUnlockListeners(): void {
+    if (this.unlockListenersBound || typeof window === 'undefined') return;
+    this.unlockListenersBound = true;
+    const opts: AddEventListenerOptions = { capture: true, passive: true };
+    window.addEventListener('pointerdown', this.handleUnlockGestureBound, opts);
+    window.addEventListener('keydown', this.handleUnlockGestureBound, opts);
+    window.addEventListener('touchstart', this.handleUnlockGestureBound, opts);
+  }
+
+  private unbindUnlockListeners(): void {
+    if (!this.unlockListenersBound || typeof window === 'undefined') return;
+    this.unlockListenersBound = false;
+    window.removeEventListener('pointerdown', this.handleUnlockGestureBound, true);
+    window.removeEventListener('keydown', this.handleUnlockGestureBound, true);
+    window.removeEventListener('touchstart', this.handleUnlockGestureBound, true);
+  }
+
+  async unlock(): Promise<boolean> {
+    const ctx = this.ensureGraph();
+    if (!ctx) return false;
+
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        // Still waiting for a valid user gesture in strict browsers.
+      }
+    }
+
+    if (ctx.state === 'running') {
+      this.unlocked = true;
+      this.unbindUnlockListeners();
+      this.applyGainTargets(true);
+      if (!this.manifestsPromise) {
+        void this.loadManifests();
+      }
+      if (this.pendingMusic) {
+        const queued = this.pendingMusic;
+        this.pendingMusic = null;
+        if (this.musicById.has(queued.id)) {
+          await this.playMusic(queued.id, queued.opts);
+        } else {
+          this.pendingMusic = queued;
+        }
+      }
+      this.emit();
+      return true;
+    }
+    return false;
+  }
+
+  // -------------------------------------------------------------------------
+  // Web Audio Graph & Deck Setup
+  // -------------------------------------------------------------------------
+
+  private ensureGraph(): AudioContext | null {
+    if (this.ctx) return this.ctx;
+    const Ctor = getAudioContextCtor();
+    if (!Ctor) return null;
+
+    const ctx = new Ctor();
+    const masterGain = ctx.createGain();
+    const musicGain = ctx.createGain();
+    const sfxGain = ctx.createGain();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = ANALYSER_FFT_SIZE;
+    analyser.smoothingTimeConstant = 0.78;
+    analyser.minDecibels = -85;
+    analyser.maxDecibels = -12;
+
+    musicGain.connect(masterGain);
+    sfxGain.connect(masterGain);
+    masterGain.connect(analyser);
+    analyser.connect(ctx.destination);
+
+    this.ctx = ctx;
+    this.masterGain = masterGain;
+    this.musicGain = musicGain;
+    this.sfxGain = sfxGain;
+    this.analyser = analyser;
+    this.freqScratch = new Uint8Array(analyser.frequencyBinCount);
+
+    this.decks = [
+      this.createDeck(0, ctx, musicGain),
+      this.createDeck(1, ctx, musicGain),
+    ];
+
+    this.applyGainTargets(true);
+    this.unlocked = ctx.state === 'running';
+    return ctx;
+  }
+
+  private createDeck(index: 0 | 1, ctx: AudioContext, dest: GainNode): MusicDeck {
+    const audio = new Audio();
+    audio.crossOrigin = 'anonymous';
+    audio.preload = 'auto';
+    audio.loop = true;
+
+    const source = ctx.createMediaElementSource(audio);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    source.connect(gain);
+    gain.connect(dest);
+
+    const deck: MusicDeck = {
+      index,
+      audio,
+      source,
+      gain,
+      trackId: null,
+      fallbackAttempted: false,
+      fadeTimer: null,
+      onEnded: () => {
+        if (this.activeDeckIndex !== deck.index) return;
+        if (!deck.audio.loop) {
+          this.playing = false;
+          this.emit();
+        }
+      },
+      onError: () => {
+        if (!deck.trackId || deck.fallbackAttempted) return;
+        const entry = this.musicById.get(deck.trackId);
+        if (!entry) return;
+        const mp3Url = assetUrl(entry.mp3);
+        if (entry.mp3 && !deck.audio.currentSrc.endsWith(entry.mp3)) {
+          deck.fallbackAttempted = true;
+          deck.audio.src = mp3Url;
+          deck.audio.load();
+          if (this.activeDeckIndex === deck.index && this.playing) {
+            void deck.audio.play().catch(() => {
+              this.playing = false;
+              this.emit();
+            });
+          }
+        }
+      },
+    };
+
+    audio.addEventListener('ended', deck.onEnded);
+    audio.addEventListener('error', deck.onError);
+    return deck;
+  }
+
+  private applyGainTargets(immediate = false): void {
+    if (!this.ctx || !this.masterGain || !this.musicGain || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const masterTarget = this.prefs.muted ? 0 : this.prefs.masterVolume;
+    const musicTarget = this.prefs.musicVolume;
+    const sfxTarget = this.prefs.sfxVolume;
+
+    if (immediate) {
+      this.masterGain.gain.setValueAtTime(masterTarget, now);
+      this.musicGain.gain.setValueAtTime(musicTarget, now);
+      this.sfxGain.gain.setValueAtTime(sfxTarget, now);
+    } else {
+      this.masterGain.gain.setTargetAtTime(masterTarget, now, 0.015);
+      this.musicGain.gain.setTargetAtTime(musicTarget, now, 0.015);
+      this.sfxGain.gain.setTargetAtTime(sfxTarget, now, 0.015);
+    }
+  }
+
+  private supportsOggOpus(): boolean {
+    if (this.supportsOpusOggCached !== null) return this.supportsOpusOggCached;
+    if (typeof Audio === 'undefined') {
+      this.supportsOpusOggCached = true;
+      return true;
+    }
+    try {
+      const probe = new Audio();
+      const canPlay = probe.canPlayType('audio/ogg; codecs="opus"');
+      this.supportsOpusOggCached = canPlay === 'probably' || canPlay === 'maybe';
+    } catch {
+      this.supportsOpusOggCached = false;
+    }
+    return this.supportsOpusOggCached;
+  }
+
+  private pickMediaUrl(entry: { ogg: string; mp3: string }): string {
+    if (this.supportsOggOpus() && entry.ogg) {
+      return assetUrl(entry.ogg);
+    }
+    return assetUrl(entry.mp3 || entry.ogg);
+  }
+
+  private clearDeckTimer(deck: MusicDeck): void {
+    if (deck.fadeTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(deck.fadeTimer);
+      deck.fadeTimer = null;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Music Streaming & Crossfading
+  // -------------------------------------------------------------------------
+
+  async playMusic(trackId: string, opts: PlayMusicOptions = {}): Promise<void> {
+    if (!this.manifestsPromise) {
+      void this.loadManifests();
+    }
+    const track = this.musicById.get(trackId);
+    if (!track) {
+      this.currentTrackId = trackId;
+      this.pendingMusic = { id: trackId, opts };
+      this.emit();
+      return;
+    }
+
+    const ctx = this.ensureGraph();
+    if (!ctx || !this.decks) {
+      this.currentTrackId = trackId;
+      this.pendingMusic = { id: trackId, opts };
+      this.emit();
+      return;
+    }
+
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        // Blocked until user gesture; queue for automatic resume on unlock.
+      }
+    }
+
+    if (ctx.state !== 'running') {
+      this.currentTrackId = trackId;
+      this.playing = false;
+      this.pendingMusic = { id: trackId, opts };
+      this.emit();
+      return;
+    }
+
+    this.unlocked = true;
+    this.pendingMusic = null;
+
+    const fadeMs = Math.max(0, opts.fadeMs ?? DEFAULT_CROSSFADE_MS);
+    const fadeSec = fadeMs / 1000;
+    const loop = opts.loop ?? track.loop;
+    const restart = opts.restart ?? false;
+
+    const currentDeck = this.decks[this.activeDeckIndex];
+    if (
+      !restart &&
+      currentDeck.trackId === trackId &&
+      this.playing &&
+      !currentDeck.audio.paused
+    ) {
+      currentDeck.audio.loop = loop;
+      return;
+    }
+
+    const nextIndex: 0 | 1 = this.activeDeckIndex === 0 ? 1 : 0;
+    const nextDeck = this.decks[nextIndex];
+    const seq = ++this.transitionSeq;
+
+    this.clearDeckTimer(currentDeck);
+    this.clearDeckTimer(nextDeck);
+
+    const now = ctx.currentTime;
+
+    // Fade out previous deck cleanly if active.
+    if (currentDeck.trackId && !currentDeck.audio.paused && fadeSec > 0) {
+      const startGain = currentDeck.gain.gain.value;
+      currentDeck.gain.gain.cancelScheduledValues(now);
+      currentDeck.gain.gain.setValueAtTime(startGain, now);
+      currentDeck.gain.gain.linearRampToValueAtTime(0, now + fadeSec);
+      const deckToStop = currentDeck;
+      currentDeck.fadeTimer = window.setTimeout(() => {
+        if (this.activeDeckIndex !== deckToStop.index) {
+          deckToStop.audio.pause();
+          deckToStop.audio.currentTime = 0;
+        }
+        deckToStop.fadeTimer = null;
+      }, fadeMs + 60);
+    } else if (currentDeck !== nextDeck) {
+      currentDeck.gain.gain.cancelScheduledValues(now);
+      currentDeck.gain.gain.setValueAtTime(0, now);
+      currentDeck.audio.pause();
+      currentDeck.audio.currentTime = 0;
+    }
+
+    // Prepare incoming deck.
+    const url = this.pickMediaUrl(track);
+    nextDeck.trackId = trackId;
+    nextDeck.fallbackAttempted = !this.supportsOggOpus() || !track.ogg;
+    nextDeck.audio.loop = loop;
+    nextDeck.audio.src = url;
+    nextDeck.audio.currentTime = 0;
+    nextDeck.audio.load();
+
+    nextDeck.gain.gain.cancelScheduledValues(now);
+    if (fadeSec > 0) {
+      nextDeck.gain.gain.setValueAtTime(0.0001, now);
+      nextDeck.gain.gain.linearRampToValueAtTime(1, now + fadeSec);
+    } else {
+      nextDeck.gain.gain.setValueAtTime(1, now);
+    }
+
+    this.activeDeckIndex = nextIndex;
+    this.currentTrackId = trackId;
+    this.playing = true;
+    this.emit();
+
+    try {
+      await nextDeck.audio.play();
+    } catch {
+      if (seq === this.transitionSeq) {
+        // Fallback to mp3 once if playback failed on ogg.
+        if (!nextDeck.fallbackAttempted && track.mp3) {
+          nextDeck.fallbackAttempted = true;
+          nextDeck.audio.src = assetUrl(track.mp3);
+          nextDeck.audio.load();
+          try {
+            await nextDeck.audio.play();
+            return;
+          } catch {
+            // Queue for unlock retry below.
+          }
+        }
+        this.playing = false;
+        this.pendingMusic = { id: trackId, opts };
+        this.emit();
+      }
+    }
+  }
+
+  async playMapMusic(
+    mapId: string,
+    fogOfWar = false,
+    closingBell = false,
+    fadeMs = DEFAULT_CROSSFADE_MS
+  ): Promise<void> {
+    if (closingBell) {
+      await this.playMusic('mus_closing_bell', { fadeMs });
+      return;
+    }
+    if (fogOfWar) {
+      await this.playMusic('mus_battle_forecast_war', { fadeMs });
+      return;
+    }
+
+    const byMapField = this.musicTracks.find((t) => t.mapId === mapId);
+    if (byMapField) {
+      await this.playMusic(byMapField.id, { fadeMs });
+      return;
+    }
+
+    const mappedId =
+      MAP_MUSIC_FALLBACKS[mapId] ??
+      `mus_map_${mapId.replace(/^(small|medium|large)_/, '')}`;
+    if (this.musicById.has(mappedId) || !this.manifestsLoaded) {
+      await this.playMusic(mappedId, { fadeMs });
+      return;
+    }
+
+    await this.playMusic('mus_title_lobby', { fadeMs });
+  }
+
+  stopMusic(fadeMs = DEFAULT_STOP_FADE_MS): void {
+    this.pendingMusic = null;
+    this.transitionSeq++;
+    this.playing = false;
+
+    if (!this.ctx || !this.decks) {
+      this.emit();
+      return;
+    }
+
+    const now = this.ctx.currentTime;
+    const clampedMs = Math.max(0, fadeMs);
+    const fadeSec = clampedMs / 1000;
+
+    for (const deck of this.decks) {
+      this.clearDeckTimer(deck);
+      if (deck.audio.paused) {
+        deck.gain.gain.cancelScheduledValues(now);
+        deck.gain.gain.setValueAtTime(0, now);
+        continue;
+      }
+      if (fadeSec > 0) {
+        const startGain = deck.gain.gain.value;
+        deck.gain.gain.cancelScheduledValues(now);
+        deck.gain.gain.setValueAtTime(startGain, now);
+        deck.gain.gain.linearRampToValueAtTime(0, now + fadeSec);
+        deck.fadeTimer = window.setTimeout(() => {
+          deck.audio.pause();
+          deck.audio.currentTime = 0;
+          deck.fadeTimer = null;
+        }, clampedMs + 50);
+      } else {
+        deck.gain.gain.cancelScheduledValues(now);
+        deck.gain.gain.setValueAtTime(0, now);
+        deck.audio.pause();
+        deck.audio.currentTime = 0;
+      }
+    }
+
+    this.emit();
+  }
+
+  // -------------------------------------------------------------------------
+  // Lazy SFX Decoding & Polyphony Pooling
+  // -------------------------------------------------------------------------
+
+  private async decodeSfxUrl(ctx: AudioContext, url: string): Promise<AudioBuffer> {
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`SFX fetch failed (${res.status}): ${url}`);
+    }
+    const buf = await res.arrayBuffer();
+    // Copy buffer defensively so retries never encounter detached ArrayBuffers.
+    return ctx.decodeAudioData(buf.slice(0));
+  }
+
+  async loadSfxBuffer(cueId: string): Promise<AudioBuffer | null> {
+    const cached = this.sfxBuffers.get(cueId);
+    if (cached) return cached;
+
+    const inflight = this.sfxLoading.get(cueId);
+    if (inflight) return inflight;
+
+    const cue = this.sfxById.get(cueId);
+    const ctx = this.ensureGraph();
+    if (!cue || !ctx || typeof fetch !== 'function') return null;
+
+    const promise = (async (): Promise<AudioBuffer | null> => {
+      const preferOgg = this.supportsOggOpus() && Boolean(cue.ogg);
+      const primaryUrl = assetUrl(preferOgg ? cue.ogg : cue.mp3);
+      const fallbackUrl = preferOgg && cue.mp3 ? assetUrl(cue.mp3) : null;
+
+      try {
+        const buffer = await this.decodeSfxUrl(ctx, primaryUrl);
+        this.sfxBuffers.set(cueId, buffer);
+        return buffer;
+      } catch {
+        if (!fallbackUrl) return null;
+        try {
+          const buffer = await this.decodeSfxUrl(ctx, fallbackUrl);
+          this.sfxBuffers.set(cueId, buffer);
+          return buffer;
+        } catch (err) {
+          console.warn(`[AudioEngine] Failed to decode SFX "${cueId}":`, err);
+          return null;
+        }
+      } finally {
+        this.sfxLoading.delete(cueId);
+      }
+    })();
+
+    this.sfxLoading.set(cueId, promise);
+    return promise;
+  }
+
+  preloadSfx(cueIds: string[]): void {
+    for (const id of cueIds) {
+      void this.loadSfxBuffer(id);
+    }
+  }
+
+  preloadSfxCategory(category: SfxCategory): void {
+    for (const cue of this.sfxCues) {
+      if (cue.category === category) {
+        void this.loadSfxBuffer(cue.id);
+      }
+    }
+  }
+
+  playSfx(cueId: string, opts: PlaySfxOptions = {}): void {
+    if (this.prefs.muted || this.prefs.masterVolume <= 0 || this.prefs.sfxVolume <= 0) {
+      return;
+    }
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const cooldownMs = opts.cooldownMs ?? (cueId === 'sfx_ui_hover' ? 40 : 0);
+    if (cooldownMs > 0) {
+      const prev = this.lastCuePlayMs.get(cueId) ?? -Infinity;
+      if (nowMs - prev < cooldownMs) return;
+    }
+    this.lastCuePlayMs.set(cueId, nowMs);
+
+    const ctx = this.ensureGraph();
+    if (!ctx || !this.sfxGain) return;
+
+    if (ctx.state === 'suspended') {
+      void ctx.resume().then(() => {
+        if (ctx.state === 'running') {
+          this.unlocked = true;
+          this.unbindUnlockListeners();
+          this.emit();
+        }
+      });
+    }
+
+    const cached = this.sfxBuffers.get(cueId);
+    if (cached) {
+      this.spawnSfxVoice(cueId, cached, ctx, this.sfxGain, opts);
+      return;
+    }
+
+    // Lazily load and trigger immediately once decoded.
+    if (!this.manifestsPromise) {
+      void this.loadManifests().then(() => {
+        void this.loadSfxBuffer(cueId).then((buf) => {
+          if (buf && this.ctx && this.sfxGain && !this.prefs.muted) {
+            this.spawnSfxVoice(cueId, buf, this.ctx, this.sfxGain, opts);
+          }
+        });
+      });
+      return;
+    }
+
+    void this.loadSfxBuffer(cueId).then((buf) => {
+      if (buf && this.ctx && this.sfxGain && !this.prefs.muted) {
+        this.spawnSfxVoice(cueId, buf, this.ctx, this.sfxGain, opts);
+      }
+    });
+  }
+
+  private spawnSfxVoice(
+    cueId: string,
+    buffer: AudioBuffer,
+    ctx: AudioContext,
+    dest: GainNode,
+    opts: PlaySfxOptions
+  ): void {
+    const maxForCue = Math.max(1, opts.maxVoices ?? DEFAULT_MAX_VOICES_PER_CUE);
+
+    // Enforce per-cue polyphony cap (steal oldest voice of this cue).
+    const sameCue = this.activeVoices.filter((v) => v.cueId === cueId);
+    if (sameCue.length >= maxForCue) {
+      const oldest = sameCue[0];
+      this.stopVoice(oldest);
+    }
+
+    // Enforce global voice pool cap.
+    if (this.activeVoices.length >= MAX_TOTAL_SFX_VOICES) {
+      this.stopVoice(this.activeVoices[0]);
+    }
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+
+    const baseRate = opts.playbackRate ?? 1;
+    const jitter = Math.max(0, opts.pitchJitter ?? 0);
+    const jitterOffset = jitter > 0 ? (Math.random() * 2 - 1) * jitter : 0;
+    source.playbackRate.value = Math.max(0.25, Math.min(4, baseRate * (1 + jitterOffset)));
+
+    const voiceGain = ctx.createGain();
+    voiceGain.gain.setValueAtTime(clamp01(opts.volume ?? 1), ctx.currentTime);
+
+    source.connect(voiceGain);
+    voiceGain.connect(dest);
+
+    const voice: ActiveSfxVoice = {
+      cueId,
+      source,
+      gain: voiceGain,
+      startedAt: ctx.currentTime,
+    };
+
+    this.activeVoices.push(voice);
+    source.onended = () => {
+      const idx = this.activeVoices.indexOf(voice);
+      if (idx !== -1) this.activeVoices.splice(idx, 1);
+      try {
+        source.disconnect();
+        voiceGain.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    };
+
+    try {
+      source.start(0);
+    } catch {
+      const idx = this.activeVoices.indexOf(voice);
+      if (idx !== -1) this.activeVoices.splice(idx, 1);
+    }
+  }
+
+  private stopVoice(voice: ActiveSfxVoice): void {
+    const idx = this.activeVoices.indexOf(voice);
+    if (idx !== -1) this.activeVoices.splice(idx, 1);
+    try {
+      voice.source.stop();
+      voice.source.disconnect();
+      voice.gain.disconnect();
+    } catch {
+      // Node may already have stopped.
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Jukebox, Visualizer & Subscriptions
+  // -------------------------------------------------------------------------
+
+  getMusicTracks(): MusicTrackEntry[] {
+    return [...this.musicTracks];
+  }
+
+  getSfxCues(): SfxCueEntry[] {
+    return [...this.sfxCues];
+  }
+
+  getCurrentTrackId(): string | null {
+    return this.currentTrackId;
+  }
+
+  getCurrentTrack(): MusicTrackEntry | null {
+    return this.currentTrackId ? (this.musicById.get(this.currentTrackId) ?? null) : null;
+  }
+
+  isPlaying(): boolean {
+    return this.playing;
+  }
+
+  isUnlocked(): boolean {
+    return this.unlocked;
+  }
+
+  getPlaybackProgress(): MusicPlaybackProgress {
+    if (!this.decks) return { currentTime: 0, duration: 0, progress: 0 };
+    const deck = this.decks[this.activeDeckIndex];
+    const duration = Number.isFinite(deck.audio.duration) ? deck.audio.duration : 0;
+    const currentTime = Number.isFinite(deck.audio.currentTime) ? deck.audio.currentTime : 0;
+    return {
+      currentTime,
+      duration,
+      progress: duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0,
+    };
+  }
+
+  getFrequencyData(target?: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
+    if (!this.analyser) {
+      const out = target ?? new Uint8Array(ANALYSER_FFT_SIZE / 2);
+      out.fill(0);
+      return out;
+    }
+    const buf =
+      target && target.length === this.analyser.frequencyBinCount
+        ? target
+        : this.freqScratch;
+    this.analyser.getByteFrequencyData(buf);
+    return buf;
+  }
+
+  getStateSnapshot(): AudioStateSnapshot {
+    return {
+      ...this.prefs,
+      unlocked: this.unlocked,
+      manifestsLoaded: this.manifestsLoaded,
+      currentTrackId: this.currentTrackId,
+      playing: this.playing,
+      musicCount: this.musicTracks.length,
+      sfxCount: this.sfxCues.length,
+    };
+  }
+
+  subscribe(cb: AudioListener): () => void {
+    this.listeners.add(cb);
+    cb(this.getStateSnapshot());
+    return () => {
+      this.listeners.delete(cb);
+    };
+  }
+
+  private emit(): void {
+    const snap = this.getStateSnapshot();
+    for (const cb of this.listeners) {
+      try {
+        cb(snap);
+      } catch (err) {
+        console.error('[AudioEngine] Subscriber error:', err);
+      }
+    }
+  }
+
+  dispose(): void {
+    this.stopMusic(0);
+    this.unbindUnlockListeners();
+    for (const voice of [...this.activeVoices]) {
+      this.stopVoice(voice);
+    }
+    if (this.decks) {
+      for (const deck of this.decks) {
+        this.clearDeckTimer(deck);
+        deck.audio.removeEventListener('ended', deck.onEnded);
+        deck.audio.removeEventListener('error', deck.onError);
+        try {
+          deck.source.disconnect();
+          deck.gain.disconnect();
+        } catch {
+          // Ignore.
+        }
+      }
+      this.decks = null;
+    }
+    if (this.ctx) {
+      void this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
+    this.listeners.clear();
+  }
+}
+
+export const audioEngine = new AudioEngine();
+export default audioEngine;
