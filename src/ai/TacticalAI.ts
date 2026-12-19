@@ -63,6 +63,10 @@ import type {
 } from '../core';
 import type { AIDifficulty } from '../state/aiBridge';
 
+function isEliteDifficulty(d: AIDifficulty): boolean {
+  return d === 'quant_pro' || d === 'grandmaster';
+}
+
 // ---------------------------------------------------------------------------
 // Utility & Safety Helpers
 // ---------------------------------------------------------------------------
@@ -376,11 +380,11 @@ function getTilePositionBonus(
       if (tt === 'hazard_construction') {
         bonus += 2.2; // +1 DEF / -5% ranged hit, zero HP drain
       } else if (tt === 'hazard_litigation') {
-        bonus -= difficulty === 'quant_pro' ? 3.5 : 1.5; // -1 MOV next turn, zero HP drain
+        bonus -= isEliteDifficulty(difficulty) ? 3.5 : 1.5; // -1 MOV next turn, zero HP drain
       } else if (tt === 'hazard_volatility_rift') {
-        bonus -= difficulty === 'quant_pro' ? 2.5 : 4.0; // +10% crit + +1H tradeoff, -2 HP
+        bonus -= isEliteDifficulty(difficulty) ? 2.5 : 4.0; // +10% crit + +1H tradeoff, -2 HP
       } else {
-        bonus -= difficulty === 'quant_pro' ? 9.5 : 4.5; // cable pit / server vent (-2 HP)
+        bonus -= isEliteDifficulty(difficulty) ? 9.5 : 4.5; // cable pit / server vent (-2 HP)
       }
     }
   }
@@ -399,7 +403,7 @@ function getTilePositionBonus(
       } else if (myOwnedCount >= 4) {
         bonus += 65; // Lock 5/5 for Market Monopoly countdown!
       } else {
-        bonus += difficulty === 'quant_pro' ? 26 : 16;
+        bonus += isEliteDifficulty(difficulty) ? 26 : 16;
       }
       if (state.rules.fogOfWarActive) {
         bonus += 5; // Permanent reveal zone!
@@ -407,7 +411,7 @@ function getTilePositionBonus(
     }
   }
 
-  if (difficulty === 'quant_pro') {
+  if (isEliteDifficulty(difficulty)) {
     const startFlank = getUnitPrimaryFlank(unit, state.flankColumns);
     const destFlank = getFlankForX(x, state.flankColumns);
 
@@ -497,7 +501,7 @@ function scoreAttackForecast(
     score += 7 + dmgRatio * 8;
   }
 
-  if (difficulty === 'quant_pro') {
+  if (isEliteDifficulty(difficulty)) {
     const targetFlank = getUnitPrimaryFlank(target, viewState.flankColumns);
     const attackerFlank = getUnitPrimaryFlank(attacker, viewState.flankColumns);
 
@@ -658,7 +662,7 @@ function chooseProPilotAction(
 
   const goddess = findPlayerGoddess(state, player);
   const reserve =
-    difficulty === 'quant_pro' &&
+    isEliteDifficulty(difficulty) &&
     goddess?.isHyperscale &&
     goddess.hyperscaleActivatedTurn !== state.turnNumber
       ? 1
@@ -667,7 +671,7 @@ function chooseProPilotAction(
 
   // Consider bulk buyout for ProPilot 365 (12H drained, not siphoned)
   if (
-    difficulty === 'quant_pro' &&
+    isEliteDifficulty(difficulty) &&
     prompt.bulkBuyoutCost !== null &&
     maxSpend >= prompt.bulkBuyoutCost
   ) {
@@ -679,7 +683,7 @@ function chooseProPilotAction(
 
   const payIds: string[] = [];
   let spent = 0;
-  const minUrgency = difficulty === 'quant_pro' ? (prompt.siphonToOpponent ? 14 : 9) : 6;
+  const minUrgency = isEliteDifficulty(difficulty) ? (prompt.siphonToOpponent ? 14 : 9) : 6;
   const maxBudget = difficulty === 'standard' ? Math.max(0, ps.hype - 2) : maxSpend;
 
   for (const item of scoredUnits) {
@@ -765,7 +769,7 @@ function chooseSkillOrTransformAction(
   // Quant-Pro defers transforming at 10-11 Hype when an immediate lethal Goddess
   // skill (e.g., One More Thing / Metaverse Meltdown) wins the game or steals key units.
   const deferHyperscaleForBigSkill =
-    difficulty === 'quant_pro' &&
+    isEliteDifficulty(difficulty) &&
     goddess !== null &&
     !goddess.isHyperscale &&
     ps.hype >= HYPERSCALE_COST &&
@@ -823,7 +827,7 @@ function chooseSkillOrTransformAction(
       const flank = getUnitPrimaryFlank(unit, state.flankColumns);
 
       // Sundy — Don't Be Evil (4H, disables all attacks for 1 round)
-      if (skillId === SKILL_IDS.DONT_BE_EVIL && difficulty === 'quant_pro') {
+      if (skillId === SKILL_IDS.DONT_BE_EVIL && isEliteDifficulty(difficulty)) {
         const myMonopoly = ps.monopolyTurnsHeld >= 1 || state.exchangePoints.every((e) => e.owner === player);
         const goddessLow = goddess && goddess.hp / Math.max(1, goddess.maxHp) < 0.45 && estimateIncomingThreat(viewState, player, { x: goddess.x, y: goddess.y }, '1x1', enemies) >= 12;
         const myReadyAttacks = myUnits.filter((u) => getAttackableTargets(viewState, u.instanceId).length > 0).length;
@@ -840,7 +844,7 @@ function chooseSkillOrTransformAction(
       }
 
       // Demmy — Antitrust Lawsuit (5H, moving costs 1H instead of 1CP for 1 round)
-      if (skillId === SKILL_IDS.ANTITRUST_LAWSUIT && difficulty === 'quant_pro') {
+      if (skillId === SKILL_IDS.ANTITRUST_LAWSUIT && isEliteDifficulty(difficulty)) {
         const oppHype = state.players[getOpponent(player)].hype;
         if (
           ps.hype >= 7 &&
@@ -866,7 +870,7 @@ function chooseSkillOrTransformAction(
       }
 
       // Alpha Bot — Index Handoff (8H, convert flank CP + siphon up to 2 enemy next CP -> Hype)
-      if (skillId === SKILL_IDS.INDEX_HANDOFF && difficulty === 'quant_pro') {
+      if (skillId === SKILL_IDS.INDEX_HANDOFF && isEliteDifficulty(difficulty)) {
         const myFlankCp = ps.flankCp[flank];
         const enemyInFlank = enemies.some((e) => getUnitPrimaryFlank(e, viewState.flankColumns) === flank);
         if (
@@ -925,7 +929,7 @@ function chooseSkillOrTransformAction(
         .sort((a, b) => getUnitValue(b) - getUnitValue(a));
       if (
         candidates.length > 0 &&
-        getUnitValue(candidates[0]) >= (difficulty === 'quant_pro' ? 6 : 8) &&
+        getUnitValue(candidates[0]) >= (isEliteDifficulty(difficulty) ? 6 : 8) &&
         canSpendHypeSafely(state, player, 4, state.closingBellActive)
       ) {
         return {
@@ -946,7 +950,7 @@ function chooseSkillOrTransformAction(
           getUnitPrimaryFlank(u, state.flankColumns) === flank &&
           u.hp <= u.maxHp * 0.85
       );
-      if (hurtElites.length >= (difficulty === 'quant_pro' ? 1 : 2) && canSpendHypeSafely(state, player, 4, false)) {
+      if (hurtElites.length >= (isEliteDifficulty(difficulty) ? 1 : 2) && canSpendHypeSafely(state, player, 4, false)) {
         return { type: 'USE_SKILL', player, actorId: unit.instanceId, skillId };
       }
     }
@@ -954,7 +958,7 @@ function chooseSkillOrTransformAction(
     // Craigy — Premium Only (7H, only Elite/leaders can attack for 2 turns)
     if (
       skillId === SKILL_IDS.PREMIUM_ONLY &&
-      difficulty === 'quant_pro' &&
+      isEliteDifficulty(difficulty) &&
       !isActiveEffectPresent(state, 'PREMIUM_ONLY')
     ) {
       const enemyNonElites = enemies.filter((e) => !isEliteOrLeader(e)).length;
@@ -1005,7 +1009,7 @@ function chooseSkillOrTransformAction(
     }
 
     // Bucky — Parallel Compute (6H, swap non-Elite in Bucky flank with non-Elite outside)
-    if (skillId === SKILL_IDS.PARALLEL_COMPUTE && difficulty === 'quant_pro') {
+    if (skillId === SKILL_IDS.PARALLEL_COMPUTE && isEliteDifficulty(difficulty)) {
       const enemyInside = enemies
         .filter(
           (e) =>
@@ -1037,7 +1041,7 @@ function chooseSkillOrTransformAction(
     // Satya — TwoDrive (7H, hide army behind sync arrows for 2 turns)
     if (
       skillId === SKILL_IDS.TWODRIVE &&
-      difficulty === 'quant_pro' &&
+      isEliteDifficulty(difficulty) &&
       !state.globalEffects.some((e) => e.kind === 'TWODRIVE_HIDE' && e.targetPlayer === player) &&
       ps.hype >= 10 &&
       canSpendHypeSafely(state, player, 7, false)
@@ -1079,7 +1083,7 @@ function chooseSkillOrTransformAction(
               const goddessKill = picked.some((u) => u.roleCategory === 'goddess' && u.hp <= 20);
               const urgent = goddessKill || kills >= 1 || picked.length >= 2 || state.closingBellActive;
               if (
-                picked.length >= (difficulty === 'quant_pro' ? 2 : 2) ||
+                picked.length >= (isEliteDifficulty(difficulty) ? 2 : 2) ||
                 goddessKill ||
                 kills >= 1
               ) {
@@ -1128,7 +1132,7 @@ function chooseSkillOrTransformAction(
               if (
                 alliesInGFlank.length >= 2 &&
                 threatened &&
-                ps.hype >= cost + (difficulty === 'quant_pro' ? 1 : 2) &&
+                ps.hype >= cost + (isEliteDifficulty(difficulty) ? 1 : 2) &&
                 canSpendHypeSafely(state, player, cost, false)
               ) {
                 return {
@@ -1152,7 +1156,7 @@ function chooseSkillOrTransformAction(
             const haveCp = ps.flankCp[best.flank] >= 1;
             if (
               haveCp &&
-              best.count >= (difficulty === 'quant_pro' ? 2 : 2) &&
+              best.count >= (isEliteDifficulty(difficulty) ? 2 : 2) &&
               canSpendHypeSafely(state, player, cost, true)
             ) {
               return {
@@ -1219,12 +1223,12 @@ function chooseSkillOrTransformAction(
               .sort((a, b) => {
                 // Monetized Flank kills refund +4 Hype via Ad Revenue!
                 const aBonus =
-                  difficulty === 'quant_pro' &&
+                  isEliteDifficulty(difficulty) &&
                   getUnitPrimaryFlank(a, viewState.flankColumns) === state.monetizedFlank
                     ? 10
                     : 0;
                 const bBonus =
-                  difficulty === 'quant_pro' &&
+                  isEliteDifficulty(difficulty) &&
                   getUnitPrimaryFlank(b, viewState.flankColumns) === state.monetizedFlank
                     ? 10
                     : 0;
@@ -1232,7 +1236,7 @@ function chooseSkillOrTransformAction(
               });
             if (
               targets.length > 0 &&
-              getUnitValue(targets[0]) >= (difficulty === 'quant_pro' ? 6 : 8) &&
+              getUnitValue(targets[0]) >= (isEliteDifficulty(difficulty) ? 6 : 8) &&
               canSpendHypeSafely(state, player, cost, true)
             ) {
               return {
@@ -1387,7 +1391,7 @@ function chooseSkillOrTransformAction(
             if (
               target &&
               (getUnitValue(target) >= 12 || isNiviBustDump) &&
-              ps.hype >= cost + (difficulty === 'quant_pro' ? 1 : 0) &&
+              ps.hype >= cost + (isEliteDifficulty(difficulty) ? 1 : 0) &&
               canSpendHypeSafely(state, player, cost, isNiviBustDump)
             ) {
               return {
@@ -1406,7 +1410,7 @@ function chooseSkillOrTransformAction(
   }
 
   // --- 5. QUANT-PRO: TWODRIVE PAID REVEAL (optional, only with spare Hype) ---
-  if (difficulty === 'quant_pro' && ps.hype >= 9) {
+  if (isEliteDifficulty(difficulty) && ps.hype >= 9) {
     const hiddenUnit = enemies.find(
       (e) => e.hiddenByTwoDrive && !e.revealedByPaidHype
     );
@@ -1440,7 +1444,7 @@ function chooseSkillOrTransformAction(
         getUnitTiles(c).some((t) =>
           state.exchangePoints.some((ep) => ep.owner === player && ep.tiles.some((et) => et.x === t.x && et.y === t.y))
         ) && enemies.every((e) => minUnitDistance(e, c) > 5);
-      if (!soleOnEp && (difficulty === 'quant_pro' || c.hp * 4 < c.maxHp)) {
+      if (!soleOnEp && (isEliteDifficulty(difficulty) || c.hp * 4 < c.maxHp)) {
         return { type: 'SUNSET_UNIT', player, unitId: c.instanceId };
       }
     }
@@ -1545,7 +1549,7 @@ function pickBestActionUnsafe(
       if (!target) continue;
       let sc = scoreAttackForecast(viewState, player, unit, target, fc, difficulty);
       // Slight bonus for units already sitting on good cover/high ground holding the line
-      if (difficulty === 'quant_pro') {
+      if (isEliteDifficulty(difficulty)) {
         const cover = getTilePositionBonus(realState, player, unit, unit.x, unit.y, enemies, difficulty);
         sc += Math.min(6, Math.max(-4, cover * 0.35));
       }
@@ -1691,11 +1695,11 @@ function pickBestActionUnsafe(
         else if (nearestEnemy >= 2 && nearestEnemy <= unit.rangeMax) score += 3.5;
         else score += (curDist - nextDist) * 2.4;
       } else {
-        score += (curDist - nextDist) * (difficulty === 'quant_pro' ? 3.1 : 2.5);
+        score += (curDist - nextDist) * (isEliteDifficulty(difficulty) ? 3.1 : 2.5);
       }
 
       // Terrain, Cover, High Ground, Hazards, Exchange Points, Alpha Bot & Mossi awareness
-      if (difficulty === 'quant_pro' && nextDist < curDist && posBonus >= 0) {
+      if (isEliteDifficulty(difficulty) && nextDist < curDist && posBonus >= 0) {
         score += Math.max(-1.0, deltaPosBonus);
       } else {
         score += deltaPosBonus;
@@ -1703,7 +1707,7 @@ function pickBestActionUnsafe(
 
       // Penalize paying the +3 MOV flank-crossing toll unnecessarily
       if (m.crossesFlank && !hasFriendlyDefInFlank(realState, player, 'ALP-SIG-1', getUnitPrimaryFlank(unit, realState.flankColumns))) {
-        score -= difficulty === 'quant_pro' ? 2.0 : 0.8;
+        score -= isEliteDifficulty(difficulty) ? 2.0 : 0.8;
       }
 
       // Forecast of War: don't blindly walk Goddess into unexplored fog ahead of scouts!
@@ -1715,7 +1719,7 @@ function pickBestActionUnsafe(
             (player === 'p1' ? a.y < m.y : a.y > m.y)
         );
         if (advancesNorth && !alliesAhead && enemies.length === 0) {
-          score -= difficulty === 'quant_pro' ? 18 : 6;
+          score -= isEliteDifficulty(difficulty) ? 18 : 6;
         }
       } else if (realState.rules.fogOfWarActive && (unit.unitClass === 'Fast Mover' || unit.unitClass === 'Special Forces')) {
         // Reward scouting forward in Forecast of War!
@@ -1726,7 +1730,7 @@ function pickBestActionUnsafe(
       }
 
       // Keep Goddess near active frontline attackers for Bravery aura bonus!
-      if (difficulty === 'quant_pro' && unit.roleCategory === 'goddess' && goddess) {
+      if (isEliteDifficulty(difficulty) && unit.roleCategory === 'goddess' && goddess) {
         const destFlank = getFlankForX(m.x, realState.flankColumns);
         const alliesInDest = myUnits.filter(
           (a) =>
@@ -1755,8 +1759,8 @@ function pickBestActionUnsafe(
             score += 9000;
           } else if (stationaryBestAttack <= 0) {
             // Unlocks a brand-new attack this turn! (remember: move 1 CP -> attack 0 CP!)
-            score += 18 + attackEval.bestScore * (difficulty === 'quant_pro' ? 1.1 : 0.75);
-          } else if (attackEval.bestScore > stationaryBestAttack + (difficulty === 'quant_pro' ? 4 : 8)) {
+            score += 18 + attackEval.bestScore * (isEliteDifficulty(difficulty) ? 1.1 : 0.75);
+          } else if (attackEval.bestScore > stationaryBestAttack + (isEliteDifficulty(difficulty) ? 4 : 8)) {
             // Strictly superior attack position (e.g. Charge +15%, High Ground +10%, Lethal break!)
             score += attackEval.bestScore - stationaryBestAttack + 3;
           } else {
@@ -1766,7 +1770,7 @@ function pickBestActionUnsafe(
 
           // Quant-Pro safe kiting bonus for Ranged/Siege/SF/Goddess
           if (
-            difficulty === 'quant_pro' &&
+            isEliteDifficulty(difficulty) &&
             (unit.unitClass === 'Long Distance' ||
               unit.unitClass === 'Siege' ||
               unit.unitClass === 'Special Forces' ||

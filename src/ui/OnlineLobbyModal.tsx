@@ -17,6 +17,8 @@ export const OnlineLobbyModal: React.FC = () => {
   const {
     onlineModalOpen,
     setOnlineModalOpen,
+    setRankingsModalOpen,
+    tradingRankBadge,
     onlineRoomCode,
     setOnlineRoomCode,
     pushToast,
@@ -140,6 +142,34 @@ export const OnlineLobbyModal: React.FC = () => {
         </div>
 
         <div className="modal-body">
+          <button
+            type="button"
+            className="rank-lobby-strip"
+            data-testid="online-trading-rank-strip"
+            style={{ ['--rank-pill-color' as string]: tradingRankBadge.tierColor }}
+            onClick={() => {
+              setOnlineModalOpen(false);
+              setRankingsModalOpen(true);
+            }}
+          >
+            <span className="rank-lobby-strip-left">
+              <span className="title-rank-dot" aria-hidden="true" />
+              <span className="font-mono" style={{ fontSize: 'var(--type-micro)', color: 'var(--text-muted)' }}>
+                TRADING RANK · LIVE
+              </span>
+              <strong className="font-display" style={{ fontSize: '0.92rem' }}>
+                {tradingRankBadge.tierName}
+                {tradingRankBadge.inPlacement
+                  ? ` (${tradingRankBadge.placementsCompleted}/${tradingRankBadge.placementsRequired})`
+                  : ''}
+              </strong>
+            </span>
+            <span className="rank-lobby-strip-right font-mono tnum">
+              <span>{tradingRankBadge.sharesFormatted}</span>
+              <span className="text-secondary">View Ladder →</span>
+            </span>
+          </button>
+
           <div
             style={{
               display: 'flex',

@@ -37,7 +37,7 @@ import type {
 } from '../core';
 import { getPresetFor } from './presets';
 
-export type AIDifficulty = 'easy' | 'standard' | 'quant_pro';
+export type AIDifficulty = 'easy' | 'standard' | 'quant_pro' | 'grandmaster';
 
 export interface AIController {
   readonly id: string;

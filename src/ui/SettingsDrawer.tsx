@@ -17,6 +17,8 @@ export const SettingsDrawer: React.FC = () => {
     activeDrawer,
     closeAllDrawers,
     leaveMatchToTitle,
+    triggerForfeit,
+    gameState,
     prefs,
     updatePrefs,
     isMobile,
@@ -46,15 +48,31 @@ export const SettingsDrawer: React.FC = () => {
           <div className="rail-section-title" style={{ marginBottom: 6 }}>
             Active Match
           </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-danger btn-touch"
-            data-testid="settings-return-title-btn"
-            style={{ width: '100%' }}
-            onClick={leaveMatchToTitle}
-          >
-            ← Return to Title
-          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {gameState && gameState.phase !== 'FINISHED' && (
+              <button
+                type="button"
+                className="btn btn-sm btn-touch"
+                data-testid="settings-forfeit-btn"
+                style={{ width: '100%' }}
+                onClick={() => {
+                  closeAllDrawers();
+                  triggerForfeit();
+                }}
+              >
+                🏳 Forfeit Match
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm btn-danger btn-touch"
+              data-testid="settings-return-title-btn"
+              style={{ width: '100%' }}
+              onClick={leaveMatchToTitle}
+            >
+              ← Return to Title
+            </button>
+          </div>
         </section>
       )}
 

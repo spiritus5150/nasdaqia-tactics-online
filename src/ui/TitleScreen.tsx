@@ -22,6 +22,10 @@ export const TitleScreen: React.FC = () => {
     setSetupConfig,
     setSetupModalOpen,
     setOnlineModalOpen,
+    setRankingsModalOpen,
+    rankState,
+    paperRankBadge,
+    tradingRankBadge,
     setScreen,
     openDrawer,
     audioMuted,
@@ -32,6 +36,7 @@ export const TitleScreen: React.FC = () => {
   } = useGameStore();
 
   const heroBackdrop = assetUrl(mapThemes?.titleBackdrop ?? 'assets/maps/title_exchange_hero.webp');
+  const activeRankBadge = rankState.trading.gamesPlayed > 0 ? tradingRankBadge : paperRankBadge;
   const [nowPlayingTitle, setNowPlayingTitle] = useState<string | null>(
     () => audioEngine.getCurrentTrack()?.title ?? null
   );
@@ -95,10 +100,26 @@ export const TitleScreen: React.FC = () => {
                 />
                 <h1 className="title-wordmark">NASDAQIA</h1>
               </div>
-              <div className="title-subtag">TACTICS ONLINE // v1.4</div>
+              <div className="title-subtag">TACTICS ONLINE // v1.6</div>
             </header>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-touch title-rank-pill"
+                data-testid="title-rank-pill"
+                onClick={() => setRankingsModalOpen(true)}
+                aria-label={`View Ranking Tiers: ${activeRankBadge.tierName}, ${activeRankBadge.sharesFormatted}`}
+                title="View Wall Street Ranking Tiers & Shares Ladder"
+                style={{ ['--rank-pill-color' as string]: activeRankBadge.tierColor }}
+              >
+                <span className="title-rank-dot" aria-hidden="true" />
+                <span className="title-rank-tier">{activeRankBadge.tierName}</span>
+                <span className="title-rank-shares font-mono tnum">
+                  {activeRankBadge.shares.toLocaleString('en-US')}
+                </span>
+                <span className="title-rank-tag font-mono">{activeRankBadge.tag}</span>
+              </button>
               <button
                 type="button"
                 className="btn btn-sm btn-touch"

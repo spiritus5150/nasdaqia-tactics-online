@@ -18,10 +18,11 @@ const TIER_INFO: ReadonlyArray<{ id: MatchTierId; label: string; cap: string; su
   { id: 'large', label: 'Large', cap: '$72', sub: '24×24 · 2 Exec · 1 Sig' },
 ];
 
-const AI_OPTIONS: ReadonlyArray<{ id: AIDifficulty; label: string }> = [
-  { id: 'easy', label: 'Easy' },
-  { id: 'standard', label: 'Standard' },
-  { id: 'quant_pro', label: 'Quant-Pro' },
+const AI_OPTIONS: ReadonlyArray<{ id: AIDifficulty; label: string; sub: string }> = [
+  { id: 'easy', label: 'Easy', sub: 'Intern · 900' },
+  { id: 'standard', label: 'Standard', sub: 'Analyst · 1,200' },
+  { id: 'quant_pro', label: 'Quant-Pro', sub: 'Quant · 1,550' },
+  { id: 'grandmaster', label: 'Grandmaster', sub: 'GM · 1,900' },
 ];
 
 export const MatchSetupModal: React.FC = () => {
@@ -30,6 +31,8 @@ export const MatchSetupModal: React.FC = () => {
     mapThemes,
     setupModalOpen,
     setSetupModalOpen,
+    setRankingsModalOpen,
+    paperRankBadge,
     setupConfig,
     setSetupConfig,
     startMatch,
@@ -225,21 +228,31 @@ export const MatchSetupModal: React.FC = () => {
           </div>
 
           {/* Difficulty & Market Mode */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
             <div>
-              <div className="rail-section-title" style={{ marginBottom: 6 }}>
-                AI Difficulty
+              <div className="rail-section-title" style={{ marginBottom: 6, flexWrap: 'wrap', gap: 6 }}>
+                <span>AI Difficulty (Paper Rank)</span>
+                <button
+                  type="button"
+                  className="rank-inline-link font-mono tnum"
+                  onClick={() => {
+                    setSetupModalOpen(false);
+                    setRankingsModalOpen(true);
+                  }}
+                >
+                  {paperRankBadge.shares.toLocaleString('en-US')} Shares · Ladder →
+                </button>
               </div>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div className="rank-ai-btn-grid">
                 {AI_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
-                    className={`btn btn-sm btn-touch ${setupConfig.difficulty === opt.id ? 'btn-active' : ''}`}
-                    style={{ flex: 1 }}
+                    className={`btn btn-sm btn-touch rank-ai-opt-btn ${setupConfig.difficulty === opt.id ? 'btn-active' : ''}`}
                     onClick={() => setSetupConfig({ difficulty: opt.id })}
                   >
-                    {opt.label}
+                    <span>{opt.label}</span>
+                    <span className="rank-ai-opt-sub font-mono tnum">{opt.sub}</span>
                   </button>
                 ))}
               </div>

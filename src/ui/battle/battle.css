@@ -1684,6 +1684,123 @@
   color: var(--bt-text-primary);
 }
 
+.bt-endgame-rank {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(9, 14, 26, 0.92);
+  border: 1px solid color-mix(in srgb, var(--bt-rank-color, #94a3b8) 45%, rgba(148, 163, 184, 0.25));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.bt-endgame-rank-top,
+.bt-endgame-rank-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bt-endgame-rank-track {
+  font-family: var(--bt-font-mono);
+  font-size: 11px;
+  color: var(--bt-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.bt-endgame-rank-track strong {
+  color: var(--bt-text-primary);
+}
+
+.bt-endgame-rank-delta {
+  font-family: var(--bt-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--bt-text-secondary);
+}
+
+.bt-endgame-rank-delta[data-sign='pos'] {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+}
+
+.bt-endgame-rank-delta[data-sign='neg'] {
+  background: rgba(244, 63, 94, 0.18);
+  color: #fb7185;
+}
+
+.bt-endgame-rank-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--bt-font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--bt-text-primary);
+}
+
+.bt-endgame-rank-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bt-rank-color, #94a3b8);
+  box-shadow: 0 0 8px var(--bt-rank-color, #94a3b8);
+  flex-shrink: 0;
+}
+
+.bt-endgame-rank-shares {
+  font-family: var(--bt-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--bt-text-primary);
+}
+
+.bt-endgame-rank-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  overflow: hidden;
+}
+
+.bt-endgame-rank-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--bt-rank-color, #94a3b8);
+  transition: width 320ms ease-out;
+}
+
+.bt-endgame-rank-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--bt-font-mono);
+  font-size: 11px;
+}
+
+.bt-endgame-rank-callout[data-kind='promoted'] {
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+.bt-endgame-rank-callout[data-kind='demoted'] {
+  color: #fb7185;
+  font-weight: 700;
+}
+
+.bt-endgame-rank-reason {
+  color: var(--bt-text-muted);
+}
+
 .bt-endgame-actions {
   display: flex;
   flex-wrap: wrap;

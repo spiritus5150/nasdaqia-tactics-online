@@ -14,18 +14,22 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { audioEngine, resolveMapMusicTrackId } from '../audio/AudioEngine';
 import {
+  DEFAULT_RANKING_CONFIG,
   FACTION_LIST,
+  aiDifficultyToRankOpponent,
   applyAction,
   assetUrl,
   computeEffectiveStats,
   computeStateHash,
   createInitialState,
   encodeActionPacket,
+  ensureCurrentQuarterSeason,
   findPlayerGoddess,
   forecastCombat,
   getAttackableTargets,
   getFlankForUnitPos,
   getLegalMoves,
+  getRankBadgeMeta,
   getSkillDefLookupInfo,
   hasAlphaInMatch,
   isLockdownImmune,
@@ -35,8 +39,12 @@ import {
   loadCanonicalData,
   loadMap,
   loadMarketState,
+  loadRankState,
   packetToHex,
   parseMapGrid,
+  recordPaperMatch,
+  recordTradingMatch,
+  saveRankState,
 } from '../core';
 import type {
   Action,
@@ -48,9 +56,13 @@ import type {
   GridPos,
   MapDef,
   MarketFeedResult,
+  MatchRankSummary,
   MatchTierId,
   ParsedMap,
   PlayerId,
+  PlayerRankState,
+  RankBadgeMeta,
+  RankingConfig,
   ReplayActionEntry,
   ReplayLog,
   SpriteIndex,
@@ -62,6 +74,7 @@ import type {
   BattleClashData,
   BattleWeaponClass,
   EventBannerData,
+  EventBannerRankSummary,
   HyperscaleCutInData,
   VignetteSpeed,
 } from '../ui/battle/types';
@@ -227,11 +240,20 @@ export interface GameStoreValue {
   setSetupModalOpen: (open: boolean) => void;
   onlineModalOpen: boolean;
   setOnlineModalOpen: (open: boolean) => void;
+  rankingsModalOpen: boolean;
+  setRankingsModalOpen: (open: boolean) => void;
   helpOpen: boolean;
   setHelpOpen: (open: boolean) => void;
   activeDrawer: ActiveDrawer;
   openDrawer: (drawer: ActiveDrawer) => void;
   closeAllDrawers: () => void;
+
+  // Dual Shares Ranking System (v1.1)
+  rankingConfig: RankingConfig;
+  rankState: PlayerRankState;
+  paperRankBadge: RankBadgeMeta;
+  tradingRankBadge: RankBadgeMeta;
+  lastMatchRankSummary: MatchRankSummary | null;
 
   // Responsive & QA prefs
   prefs: UiPrefs;
@@ -405,8 +427,43 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [screen, setScreen] = useState<AppScreen>('title');
   const [setupModalOpen, setSetupModalOpen] = useState(false);
   const [onlineModalOpen, setOnlineModalOpen] = useState(false);
+  const [rankingsModalOpen, setRankingsModalOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
+
+  const [rankingConfig, setRankingConfig] = useState<RankingConfig>(DEFAULT_RANKING_CONFIG);
+  const [rankState, setRankState] = useState<PlayerRankState>(() => {
+    const loaded = loadRankState();
+    const { state: rolled, rolledOver } = ensureCurrentQuarterSeason(loaded);
+    if (rolledOver) saveRankState(rolled);
+    return rolled;
+  });
+  const [lastMatchRankSummary, setLastMatchRankSummary] = useState<MatchRankSummary | null>(null);
+  const rankStateRef = useRef<PlayerRankState>(rankState);
+  rankStateRef.current = rankState;
+  const rankingConfigRef = useRef<RankingConfig>(rankingConfig);
+  rankingConfigRef.current = rankingConfig;
+  const recordedRankMatchIdRef = useRef<string | null>(null);
+
+  const paperRankBadge = useMemo(
+    () => getRankBadgeMeta(rankState.paper, 'paper', rankingConfig),
+    [rankState.paper, rankingConfig]
+  );
+  const tradingRankBadge = useMemo(
+    () => getRankBadgeMeta(rankState.trading, 'trading', rankingConfig),
+    [rankState.trading, rankingConfig]
+  );
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __NASDAQIA_RANK_STATE__?: unknown }).__NASDAQIA_RANK_STATE__ = {
+        seasonId: rankState.seasonId,
+        paper: paperRankBadge,
+        trading: tradingRankBadge,
+        lastMatchRankSummary,
+      };
+    }
+  }, [rankState.seasonId, paperRankBadge, tradingRankBadge, lastMatchRankSummary]);
 
   const [setupConfig, setSetupConfigState] = useState<MatchSetupConfig>({
     mode: 'skirmish',
@@ -635,7 +692,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     let alive = true;
     (async () => {
       try {
-        const [canonical, themesRes, spritesRes, market] = await Promise.all([
+        const [canonical, themesRes, spritesRes, market, rankCfgRes] = await Promise.all([
           loadCanonicalData(),
           fetch(assetUrl('data/map_themes.json')).then((r) => {
             if (!r.ok) throw new Error(`map_themes.json HTTP ${r.status}`);
@@ -646,6 +703,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             return r.json() as Promise<SpriteIndex>;
           }),
           loadMarketState(),
+          fetch(assetUrl('data/ranking_tiers.json'))
+            .then((r) => (r.ok ? (r.json() as Promise<RankingConfig>) : DEFAULT_RANKING_CONFIG))
+            .catch(() => DEFAULT_RANKING_CONFIG),
           audioEngine.init().catch(() => {}),
         ]);
 
@@ -654,6 +714,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setMapThemes(themesRes);
         setSpriteIndex(spritesRes);
         setMarketFeed(market);
+        if (rankCfgRes && Array.isArray(rankCfgRes.tiers) && rankCfgRes.tracks?.paper && rankCfgRes.tracks?.trading) {
+          setRankingConfig(rankCfgRes);
+        }
 
         // Preload default map def
         const defaultMap = await loadMap('medium_ipo_trading_floor').catch(() => null);
@@ -1419,6 +1482,66 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             loop: false,
             fadeMs: 300,
           });
+
+          let bannerRankSummary: EventBannerRankSummary | undefined;
+          const isPaperMode = matchMode === 'skirmish' || matchMode === 'draft' || matchMode === 'daily';
+          const isTradingMode = matchMode === 'online';
+          if ((isPaperMode || isTradingMode) && recordedRankMatchIdRef.current !== nextState.matchId) {
+            recordedRankMatchIdRef.current = nextState.matchId;
+            const cfg = rankingConfigRef.current;
+            const currentRank = ensureCurrentQuarterSeason(rankStateRef.current, new Date(), cfg).state;
+            const matchOutcome: 'win' | 'loss' = viewerWon ? 'win' : 'loss';
+            const recorded = isPaperMode
+              ? recordPaperMatch(
+                  currentRank,
+                  {
+                    aiDifficulty: aiDifficultyToRankOpponent(setupConfig.difficulty),
+                    result: matchOutcome,
+                  },
+                  cfg
+                )
+              : recordTradingMatch(
+                  currentRank,
+                  {
+                    opponentId: onlineRoomCode ?? 'p2p_peer',
+                    opponentShares: cfg.tracks.trading.startingShares,
+                    result: matchOutcome,
+                    turnCount: nextState.round,
+                    mapTier: nextState.rules.tier,
+                  },
+                  cfg
+                );
+
+            rankStateRef.current = recorded.state;
+            setRankState(recorded.state);
+            saveRankState(recorded.state);
+            setLastMatchRankSummary(recorded.summary);
+
+            const badge = recorded.summary.badge;
+            bannerRankSummary = {
+              trackId: badge.trackId,
+              trackLabel: badge.trackLabel,
+              tag: badge.tag,
+              counted: recorded.summary.counted,
+              reason: recorded.summary.reason,
+              tierName: badge.tierName,
+              tierColor: badge.tierColor,
+              inPlacement: badge.inPlacement,
+              placementsCompleted: badge.placementsCompleted,
+              placementsRequired: badge.placementsRequired,
+              newShares: recorded.summary.newShares,
+              sharesFormatted: badge.sharesFormatted,
+              sharesDelta: recorded.summary.sharesDelta,
+              sharesDeltaFormatted: recorded.summary.sharesDeltaFormatted,
+              promoted: recorded.summary.promoted,
+              demoted: recorded.summary.demoted,
+              dampened: recorded.summary.dampened,
+              progressPct: badge.progress.progressPct,
+              nextTierName: badge.progress.nextTier?.name ?? null,
+              sharesToNext: badge.progress.sharesToNext,
+            };
+          }
+
           enqueueBanner({
             kind: viewerWon || matchMode === 'hotseat' ? 'VICTORY' : 'DEFEAT',
             title:
@@ -1437,6 +1560,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               { label: 'P1 DMG', value: `${nextState.players.p1.totalDamageDealt}` },
               { label: 'P2 DMG', value: `${nextState.players.p2.totalDamageDealt}` },
             ],
+            rankSummary: bannerRankSummary,
           });
         }
       }
@@ -1449,9 +1573,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       enqueueCutIn,
       mapThemes,
       matchMode,
+      onlineRoomCode,
       prefs.dayNightMode,
       prefs.vignetteSpeed,
       pushToast,
+      setupConfig.difficulty,
       spriteIndex,
       viewerPlayer,
     ]
@@ -1740,6 +1866,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setActiveDrawer(null);
         setSetupModalOpen(false);
         setOnlineModalOpen(false);
+        setRankingsModalOpen(false);
+        setLastMatchRankSummary(null);
         setAiThinking(false);
         clearTheaterQueues();
         setBoardEvents([]);
@@ -1810,6 +1938,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setActiveDrawer(null);
       setSetupModalOpen(false);
       setOnlineModalOpen(false);
+      setRankingsModalOpen(false);
+      setLastMatchRankSummary(null);
       setPrivacyCurtainOpen(false);
       setAiThinking(false);
       setScreen('match');
@@ -2857,6 +2987,13 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setSetupModalOpen,
       onlineModalOpen,
       setOnlineModalOpen,
+      rankingsModalOpen,
+      setRankingsModalOpen,
+      rankingConfig,
+      rankState,
+      paperRankBadge,
+      tradingRankBadge,
+      lastMatchRankSummary,
       helpOpen,
       setHelpOpen,
       activeDrawer,
@@ -2962,6 +3099,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       screen,
       setupModalOpen,
       onlineModalOpen,
+      rankingsModalOpen,
+      rankingConfig,
+      rankState,
+      paperRankBadge,
+      tradingRankBadge,
+      lastMatchRankSummary,
       helpOpen,
       activeDrawer,
       openDrawer,

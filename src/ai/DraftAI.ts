@@ -32,6 +32,10 @@ import type {
   UnitInstance,
 } from '../core';
 import type { AIDifficulty } from '../state/aiBridge';
+
+function isEliteDifficulty(d: AIDifficulty): boolean {
+  return d === 'quant_pro' || d === 'grandmaster';
+}
 import { getPresetFor } from '../state/presets';
 
 interface DraftArchetype {
@@ -293,7 +297,7 @@ function scoreGoddessCandidate(
   }
 
   // Counter-picking against already-revealed opponent Goddess (e.g., P2 pick in skirmish)
-  if (difficulty === 'quant_pro' && enemyFaction) {
+  if (isEliteDifficulty(difficulty) && enemyFaction) {
     if (enemyFaction === 'Metty') {
       if (faction === 'Appla') score += 18; // Premium Margins + high DEF + Lockdown Mode
       if (faction === 'Micro') score += 10; // ProPilot slow + Acquisition Binge
@@ -412,7 +416,7 @@ function fillRemainingBudget(
   }
 
   const avoidFodder =
-    difficulty === 'quant_pro' &&
+    isEliteDifficulty(difficulty) &&
     (enemyFaction === 'Metty' || enemyFaction === 'Alpha' || enemyFaction === 'Appla');
 
   const factionUnits = data.units.units.filter((u) => u.faction === faction);
@@ -445,7 +449,7 @@ function fillRemainingBudget(
       const costCents = Math.round(u.cost * 100);
       if (costCents > remCents) continue;
       if (u.cost === 0 && avoidFodder) continue;
-      if (u.cost === 0 && difficulty !== 'quant_pro') continue;
+      if (u.cost === 0 && !isEliteDifficulty(difficulty)) continue;
       const attempt = [...ids, u.id];
       if (validateDraft(state, player, attempt, data).ok) {
         ids.push(u.id);
@@ -766,7 +770,7 @@ function scoreDeployTile(
   // Flank preference
   if (anchorFlank === preferredFlank) {
     score += 12;
-  } else if (difficulty === 'quant_pro') {
+  } else if (isEliteDifficulty(difficulty)) {
     score -= 4;
   }
 
@@ -1010,7 +1014,7 @@ export function deploySmartUnits(
   const desiredFlank = new Map<string, FlankIndex>();
   const flankOrder: FlankIndex[] = [1, 0, 2];
   let strongPushFlank: FlankIndex = 1;
-  if (difficulty === 'quant_pro') {
+  if (isEliteDifficulty(difficulty)) {
     const flankSeed = hashString(`${state.matchSeed}:${player}:push`);
     strongPushFlank = flankSeed % 3 === 0 ? 0 : flankSeed % 3 === 1 ? 2 : 1;
   }
@@ -1025,7 +1029,7 @@ export function deploySmartUnits(
       flankBuckets[1] += 1;
     } else if (u.roleCategory === 'goddess') {
       // Put Goddess in center or strong push flank to amplify Bravery ATK aura!
-      const gf: FlankIndex = difficulty === 'quant_pro' ? 1 : 1;
+      const gf: FlankIndex = isEliteDifficulty(difficulty) ? 1 : 1;
       desiredFlank.set(u.instanceId, gf);
       flankBuckets[gf] += 1;
     } else if (u.roleCategory === 'executive') {

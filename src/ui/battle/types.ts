@@ -159,6 +159,29 @@ export interface EventBannerAction {
   variant?: 'primary' | 'secondary' | 'ghost';
 }
 
+export interface EventBannerRankSummary {
+  trackId: 'paper' | 'trading';
+  trackLabel: string;
+  tag: string;
+  counted: boolean;
+  reason: string | null;
+  tierName: string;
+  tierColor: string;
+  inPlacement: boolean;
+  placementsCompleted: number;
+  placementsRequired: number;
+  newShares: number;
+  sharesFormatted: string;
+  sharesDelta: number;
+  sharesDeltaFormatted: string;
+  promoted: boolean;
+  demoted: boolean;
+  dampened?: boolean;
+  progressPct: number;
+  nextTierName: string | null;
+  sharesToNext: number;
+}
+
 export interface EventBannerData {
   id?: string;
   kind: EventBannerKind;
@@ -184,6 +207,7 @@ export interface EventBannerData {
   /** Override auto-dismiss timeout (ms). Ignored for sticky `VICTORY` / `DEFEAT`. */
   durationMs?: number;
   stats?: Array<{ label: string; value: string }>;
+  rankSummary?: EventBannerRankSummary;
 }
 
 export interface EventBannerProps {

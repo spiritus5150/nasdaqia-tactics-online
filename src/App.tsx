@@ -19,6 +19,7 @@ import { MatchHUD } from './ui/MatchHUD';
 import { MatchSetupModal } from './ui/MatchSetupModal';
 import { OnlineLobbyModal } from './ui/OnlineLobbyModal';
 import { PrivacyCurtain } from './ui/PrivacyCurtain';
+import { RankingsModal } from './ui/RankingsModal';
 import { ReplayViewerScreen } from './ui/ReplayViewerScreen';
 import { SettingsDrawer } from './ui/SettingsDrawer';
 import { TitleScreen } from './ui/TitleScreen';
@@ -118,6 +119,7 @@ const AppContent: React.FC = () => {
       {/* Persistent Modals & Drawers */}
       <MatchSetupModal />
       <OnlineLobbyModal />
+      <RankingsModal />
       <SettingsDrawer />
       <HelpModal />
       <PrivacyCurtain />

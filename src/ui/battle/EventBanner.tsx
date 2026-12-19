@@ -326,6 +326,73 @@ export function EventBanner({
             </div>
           )}
 
+          {data.rankSummary && (
+            <div
+              className="bt-endgame-rank"
+              data-testid="endgame-rank-summary"
+              data-track={data.rankSummary.trackId}
+              style={{ ['--bt-rank-color' as string]: data.rankSummary.tierColor }}
+            >
+              <div className="bt-endgame-rank-top">
+                <span className="bt-endgame-rank-track">
+                  {data.rankSummary.trackLabel} · <strong>{data.rankSummary.tag}</strong>
+                </span>
+                <span
+                  className="bt-endgame-rank-delta bt-tnum"
+                  data-sign={
+                    data.rankSummary.sharesDelta > 0
+                      ? 'pos'
+                      : data.rankSummary.sharesDelta < 0
+                        ? 'neg'
+                        : 'zero'
+                  }
+                >
+                  {data.rankSummary.sharesDeltaFormatted}
+                </span>
+              </div>
+
+              <div className="bt-endgame-rank-mid">
+                <span className="bt-endgame-rank-tier">
+                  <span className="bt-endgame-rank-dot" aria-hidden="true" />
+                  <span>
+                    {data.rankSummary.tierName}
+                    {data.rankSummary.inPlacement
+                      ? ` (${data.rankSummary.placementsCompleted}/${data.rankSummary.placementsRequired})`
+                      : ''}
+                  </span>
+                </span>
+                <span className="bt-endgame-rank-shares bt-tnum">
+                  {data.rankSummary.sharesFormatted}
+                </span>
+              </div>
+
+              <div className="bt-endgame-rank-bar" aria-hidden="true">
+                <div
+                  className="bt-endgame-rank-bar-fill"
+                  style={{ width: `${data.rankSummary.progressPct}%` }}
+                />
+              </div>
+
+              {(data.rankSummary.promoted || data.rankSummary.demoted || data.rankSummary.reason) && (
+                <div className="bt-endgame-rank-note">
+                  {data.rankSummary.promoted && (
+                    <span className="bt-endgame-rank-callout" data-kind="promoted">
+                      ▲ PROMOTED TO {data.rankSummary.tierName.toUpperCase()}
+                    </span>
+                  )}
+                  {data.rankSummary.demoted && (
+                    <span className="bt-endgame-rank-callout" data-kind="demoted">
+                      ▼ DEMOTED TO {data.rankSummary.tierName.toUpperCase()}
+                    </span>
+                  )}
+                  {data.rankSummary.reason && (
+                    <span className="bt-endgame-rank-reason">{data.rankSummary.reason}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {resolvedActions.length > 0 && (
             <div className="bt-endgame-actions">
               {resolvedActions.map((act) => (
