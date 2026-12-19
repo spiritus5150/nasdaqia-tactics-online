@@ -1,0 +1,3406 @@
+{
+  "schema_version": "1.0.0",
+  "game_version": "v1.0",
+  "source_sheet_id": "1Ek8dTy5_0ZSN_OyjcLEOGanicQH8JVabfZFPZnsLvwE",
+  "source_tab": "Master Roster",
+  "count": 120,
+  "units": [
+    {
+      "id": "APP-SOL-1",
+      "name": "New Hire",
+      "faction": "Appla",
+      "class": "Soldier",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 2,
+      "hp": 18,
+      "atk": 9,
+      "def": 2,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-SOL-2",
+      "name": "Store Supervisor",
+      "faction": "Appla",
+      "class": "Soldier",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 4,
+      "hp": 24,
+      "atk": 12,
+      "def": 3,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-SOL-3",
+      "name": "Regional Manager",
+      "faction": "Appla",
+      "class": "Soldier",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 6,
+      "hp": 30,
+      "atk": 15,
+      "def": 4,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-TNK-1",
+      "name": "Unibody Guard",
+      "faction": "Appla",
+      "class": "Tank",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 22,
+      "atk": 8,
+      "def": 6,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-TNK-2",
+      "name": "Titanium Phalanx",
+      "faction": "Appla",
+      "class": "Tank",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 4,
+      "hp": 30,
+      "atk": 10,
+      "def": 8,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-TNK-3",
+      "name": "Ceramic Shieldwall",
+      "faction": "Appla",
+      "class": "Tank",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 7,
+      "hp": 38,
+      "atk": 13,
+      "def": 10,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": {
+        "name": null,
+        "description": "Reduces first damage instance each engagement by 50%"
+      },
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-RNG-1",
+      "name": "AirDropper",
+      "faction": "Appla",
+      "class": "Long Distance",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 12,
+      "atk": 10,
+      "def": 1,
+      "mov": 3,
+      "range": "1-3",
+      "range_min": 1,
+      "range_max": 3,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-RNG-2",
+      "name": "UWB Marksman",
+      "faction": "Appla",
+      "class": "Long Distance",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 4,
+      "hp": 16,
+      "atk": 13,
+      "def": 2,
+      "mov": 3,
+      "range": "1-3",
+      "range_min": 1,
+      "range_max": 3,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-RNG-3",
+      "name": "Satellite Sniper",
+      "faction": "Appla",
+      "class": "Long Distance",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 6,
+      "hp": 20,
+      "atk": 16,
+      "def": 2,
+      "mov": 3,
+      "range": "1-4",
+      "range_min": 1,
+      "range_max": 4,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-CAV-1",
+      "name": "Campus Cyclist",
+      "faction": "Appla",
+      "class": "Fast Mover",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 16,
+      "atk": 10,
+      "def": 2,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-CAV-2",
+      "name": "ProMotion Lancer",
+      "faction": "Appla",
+      "class": "Fast Mover",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 5,
+      "hp": 22,
+      "atk": 13,
+      "def": 3,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-CAV-3",
+      "name": "Thunderbolt Rider",
+      "faction": "Appla",
+      "class": "Fast Mover",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 8,
+      "hp": 28,
+      "atk": 16,
+      "def": 4,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-DMG-1",
+      "name": "Bionic Blade",
+      "faction": "Appla",
+      "class": "Damage Dealer",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 14,
+      "atk": 12,
+      "def": 1,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-DMG-2",
+      "name": "M-Series Duelist",
+      "faction": "Appla",
+      "class": "Damage Dealer",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 5,
+      "hp": 19,
+      "atk": 16,
+      "def": 2,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-DMG-3",
+      "name": "Ultra Die Striker",
+      "faction": "Appla",
+      "class": "Damage Dealer",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 8,
+      "hp": 24,
+      "atk": 20,
+      "def": 3,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-FOD-1",
+      "name": "Public Beta Tester",
+      "faction": "Appla",
+      "class": "Death Fodder",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 0,
+      "hp": 8,
+      "atk": 5,
+      "def": 0,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-FOD-2",
+      "name": "Dev Beta Tester",
+      "faction": "Appla",
+      "class": "Death Fodder",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 0.5,
+      "hp": 11,
+      "atk": 6,
+      "def": 0,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-FOD-3",
+      "name": "Day-One Camper",
+      "faction": "Appla",
+      "class": "Death Fodder",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 1,
+      "hp": 14,
+      "atk": 8,
+      "def": 1,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-SPC-1",
+      "name": "FaceID Sentinel",
+      "faction": "Appla",
+      "class": "Special Forces",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 4,
+      "hp": 16,
+      "atk": 11,
+      "def": 3,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-SPC-2",
+      "name": "Enclave Op",
+      "faction": "Appla",
+      "class": "Special Forces",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 6,
+      "hp": 21,
+      "atk": 14,
+      "def": 4,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-SPC-3",
+      "name": "Lockdown Mode",
+      "faction": "Appla",
+      "class": "Special Forces",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 10,
+      "hp": 26,
+      "atk": 18,
+      "def": 6,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": {
+        "name": null,
+        "description": "Immune to debuffs roots paralysis & Acquisition Binge"
+      },
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-SGE-1",
+      "name": "Keynote Mortar",
+      "faction": "Appla",
+      "class": "Siege",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 4,
+      "hp": 14,
+      "atk": 13,
+      "def": 1,
+      "mov": 2,
+      "range": "3-6",
+      "range_min": 3,
+      "range_max": 6,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-SGE-2",
+      "name": "Spatial Cannon",
+      "faction": "Appla",
+      "class": "Siege",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 6,
+      "hp": 18,
+      "atk": 17,
+      "def": 2,
+      "mov": 2,
+      "range": "3-7",
+      "range_min": 3,
+      "range_max": 7,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "APP-SGE-3",
+      "name": "Reality Projector",
+      "faction": "Appla",
+      "class": "Siege",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 9,
+      "hp": 24,
+      "atk": 22,
+      "def": 3,
+      "mov": 2,
+      "range": "3-8",
+      "range_min": 3,
+      "range_max": 8,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Appla Art"
+    },
+    {
+      "id": "MIC-SOL-1",
+      "name": "Helpdesk Tech",
+      "faction": "Micro",
+      "class": "Soldier",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 2,
+      "hp": 19,
+      "atk": 9,
+      "def": 2,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-SOL-2",
+      "name": "Systems Admin",
+      "faction": "Micro",
+      "class": "Soldier",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 4,
+      "hp": 25,
+      "atk": 12,
+      "def": 3,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-SOL-3",
+      "name": "Domain Controller",
+      "faction": "Micro",
+      "class": "Soldier",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 6,
+      "hp": 31,
+      "atk": 15,
+      "def": 4,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-TNK-1",
+      "name": "Windows Defender",
+      "faction": "Micro",
+      "class": "Tank",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 25,
+      "atk": 8,
+      "def": 5,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-TNK-2",
+      "name": "BitLocker Guard",
+      "faction": "Micro",
+      "class": "Tank",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 4,
+      "hp": 33,
+      "atk": 10,
+      "def": 7,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-TNK-3",
+      "name": "Azure Firewall",
+      "faction": "Micro",
+      "class": "Tank",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 7,
+      "hp": 41,
+      "atk": 13,
+      "def": 9,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": {
+        "name": null,
+        "description": "Reduces incoming Siege damage by 25%"
+      },
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-RNG-1",
+      "name": "Teams Pinger",
+      "faction": "Micro",
+      "class": "Long Distance",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 12,
+      "atk": 10,
+      "def": 1,
+      "mov": 3,
+      "range": "1-3",
+      "range_min": 1,
+      "range_max": 3,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-RNG-2",
+      "name": "Reply-All Archer",
+      "faction": "Micro",
+      "class": "Long Distance",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 4,
+      "hp": 16,
+      "atk": 13,
+      "def": 2,
+      "mov": 3,
+      "range": "1-3",
+      "range_min": 1,
+      "range_max": 3,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-RNG-3",
+      "name": "Exchange Sniper",
+      "faction": "Micro",
+      "class": "Long Distance",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 6,
+      "hp": 20,
+      "atk": 16,
+      "def": 2,
+      "mov": 3,
+      "range": "1-4",
+      "range_min": 1,
+      "range_max": 4,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-CAV-1",
+      "name": "Game Pass Scout",
+      "faction": "Micro",
+      "class": "Fast Mover",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 16,
+      "atk": 10,
+      "def": 2,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-CAV-2",
+      "name": "Surface Lancer",
+      "faction": "Micro",
+      "class": "Fast Mover",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 5,
+      "hp": 22,
+      "atk": 13,
+      "def": 3,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-CAV-3",
+      "name": "Spartan Outrider",
+      "faction": "Micro",
+      "class": "Fast Mover",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 8,
+      "hp": 28,
+      "atk": 16,
+      "def": 4,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-DMG-1",
+      "name": "Excel Macro",
+      "faction": "Micro",
+      "class": "Damage Dealer",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 14,
+      "atk": 12,
+      "def": 1,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-DMG-2",
+      "name": "PowerShell Cleaver",
+      "faction": "Micro",
+      "class": "Damage Dealer",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 5,
+      "hp": 19,
+      "atk": 16,
+      "def": 2,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-DMG-3",
+      "name": "Kernel Executioner",
+      "faction": "Micro",
+      "class": "Damage Dealer",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 8,
+      "hp": 24,
+      "atk": 20,
+      "def": 3,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-FOD-1",
+      "name": "Bloatware",
+      "faction": "Micro",
+      "class": "Death Fodder",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 0,
+      "hp": 8,
+      "atk": 5,
+      "def": 0,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-FOD-2",
+      "name": "Edge Prompt",
+      "faction": "Micro",
+      "class": "Death Fodder",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 0.5,
+      "hp": 11,
+      "atk": 6,
+      "def": 0,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-FOD-3",
+      "name": "Legacy Driver",
+      "faction": "Micro",
+      "class": "Death Fodder",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 1,
+      "hp": 14,
+      "atk": 8,
+      "def": 1,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-SPC-1",
+      "name": "Patch Trooper",
+      "faction": "Micro",
+      "class": "Special Forces",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 4,
+      "hp": 19,
+      "atk": 11,
+      "def": 2,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-SPC-2",
+      "name": "Azure Sentinel",
+      "faction": "Micro",
+      "class": "Special Forces",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 6,
+      "hp": 24,
+      "atk": 14,
+      "def": 3,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-SPC-3",
+      "name": "Zero-Day Hunter",
+      "faction": "Micro",
+      "class": "Special Forces",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 10,
+      "hp": 29,
+      "atk": 18,
+      "def": 5,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-SGE-1",
+      "name": "Slide Deck Mortar",
+      "faction": "Micro",
+      "class": "Siege",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 4,
+      "hp": 14,
+      "atk": 13,
+      "def": 2,
+      "mov": 2,
+      "range": "3-6",
+      "range_min": 3,
+      "range_max": 6,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-SGE-2",
+      "name": "Datacenter Howitzer",
+      "faction": "Micro",
+      "class": "Siege",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 6,
+      "hp": 18,
+      "atk": 17,
+      "def": 3,
+      "mov": 2,
+      "range": "3-7",
+      "range_min": 3,
+      "range_max": 7,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "MIC-SGE-3",
+      "name": "Blue Screen Cannon",
+      "faction": "Micro",
+      "class": "Siege",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 9,
+      "hp": 24,
+      "atk": 22,
+      "def": 4,
+      "mov": 2,
+      "range": "3-8",
+      "range_min": 3,
+      "range_max": 8,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": {
+        "name": null,
+        "description": "Targets hit suffer -1 MOV on their next turn"
+      },
+      "active": null,
+      "keywords": [
+        "Hit Modifier",
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Micro Art"
+    },
+    {
+      "id": "ALP-SOL-1",
+      "name": "Noogler",
+      "faction": "Alpha",
+      "class": "Soldier",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 2,
+      "hp": 16,
+      "atk": 9,
+      "def": 2,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-SOL-2",
+      "name": "Googler",
+      "faction": "Alpha",
+      "class": "Soldier",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 4,
+      "hp": 22,
+      "atk": 12,
+      "def": 3,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-SOL-3",
+      "name": "L8 Fellow",
+      "faction": "Alpha",
+      "class": "Soldier",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 6,
+      "hp": 28,
+      "atk": 15,
+      "def": 4,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-TNK-1",
+      "name": "Captcha Guard",
+      "faction": "Alpha",
+      "class": "Tank",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 22,
+      "atk": 8,
+      "def": 5,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-TNK-2",
+      "name": "Recaptcha Wall",
+      "faction": "Alpha",
+      "class": "Tank",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 4,
+      "hp": 30,
+      "atk": 10,
+      "def": 7,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-TNK-3",
+      "name": "Chrome Fortress",
+      "faction": "Alpha",
+      "class": "Tank",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 7,
+      "hp": 38,
+      "atk": 13,
+      "def": 9,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-RNG-1",
+      "name": "AdSense Archer",
+      "faction": "Alpha",
+      "class": "Long Distance",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 12,
+      "atk": 10,
+      "def": 1,
+      "mov": 3,
+      "range": "1-3",
+      "range_min": 1,
+      "range_max": 3,
+      "hit_bonus_pct": 0.1,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-RNG-2",
+      "name": "Targeted Sniper",
+      "faction": "Alpha",
+      "class": "Long Distance",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 4,
+      "hp": 16,
+      "atk": 13,
+      "def": 2,
+      "mov": 3,
+      "range": "1-3",
+      "range_min": 1,
+      "range_max": 3,
+      "hit_bonus_pct": 0.1,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-RNG-3",
+      "name": "Street View Marksman",
+      "faction": "Alpha",
+      "class": "Long Distance",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 6,
+      "hp": 20,
+      "atk": 16,
+      "def": 2,
+      "mov": 3,
+      "range": "1-4",
+      "range_min": 1,
+      "range_max": 4,
+      "hit_bonus_pct": 0.1,
+      "traits": [
+        "Missile"
+      ],
+      "passive": {
+        "name": null,
+        "description": "Ignores all terrain Hit penalties (Grove & Rubble)"
+      },
+      "active": null,
+      "keywords": [
+        "Hit Modifier",
+        "Missile"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-CAV-1",
+      "name": "GBike Rider",
+      "faction": "Alpha",
+      "class": "Fast Mover",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 16,
+      "atk": 10,
+      "def": 2,
+      "mov": 7,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-CAV-2",
+      "name": "Web Crawler",
+      "faction": "Alpha",
+      "class": "Fast Mover",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 5,
+      "hp": 22,
+      "atk": 13,
+      "def": 3,
+      "mov": 7,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-CAV-3",
+      "name": "Waymo Charger",
+      "faction": "Alpha",
+      "class": "Fast Mover",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 8,
+      "hp": 28,
+      "atk": 16,
+      "def": 4,
+      "mov": 7,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-DMG-1",
+      "name": "SEO Slasher",
+      "faction": "Alpha",
+      "class": "Damage Dealer",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 14,
+      "atk": 12,
+      "def": 1,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-DMG-2",
+      "name": "TPU Striker",
+      "faction": "Alpha",
+      "class": "Damage Dealer",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 5,
+      "hp": 19,
+      "atk": 16,
+      "def": 2,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-DMG-3",
+      "name": "DeepMind Reaper",
+      "faction": "Alpha",
+      "class": "Damage Dealer",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 8,
+      "hp": 24,
+      "atk": 20,
+      "def": 3,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-FOD-1",
+      "name": "Deprecated App",
+      "faction": "Alpha",
+      "class": "Death Fodder",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 0,
+      "hp": 8,
+      "atk": 5,
+      "def": 0,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-FOD-2",
+      "name": "Stadia Remnant",
+      "faction": "Alpha",
+      "class": "Death Fodder",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 0.5,
+      "hp": 11,
+      "atk": 6,
+      "def": 0,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-FOD-3",
+      "name": "Sunset Project",
+      "faction": "Alpha",
+      "class": "Death Fodder",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 1,
+      "hp": 14,
+      "atk": 8,
+      "def": 1,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-SPC-1",
+      "name": "Incognito Agent",
+      "faction": "Alpha",
+      "class": "Special Forces",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 4,
+      "hp": 16,
+      "atk": 11,
+      "def": 2,
+      "mov": 6,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-SPC-2",
+      "name": "PageRank Scout",
+      "faction": "Alpha",
+      "class": "Special Forces",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 6,
+      "hp": 21,
+      "atk": 14,
+      "def": 3,
+      "mov": 6,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-SPC-3",
+      "name": "Project Zero",
+      "faction": "Alpha",
+      "class": "Special Forces",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 10,
+      "hp": 26,
+      "atk": 18,
+      "def": 5,
+      "mov": 6,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": {
+        "name": null,
+        "description": "Deals +20% bonus damage in Alpha's Monetized Flank"
+      },
+      "active": null,
+      "keywords": [
+        "AP",
+        "Monetized Flank",
+        "Precise"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-SGE-1",
+      "name": "Unskippable Ad",
+      "faction": "Alpha",
+      "class": "Siege",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 4,
+      "hp": 14,
+      "atk": 13,
+      "def": 1,
+      "mov": 2,
+      "range": "3-6",
+      "range_min": 3,
+      "range_max": 6,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-SGE-2",
+      "name": "Core Update",
+      "faction": "Alpha",
+      "class": "Siege",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 6,
+      "hp": 18,
+      "atk": 17,
+      "def": 2,
+      "mov": 2,
+      "range": "3-7",
+      "range_min": 3,
+      "range_max": 7,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "ALP-SGE-3",
+      "name": "AI Overview Cannon",
+      "faction": "Alpha",
+      "class": "Siege",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 9,
+      "hp": 24,
+      "atk": 22,
+      "def": 3,
+      "mov": 2,
+      "range": "3-8",
+      "range_min": 3,
+      "range_max": 8,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Alpha Art"
+    },
+    {
+      "id": "MET-SOL-1",
+      "name": "Feed Poster",
+      "faction": "Metty",
+      "class": "Soldier",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 2,
+      "hp": 16,
+      "atk": 11,
+      "def": 1,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-SOL-2",
+      "name": "Verified Influencer",
+      "faction": "Metty",
+      "class": "Soldier",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 4,
+      "hp": 22,
+      "atk": 14,
+      "def": 2,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-SOL-3",
+      "name": "Viral Headliner",
+      "faction": "Metty",
+      "class": "Soldier",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 6,
+      "hp": 28,
+      "atk": 17,
+      "def": 3,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-TNK-1",
+      "name": "Content Mod",
+      "faction": "Metty",
+      "class": "Tank",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 22,
+      "atk": 8,
+      "def": 5,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-TNK-2",
+      "name": "Trust & Safety Guard",
+      "faction": "Metty",
+      "class": "Tank",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 4,
+      "hp": 30,
+      "atk": 10,
+      "def": 7,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-TNK-3",
+      "name": "Shadowban Wall",
+      "faction": "Metty",
+      "class": "Tank",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 7,
+      "hp": 38,
+      "atk": 13,
+      "def": 9,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-RNG-1",
+      "name": "Clickbait Archer",
+      "faction": "Metty",
+      "class": "Long Distance",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 12,
+      "atk": 10,
+      "def": 1,
+      "mov": 3,
+      "range": "1-3",
+      "range_min": 1,
+      "range_max": 3,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-RNG-2",
+      "name": "Reels Marksman",
+      "faction": "Metty",
+      "class": "Long Distance",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 4,
+      "hp": 16,
+      "atk": 13,
+      "def": 2,
+      "mov": 3,
+      "range": "1-3",
+      "range_min": 1,
+      "range_max": 3,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-RNG-3",
+      "name": "Infinite Scroll Sniper",
+      "faction": "Metty",
+      "class": "Long Distance",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 6,
+      "hp": 20,
+      "atk": 16,
+      "def": 2,
+      "mov": 3,
+      "range": "1-4",
+      "range_min": 1,
+      "range_max": 4,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-CAV-1",
+      "name": "Quest Strider",
+      "faction": "Metty",
+      "class": "Fast Mover",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 16,
+      "atk": 12,
+      "def": 1,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-CAV-2",
+      "name": "Threads Sprinter",
+      "faction": "Metty",
+      "class": "Fast Mover",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 5,
+      "hp": 22,
+      "atk": 15,
+      "def": 2,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-CAV-3",
+      "name": "Open-Weights Llama",
+      "faction": "Metty",
+      "class": "Fast Mover",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 8,
+      "hp": 28,
+      "atk": 18,
+      "def": 3,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": {
+        "name": null,
+        "description": "Deals +15% extra Charge damage in any flank with 2+ Algorithm rage stacks"
+      },
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-DMG-1",
+      "name": "Comment Troll",
+      "faction": "Metty",
+      "class": "Damage Dealer",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 14,
+      "atk": 14,
+      "def": 0,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-DMG-2",
+      "name": "Rage-Baiter",
+      "faction": "Metty",
+      "class": "Damage Dealer",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 5,
+      "hp": 19,
+      "atk": 18,
+      "def": 1,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-DMG-3",
+      "name": "Viral Berserker",
+      "faction": "Metty",
+      "class": "Damage Dealer",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 8,
+      "hp": 24,
+      "atk": 22,
+      "def": 2,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-FOD-1",
+      "name": "Bot Account",
+      "faction": "Metty",
+      "class": "Death Fodder",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 0,
+      "hp": 8,
+      "atk": 5,
+      "def": 0,
+      "mov": 5,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-FOD-2",
+      "name": "Burner Profile",
+      "faction": "Metty",
+      "class": "Death Fodder",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 0.5,
+      "hp": 11,
+      "atk": 6,
+      "def": 0,
+      "mov": 5,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-FOD-3",
+      "name": "Legless Avatar",
+      "faction": "Metty",
+      "class": "Death Fodder",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 1,
+      "hp": 14,
+      "atk": 8,
+      "def": 1,
+      "mov": 5,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-SPC-1",
+      "name": "Tracking Pixel",
+      "faction": "Metty",
+      "class": "Special Forces",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 4,
+      "hp": 16,
+      "atk": 11,
+      "def": 2,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-SPC-2",
+      "name": "Smart Glass Scout",
+      "faction": "Metty",
+      "class": "Special Forces",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 6,
+      "hp": 21,
+      "atk": 14,
+      "def": 3,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-SPC-3",
+      "name": "Shadow Profile Op",
+      "faction": "Metty",
+      "class": "Special Forces",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 10,
+      "hp": 26,
+      "atk": 18,
+      "def": 5,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": {
+        "name": null,
+        "description": "Grants +1 bonus Hype on kill (stacking with The Algorithm for +2 Hype per kill)"
+      },
+      "active": null,
+      "keywords": [
+        "AP",
+        "Hype Economy",
+        "Precise"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-SGE-1",
+      "name": "Boomer Meme Mortar",
+      "faction": "Metty",
+      "class": "Siege",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 4,
+      "hp": 14,
+      "atk": 13,
+      "def": 1,
+      "mov": 2,
+      "range": "3-6",
+      "range_min": 3,
+      "range_max": 6,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-SGE-2",
+      "name": "Echo Chamber Cannon",
+      "faction": "Metty",
+      "class": "Siege",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 6,
+      "hp": 18,
+      "atk": 17,
+      "def": 2,
+      "mov": 2,
+      "range": "3-7",
+      "range_min": 3,
+      "range_max": 7,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "MET-SGE-3",
+      "name": "Reality Labs Rig",
+      "faction": "Metty",
+      "class": "Siege",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 9,
+      "hp": 24,
+      "atk": 22,
+      "def": 3,
+      "mov": 2,
+      "range": "3-8",
+      "range_min": 3,
+      "range_max": 8,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Metty Art"
+    },
+    {
+      "id": "NIV-SOL-1",
+      "name": "Shader Trooper",
+      "faction": "Nivi",
+      "class": "Soldier",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 2,
+      "hp": 16,
+      "atk": 9,
+      "def": 2,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-SOL-2",
+      "name": "CUDA Core",
+      "faction": "Nivi",
+      "class": "Soldier",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 4,
+      "hp": 22,
+      "atk": 12,
+      "def": 3,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-SOL-3",
+      "name": "Tensor Vanguard",
+      "faction": "Nivi",
+      "class": "Soldier",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 6,
+      "hp": 28,
+      "atk": 15,
+      "def": 4,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-TNK-1",
+      "name": "Heatsink Guard",
+      "faction": "Nivi",
+      "class": "Tank",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 24,
+      "atk": 8,
+      "def": 5,
+      "mov": 2,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-TNK-2",
+      "name": "Vapor Chamber Wall",
+      "faction": "Nivi",
+      "class": "Tank",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 4,
+      "hp": 32,
+      "atk": 10,
+      "def": 7,
+      "mov": 2,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-TNK-3",
+      "name": "Liquid-Cooled Bastion",
+      "faction": "Nivi",
+      "class": "Tank",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 7,
+      "hp": 40,
+      "atk": 13,
+      "def": 9,
+      "mov": 2,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Shield",
+        "Anti-large"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Anti-large",
+        "Shield"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-RNG-1",
+      "name": "Raster Archer",
+      "faction": "Nivi",
+      "class": "Long Distance",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 12,
+      "atk": 12,
+      "def": 1,
+      "mov": 3,
+      "range": "1-3",
+      "range_min": 1,
+      "range_max": 3,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-RNG-2",
+      "name": "DLSS Marksman",
+      "faction": "Nivi",
+      "class": "Long Distance",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 4,
+      "hp": 16,
+      "atk": 15,
+      "def": 2,
+      "mov": 3,
+      "range": "1-3",
+      "range_min": 1,
+      "range_max": 3,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Missile"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-RNG-3",
+      "name": "Ray-Trace Sniper",
+      "faction": "Nivi",
+      "class": "Long Distance",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 6,
+      "hp": 20,
+      "atk": 18,
+      "def": 2,
+      "mov": 3,
+      "range": "1-4",
+      "range_min": 1,
+      "range_max": 4,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Missile"
+      ],
+      "passive": {
+        "name": null,
+        "description": "Half ranged distance Hit penalty (-4%/tile beyond 2 instead of -8%)"
+      },
+      "active": null,
+      "keywords": [
+        "Hit Modifier",
+        "Missile"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-CAV-1",
+      "name": "GeForce Rider",
+      "faction": "Nivi",
+      "class": "Fast Mover",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 16,
+      "atk": 10,
+      "def": 2,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-CAV-2",
+      "name": "NVLink Lancer",
+      "faction": "Nivi",
+      "class": "Fast Mover",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 5,
+      "hp": 22,
+      "atk": 13,
+      "def": 3,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-CAV-3",
+      "name": "InfiniBand Charger",
+      "faction": "Nivi",
+      "class": "Fast Mover",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 8,
+      "hp": 28,
+      "atk": 16,
+      "def": 4,
+      "mov": 6,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Charge"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Charge",
+        "Large"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-DMG-1",
+      "name": "Ampere Striker",
+      "faction": "Nivi",
+      "class": "Damage Dealer",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 3,
+      "hp": 14,
+      "atk": 14,
+      "def": 1,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-DMG-2",
+      "name": "Hopper Cleaver",
+      "faction": "Nivi",
+      "class": "Damage Dealer",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 5,
+      "hp": 19,
+      "atk": 18,
+      "def": 2,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-DMG-3",
+      "name": "Blackwell Reaper",
+      "faction": "Nivi",
+      "class": "Damage Dealer",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 8,
+      "hp": 24,
+      "atk": 22,
+      "def": 3,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Armor-Piercing"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Armor-Piercing"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-FOD-1",
+      "name": "GPU Scalper",
+      "faction": "Nivi",
+      "class": "Death Fodder",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 0,
+      "hp": 8,
+      "atk": 5,
+      "def": 0,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-FOD-2",
+      "name": "Crypto Miner",
+      "faction": "Nivi",
+      "class": "Death Fodder",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 0.5,
+      "hp": 11,
+      "atk": 6,
+      "def": 0,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-FOD-3",
+      "name": "Burned-Out Rig",
+      "faction": "Nivi",
+      "class": "Death Fodder",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 1,
+      "hp": 14,
+      "atk": 8,
+      "def": 1,
+      "mov": 4,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Expendable"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Expendable"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-SPC-1",
+      "name": "Founders Op",
+      "faction": "Nivi",
+      "class": "Special Forces",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 4,
+      "hp": 16,
+      "atk": 11,
+      "def": 2,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-SPC-2",
+      "name": "Overclock Commando",
+      "faction": "Nivi",
+      "class": "Special Forces",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 3,
+      "cost": 6,
+      "hp": 21,
+      "atk": 14,
+      "def": 3,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-SPC-3",
+      "name": "Silicon Architect",
+      "faction": "Nivi",
+      "class": "Special Forces",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 2,
+      "cost": 10,
+      "hp": 26,
+      "atk": 18,
+      "def": 5,
+      "mov": 5,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "AP",
+        "Precise"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "AP",
+        "Precise"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-SGE-1",
+      "name": "H100 Battery",
+      "faction": "Nivi",
+      "class": "Siege",
+      "tier": "Basic",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 4,
+      "hp": 14,
+      "atk": 15,
+      "def": 1,
+      "mov": 2,
+      "range": "3-6",
+      "range_min": 3,
+      "range_max": 6,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-SGE-2",
+      "name": "Blackwell Rack",
+      "faction": "Nivi",
+      "class": "Siege",
+      "tier": "Advanced",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 6,
+      "hp": 18,
+      "atk": 19,
+      "def": 2,
+      "mov": 2,
+      "range": "3-7",
+      "range_min": 3,
+      "range_max": 7,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": null,
+      "active": null,
+      "keywords": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Nivi Art"
+    },
+    {
+      "id": "NIV-SGE-3",
+      "name": "DGX SuperPOD",
+      "faction": "Nivi",
+      "class": "Siege",
+      "tier": "Elite",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 9,
+      "hp": 24,
+      "atk": 24,
+      "def": 3,
+      "mov": 2,
+      "range": "3-8",
+      "range_min": 3,
+      "range_max": 8,
+      "hit_bonus_pct": 0,
+      "traits": [
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "passive": {
+        "name": null,
+        "description": "Generates +1 bonus Hype whenever it lands a hit"
+      },
+      "active": null,
+      "keywords": [
+        "Hit Modifier",
+        "Hype Economy",
+        "Large",
+        "Siege (Rng 1-2 blind spot)"
+      ],
+      "art_folder": "Nivi Art"
+    }
+  ]
+}

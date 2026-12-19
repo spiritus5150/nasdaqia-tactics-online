@@ -1,0 +1,3211 @@
+{
+  "schema_version": "1.0.0",
+  "game_version": "v1.0",
+  "coverage_summary": {
+    "total_entities_mapped": 141,
+    "breakdown": {
+      "base_units": 120,
+      "signatures": 5,
+      "spawn_tokens": 1,
+      "executives": 10,
+      "goddesses": 5
+    },
+    "non_goddess_combat_entities": 136,
+    "idle_cutouts_matched": "136/136",
+    "attack_sprites_matched": "136/136",
+    "reaction_sprites_matched": "136/136",
+    "total_unique_attack_and_reaction_matched": "272/272",
+    "goddess_kawaii_sheets_matched": "10/10",
+    "goddess_attack_sheets_matched": "10/10",
+    "goddess_hyperscale_cutins_matched": "5/5",
+    "missing_count": 0,
+    "unmatched_drive_files_count": 0,
+    "duplicate_drive_files_count": 1,
+    "casing_discrepancies_count": 1,
+    "superseded_files_count": 1
+  },
+  "missing_sprites": [],
+  "unmatched_drive_files": [],
+  "duplicate_drive_files": [
+    {
+      "entity_name": "Nivi — Ampere Striker",
+      "canonical_file_id": "1Kx1xXo-XLu3bEzlO36VBpPBvyxMfrwoj",
+      "canonical_filename": "Nivi — Ampere Striker (Attack).jpg",
+      "duplicate_file_id": "1gmU1wkrTl8XJEa1rUnxnZoHoLWBUOY9f",
+      "duplicate_filename": "Nivi — Ampere Striker (Attack).jpg",
+      "note": "Duplicate Attack sprite file in Drive folder; canonical manifest maps to first verified file ID."
+    }
+  ],
+  "filename_casing_discrepancies": [
+    {
+      "entity_id": "APP-RNG-1",
+      "canonical_name": "AirDropper",
+      "sprite_type": "reaction_sprite",
+      "filename_parsed_name": "Airdropper",
+      "file_id": "1EZDK2AQNYKwxq-rG-8ZckQHR8DrI-DER",
+      "filename": "Appla — Airdropper (Reaction).jpg"
+    }
+  ],
+  "superseded_files": [
+    {
+      "file_id": "1LzluG6T7I-02QV-Rxs9ScfBKTEOjK03s",
+      "filename": "[SUPERSEDED] Micro — Hostile Takeover (6-Wing Draft).jpg",
+      "view_url": "https://drive.google.com/file/d/1LzluG6T7I-02QV-Rxs9ScfBKTEOjK03s/view",
+      "reason": "Superseded draft in Hyperscale Skill Cut-Ins folder; excluded from canonical mapping."
+    }
+  ],
+  "entities": {
+    "APP-SOL-1": {
+      "id": "APP-SOL-1",
+      "name": "New Hire",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "193uUOroA4mHvyBbs8zVJ1KS1HerXm49Q",
+        "filename": "Appla — New Hire (Basic Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/193uUOroA4mHvyBbs8zVJ1KS1HerXm49Q/view"
+      },
+      "attack_sprite": {
+        "file_id": "1bqvKgODEMwsmZFi1sy3ULfrqDpsD-YnJ",
+        "filename": "Appla — New Hire (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1bqvKgODEMwsmZFi1sy3ULfrqDpsD-YnJ/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1jIm4xpgBaHjIMZWFt9sTQlYcGjJCiM7H",
+        "filename": "Appla — New Hire (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1jIm4xpgBaHjIMZWFt9sTQlYcGjJCiM7H/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-SOL-2": {
+      "id": "APP-SOL-2",
+      "name": "Store Supervisor",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1TkSZtIA7FnhoyVhZZA78LKht7knzitIQ",
+        "filename": "Appla — Store Supervisor (Advanced Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1TkSZtIA7FnhoyVhZZA78LKht7knzitIQ/view"
+      },
+      "attack_sprite": {
+        "file_id": "1UjL6xoAKTmys5QBmsduC8kEXMVaTMdTz",
+        "filename": "Appla — Store Supervisor (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1UjL6xoAKTmys5QBmsduC8kEXMVaTMdTz/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1bvhRYd5utI_5fqisSVapzLe7mgEVe6Iu",
+        "filename": "Appla — Store Supervisor (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1bvhRYd5utI_5fqisSVapzLe7mgEVe6Iu/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-SOL-3": {
+      "id": "APP-SOL-3",
+      "name": "Regional Manager",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1PDwi_liXahPhxed-asWAYp-Sp6yVuwDz",
+        "filename": "Appla — Regional Manager (Elite Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1PDwi_liXahPhxed-asWAYp-Sp6yVuwDz/view"
+      },
+      "attack_sprite": {
+        "file_id": "1f3XSvKeT-WlXuA08iuouFikRzgK9bcHc",
+        "filename": "Appla — Regional Manager (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1f3XSvKeT-WlXuA08iuouFikRzgK9bcHc/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1GfE-49YQoC7I_9qNpEkmiRfoImPS3q-j",
+        "filename": "Appla — Regional Manager (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1GfE-49YQoC7I_9qNpEkmiRfoImPS3q-j/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-TNK-1": {
+      "id": "APP-TNK-1",
+      "name": "Unibody Guard",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1jo-5e6eyl5tMZZnHt6rK-lRqT5irf4Vh",
+        "filename": "Appla — Unibody Guard (Basic Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1jo-5e6eyl5tMZZnHt6rK-lRqT5irf4Vh/view"
+      },
+      "attack_sprite": {
+        "file_id": "1RHzxbWfUU7GD8rB_abWTUBBcnAsvI_DJ",
+        "filename": "Appla — Unibody Guard (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1RHzxbWfUU7GD8rB_abWTUBBcnAsvI_DJ/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1uBLNaXYCu6nyK7pKIrp0Mb8zrYucTfuV",
+        "filename": "Appla — Unibody Guard (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1uBLNaXYCu6nyK7pKIrp0Mb8zrYucTfuV/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-TNK-2": {
+      "id": "APP-TNK-2",
+      "name": "Titanium Phalanx",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1EOrZ4dtGdI7SVi_Fbff5vPptlCmxje_Z",
+        "filename": "Appla — Titanium Phalanx (Advanced Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1EOrZ4dtGdI7SVi_Fbff5vPptlCmxje_Z/view"
+      },
+      "attack_sprite": {
+        "file_id": "1lLcJVSvUOaSJMiNqRNyoXM8trdJZcZGs",
+        "filename": "Appla — Titanium Phalanx (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1lLcJVSvUOaSJMiNqRNyoXM8trdJZcZGs/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1ZhlX6CE_AleJW0bSfGXkBKtKtrJL2yTm",
+        "filename": "Appla — Titanium Phalanx (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1ZhlX6CE_AleJW0bSfGXkBKtKtrJL2yTm/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-TNK-3": {
+      "id": "APP-TNK-3",
+      "name": "Ceramic Shieldwall",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1bfTCjdyqLpCX1YUPdXZE1SCYW14ITXOz",
+        "filename": "Appla — Ceramic Shieldwall (Elite Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1bfTCjdyqLpCX1YUPdXZE1SCYW14ITXOz/view"
+      },
+      "attack_sprite": {
+        "file_id": "1FvEyriJn6zIJ6Ysg2KlJfSrVHm4alFW0",
+        "filename": "Appla — Ceramic Shieldwall (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1FvEyriJn6zIJ6Ysg2KlJfSrVHm4alFW0/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1ipDphnL4rr5MWOQGyXSBf6eYFe8MvXs3",
+        "filename": "Appla — Ceramic Shieldwall (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1ipDphnL4rr5MWOQGyXSBf6eYFe8MvXs3/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-RNG-1": {
+      "id": "APP-RNG-1",
+      "name": "AirDropper",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "19bo0e5UmNgEYtcjf3UfhiLiF-jFvLW4V",
+        "filename": "Appla — AirDropper (Basic Ranged, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/19bo0e5UmNgEYtcjf3UfhiLiF-jFvLW4V/view"
+      },
+      "attack_sprite": {
+        "file_id": "1rQSPnWJ0sznZQbaPsDJukEfwkmIadMh6",
+        "filename": "Appla — AirDropper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1rQSPnWJ0sznZQbaPsDJukEfwkmIadMh6/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1EZDK2AQNYKwxq-rG-8ZckQHR8DrI-DER",
+        "filename": "Appla — Airdropper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1EZDK2AQNYKwxq-rG-8ZckQHR8DrI-DER/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-RNG-2": {
+      "id": "APP-RNG-2",
+      "name": "UWB Marksman",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1X29uvBRSNz2rPoWTeD5STEGgkzaPP9vM",
+        "filename": "Appla — UWB Marksman (Advanced Ranged, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1X29uvBRSNz2rPoWTeD5STEGgkzaPP9vM/view"
+      },
+      "attack_sprite": {
+        "file_id": "1ahP2eJM3v1JcyoiuX_YKA8HdjG9VvY3T",
+        "filename": "Appla — UWB Marksman (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1ahP2eJM3v1JcyoiuX_YKA8HdjG9VvY3T/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1v8QufwRBHYeQRRvQxVFm1SIuG-iH8bFZ",
+        "filename": "Appla — UWB Marksman (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1v8QufwRBHYeQRRvQxVFm1SIuG-iH8bFZ/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-RNG-3": {
+      "id": "APP-RNG-3",
+      "name": "Satellite Sniper",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1iLloeBBVPUX-RGu2C0DJVm17QnFkkh8H",
+        "filename": "Appla — Satellite Sniper (Elite Ranged, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1iLloeBBVPUX-RGu2C0DJVm17QnFkkh8H/view"
+      },
+      "attack_sprite": {
+        "file_id": "1e_vH_Ubgi3ipTpKgkcY__3Q87fE74ptO",
+        "filename": "Appla — Satellite Sniper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1e_vH_Ubgi3ipTpKgkcY__3Q87fE74ptO/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1KYVFC-x37em38FbZ4Y6GnjIEUlu-AM8b",
+        "filename": "Appla — Satellite Sniper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1KYVFC-x37em38FbZ4Y6GnjIEUlu-AM8b/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-CAV-1": {
+      "id": "APP-CAV-1",
+      "name": "Campus Cyclist",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1vdun0p8CabrNWIw9jS-_aTjGcq1vgcQo",
+        "filename": "Appla — Campus Cyclist (Basic Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1vdun0p8CabrNWIw9jS-_aTjGcq1vgcQo/view"
+      },
+      "attack_sprite": {
+        "file_id": "1JgbRtQF0POfAnfaa8BXkIzAFZjHRWr9a",
+        "filename": "Appla — Campus Cyclist (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1JgbRtQF0POfAnfaa8BXkIzAFZjHRWr9a/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1pOejex1kSMTeUlWHV5KHt_PQ1kjCckUY",
+        "filename": "Appla — Campus Cyclist (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1pOejex1kSMTeUlWHV5KHt_PQ1kjCckUY/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-CAV-2": {
+      "id": "APP-CAV-2",
+      "name": "ProMotion Lancer",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1dLgLb9bec2AcLe26tQyZ3fDRtVWG0TSe",
+        "filename": "Appla — ProMotion Lancer (Advanced Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1dLgLb9bec2AcLe26tQyZ3fDRtVWG0TSe/view"
+      },
+      "attack_sprite": {
+        "file_id": "1IpTzc9B4OHrRi3ONBQrT1eI36HuME5Xl",
+        "filename": "Appla — ProMotion Lancer (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1IpTzc9B4OHrRi3ONBQrT1eI36HuME5Xl/view"
+      },
+      "reaction_sprite": {
+        "file_id": "11RLoWhcFxjb8tH-INZ6KSJ1yb8AJ1lpW",
+        "filename": "Appla — ProMotion Lancer (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/11RLoWhcFxjb8tH-INZ6KSJ1yb8AJ1lpW/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-CAV-3": {
+      "id": "APP-CAV-3",
+      "name": "Thunderbolt Rider",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "10XpO11WCZ6OQL9vUqO8r5IGtes-MBBE3",
+        "filename": "Appla — Thunderbolt Rider (Elite Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/10XpO11WCZ6OQL9vUqO8r5IGtes-MBBE3/view"
+      },
+      "attack_sprite": {
+        "file_id": "1oodLLiian9jFCQlCEmHxe6FMSDjlNNVm",
+        "filename": "Appla — Thunderbolt Rider (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1oodLLiian9jFCQlCEmHxe6FMSDjlNNVm/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1DJlU-JTQmaAwKtcq2WFWtEAk6ezWrgMW",
+        "filename": "Appla — Thunderbolt Rider (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1DJlU-JTQmaAwKtcq2WFWtEAk6ezWrgMW/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-DMG-1": {
+      "id": "APP-DMG-1",
+      "name": "Bionic Blade",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1UVhlQNqyvcSAAVZ4ZT-5AlHEKyb3Ai3L",
+        "filename": "Appla — Bionic Blade (Basic Damage Dealer, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1UVhlQNqyvcSAAVZ4ZT-5AlHEKyb3Ai3L/view"
+      },
+      "attack_sprite": {
+        "file_id": "1SWoYn41zDo-iac6kf6dGwxRyRa-xDRy4",
+        "filename": "Appla — Bionic Blade (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1SWoYn41zDo-iac6kf6dGwxRyRa-xDRy4/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1NHp41-ld5JzcpZUyX55FCcd2KZlf_G3b",
+        "filename": "Appla — Bionic Blade (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1NHp41-ld5JzcpZUyX55FCcd2KZlf_G3b/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-DMG-2": {
+      "id": "APP-DMG-2",
+      "name": "M-Series Duelist",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1Pi-Mf2JzP5nrcOb40q-mMERcOs5y2ONo",
+        "filename": "Appla — M-Series Duelist (Advanced Damage Dealer, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1Pi-Mf2JzP5nrcOb40q-mMERcOs5y2ONo/view"
+      },
+      "attack_sprite": {
+        "file_id": "1xYDOu-suss5BX6KpoT1dMCLZH91gpIHE",
+        "filename": "Appla — M-Series Duelist (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1xYDOu-suss5BX6KpoT1dMCLZH91gpIHE/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1P2BNw8N8UR2ZR110Xl4gxEqc8vV8MMIE",
+        "filename": "Appla — M-Series Duelist (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1P2BNw8N8UR2ZR110Xl4gxEqc8vV8MMIE/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-DMG-3": {
+      "id": "APP-DMG-3",
+      "name": "Ultra Die Striker",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1GcLawKIlIh4FysZz4vyjKPL91DVq7B1h",
+        "filename": "Appla — Ultra Die Striker (Elite Damage Dealer, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1GcLawKIlIh4FysZz4vyjKPL91DVq7B1h/view"
+      },
+      "attack_sprite": {
+        "file_id": "1o8NJ59yIkhmrW8m4cgIRaMJkYgGwHc9A",
+        "filename": "Appla — Ultra Die Striker (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1o8NJ59yIkhmrW8m4cgIRaMJkYgGwHc9A/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1qspLiRtBJLBhUDtEh_TwbTTJt6BS0DYj",
+        "filename": "Appla — Ultra Die Striker (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1qspLiRtBJLBhUDtEh_TwbTTJt6BS0DYj/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-FOD-1": {
+      "id": "APP-FOD-1",
+      "name": "Public Beta Tester",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1-_Bdes6ttcM7eJtheo31z9P3fAUlG7bz",
+        "filename": "Appla — Public Beta Tester (Basic Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1-_Bdes6ttcM7eJtheo31z9P3fAUlG7bz/view"
+      },
+      "attack_sprite": {
+        "file_id": "12iZJh8YjEOGF0e-U7aDGRP06tcA2Tbwc",
+        "filename": "Appla — Public Beta Tester (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/12iZJh8YjEOGF0e-U7aDGRP06tcA2Tbwc/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1Xci25uB59xYiCFi_EszZI0dwSoGQX1FE",
+        "filename": "Appla — Public Beta Tester (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1Xci25uB59xYiCFi_EszZI0dwSoGQX1FE/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-FOD-2": {
+      "id": "APP-FOD-2",
+      "name": "Dev Beta Tester",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1NZ_uymXXLDtWDwyybBS_P90qlAOGTlZQ",
+        "filename": "Appla — Dev Beta Tester (Advanced Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1NZ_uymXXLDtWDwyybBS_P90qlAOGTlZQ/view"
+      },
+      "attack_sprite": {
+        "file_id": "1j-PbpcsrB-8ztwdvb4Cd8QmTtfTWCrT1",
+        "filename": "Appla — Dev Beta Tester (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1j-PbpcsrB-8ztwdvb4Cd8QmTtfTWCrT1/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1f3jNSoWO1tzamxXmPwz-FA7qPG79Ktlw",
+        "filename": "Appla — Dev Beta Tester (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1f3jNSoWO1tzamxXmPwz-FA7qPG79Ktlw/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-FOD-3": {
+      "id": "APP-FOD-3",
+      "name": "Day-One Camper",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1JTVlsFdvNMv-WNaMtzKrJcVdd-uzSvR1",
+        "filename": "Appla — Day-One Camper (Elite Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1JTVlsFdvNMv-WNaMtzKrJcVdd-uzSvR1/view"
+      },
+      "attack_sprite": {
+        "file_id": "1TSRzbV2PUWXswbAWzjS9oic9zGYs98QW",
+        "filename": "Appla — Day-One Camper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1TSRzbV2PUWXswbAWzjS9oic9zGYs98QW/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1V58RfIK_V4zT0oT58vjsX77I1bSU7AGH",
+        "filename": "Appla — Day-One Camper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1V58RfIK_V4zT0oT58vjsX77I1bSU7AGH/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-SPC-1": {
+      "id": "APP-SPC-1",
+      "name": "FaceID Sentinel",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1-5CbarLbogicHxhv2U-w22IyUuLkhUDg",
+        "filename": "Appla — FaceID Sentinel (Basic Special Forces, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1-5CbarLbogicHxhv2U-w22IyUuLkhUDg/view"
+      },
+      "attack_sprite": {
+        "file_id": "1AHY3iFHKgEM2J_LIM_lnG3cINwnrrq72",
+        "filename": "Appla — FaceID Sentinel (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1AHY3iFHKgEM2J_LIM_lnG3cINwnrrq72/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1SfC-Jl4j9VBGHmMcxhIE6EbEHPcO686W",
+        "filename": "Appla — FaceID Sentinel (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1SfC-Jl4j9VBGHmMcxhIE6EbEHPcO686W/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-SPC-2": {
+      "id": "APP-SPC-2",
+      "name": "Enclave Op",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1g2P46u_mqnMwEimBTzkS0Oa8FRcsUu_C",
+        "filename": "Appla — Enclave Op (Advanced Special Forces, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1g2P46u_mqnMwEimBTzkS0Oa8FRcsUu_C/view"
+      },
+      "attack_sprite": {
+        "file_id": "152MWSG5TVza7xIYYwIuTFn2g7zgZFZPT",
+        "filename": "Appla — Enclave Op (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/152MWSG5TVza7xIYYwIuTFn2g7zgZFZPT/view"
+      },
+      "reaction_sprite": {
+        "file_id": "165Y602dGverFlzcQw-b5Pn3s4JEaYwAv",
+        "filename": "Appla — Enclave Op (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/165Y602dGverFlzcQw-b5Pn3s4JEaYwAv/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-SPC-3": {
+      "id": "APP-SPC-3",
+      "name": "Lockdown Mode",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1YOV3d3PFilEAeMxh46wcLO2yyBi8TIly",
+        "filename": "Appla — Lockdown Mode (Elite Special Forces, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1YOV3d3PFilEAeMxh46wcLO2yyBi8TIly/view"
+      },
+      "attack_sprite": {
+        "file_id": "1FgarfruMfahw3RIkAFMEOZi0NX_Z6Q68",
+        "filename": "Appla — Lockdown Mode (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1FgarfruMfahw3RIkAFMEOZi0NX_Z6Q68/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1aVTjFHpsc_rQLkPIneCoDWe2dEweBHTx",
+        "filename": "Appla — Lockdown Mode (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1aVTjFHpsc_rQLkPIneCoDWe2dEweBHTx/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-SGE-1": {
+      "id": "APP-SGE-1",
+      "name": "Keynote Mortar",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1WEw95Forchb5XkMe2Lxtii7baXGitmE2",
+        "filename": "Appla — Keynote Mortar (Basic Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1WEw95Forchb5XkMe2Lxtii7baXGitmE2/view"
+      },
+      "attack_sprite": {
+        "file_id": "1tvH5rtKhm2HWJn9uzGhnQTek8QzwhDun",
+        "filename": "Appla — Keynote Mortar (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1tvH5rtKhm2HWJn9uzGhnQTek8QzwhDun/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1Qu3y3pVgQN1pRGS5TYzq5MtcA8yjjSgQ",
+        "filename": "Appla — Keynote Mortar (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1Qu3y3pVgQN1pRGS5TYzq5MtcA8yjjSgQ/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-SGE-2": {
+      "id": "APP-SGE-2",
+      "name": "Spatial Cannon",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1L7tvZWpWmEpsS7Lcr5MldHLF2EZQV_9B",
+        "filename": "Appla — Spatial Cannon (Advanced Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1L7tvZWpWmEpsS7Lcr5MldHLF2EZQV_9B/view"
+      },
+      "attack_sprite": {
+        "file_id": "1HLty5hvIaDlEb-p9znrFFD89tv1D2QaP",
+        "filename": "Appla — Spatial Cannon (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1HLty5hvIaDlEb-p9znrFFD89tv1D2QaP/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1vGmuOEOV2yHuKpIVZ4er0_BLI-jF5ZFb",
+        "filename": "Appla — Spatial Cannon (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1vGmuOEOV2yHuKpIVZ4er0_BLI-jF5ZFb/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-SGE-3": {
+      "id": "APP-SGE-3",
+      "name": "Reality Projector",
+      "faction": "Appla",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1gZX3p-W72Sul-daE4u77odrOUyyYeMj7",
+        "filename": "Appla — Reality Projector (Elite Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1gZX3p-W72Sul-daE4u77odrOUyyYeMj7/view"
+      },
+      "attack_sprite": {
+        "file_id": "166vD2BiHPRHV8RbbUeM8PDW-iyqInmxg",
+        "filename": "Appla — Reality Projector (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/166vD2BiHPRHV8RbbUeM8PDW-iyqInmxg/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1ruwh88XIUQcf4Da0nZYiDnRcBc7q5x6i",
+        "filename": "Appla — Reality Projector (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1ruwh88XIUQcf4Da0nZYiDnRcBc7q5x6i/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-SOL-1": {
+      "id": "MIC-SOL-1",
+      "name": "Helpdesk Tech",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1S78rptvtcgIZgRnbVs91SeoFxDq_gFmm",
+        "filename": "Micro — Helpdesk Tech (Basic Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1S78rptvtcgIZgRnbVs91SeoFxDq_gFmm/view"
+      },
+      "attack_sprite": {
+        "file_id": "13zNGjFiU5GXPT8hgT7mzReorfvSMM-M5",
+        "filename": "Micro — Helpdesk Tech (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/13zNGjFiU5GXPT8hgT7mzReorfvSMM-M5/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1IK6kaBxQzIUaag6n86pv2HdW12LLeC_Z",
+        "filename": "Micro — Helpdesk Tech (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1IK6kaBxQzIUaag6n86pv2HdW12LLeC_Z/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-SOL-2": {
+      "id": "MIC-SOL-2",
+      "name": "Systems Admin",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1WCmgl3CbfbdZ784Mq_TYbvsMP8ES50PF",
+        "filename": "Micro — Systems Admin (Advanced Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1WCmgl3CbfbdZ784Mq_TYbvsMP8ES50PF/view"
+      },
+      "attack_sprite": {
+        "file_id": "1FKlNkssZeahsIfyV1ycdqPG-vr4Is7wy",
+        "filename": "Micro — Systems Admin (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1FKlNkssZeahsIfyV1ycdqPG-vr4Is7wy/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1c4pFzyGIXByi9S51sI940LW5LjQNmdWY",
+        "filename": "Micro — Systems Admin (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1c4pFzyGIXByi9S51sI940LW5LjQNmdWY/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-SOL-3": {
+      "id": "MIC-SOL-3",
+      "name": "Domain Controller",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1vsPUWEhBCMYzGBuXE3D8ubyYZEFhjJmy",
+        "filename": "Micro — Domain Controller (Elite Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1vsPUWEhBCMYzGBuXE3D8ubyYZEFhjJmy/view"
+      },
+      "attack_sprite": {
+        "file_id": "1Ruh1k2uwcpJaSL9fTqfPFUeD15t0D-ZV",
+        "filename": "Micro — Domain Controller (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1Ruh1k2uwcpJaSL9fTqfPFUeD15t0D-ZV/view"
+      },
+      "reaction_sprite": {
+        "file_id": "18Y2vowVjLLCyN06onkoawy5wdpUJ-JBP",
+        "filename": "Micro — Domain Controller (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/18Y2vowVjLLCyN06onkoawy5wdpUJ-JBP/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-TNK-1": {
+      "id": "MIC-TNK-1",
+      "name": "Windows Defender",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1apywj4Kd_0dyYxkTcP04E5UhJUxLMfYp",
+        "filename": "Micro — Windows Defender (Basic Tank, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1apywj4Kd_0dyYxkTcP04E5UhJUxLMfYp/view"
+      },
+      "attack_sprite": {
+        "file_id": "15sUFIezIsizy9hjR1nPxAj5UkeFlp_Vb",
+        "filename": "Micro — Windows Defender (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/15sUFIezIsizy9hjR1nPxAj5UkeFlp_Vb/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1ZUNUrEt_U99EEIJigxSUe58r7MWkoA5b",
+        "filename": "Micro — Windows Defender (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1ZUNUrEt_U99EEIJigxSUe58r7MWkoA5b/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-TNK-2": {
+      "id": "MIC-TNK-2",
+      "name": "BitLocker Guard",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "171P_w636jAMIge9k2Hq3tRKeLEbxLzMn",
+        "filename": "Micro — BitLocker Guard (Advanced Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/171P_w636jAMIge9k2Hq3tRKeLEbxLzMn/view"
+      },
+      "attack_sprite": {
+        "file_id": "1Df2vzbKP-GYakjZwIMYyHc74eiwcDjTe",
+        "filename": "Micro — BitLocker Guard (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1Df2vzbKP-GYakjZwIMYyHc74eiwcDjTe/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1J8Kq7VuayuVOMqgst2z1LbUEe7wyKn6A",
+        "filename": "Micro — BitLocker Guard (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1J8Kq7VuayuVOMqgst2z1LbUEe7wyKn6A/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-TNK-3": {
+      "id": "MIC-TNK-3",
+      "name": "Azure Firewall",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1amwRow8WNuL5NCl3A92SAIeOymzzHWHh",
+        "filename": "Micro — Azure Firewall (Elite Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1amwRow8WNuL5NCl3A92SAIeOymzzHWHh/view"
+      },
+      "attack_sprite": {
+        "file_id": "1FldjvcbIfWVNyEq5XP-jwQmCqMpBXEfg",
+        "filename": "Micro — Azure Firewall (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1FldjvcbIfWVNyEq5XP-jwQmCqMpBXEfg/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1vhu-ZjYIf52JTobpEvr3-IGxmCTXZpyX",
+        "filename": "Micro — Azure Firewall (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1vhu-ZjYIf52JTobpEvr3-IGxmCTXZpyX/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-RNG-1": {
+      "id": "MIC-RNG-1",
+      "name": "Teams Pinger",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1eo6PeEcCNg8ZaNp95hlKLEXHrstqo-qC",
+        "filename": "Micro — Teams Pinger (Basic Ranged, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1eo6PeEcCNg8ZaNp95hlKLEXHrstqo-qC/view"
+      },
+      "attack_sprite": {
+        "file_id": "1RnULS4M-lNaMRolfICqhPRI9Q03ddoBj",
+        "filename": "Micro — Teams Pinger (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1RnULS4M-lNaMRolfICqhPRI9Q03ddoBj/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1Z_4t-76TU3a5aV-6cuSOGtyk6UUeeA3i",
+        "filename": "Micro — Teams Pinger (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1Z_4t-76TU3a5aV-6cuSOGtyk6UUeeA3i/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-RNG-2": {
+      "id": "MIC-RNG-2",
+      "name": "Reply-All Archer",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "121NL2DFyV4DH2t-BAefWjGzA8kbnk9iw",
+        "filename": "Micro — Reply-All Archer (Advanced Ranged, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/121NL2DFyV4DH2t-BAefWjGzA8kbnk9iw/view"
+      },
+      "attack_sprite": {
+        "file_id": "1LJypn1RFTHXDkPGwr0kHcDcRB74Qr9Hm",
+        "filename": "Micro — Reply-All Archer (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1LJypn1RFTHXDkPGwr0kHcDcRB74Qr9Hm/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1OigQs6v-ZfBoNK0XQAU-EwIYpqp_ZcYs",
+        "filename": "Micro — Reply-All Archer (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1OigQs6v-ZfBoNK0XQAU-EwIYpqp_ZcYs/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-RNG-3": {
+      "id": "MIC-RNG-3",
+      "name": "Exchange Sniper",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1uMD1-PocQ-py569o9qdxyHZY-sCJh-4K",
+        "filename": "Micro — Exchange Sniper (Elite Ranged, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1uMD1-PocQ-py569o9qdxyHZY-sCJh-4K/view"
+      },
+      "attack_sprite": {
+        "file_id": "1bhCcMl7_iDVoM20oBNQcrLrcTLVTU7mP",
+        "filename": "Micro — Exchange Sniper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1bhCcMl7_iDVoM20oBNQcrLrcTLVTU7mP/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1vy4l8nUNxvf1Nbg87PNF57WKahfLm93Y",
+        "filename": "Micro — Exchange Sniper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1vy4l8nUNxvf1Nbg87PNF57WKahfLm93Y/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-CAV-1": {
+      "id": "MIC-CAV-1",
+      "name": "Game Pass Scout",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1npWB1ElVRpvhgwTnV-DwEHe4YIDiC2a5",
+        "filename": "Micro — Game Pass Scout (Basic Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1npWB1ElVRpvhgwTnV-DwEHe4YIDiC2a5/view"
+      },
+      "attack_sprite": {
+        "file_id": "11Kz4g7Zs_vJ03QliclhmOlkVvuM3NXcG",
+        "filename": "Micro — Game Pass Scout (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/11Kz4g7Zs_vJ03QliclhmOlkVvuM3NXcG/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1a4ajyWT4dt2yqo7kMjKoWsQ-UUgNX-n8",
+        "filename": "Micro — Game Pass Scout (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1a4ajyWT4dt2yqo7kMjKoWsQ-UUgNX-n8/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-CAV-2": {
+      "id": "MIC-CAV-2",
+      "name": "Surface Lancer",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1zailCGOVubcDotFeWrVus_U6-TOTwWLH",
+        "filename": "Micro — Surface Lancer (Advanced Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1zailCGOVubcDotFeWrVus_U6-TOTwWLH/view"
+      },
+      "attack_sprite": {
+        "file_id": "1GllMqgDayqWFCKMZJBQF6DeEEV8_jFLN",
+        "filename": "Micro — Surface Lancer (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1GllMqgDayqWFCKMZJBQF6DeEEV8_jFLN/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1oZHY07ZV8q3gFOqSZhxqG4955f1FEvE9",
+        "filename": "Micro — Surface Lancer (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1oZHY07ZV8q3gFOqSZhxqG4955f1FEvE9/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-CAV-3": {
+      "id": "MIC-CAV-3",
+      "name": "Spartan Outrider",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1aZwtWDxpiS1ZuyVg7-Wx52n3Ng10a09Z",
+        "filename": "Micro — Spartan Outrider (Elite Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1aZwtWDxpiS1ZuyVg7-Wx52n3Ng10a09Z/view"
+      },
+      "attack_sprite": {
+        "file_id": "1aPLQgiTNmlTG9GM5LGKQGJ7UhZpjHMAH",
+        "filename": "Micro — Spartan Outrider (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1aPLQgiTNmlTG9GM5LGKQGJ7UhZpjHMAH/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1TqXwboqksyl_blXK73CfS3cplegNnVlk",
+        "filename": "Micro — Spartan Outrider (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1TqXwboqksyl_blXK73CfS3cplegNnVlk/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-DMG-1": {
+      "id": "MIC-DMG-1",
+      "name": "Excel Macro",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1mO8EtrH6cImF5734x5JuKgQWmDgqf4Cp",
+        "filename": "Micro — Excel Macro (Basic Damage Dealer, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1mO8EtrH6cImF5734x5JuKgQWmDgqf4Cp/view"
+      },
+      "attack_sprite": {
+        "file_id": "1p-G1XGh_bTcs1jJ5yPMzFdwEBFp4eZuy",
+        "filename": "Micro — Excel Macro (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1p-G1XGh_bTcs1jJ5yPMzFdwEBFp4eZuy/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1hnHBxkRfWW5dj_3JJk-XNDfsKm9n5xP1",
+        "filename": "Micro — Excel Macro (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1hnHBxkRfWW5dj_3JJk-XNDfsKm9n5xP1/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-DMG-2": {
+      "id": "MIC-DMG-2",
+      "name": "PowerShell Cleaver",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1hu46d0Sd5b4G_6PTbyHbRnDpyhNlQkBn",
+        "filename": "Micro — PowerShell Cleaver (Advanced Damage Dealer, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1hu46d0Sd5b4G_6PTbyHbRnDpyhNlQkBn/view"
+      },
+      "attack_sprite": {
+        "file_id": "11CuVd09M0RHCaQFbSSS8eTZHAlfhzCA0",
+        "filename": "Micro — PowerShell Cleaver (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/11CuVd09M0RHCaQFbSSS8eTZHAlfhzCA0/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1YW-N86a8REAp0OAAuhvvn-Sfsb3KwRDQ",
+        "filename": "Micro — PowerShell Cleaver (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1YW-N86a8REAp0OAAuhvvn-Sfsb3KwRDQ/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-DMG-3": {
+      "id": "MIC-DMG-3",
+      "name": "Kernel Executioner",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1HzG5FuwHXWnSPQO1BDGfyTAPZikHGdwO",
+        "filename": "Micro — Kernel Executioner (Elite Damage Dealer, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1HzG5FuwHXWnSPQO1BDGfyTAPZikHGdwO/view"
+      },
+      "attack_sprite": {
+        "file_id": "1pwxSv2UtjPVz8QyGAP5spJEaubB3hg1d",
+        "filename": "Micro — Kernel Executioner (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1pwxSv2UtjPVz8QyGAP5spJEaubB3hg1d/view"
+      },
+      "reaction_sprite": {
+        "file_id": "110cWFZKw1gk5IrCWveo8-In1rAEkOz8h",
+        "filename": "Micro — Kernel Executioner (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/110cWFZKw1gk5IrCWveo8-In1rAEkOz8h/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-FOD-1": {
+      "id": "MIC-FOD-1",
+      "name": "Bloatware",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1lqsSyS2s6QqNAP3FEweWjB8CNCDPyFXs",
+        "filename": "Micro — Bloatware (Basic Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1lqsSyS2s6QqNAP3FEweWjB8CNCDPyFXs/view"
+      },
+      "attack_sprite": {
+        "file_id": "1kMwoxx2y23qaj1dFZ9ib5Np9oYmXU2Jg",
+        "filename": "Micro — Bloatware (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1kMwoxx2y23qaj1dFZ9ib5Np9oYmXU2Jg/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1jVrZ3r3rdl8ho3yaxFROYAeBmjrtqOd6",
+        "filename": "Micro — Bloatware (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1jVrZ3r3rdl8ho3yaxFROYAeBmjrtqOd6/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-FOD-2": {
+      "id": "MIC-FOD-2",
+      "name": "Edge Prompt",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1ueOl5VGvulpCNxb28ty48aTsm3VnbEVV",
+        "filename": "Micro — Edge Prompt (Advanced Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1ueOl5VGvulpCNxb28ty48aTsm3VnbEVV/view"
+      },
+      "attack_sprite": {
+        "file_id": "1KeToUoBOquhIGoV3oyo4_PRM6g3G5Rrj",
+        "filename": "Micro — Edge Prompt (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1KeToUoBOquhIGoV3oyo4_PRM6g3G5Rrj/view"
+      },
+      "reaction_sprite": {
+        "file_id": "14LwQuygb4FlTDP0D4SppF6cZ0VmcoObM",
+        "filename": "Micro — Edge Prompt (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/14LwQuygb4FlTDP0D4SppF6cZ0VmcoObM/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-FOD-3": {
+      "id": "MIC-FOD-3",
+      "name": "Legacy Driver",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1MRySsKxwwkCTyAQMdgGVtYT-FHOy_B_4",
+        "filename": "Micro — Legacy Driver (Elite Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1MRySsKxwwkCTyAQMdgGVtYT-FHOy_B_4/view"
+      },
+      "attack_sprite": {
+        "file_id": "1RP6Qwt3JnIxGYRNtyiqViahjCcg0DfYe",
+        "filename": "Micro — Legacy Driver (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1RP6Qwt3JnIxGYRNtyiqViahjCcg0DfYe/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1m4DNLPrlH5x60e2MIU26QQhhsn8NDQ4M",
+        "filename": "Micro — Legacy Driver (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1m4DNLPrlH5x60e2MIU26QQhhsn8NDQ4M/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-SPC-1": {
+      "id": "MIC-SPC-1",
+      "name": "Patch Trooper",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1PAT8b5-5m4a_llXQyMhd_aTu7NTqIXbj",
+        "filename": "Micro — Patch Trooper (Basic Special Forces, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1PAT8b5-5m4a_llXQyMhd_aTu7NTqIXbj/view"
+      },
+      "attack_sprite": {
+        "file_id": "1QguAuk33UKENSJmORucjMHja9noIddbZ",
+        "filename": "Micro — Patch Trooper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1QguAuk33UKENSJmORucjMHja9noIddbZ/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1DrIFAhtaNpcF8MpXgZTsgTo-LZ7BWBtv",
+        "filename": "Micro — Patch Trooper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1DrIFAhtaNpcF8MpXgZTsgTo-LZ7BWBtv/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-SPC-2": {
+      "id": "MIC-SPC-2",
+      "name": "Azure Sentinel",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1i7kdvo4QpYpy7iJEMGtPBc4ktrWvVS7Z",
+        "filename": "Micro — Azure Sentinel (Advanced Special Forces, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1i7kdvo4QpYpy7iJEMGtPBc4ktrWvVS7Z/view"
+      },
+      "attack_sprite": {
+        "file_id": "1fHzIoAJMFLGW836uKE_4jvcZCOlHY3oG",
+        "filename": "Micro — Azure Sentinel (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1fHzIoAJMFLGW836uKE_4jvcZCOlHY3oG/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1s_FpZO_ELTiNwzdZIuM7-CosKHnLhuT7",
+        "filename": "Micro — Azure Sentinel (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1s_FpZO_ELTiNwzdZIuM7-CosKHnLhuT7/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-SPC-3": {
+      "id": "MIC-SPC-3",
+      "name": "Zero-Day Hunter",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1RMujc1j2HJXWGm2V92bmMODVlomuWCle",
+        "filename": "Micro — Zero-Day Hunter (Elite Special Forces, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1RMujc1j2HJXWGm2V92bmMODVlomuWCle/view"
+      },
+      "attack_sprite": {
+        "file_id": "1CNP6wCpaVOJZ5ic3k6glA3naakL9d34s",
+        "filename": "Micro — Zero-Day Hunter (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1CNP6wCpaVOJZ5ic3k6glA3naakL9d34s/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1FcOXNFK0CAyVlUGml0iurJeArscur7BQ",
+        "filename": "Micro — Zero-Day Hunter (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1FcOXNFK0CAyVlUGml0iurJeArscur7BQ/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-SGE-1": {
+      "id": "MIC-SGE-1",
+      "name": "Slide Deck Mortar",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1giG_2XUTnQhamXx7gYnNvG76KYCe5SLK",
+        "filename": "Micro — Slide Deck Mortar (Basic Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1giG_2XUTnQhamXx7gYnNvG76KYCe5SLK/view"
+      },
+      "attack_sprite": {
+        "file_id": "1diq9Y4BWWULaE-7UUFPircoRtLhvrE8q",
+        "filename": "Micro — Slide Deck Mortar (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1diq9Y4BWWULaE-7UUFPircoRtLhvrE8q/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1K1pLVrbYDdFWDiilmjK2TkrMAIxnj1C8",
+        "filename": "Micro — Slide Deck Mortar (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1K1pLVrbYDdFWDiilmjK2TkrMAIxnj1C8/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-SGE-2": {
+      "id": "MIC-SGE-2",
+      "name": "Datacenter Howitzer",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1fk9Z_C1hSq6hoGJLEB9_lZmetalZyZAR",
+        "filename": "Micro — Datacenter Howitzer (Advanced Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1fk9Z_C1hSq6hoGJLEB9_lZmetalZyZAR/view"
+      },
+      "attack_sprite": {
+        "file_id": "1wT6-Aitq2bgCFgXE3doh302iJxQcAH3X",
+        "filename": "Micro — Datacenter Howitzer (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1wT6-Aitq2bgCFgXE3doh302iJxQcAH3X/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1-05bdT2qushcNS3pYsJHnfqrC0nnPZEg",
+        "filename": "Micro — Datacenter Howitzer (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1-05bdT2qushcNS3pYsJHnfqrC0nnPZEg/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-SGE-3": {
+      "id": "MIC-SGE-3",
+      "name": "Blue Screen Cannon",
+      "faction": "Micro",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1BMkFXV2Z6BdqWpRXzLz_xmQUVHdH9x-E",
+        "filename": "Micro — Blue Screen Cannon (Elite Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1BMkFXV2Z6BdqWpRXzLz_xmQUVHdH9x-E/view"
+      },
+      "attack_sprite": {
+        "file_id": "1hbgE_8773h7Bjx1h00SqvBabRkDBIuU8",
+        "filename": "Micro — Blue Screen Cannon (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1hbgE_8773h7Bjx1h00SqvBabRkDBIuU8/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1WRpsuEYB1CZZoanh8jp9e3nHuG91BYIQ",
+        "filename": "Micro — Blue Screen Cannon (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1WRpsuEYB1CZZoanh8jp9e3nHuG91BYIQ/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-SOL-1": {
+      "id": "ALP-SOL-1",
+      "name": "Noogler",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1M2lCrKOUTw-CvrPCa5vGWjDlAvuC7oMr",
+        "filename": "Alpha — Noogler (Basic Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1M2lCrKOUTw-CvrPCa5vGWjDlAvuC7oMr/view"
+      },
+      "attack_sprite": {
+        "file_id": "1RcZifIe2YNJ5rZaFM8QUeKG2xAgn-z_r",
+        "filename": "Alpha — Noogler (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1RcZifIe2YNJ5rZaFM8QUeKG2xAgn-z_r/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1I26Xu9zK7T5T0lVA1obPsC-gchdxjCjm",
+        "filename": "Alpha — Noogler (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1I26Xu9zK7T5T0lVA1obPsC-gchdxjCjm/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-SOL-2": {
+      "id": "ALP-SOL-2",
+      "name": "Googler",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1d5Lwl1ywiRU49_Kyp-Gjqa3KddwI8yrK",
+        "filename": "Alpha — Googler (Advanced Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1d5Lwl1ywiRU49_Kyp-Gjqa3KddwI8yrK/view"
+      },
+      "attack_sprite": {
+        "file_id": "1xFsmQYTmerc6HXXZN8XS3xGyxLOe-2WC",
+        "filename": "Alpha — Googler (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1xFsmQYTmerc6HXXZN8XS3xGyxLOe-2WC/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1ZrtEZOjB-rL_XHbWg4F2oBKQlDcx7FjE",
+        "filename": "Alpha — Googler (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1ZrtEZOjB-rL_XHbWg4F2oBKQlDcx7FjE/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-SOL-3": {
+      "id": "ALP-SOL-3",
+      "name": "L8 Fellow",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1ggSVL2Os09UJRLB9U9pg12ulUPP3mvQS",
+        "filename": "Alpha — L8 Fellow (Elite Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1ggSVL2Os09UJRLB9U9pg12ulUPP3mvQS/view"
+      },
+      "attack_sprite": {
+        "file_id": "16Z2HFH7c0F_EuGd28ShakD46XzZYO3rO",
+        "filename": "Alpha — L8 Fellow (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/16Z2HFH7c0F_EuGd28ShakD46XzZYO3rO/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1nDBAHI4mFHDp5M7ATZ4_48EvswXGLjE2",
+        "filename": "Alpha — L8 Fellow (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1nDBAHI4mFHDp5M7ATZ4_48EvswXGLjE2/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-TNK-1": {
+      "id": "ALP-TNK-1",
+      "name": "Captcha Guard",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1CwDxTUmjyj7I2l7HjR-jWR4LArXiWF8h",
+        "filename": "Alpha — Captcha Guard (Basic Tank, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1CwDxTUmjyj7I2l7HjR-jWR4LArXiWF8h/view"
+      },
+      "attack_sprite": {
+        "file_id": "1KAPSu2Q9fgn2fg7xKEWfvTgXLed6t3LQ",
+        "filename": "Alpha — Captcha Guard (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1KAPSu2Q9fgn2fg7xKEWfvTgXLed6t3LQ/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1DTFXmE6IvWM6CnHlowQI9xiJRRfhek3I",
+        "filename": "Alpha — Captcha Guard (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1DTFXmE6IvWM6CnHlowQI9xiJRRfhek3I/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-TNK-2": {
+      "id": "ALP-TNK-2",
+      "name": "Recaptcha Wall",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1q8msadib_a2FBsmKIeMUHXAj_TKZMH1h",
+        "filename": "Alpha — Recaptcha Wall (Advanced Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1q8msadib_a2FBsmKIeMUHXAj_TKZMH1h/view"
+      },
+      "attack_sprite": {
+        "file_id": "1JZ5D6jNgZmT21yFZlNyD6nqvJ70_iRyE",
+        "filename": "Alpha — Recaptcha Wall (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1JZ5D6jNgZmT21yFZlNyD6nqvJ70_iRyE/view"
+      },
+      "reaction_sprite": {
+        "file_id": "17_dwQJKRV6Vo5A6uW0RtHXARTyP2YMg0",
+        "filename": "Alpha — Recaptcha Wall (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/17_dwQJKRV6Vo5A6uW0RtHXARTyP2YMg0/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-TNK-3": {
+      "id": "ALP-TNK-3",
+      "name": "Chrome Fortress",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1taqfFs8emXFcuR825iSy36jq91ixEbsA",
+        "filename": "Alpha — Chrome Fortress (Elite Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1taqfFs8emXFcuR825iSy36jq91ixEbsA/view"
+      },
+      "attack_sprite": {
+        "file_id": "1UTY829xCsEymROcld9lNEwqllyaqzT51",
+        "filename": "Alpha — Chrome Fortress (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1UTY829xCsEymROcld9lNEwqllyaqzT51/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1xW9jwi7IbUd03B0M4xerk5KYa97C-udg",
+        "filename": "Alpha — Chrome Fortress (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1xW9jwi7IbUd03B0M4xerk5KYa97C-udg/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-RNG-1": {
+      "id": "ALP-RNG-1",
+      "name": "AdSense Archer",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1OYxiVb4mlRO6T3IvN_T87rUgydJnt8QL",
+        "filename": "Alpha — AdSense Archer (Basic Ranged, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1OYxiVb4mlRO6T3IvN_T87rUgydJnt8QL/view"
+      },
+      "attack_sprite": {
+        "file_id": "13gI16SIt1jsOnkBrWzrY1nJWiH6cUxsI",
+        "filename": "Alpha — AdSense Archer (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/13gI16SIt1jsOnkBrWzrY1nJWiH6cUxsI/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1Ls8dxa70TMqdNaHexbcSzoJzx_pz2WXr",
+        "filename": "Alpha — AdSense Archer (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1Ls8dxa70TMqdNaHexbcSzoJzx_pz2WXr/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-RNG-2": {
+      "id": "ALP-RNG-2",
+      "name": "Targeted Sniper",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1IQgnrVrOoqavmukXIrG_VGSlByJaq5La",
+        "filename": "Alpha — Targeted Sniper (Advanced Ranged, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1IQgnrVrOoqavmukXIrG_VGSlByJaq5La/view"
+      },
+      "attack_sprite": {
+        "file_id": "1JBvF-9PsSq6PByFC4OrsS4xIJ79lUq-q",
+        "filename": "Alpha — Targeted Sniper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1JBvF-9PsSq6PByFC4OrsS4xIJ79lUq-q/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1JBg7JJUGktgsvr20M8DPaTWXUE0SVR2-",
+        "filename": "Alpha — Targeted Sniper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1JBg7JJUGktgsvr20M8DPaTWXUE0SVR2-/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-RNG-3": {
+      "id": "ALP-RNG-3",
+      "name": "Street View Marksman",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1zdmaVDCd0wq0GGpA2h9th83W2zCGAzQx",
+        "filename": "Alpha — Street View Marksman (Elite Ranged, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1zdmaVDCd0wq0GGpA2h9th83W2zCGAzQx/view"
+      },
+      "attack_sprite": {
+        "file_id": "19526NPg2iAtQng9aTSdpuimr953R9L9B",
+        "filename": "Alpha — Street View Marksman (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/19526NPg2iAtQng9aTSdpuimr953R9L9B/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1LpIagckIEhKZIb6GFJLqUXUz35mbJ1Yc",
+        "filename": "Alpha — Street View Marksman (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1LpIagckIEhKZIb6GFJLqUXUz35mbJ1Yc/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-CAV-1": {
+      "id": "ALP-CAV-1",
+      "name": "GBike Rider",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1bhg035hwhD1UjQmwhmdlvv8l3ZcZP2PM",
+        "filename": "Alpha — GBike Rider (Basic Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1bhg035hwhD1UjQmwhmdlvv8l3ZcZP2PM/view"
+      },
+      "attack_sprite": {
+        "file_id": "12EBYeU2zqXVlJRemQh6q98fpEboNn0Wx",
+        "filename": "Alpha — GBike Rider (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/12EBYeU2zqXVlJRemQh6q98fpEboNn0Wx/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1D2X1rrnR8PwuA4FZ60aWUYi7GLTUcscB",
+        "filename": "Alpha — GBike Rider (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1D2X1rrnR8PwuA4FZ60aWUYi7GLTUcscB/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-CAV-2": {
+      "id": "ALP-CAV-2",
+      "name": "Web Crawler",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "19zQqZkISqIj-JicmlkRHZ4ng-OHQnEfo",
+        "filename": "Alpha — Web Crawler (Advanced Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/19zQqZkISqIj-JicmlkRHZ4ng-OHQnEfo/view"
+      },
+      "attack_sprite": {
+        "file_id": "18lnd32dQdN7Mosp9SUajK20Oxyieuq7e",
+        "filename": "Alpha — Web Crawler (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/18lnd32dQdN7Mosp9SUajK20Oxyieuq7e/view"
+      },
+      "reaction_sprite": {
+        "file_id": "19HI82GNjDWFYjfmzOfvK5MKteSdcFsGY",
+        "filename": "Alpha — Web Crawler (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/19HI82GNjDWFYjfmzOfvK5MKteSdcFsGY/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-CAV-3": {
+      "id": "ALP-CAV-3",
+      "name": "Waymo Charger",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "174y9qM4902Iqe5eRE8vPPeEM3unnFrk9",
+        "filename": "Alpha — Waymo Charger (Elite Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/174y9qM4902Iqe5eRE8vPPeEM3unnFrk9/view"
+      },
+      "attack_sprite": {
+        "file_id": "1JgWqNfn2gWhob1ppaO3lAimcRiNFkS36",
+        "filename": "Alpha — Waymo Charger (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1JgWqNfn2gWhob1ppaO3lAimcRiNFkS36/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1bitCzZeZlRDNrmnl-WDLqaDPuOuK9PaO",
+        "filename": "Alpha — Waymo Charger (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1bitCzZeZlRDNrmnl-WDLqaDPuOuK9PaO/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-DMG-1": {
+      "id": "ALP-DMG-1",
+      "name": "SEO Slasher",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1tFnV8l7htMA_7E8hgy9o_XcNxDq2GWTJ",
+        "filename": "Alpha — SEO Slasher (Basic Damage Dealer, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1tFnV8l7htMA_7E8hgy9o_XcNxDq2GWTJ/view"
+      },
+      "attack_sprite": {
+        "file_id": "1TgMwkhHFS4sIs4YH4i4DHJ8mPbI9qDtm",
+        "filename": "Alpha — SEO Slasher (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1TgMwkhHFS4sIs4YH4i4DHJ8mPbI9qDtm/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1ymX1bYesk--cEQCTbLFijASbhrIOtBxZ",
+        "filename": "Alpha — SEO Slasher (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1ymX1bYesk--cEQCTbLFijASbhrIOtBxZ/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-DMG-2": {
+      "id": "ALP-DMG-2",
+      "name": "TPU Striker",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1lMg8eoNlJzbWR8qnl4yN8-UfGiOrF0LM",
+        "filename": "Alpha — TPU Striker (Advanced Damage Dealer, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1lMg8eoNlJzbWR8qnl4yN8-UfGiOrF0LM/view"
+      },
+      "attack_sprite": {
+        "file_id": "1BHAD2twjoVWkp29msYveNXBd86mK4ONK",
+        "filename": "Alpha — TPU Striker (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1BHAD2twjoVWkp29msYveNXBd86mK4ONK/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1jeySfwELJTRRFALQvhuuK5AfjtqC-id9",
+        "filename": "Alpha — TPU Striker (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1jeySfwELJTRRFALQvhuuK5AfjtqC-id9/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-DMG-3": {
+      "id": "ALP-DMG-3",
+      "name": "DeepMind Reaper",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1nPdJoOyMSBv9GZ65aWyxt-jNdSuSxdwZ",
+        "filename": "Alpha — DeepMind Reaper (Elite Damage Dealer, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1nPdJoOyMSBv9GZ65aWyxt-jNdSuSxdwZ/view"
+      },
+      "attack_sprite": {
+        "file_id": "1mSULgY3oQTYdH3pRyCNYltQ3jQwphXPB",
+        "filename": "Alpha — DeepMind Reaper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1mSULgY3oQTYdH3pRyCNYltQ3jQwphXPB/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1tE4LqE29P33kyH50CVVvKRHCSG0_zIwT",
+        "filename": "Alpha — DeepMind Reaper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1tE4LqE29P33kyH50CVVvKRHCSG0_zIwT/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-FOD-1": {
+      "id": "ALP-FOD-1",
+      "name": "Deprecated App",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1CDawRhpjRo1F-NBTel8nK2_SOn0YIGx1",
+        "filename": "Alpha — Deprecated App (Basic Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1CDawRhpjRo1F-NBTel8nK2_SOn0YIGx1/view"
+      },
+      "attack_sprite": {
+        "file_id": "1fNEhaYIveulIFtKgfDK8y-dlaE69_VGX",
+        "filename": "Alpha — Deprecated App (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1fNEhaYIveulIFtKgfDK8y-dlaE69_VGX/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1jJle_a3yfsNOpZciwe3RNen60SFDKama",
+        "filename": "Alpha — Deprecated App (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1jJle_a3yfsNOpZciwe3RNen60SFDKama/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-FOD-2": {
+      "id": "ALP-FOD-2",
+      "name": "Stadia Remnant",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1H6c-uSCNnIkyqBYY6CzkBW1oN8zT_PgF",
+        "filename": "Alpha — Stadia Remnant (Advanced Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1H6c-uSCNnIkyqBYY6CzkBW1oN8zT_PgF/view"
+      },
+      "attack_sprite": {
+        "file_id": "1NrrCSODhRXIbjHKy7sj40L6DDE8CnrWw",
+        "filename": "Alpha — Stadia Remnant (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1NrrCSODhRXIbjHKy7sj40L6DDE8CnrWw/view"
+      },
+      "reaction_sprite": {
+        "file_id": "10WWgHxEIJ-uhVgqEggRWmSbJTSurneUK",
+        "filename": "Alpha — Stadia Remnant (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/10WWgHxEIJ-uhVgqEggRWmSbJTSurneUK/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-FOD-3": {
+      "id": "ALP-FOD-3",
+      "name": "Sunset Project",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1wItlTNMdeAFoxjTsbHB3yJNTs-d2t5lX",
+        "filename": "Alpha — Sunset Project (Elite Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1wItlTNMdeAFoxjTsbHB3yJNTs-d2t5lX/view"
+      },
+      "attack_sprite": {
+        "file_id": "1vzP2Rgbl5JotCW7iSlEJg_P4QoWWtXWQ",
+        "filename": "Alpha — Sunset Project (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1vzP2Rgbl5JotCW7iSlEJg_P4QoWWtXWQ/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1WfV5BrYc4VNHw3Y1e5i4dTEHyS7nfh5J",
+        "filename": "Alpha — Sunset Project (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1WfV5BrYc4VNHw3Y1e5i4dTEHyS7nfh5J/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-SPC-1": {
+      "id": "ALP-SPC-1",
+      "name": "Incognito Agent",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1RhmELBzuPF28zmqNJJQRDq90utxChe_2",
+        "filename": "Alpha — Incognito Agent (Basic Special Forces, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1RhmELBzuPF28zmqNJJQRDq90utxChe_2/view"
+      },
+      "attack_sprite": {
+        "file_id": "1Om21sVCA7a_OBcrh4cZouAJteN2n51or",
+        "filename": "Alpha — Incognito Agent (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1Om21sVCA7a_OBcrh4cZouAJteN2n51or/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1cht63jBJnd5JBckchMZIamZ6v_AFum3J",
+        "filename": "Alpha — Incognito Agent (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1cht63jBJnd5JBckchMZIamZ6v_AFum3J/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-SPC-2": {
+      "id": "ALP-SPC-2",
+      "name": "PageRank Scout",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1PY862aKabmqGs4wDQItA7eSQwRNPEU1Y",
+        "filename": "Alpha — PageRank Scout (Advanced Special Forces, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1PY862aKabmqGs4wDQItA7eSQwRNPEU1Y/view"
+      },
+      "attack_sprite": {
+        "file_id": "1Rizwgapb_Pkqko5PAEcCUu3MbiYknhZ1",
+        "filename": "Alpha — PageRank Scout (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1Rizwgapb_Pkqko5PAEcCUu3MbiYknhZ1/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1TfKbazxOZKIuhLEMpFk0MvJHAe0bxMf7",
+        "filename": "Alpha — PageRank Scout (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1TfKbazxOZKIuhLEMpFk0MvJHAe0bxMf7/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-SPC-3": {
+      "id": "ALP-SPC-3",
+      "name": "Project Zero",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1qn2MdorXPVJ7btECFIS2pmMiDY19P_-T",
+        "filename": "Alpha — Project Zero (Elite Special Forces, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1qn2MdorXPVJ7btECFIS2pmMiDY19P_-T/view"
+      },
+      "attack_sprite": {
+        "file_id": "1z9_uArWxOopBTnDfnaE-XhlPgXh6zgSb",
+        "filename": "Alpha — Project Zero (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1z9_uArWxOopBTnDfnaE-XhlPgXh6zgSb/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1JVoUMb64_wugFP4Y4BGtjBZenX2TSZKO",
+        "filename": "Alpha — Project Zero (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1JVoUMb64_wugFP4Y4BGtjBZenX2TSZKO/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-SGE-1": {
+      "id": "ALP-SGE-1",
+      "name": "Unskippable Ad",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1KJ-ytWt_6UQ5qi-BVIxNm261YdivQLUH",
+        "filename": "Alpha — Unskippable Ad (Basic Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1KJ-ytWt_6UQ5qi-BVIxNm261YdivQLUH/view"
+      },
+      "attack_sprite": {
+        "file_id": "1hghFMByiyY7R48l_ZF6Ht0ODIK6uSGUz",
+        "filename": "Alpha — Unskippable Ad (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1hghFMByiyY7R48l_ZF6Ht0ODIK6uSGUz/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1lDnCSzYoCT_-5Joj4OW316ZWwgKfF7pY",
+        "filename": "Alpha — Unskippable Ad (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1lDnCSzYoCT_-5Joj4OW316ZWwgKfF7pY/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-SGE-2": {
+      "id": "ALP-SGE-2",
+      "name": "Core Update",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1kXD0Hdi5fpCyF1zwHzMHwtcbXsugbtJK",
+        "filename": "Alpha — Core Update (Advanced Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1kXD0Hdi5fpCyF1zwHzMHwtcbXsugbtJK/view"
+      },
+      "attack_sprite": {
+        "file_id": "11j32JKOfM180B0JKONP9aWOujQvgzQjM",
+        "filename": "Alpha — Core Update (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/11j32JKOfM180B0JKONP9aWOujQvgzQjM/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1M0TCJ8WYD_JdHk2c1WsTgJKS8I6tr_q8",
+        "filename": "Alpha — Core Update (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1M0TCJ8WYD_JdHk2c1WsTgJKS8I6tr_q8/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-SGE-3": {
+      "id": "ALP-SGE-3",
+      "name": "AI Overview Cannon",
+      "faction": "Alpha",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1meHEUxB4SbfGhYD5-7cCGcX7rB32S0T4",
+        "filename": "Alpha — AI Overview Cannon (Elite Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1meHEUxB4SbfGhYD5-7cCGcX7rB32S0T4/view"
+      },
+      "attack_sprite": {
+        "file_id": "1t8jeNLJ-w_X7YbfMHrWfrti1u2f-i42l",
+        "filename": "Alpha — AI Overview Cannon (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1t8jeNLJ-w_X7YbfMHrWfrti1u2f-i42l/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1bKGwk4L100ozFxOTO_c96PECstl1IoCv",
+        "filename": "Alpha — AI Overview Cannon (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1bKGwk4L100ozFxOTO_c96PECstl1IoCv/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-SOL-1": {
+      "id": "MET-SOL-1",
+      "name": "Feed Poster",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1g50UIG97sj0EtBZEa0QzKKU5-yhj9zeU",
+        "filename": "Metty — Feed Poster (Basic Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1g50UIG97sj0EtBZEa0QzKKU5-yhj9zeU/view"
+      },
+      "attack_sprite": {
+        "file_id": "1iG8p8RuKS7zlLirMLYCuhmw3WkL_EB2s",
+        "filename": "Metty — Feed Poster (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1iG8p8RuKS7zlLirMLYCuhmw3WkL_EB2s/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1mCNOiffQFgfjmEwnHI4RykoM37WTc6qB",
+        "filename": "Metty — Feed Poster (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1mCNOiffQFgfjmEwnHI4RykoM37WTc6qB/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-SOL-2": {
+      "id": "MET-SOL-2",
+      "name": "Verified Influencer",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1xlxphBnOgKbEXZQ6Ip_rnGWByej-73fi",
+        "filename": "Metty — Verified Influencer (Advanced Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1xlxphBnOgKbEXZQ6Ip_rnGWByej-73fi/view"
+      },
+      "attack_sprite": {
+        "file_id": "1kKyLtNTkUjaeaAgvmAKeQeStzHi3Ajxd",
+        "filename": "Metty — Verified Influencer (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1kKyLtNTkUjaeaAgvmAKeQeStzHi3Ajxd/view"
+      },
+      "reaction_sprite": {
+        "file_id": "143AY3Wk8gBXN4PftML-w4pFhiQuzkaoV",
+        "filename": "Metty — Verified Influencer (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/143AY3Wk8gBXN4PftML-w4pFhiQuzkaoV/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-SOL-3": {
+      "id": "MET-SOL-3",
+      "name": "Viral Headliner",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1s8LR7cVpET0WkjpaaSqES-Rvu5LhkPTs",
+        "filename": "Metty — Viral Headliner (Elite Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1s8LR7cVpET0WkjpaaSqES-Rvu5LhkPTs/view"
+      },
+      "attack_sprite": {
+        "file_id": "1knud_RrTtTpXD-uf6u4Uku8EGZOQmTt0",
+        "filename": "Metty — Viral Headliner (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1knud_RrTtTpXD-uf6u4Uku8EGZOQmTt0/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1huefztgPaXN2BhBvAKE8xdxtRbKP1G2b",
+        "filename": "Metty — Viral Headliner (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1huefztgPaXN2BhBvAKE8xdxtRbKP1G2b/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-TNK-1": {
+      "id": "MET-TNK-1",
+      "name": "Content Mod",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1Y47mj0XJ-SOjX_NoeE7saU3qdDS9wgV3",
+        "filename": "Metty — Content Mod (Basic Tank, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1Y47mj0XJ-SOjX_NoeE7saU3qdDS9wgV3/view"
+      },
+      "attack_sprite": {
+        "file_id": "1s5-isMODH0Kjy44w-9b_grRpF6qmNWs2",
+        "filename": "Metty — Content Mod (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1s5-isMODH0Kjy44w-9b_grRpF6qmNWs2/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1MG3C6aJ-Biy8Y8ypKxZgFxzYMBQ2pXAr",
+        "filename": "Metty — Content Mod (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1MG3C6aJ-Biy8Y8ypKxZgFxzYMBQ2pXAr/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-TNK-2": {
+      "id": "MET-TNK-2",
+      "name": "Trust & Safety Guard",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1ch36b9tUDbBlO0sUKTZxVMopolrDb3MU",
+        "filename": "Metty — Trust & Safety Guard (Advanced Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1ch36b9tUDbBlO0sUKTZxVMopolrDb3MU/view"
+      },
+      "attack_sprite": {
+        "file_id": "1dY_l5Swgh9EaToBMqVqkUPl_csvMZxkX",
+        "filename": "Metty — Trust & Safety Guard (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1dY_l5Swgh9EaToBMqVqkUPl_csvMZxkX/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1MJPdOkDDUgPrdwzekdUw7qZIrTK4yyS_",
+        "filename": "Metty — Trust & Safety Guard (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1MJPdOkDDUgPrdwzekdUw7qZIrTK4yyS_/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-TNK-3": {
+      "id": "MET-TNK-3",
+      "name": "Shadowban Wall",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1BIdfXbadgF3I0L-Un7zNLUqOI4wbmRZq",
+        "filename": "Metty — Shadowban Wall (Elite Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1BIdfXbadgF3I0L-Un7zNLUqOI4wbmRZq/view"
+      },
+      "attack_sprite": {
+        "file_id": "1sb8e0HeLze8gTyP482TlJNiSsbNtblzW",
+        "filename": "Metty — Shadowban Wall (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1sb8e0HeLze8gTyP482TlJNiSsbNtblzW/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1gQyc0X0-RdZO7LqPABnlDaxpVj65f65k",
+        "filename": "Metty — Shadowban Wall (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1gQyc0X0-RdZO7LqPABnlDaxpVj65f65k/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-RNG-1": {
+      "id": "MET-RNG-1",
+      "name": "Clickbait Archer",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1FXF-8ABf9uqCBaQGus3E_jbuqtAerAxG",
+        "filename": "Metty — Clickbait Archer (Basic Ranged, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1FXF-8ABf9uqCBaQGus3E_jbuqtAerAxG/view"
+      },
+      "attack_sprite": {
+        "file_id": "108D4YrEEC8szRwe-UHT3cx6SEwVAXGU5",
+        "filename": "Metty — Clickbait Archer (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/108D4YrEEC8szRwe-UHT3cx6SEwVAXGU5/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1o5r_EfelK3bnfi_-TnQeM6tm8v-_bqgP",
+        "filename": "Metty — Clickbait Archer (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1o5r_EfelK3bnfi_-TnQeM6tm8v-_bqgP/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-RNG-2": {
+      "id": "MET-RNG-2",
+      "name": "Reels Marksman",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1B3s--zivf9n3_mU7tEtOB17TW3w8t0bp",
+        "filename": "Metty — Reels Marksman (Advanced Ranged, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1B3s--zivf9n3_mU7tEtOB17TW3w8t0bp/view"
+      },
+      "attack_sprite": {
+        "file_id": "1S1luLLR7s8Ei7Py1F3PF_nyXGgI4vrpv",
+        "filename": "Metty — Reels Marksman (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1S1luLLR7s8Ei7Py1F3PF_nyXGgI4vrpv/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1Fd0hz2HZzjPYr5PwDnNFr6C07HDpxDMs",
+        "filename": "Metty — Reels Marksman (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1Fd0hz2HZzjPYr5PwDnNFr6C07HDpxDMs/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-RNG-3": {
+      "id": "MET-RNG-3",
+      "name": "Infinite Scroll Sniper",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1oLb0zJ3ntEKwQHT4r-GA7fRyGW4XDfZL",
+        "filename": "Metty — Infinite Scroll Sniper (Elite Ranged, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1oLb0zJ3ntEKwQHT4r-GA7fRyGW4XDfZL/view"
+      },
+      "attack_sprite": {
+        "file_id": "1bVCvmyxeqIKR0Llf_OH6ALeLZEDinCNl",
+        "filename": "Metty — Infinite Scroll Sniper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1bVCvmyxeqIKR0Llf_OH6ALeLZEDinCNl/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1t5o2IqqDp4t36a0tci7TTv8vKoJ91fAw",
+        "filename": "Metty — Infinite Scroll Sniper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1t5o2IqqDp4t36a0tci7TTv8vKoJ91fAw/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-CAV-1": {
+      "id": "MET-CAV-1",
+      "name": "Quest Strider",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1ShZ39Q0LYG5vrJtPZDhzgzPWMOzb6Ix3",
+        "filename": "Metty — Quest Strider (Basic Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1ShZ39Q0LYG5vrJtPZDhzgzPWMOzb6Ix3/view"
+      },
+      "attack_sprite": {
+        "file_id": "12QfCTWCLDWZSa00dGYtaHgy6uxxBsVTi",
+        "filename": "Metty — Quest Strider (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/12QfCTWCLDWZSa00dGYtaHgy6uxxBsVTi/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1jy7do0dS-cN5rymz-Tu_zRceo7bltnzk",
+        "filename": "Metty — Quest Strider (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1jy7do0dS-cN5rymz-Tu_zRceo7bltnzk/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-CAV-2": {
+      "id": "MET-CAV-2",
+      "name": "Threads Sprinter",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "138GbzA2cor0MpNTMADsuZnA3dgvXD96t",
+        "filename": "Metty — Threads Sprinter (Advanced Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/138GbzA2cor0MpNTMADsuZnA3dgvXD96t/view"
+      },
+      "attack_sprite": {
+        "file_id": "1KjvkHHgDwP6qb_9E5UAqa4LK4nmi4EiX",
+        "filename": "Metty — Threads Sprinter (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1KjvkHHgDwP6qb_9E5UAqa4LK4nmi4EiX/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1BtFwa20GJ6i3JsD3VLLZ09jlZWRvVhXP",
+        "filename": "Metty — Threads Sprinter (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1BtFwa20GJ6i3JsD3VLLZ09jlZWRvVhXP/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-CAV-3": {
+      "id": "MET-CAV-3",
+      "name": "Open-Weights Llama",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1j1A2AczF5BYVCuGPRb7eUD_HMxE_fCG3",
+        "filename": "Metty — Open-Weights Llama (Elite Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1j1A2AczF5BYVCuGPRb7eUD_HMxE_fCG3/view"
+      },
+      "attack_sprite": {
+        "file_id": "1LIwwdK9FiVOkwK-Qw5GnKHAuStpVR9d0",
+        "filename": "Metty — Open-Weights Llama (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1LIwwdK9FiVOkwK-Qw5GnKHAuStpVR9d0/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1PyW0b5AD_d6r5_-qy7fuJj6vyoNXDW6J",
+        "filename": "Metty — Open-Weights Llama (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1PyW0b5AD_d6r5_-qy7fuJj6vyoNXDW6J/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-DMG-1": {
+      "id": "MET-DMG-1",
+      "name": "Comment Troll",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1x_KKeLXIlpw18ElajfqbzgcBOLLeeeWb",
+        "filename": "Metty — Comment Troll (Basic Damage Dealer, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1x_KKeLXIlpw18ElajfqbzgcBOLLeeeWb/view"
+      },
+      "attack_sprite": {
+        "file_id": "1bKgDQlDhdSCJgzvEtC3ER99Ye6nSZZ9T",
+        "filename": "Metty — Comment Troll (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1bKgDQlDhdSCJgzvEtC3ER99Ye6nSZZ9T/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1JaBLKLjF4ky-N3bxBqPPYmBMT6cCizTz",
+        "filename": "Metty — Comment Troll (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1JaBLKLjF4ky-N3bxBqPPYmBMT6cCizTz/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-DMG-2": {
+      "id": "MET-DMG-2",
+      "name": "Rage-Baiter",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1rQcqgd1zE7UY9lSOiDhYzHC5YaaO_RB8",
+        "filename": "Metty — Rage-Baiter (Advanced Damage Dealer, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1rQcqgd1zE7UY9lSOiDhYzHC5YaaO_RB8/view"
+      },
+      "attack_sprite": {
+        "file_id": "1P85xa50Ofn0QqHmlQwde-Ms2CobKJKDH",
+        "filename": "Metty — Rage-Baiter (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1P85xa50Ofn0QqHmlQwde-Ms2CobKJKDH/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1a0U70OtHX3_US2ynuJvZb20TMw5JhG95",
+        "filename": "Metty — Rage-Baiter (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1a0U70OtHX3_US2ynuJvZb20TMw5JhG95/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-DMG-3": {
+      "id": "MET-DMG-3",
+      "name": "Viral Berserker",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1X5ZYQHWwCoPljeCQlPxIpZT4A34M5e6S",
+        "filename": "Metty — Viral Berserker (Elite Damage Dealer, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1X5ZYQHWwCoPljeCQlPxIpZT4A34M5e6S/view"
+      },
+      "attack_sprite": {
+        "file_id": "1xhSX3_ap6fFNSMmOSY4XlCl5hivN8pcg",
+        "filename": "Metty — Viral Berserker (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1xhSX3_ap6fFNSMmOSY4XlCl5hivN8pcg/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1jaEwhJdX4Kzk7AO8qNp0p2PNPlHMQ4i4",
+        "filename": "Metty — Viral Berserker (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1jaEwhJdX4Kzk7AO8qNp0p2PNPlHMQ4i4/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-FOD-1": {
+      "id": "MET-FOD-1",
+      "name": "Bot Account",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1ayXpBmeNEXrYs2uETujYwvGNPQ2y3fKp",
+        "filename": "Metty — Bot Account (Basic Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1ayXpBmeNEXrYs2uETujYwvGNPQ2y3fKp/view"
+      },
+      "attack_sprite": {
+        "file_id": "1hzyf0VpmXHK2jzykoPZFYygayBDF4_ih",
+        "filename": "Metty — Bot Account (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1hzyf0VpmXHK2jzykoPZFYygayBDF4_ih/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1LBJRLFmu44mXRIq0Ehk0txqmiyjCWszW",
+        "filename": "Metty — Bot Account (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1LBJRLFmu44mXRIq0Ehk0txqmiyjCWszW/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-FOD-2": {
+      "id": "MET-FOD-2",
+      "name": "Burner Profile",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1MqQ9DPHKM1kZsvShwWFHwXNBPkq2DMVx",
+        "filename": "Metty — Burner Profile (Advanced Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1MqQ9DPHKM1kZsvShwWFHwXNBPkq2DMVx/view"
+      },
+      "attack_sprite": {
+        "file_id": "1rlx1Xb3lzN3ufYy0u-e2BlwYZpMQbz4x",
+        "filename": "Metty — Burner Profile (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1rlx1Xb3lzN3ufYy0u-e2BlwYZpMQbz4x/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1-UpFW3dI7aCpscZHaWF-Qo-kFPliLthE",
+        "filename": "Metty — Burner Profile (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1-UpFW3dI7aCpscZHaWF-Qo-kFPliLthE/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-FOD-3": {
+      "id": "MET-FOD-3",
+      "name": "Legless Avatar",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1EtoOy7nkUGZP8FBcctXYWZxf9gEN-c2F",
+        "filename": "Metty — Legless Avatar (Elite Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1EtoOy7nkUGZP8FBcctXYWZxf9gEN-c2F/view"
+      },
+      "attack_sprite": {
+        "file_id": "1hHeGOpmWPcn6YTRMJwyRbd8PCmRXgiK_",
+        "filename": "Metty — Legless Avatar (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1hHeGOpmWPcn6YTRMJwyRbd8PCmRXgiK_/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1qeapBUtM2Q1Mxu4NQVd5LdB4VRvS-fKc",
+        "filename": "Metty — Legless Avatar (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1qeapBUtM2Q1Mxu4NQVd5LdB4VRvS-fKc/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-SPC-1": {
+      "id": "MET-SPC-1",
+      "name": "Tracking Pixel",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1L44qWG6l-p3v57zdmcDVdxEdPe5L5KLL",
+        "filename": "Metty — Tracking Pixel (Basic Special Forces, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1L44qWG6l-p3v57zdmcDVdxEdPe5L5KLL/view"
+      },
+      "attack_sprite": {
+        "file_id": "1Cpwtd_-OmvC0jS8heKmFEwIqkgRiqjRU",
+        "filename": "Metty — Tracking Pixel (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1Cpwtd_-OmvC0jS8heKmFEwIqkgRiqjRU/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1GkquAVUw7xBNe-qiAt2G7oUtXv9WXo6k",
+        "filename": "Metty — Tracking Pixel (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1GkquAVUw7xBNe-qiAt2G7oUtXv9WXo6k/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-SPC-2": {
+      "id": "MET-SPC-2",
+      "name": "Smart Glass Scout",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1QHdGNGXtXmFfQFaMfDJX5T40pD3jbV8k",
+        "filename": "Metty — Smart Glass Scout (Advanced Special Forces, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1QHdGNGXtXmFfQFaMfDJX5T40pD3jbV8k/view"
+      },
+      "attack_sprite": {
+        "file_id": "1nnCZ2E5O-RM9e0d3vy1ousP7t2vRM3nS",
+        "filename": "Metty — Smart Glass Scout (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1nnCZ2E5O-RM9e0d3vy1ousP7t2vRM3nS/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1lXR7BYEVvNntzuRRmQBfli5lF-fcfhWK",
+        "filename": "Metty — Smart Glass Scout (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1lXR7BYEVvNntzuRRmQBfli5lF-fcfhWK/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-SPC-3": {
+      "id": "MET-SPC-3",
+      "name": "Shadow Profile Op",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1klzjH7eluTBcV1ukfXNa9hdVX-qWyk-i",
+        "filename": "Metty — Shadow Profile Op (Elite Special Forces, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1klzjH7eluTBcV1ukfXNa9hdVX-qWyk-i/view"
+      },
+      "attack_sprite": {
+        "file_id": "17MQ2lQEsrAJ-ktkyO5jfA72l-iiScezC",
+        "filename": "Metty — Shadow Profile Op (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/17MQ2lQEsrAJ-ktkyO5jfA72l-iiScezC/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1AOrYtnuovU7wcB3szxLEQCj0kpPygv7u",
+        "filename": "Metty — Shadow Profile Op (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1AOrYtnuovU7wcB3szxLEQCj0kpPygv7u/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-SGE-1": {
+      "id": "MET-SGE-1",
+      "name": "Boomer Meme Mortar",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1ODjHclTktD9AUHYdhtlGpWwJsbj3GroW",
+        "filename": "Metty — Boomer Meme Mortar (Basic Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1ODjHclTktD9AUHYdhtlGpWwJsbj3GroW/view"
+      },
+      "attack_sprite": {
+        "file_id": "16bnmxTJfqGWvtvWKWSWOMEJLKuMWQ4JA",
+        "filename": "Metty — Boomer Meme Mortar (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/16bnmxTJfqGWvtvWKWSWOMEJLKuMWQ4JA/view"
+      },
+      "reaction_sprite": {
+        "file_id": "16lEMOUCdXbLkv92Wb4sABBjQY3o9cOBx",
+        "filename": "Metty — Boomer Meme Mortar (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/16lEMOUCdXbLkv92Wb4sABBjQY3o9cOBx/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-SGE-2": {
+      "id": "MET-SGE-2",
+      "name": "Echo Chamber Cannon",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1LezN7BT7LnO2nbo8Xp96sNWcX4RYWgfF",
+        "filename": "Metty — Echo Chamber Cannon (Advanced Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1LezN7BT7LnO2nbo8Xp96sNWcX4RYWgfF/view"
+      },
+      "attack_sprite": {
+        "file_id": "160LD5iXGw8mGyLJ8nyiqJlEdDOiH--c2",
+        "filename": "Metty — Echo Chamber Cannon (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/160LD5iXGw8mGyLJ8nyiqJlEdDOiH--c2/view"
+      },
+      "reaction_sprite": {
+        "file_id": "12FC1v9fYKoBIbaYlozXPxbN4cBFRWduq",
+        "filename": "Metty — Echo Chamber Cannon (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/12FC1v9fYKoBIbaYlozXPxbN4cBFRWduq/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-SGE-3": {
+      "id": "MET-SGE-3",
+      "name": "Reality Labs Rig",
+      "faction": "Metty",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1su6KOqwcVyrn3S2BJSJGVq_DRkhHaR11",
+        "filename": "Metty — Reality Labs Rig (Elite Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1su6KOqwcVyrn3S2BJSJGVq_DRkhHaR11/view"
+      },
+      "attack_sprite": {
+        "file_id": "1SDaihwUkwjKG7Eb9p8EgBo1vtmqOavXs",
+        "filename": "Metty — Reality Labs Rig (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1SDaihwUkwjKG7Eb9p8EgBo1vtmqOavXs/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1usBpYSeA0tvJcmhkKQ6m6uJFPj2-W714",
+        "filename": "Metty — Reality Labs Rig (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1usBpYSeA0tvJcmhkKQ6m6uJFPj2-W714/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-SOL-1": {
+      "id": "NIV-SOL-1",
+      "name": "Shader Trooper",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1OpzK1QN6FvKiEGPSSILZDjGaa97EKOk8",
+        "filename": "Nivi — Shader Trooper (Basic Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1OpzK1QN6FvKiEGPSSILZDjGaa97EKOk8/view"
+      },
+      "attack_sprite": {
+        "file_id": "1YoihuJi_18Ncxa401wftJPXJxqZ0GDTV",
+        "filename": "Nivi — Shader Trooper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1YoihuJi_18Ncxa401wftJPXJxqZ0GDTV/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1dAOpNMNISg3ZlQXI9PAa7-TAnn94fPSu",
+        "filename": "Nivi — Shader Trooper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1dAOpNMNISg3ZlQXI9PAa7-TAnn94fPSu/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-SOL-2": {
+      "id": "NIV-SOL-2",
+      "name": "CUDA Core",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1Df8zzHN0g6-MBfyv11n524ShJkMr6cho",
+        "filename": "Nivi — CUDA Core (Advanced Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1Df8zzHN0g6-MBfyv11n524ShJkMr6cho/view"
+      },
+      "attack_sprite": {
+        "file_id": "1o_ZHxhh8_mOnfnNsPasu3ppncY39epWz",
+        "filename": "Nivi — CUDA Core (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1o_ZHxhh8_mOnfnNsPasu3ppncY39epWz/view"
+      },
+      "reaction_sprite": {
+        "file_id": "12MMQ7GmpkaE0ZFnOSXokWN4DS6-iZl8W",
+        "filename": "Nivi — CUDA Core (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/12MMQ7GmpkaE0ZFnOSXokWN4DS6-iZl8W/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-SOL-3": {
+      "id": "NIV-SOL-3",
+      "name": "Tensor Vanguard",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1QmRrPdDr3s_-SxyrA0e29m-hlB4Mphgg",
+        "filename": "Nivi — Tensor Vanguard (Elite Soldier, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1QmRrPdDr3s_-SxyrA0e29m-hlB4Mphgg/view"
+      },
+      "attack_sprite": {
+        "file_id": "1hdZ9ZC3oblYqbheFpXe_4eUxqc-bcE8J",
+        "filename": "Nivi — Tensor Vanguard (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1hdZ9ZC3oblYqbheFpXe_4eUxqc-bcE8J/view"
+      },
+      "reaction_sprite": {
+        "file_id": "195tRIjr2wR9UwlvEBEECPOciY-7do6Ei",
+        "filename": "Nivi — Tensor Vanguard (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/195tRIjr2wR9UwlvEBEECPOciY-7do6Ei/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-TNK-1": {
+      "id": "NIV-TNK-1",
+      "name": "Heatsink Guard",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1nWHM5_abyfibjuJiVDXdJjfX1z-YuW5r",
+        "filename": "Nivi — Heatsink Guard (Basic Tank, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1nWHM5_abyfibjuJiVDXdJjfX1z-YuW5r/view"
+      },
+      "attack_sprite": {
+        "file_id": "1QEK4DM9EN_UarPU5vcO6StO8mlYioRCQ",
+        "filename": "Nivi — Heatsink Guard (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1QEK4DM9EN_UarPU5vcO6StO8mlYioRCQ/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1BlMCi-M9Xlz_x7VKnBNr_sFzF_tXUi0p",
+        "filename": "Nivi — Heatsink Guard (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1BlMCi-M9Xlz_x7VKnBNr_sFzF_tXUi0p/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-TNK-2": {
+      "id": "NIV-TNK-2",
+      "name": "Vapor Chamber Wall",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1k1se6-Ri28jSGlkxdD1EENRk_KzXouzv",
+        "filename": "Nivi — Vapor Chamber Wall (Advanced Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1k1se6-Ri28jSGlkxdD1EENRk_KzXouzv/view"
+      },
+      "attack_sprite": {
+        "file_id": "1qLSwvscqcuEJhCMO9eMOA-q_H3rtDzN5",
+        "filename": "Nivi — Vapor Chamber Wall (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1qLSwvscqcuEJhCMO9eMOA-q_H3rtDzN5/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1Y2-skn-XNk-ixhei2gNO61H8i8RONVJK",
+        "filename": "Nivi — Vapor Chamber Wall (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1Y2-skn-XNk-ixhei2gNO61H8i8RONVJK/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-TNK-3": {
+      "id": "NIV-TNK-3",
+      "name": "Liquid-Cooled Bastion",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1bvhhJARteZ2jJBcVsnq6E8PAoXIAViMm",
+        "filename": "Nivi — Liquid-Cooled Bastion (Elite Tank, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1bvhhJARteZ2jJBcVsnq6E8PAoXIAViMm/view"
+      },
+      "attack_sprite": {
+        "file_id": "1N_UTR-NLHauiD9vxDJgJKlTIwsj4w7Vl",
+        "filename": "Nivi — Liquid-Cooled Bastion (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1N_UTR-NLHauiD9vxDJgJKlTIwsj4w7Vl/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1n9CWlOL-KqbKdQIcPhx_eoo3_q6lhHIl",
+        "filename": "Nivi — Liquid-Cooled Bastion (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1n9CWlOL-KqbKdQIcPhx_eoo3_q6lhHIl/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-RNG-1": {
+      "id": "NIV-RNG-1",
+      "name": "Raster Archer",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1vdnjSOflzxeJldrtOtmnyVpHrGXq3oJ9",
+        "filename": "Nivi — Raster Archer (Basic Ranged, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1vdnjSOflzxeJldrtOtmnyVpHrGXq3oJ9/view"
+      },
+      "attack_sprite": {
+        "file_id": "12wSsNuDRQmxGCykXqopj_8kQ7YAZ7D3E",
+        "filename": "Nivi — Raster Archer (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/12wSsNuDRQmxGCykXqopj_8kQ7YAZ7D3E/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1mUsbAsTLFW0onKnrOYSJHlpkLeKDKzG_",
+        "filename": "Nivi — Raster Archer (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1mUsbAsTLFW0onKnrOYSJHlpkLeKDKzG_/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-RNG-2": {
+      "id": "NIV-RNG-2",
+      "name": "DLSS Marksman",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "19PnoXLi4NmECUlq71_O91sk_ZYtiIVx-",
+        "filename": "Nivi — DLSS Marksman (Advanced Ranged, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/19PnoXLi4NmECUlq71_O91sk_ZYtiIVx-/view"
+      },
+      "attack_sprite": {
+        "file_id": "117hcGyiQzxJrZOB9ok6loJWX88qYfkkC",
+        "filename": "Nivi — DLSS Marksman (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/117hcGyiQzxJrZOB9ok6loJWX88qYfkkC/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1-X77npxk7g2k_48Fyn9zCGJdQZx5cDmS",
+        "filename": "Nivi — DLSS Marksman (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1-X77npxk7g2k_48Fyn9zCGJdQZx5cDmS/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-RNG-3": {
+      "id": "NIV-RNG-3",
+      "name": "Ray-Trace Sniper",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1DWV8cYObYykENdbPFjp099S70N_ArdCo",
+        "filename": "Nivi — Ray-Trace Sniper (Elite Ranged, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1DWV8cYObYykENdbPFjp099S70N_ArdCo/view"
+      },
+      "attack_sprite": {
+        "file_id": "1gx6TSBDvYgu8P2kmB0t6SfpvffcLkO8F",
+        "filename": "Nivi — Ray-Trace Sniper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1gx6TSBDvYgu8P2kmB0t6SfpvffcLkO8F/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1thoHZarNW4wDiaMvgNVdbC16ZfIZAFly",
+        "filename": "Nivi — Ray-Trace Sniper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1thoHZarNW4wDiaMvgNVdbC16ZfIZAFly/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-CAV-1": {
+      "id": "NIV-CAV-1",
+      "name": "GeForce Rider",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1n7QVVjLsKjPSC2hACbljZ2xAZsgJ78x2",
+        "filename": "Nivi — GeForce Rider (Basic Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1n7QVVjLsKjPSC2hACbljZ2xAZsgJ78x2/view"
+      },
+      "attack_sprite": {
+        "file_id": "1xQrOlxZ4XK21wMXzr6t1Mqbt-sqk_PAR",
+        "filename": "Nivi — GeForce Rider (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1xQrOlxZ4XK21wMXzr6t1Mqbt-sqk_PAR/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1m4STNzYLPV1hH4CSvBuaIpODtl7eRcmh",
+        "filename": "Nivi — GeForce Rider (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1m4STNzYLPV1hH4CSvBuaIpODtl7eRcmh/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-CAV-2": {
+      "id": "NIV-CAV-2",
+      "name": "NVLink Lancer",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "10bKWlkLVi6_qgS4z4pdz21Kf0-CFt8Qm",
+        "filename": "Nivi — NVLink Lancer (Advanced Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/10bKWlkLVi6_qgS4z4pdz21Kf0-CFt8Qm/view"
+      },
+      "attack_sprite": {
+        "file_id": "1Hdg_EfnXVgFquQyMe7cCP4dOQ4QQJDt9",
+        "filename": "Nivi — NVLink Lancer (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1Hdg_EfnXVgFquQyMe7cCP4dOQ4QQJDt9/view"
+      },
+      "reaction_sprite": {
+        "file_id": "14OtwqASB-ReT9t67TB1TrEgkf21pwOD2",
+        "filename": "Nivi — NVLink Lancer (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/14OtwqASB-ReT9t67TB1TrEgkf21pwOD2/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-CAV-3": {
+      "id": "NIV-CAV-3",
+      "name": "InfiniBand Charger",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1l-7xx8UwhQ_pjIG2vAQNe4RsCNDQ8MxI",
+        "filename": "Nivi — InfiniBand Charger (Elite Cavalry, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1l-7xx8UwhQ_pjIG2vAQNe4RsCNDQ8MxI/view"
+      },
+      "attack_sprite": {
+        "file_id": "1GEr9sbCH9HlJUqZ-zjhTJ5vZqNUJS-h7",
+        "filename": "Nivi — InfiniBand Charger (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1GEr9sbCH9HlJUqZ-zjhTJ5vZqNUJS-h7/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1TG83MozctAL3NgWwU-C7YgYZi68hosB1",
+        "filename": "Nivi — InfiniBand Charger (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1TG83MozctAL3NgWwU-C7YgYZi68hosB1/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-DMG-1": {
+      "id": "NIV-DMG-1",
+      "name": "Ampere Striker",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1rogHr9jlbqWWrU0RWdYwEEbuzXQ8D2SK",
+        "filename": "Nivi — Ampere Striker (Basic Damage Dealer, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1rogHr9jlbqWWrU0RWdYwEEbuzXQ8D2SK/view"
+      },
+      "attack_sprite": {
+        "file_id": "1Kx1xXo-XLu3bEzlO36VBpPBvyxMfrwoj",
+        "filename": "Nivi — Ampere Striker (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1Kx1xXo-XLu3bEzlO36VBpPBvyxMfrwoj/view"
+      },
+      "reaction_sprite": {
+        "file_id": "17rN3gOWO45Vx8D4XnaGfRwnK00fwT84Q",
+        "filename": "Nivi — Ampere Striker (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/17rN3gOWO45Vx8D4XnaGfRwnK00fwT84Q/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-DMG-2": {
+      "id": "NIV-DMG-2",
+      "name": "Hopper Cleaver",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1WnaY5HWNdu6a6PtzN1KhuHu_7UOg5ii6",
+        "filename": "Nivi — Hopper Cleaver (Advanced Damage Dealer, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1WnaY5HWNdu6a6PtzN1KhuHu_7UOg5ii6/view"
+      },
+      "attack_sprite": {
+        "file_id": "1q99bI2iaxb-3ppinW1XszLxfoFed5RET",
+        "filename": "Nivi — Hopper Cleaver (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1q99bI2iaxb-3ppinW1XszLxfoFed5RET/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1EmHu1h6gisbfwMZQaaVpHLOnR5XyduAZ",
+        "filename": "Nivi — Hopper Cleaver (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1EmHu1h6gisbfwMZQaaVpHLOnR5XyduAZ/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-DMG-3": {
+      "id": "NIV-DMG-3",
+      "name": "Blackwell Reaper",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1GJKLvcXW8_Dcc8fJ2pNJZ6YyL2Oc6M4K",
+        "filename": "Nivi — Blackwell Reaper (Elite Damage Dealer, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1GJKLvcXW8_Dcc8fJ2pNJZ6YyL2Oc6M4K/view"
+      },
+      "attack_sprite": {
+        "file_id": "1cRtiFfuL2qyfaIKM5Yu82aQ9X-Iw1asf",
+        "filename": "Nivi — Blackwell Reaper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1cRtiFfuL2qyfaIKM5Yu82aQ9X-Iw1asf/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1DEYWl13fD4S7U5xuog_OGP_3iyfuLFPn",
+        "filename": "Nivi — Blackwell Reaper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1DEYWl13fD4S7U5xuog_OGP_3iyfuLFPn/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-FOD-1": {
+      "id": "NIV-FOD-1",
+      "name": "GPU Scalper",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "12-GtLggiTZ7MPGUgSBg5MagfEYwjSJgn",
+        "filename": "Nivi — GPU Scalper (Basic Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/12-GtLggiTZ7MPGUgSBg5MagfEYwjSJgn/view"
+      },
+      "attack_sprite": {
+        "file_id": "1gJel512Pm6g0FPvbTMjB0ty3WoUivi4q",
+        "filename": "Nivi — GPU Scalper (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1gJel512Pm6g0FPvbTMjB0ty3WoUivi4q/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1fxa1pR6bK2Ih1IWzsh-TW1scHw6quvcU",
+        "filename": "Nivi — GPU Scalper (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1fxa1pR6bK2Ih1IWzsh-TW1scHw6quvcU/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-FOD-2": {
+      "id": "NIV-FOD-2",
+      "name": "Crypto Miner",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1PHxlae30n-0AZlnnNVtmON6CQTibvX63",
+        "filename": "Nivi — Crypto Miner (Advanced Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1PHxlae30n-0AZlnnNVtmON6CQTibvX63/view"
+      },
+      "attack_sprite": {
+        "file_id": "1mGRcv2-xAb8QsW_2eFKl50m4_3oeH2lO",
+        "filename": "Nivi — Crypto Miner (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1mGRcv2-xAb8QsW_2eFKl50m4_3oeH2lO/view"
+      },
+      "reaction_sprite": {
+        "file_id": "173oC4_X3d1NwALWlyUZqYupEdxqLICX9",
+        "filename": "Nivi — Crypto Miner (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/173oC4_X3d1NwALWlyUZqYupEdxqLICX9/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-FOD-3": {
+      "id": "NIV-FOD-3",
+      "name": "Burned-Out Rig",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1KUmx9iroePIxtgjJ2Y0VGOkhLxiIo7O1",
+        "filename": "Nivi — Burned-Out Rig (Elite Fodder, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1KUmx9iroePIxtgjJ2Y0VGOkhLxiIo7O1/view"
+      },
+      "attack_sprite": {
+        "file_id": "1tNNSZN2YrLZBEUiS9y1WZhu4oiJUUqcM",
+        "filename": "Nivi — Burned-Out Rig (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1tNNSZN2YrLZBEUiS9y1WZhu4oiJUUqcM/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1CJgrjr6UtHDgwqC5l5FIFBH_7TlYFBLE",
+        "filename": "Nivi — Burned-Out Rig (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1CJgrjr6UtHDgwqC5l5FIFBH_7TlYFBLE/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-SPC-1": {
+      "id": "NIV-SPC-1",
+      "name": "Founders Op",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1d5NJGYhGGGhI4RnL2i0peG4fLtwc9mgo",
+        "filename": "Nivi — Founders Op (Basic Special Forces, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1d5NJGYhGGGhI4RnL2i0peG4fLtwc9mgo/view"
+      },
+      "attack_sprite": {
+        "file_id": "1EH0cdlnSTtT6zcNJ5BxyKWyUdSkSeBDj",
+        "filename": "Nivi — Founders Op (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1EH0cdlnSTtT6zcNJ5BxyKWyUdSkSeBDj/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1PjFPnzmhQQWaq1GdVkDkqtx37okGJtga",
+        "filename": "Nivi — Founders Op (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1PjFPnzmhQQWaq1GdVkDkqtx37okGJtga/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-SPC-2": {
+      "id": "NIV-SPC-2",
+      "name": "Overclock Commando",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1xLHiaU-eC-ADih82wrzSrWrAya4wcDK1",
+        "filename": "Nivi — Overclock Commando (Advanced Special Forces, 3-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1xLHiaU-eC-ADih82wrzSrWrAya4wcDK1/view"
+      },
+      "attack_sprite": {
+        "file_id": "1Yf7v7ks6Pdz2_UsHzFxzhvgZhxODKfUF",
+        "filename": "Nivi — Overclock Commando (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1Yf7v7ks6Pdz2_UsHzFxzhvgZhxODKfUF/view"
+      },
+      "reaction_sprite": {
+        "file_id": "10wxPnpxWLaa7U3vHAAqVED_knhdrnh5s",
+        "filename": "Nivi — Overclock Commando (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/10wxPnpxWLaa7U3vHAAqVED_knhdrnh5s/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-SPC-3": {
+      "id": "NIV-SPC-3",
+      "name": "Silicon Architect",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1rcpayshOozJcw72nslAoq3Wp9zHNFXIH",
+        "filename": "Nivi — Silicon Architect (Elite Special Forces, 2-Model Squad).jpg",
+        "view_url": "https://drive.google.com/file/d/1rcpayshOozJcw72nslAoq3Wp9zHNFXIH/view"
+      },
+      "attack_sprite": {
+        "file_id": "1aWvilrW1lDeDW5i_C9t9l20c9Nidcq1H",
+        "filename": "Nivi — Silicon Architect (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1aWvilrW1lDeDW5i_C9t9l20c9Nidcq1H/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1dLQTNhnVk0ZNSFRe5-w279KTYGetrY2u",
+        "filename": "Nivi — Silicon Architect (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1dLQTNhnVk0ZNSFRe5-w279KTYGetrY2u/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-SGE-1": {
+      "id": "NIV-SGE-1",
+      "name": "H100 Battery",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1yKKhvlMgWJunXH-82YvpKkjTr6bWjb4T",
+        "filename": "Nivi — H100 Battery (Basic Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1yKKhvlMgWJunXH-82YvpKkjTr6bWjb4T/view"
+      },
+      "attack_sprite": {
+        "file_id": "1dj4dEISEyzk9V47nUEGxqLcMaPUyFSpc",
+        "filename": "Nivi — H100 Battery (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1dj4dEISEyzk9V47nUEGxqLcMaPUyFSpc/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1hqTV_Z1oRBix0YUTl-NbeDCWEVS4ni6h",
+        "filename": "Nivi — H100 Battery (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1hqTV_Z1oRBix0YUTl-NbeDCWEVS4ni6h/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-SGE-2": {
+      "id": "NIV-SGE-2",
+      "name": "Blackwell Rack",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "1Yz-q1kNweVfN3iGq7KeNaYSzjrrp1gEf",
+        "filename": "Nivi — Blackwell Rack (Advanced Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1Yz-q1kNweVfN3iGq7KeNaYSzjrrp1gEf/view"
+      },
+      "attack_sprite": {
+        "file_id": "1dqIm_JhMzZVCZza4zOBKcHWPypymPFRK",
+        "filename": "Nivi — Blackwell Rack (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1dqIm_JhMzZVCZza4zOBKcHWPypymPFRK/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1qyirRCcspF5pvA9Yo2BBvqfQyEJ0i1lh",
+        "filename": "Nivi — Blackwell Rack (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1qyirRCcspF5pvA9Yo2BBvqfQyEJ0i1lh/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-SGE-3": {
+      "id": "NIV-SGE-3",
+      "name": "DGX SuperPOD",
+      "faction": "Nivi",
+      "category": "base_unit",
+      "idle_cutout": {
+        "file_id": "188S9x_WMLRw8xiq10DH9WJAeT3wBJCXp",
+        "filename": "Nivi — DGX SuperPOD (Elite Siege, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/188S9x_WMLRw8xiq10DH9WJAeT3wBJCXp/view"
+      },
+      "attack_sprite": {
+        "file_id": "1elO-Wm8ZN5Ah0KB_82xyFzvr0dWk9yuO",
+        "filename": "Nivi — DGX SuperPOD (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1elO-Wm8ZN5Ah0KB_82xyFzvr0dWk9yuO/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1oMHBWCMHWJzRjgoV_BymR8bE1vWMidFy",
+        "filename": "Nivi — DGX SuperPOD (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1oMHBWCMHWJzRjgoV_BymR8bE1vWMidFy/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-SIG-1": {
+      "id": "APP-SIG-1",
+      "name": "Rex Studio",
+      "faction": "Appla",
+      "category": "signature_unit",
+      "idle_cutout": {
+        "file_id": "1DMq8qRawYf5boO_Jbsm3uDRq9zPpYNRu",
+        "filename": "Appla — Rex Studio (Signature Unit, 2x2 Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1DMq8qRawYf5boO_Jbsm3uDRq9zPpYNRu/view"
+      },
+      "attack_sprite": {
+        "file_id": "199M5dMnSxmqiKWJJsqb_jTzjBSHJBx19",
+        "filename": "Appla — Rex Studio (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/199M5dMnSxmqiKWJJsqb_jTzjBSHJBx19/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1Xq37UAhmMyY3jmRiD4sK2rdpVy2YvztZ",
+        "filename": "Appla — Rex Studio (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1Xq37UAhmMyY3jmRiD4sK2rdpVy2YvztZ/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-SIG-1": {
+      "id": "MIC-SIG-1",
+      "name": "Fairwater Behemoth",
+      "faction": "Micro",
+      "category": "signature_unit",
+      "idle_cutout": {
+        "file_id": "1LODLAE5BB5DEdOaRshHTMY29Eh_XtJab",
+        "filename": "Micro — Fairwater Behemoth (Signature Unit, 2x2 Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1LODLAE5BB5DEdOaRshHTMY29Eh_XtJab/view"
+      },
+      "attack_sprite": {
+        "file_id": "1MpL42AB45bsRZT5D4UsWgyrCP1ky_KVl",
+        "filename": "Micro — Fairwater Behemoth (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1MpL42AB45bsRZT5D4UsWgyrCP1ky_KVl/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1OXb7NQ0-R_rvENzIo9fzj6p4kAnTycTi",
+        "filename": "Micro — Fairwater Behemoth (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1OXb7NQ0-R_rvENzIo9fzj6p4kAnTycTi/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-SIG-1": {
+      "id": "ALP-SIG-1",
+      "name": "Alpha Bot",
+      "faction": "Alpha",
+      "category": "signature_unit",
+      "idle_cutout": {
+        "file_id": "1tnt9m_b-U41auly0x8rTJJAbOnSqedWG",
+        "filename": "Alpha — Alpha Bot (Signature Unit, 2x2 Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1tnt9m_b-U41auly0x8rTJJAbOnSqedWG/view"
+      },
+      "attack_sprite": {
+        "file_id": "1EEfj2MWga7lY2WqVQArbsXKBp7v9sCGH",
+        "filename": "Alpha — Alpha Bot (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1EEfj2MWga7lY2WqVQArbsXKBp7v9sCGH/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1m3abpvL1JP7Gv5ZDoFrW6mI4oiujFHaA",
+        "filename": "Alpha — Alpha Bot (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1m3abpvL1JP7Gv5ZDoFrW6mI4oiujFHaA/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-SIG-1": {
+      "id": "MET-SIG-1",
+      "name": "Daemon",
+      "faction": "Metty",
+      "category": "signature_unit",
+      "idle_cutout": {
+        "file_id": "1f7ZYohbz12iZ4nzLTsxLAvrYkJpjCzzR",
+        "filename": "Metty — Daemon (Signature Unit, 2x2 Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1f7ZYohbz12iZ4nzLTsxLAvrYkJpjCzzR/view"
+      },
+      "attack_sprite": {
+        "file_id": "1D1MBsJ3EbWwLagtcaX7VW8Off8cmn2vw",
+        "filename": "Metty — Daemon (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1D1MBsJ3EbWwLagtcaX7VW8Off8cmn2vw/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1eK1GUIx-VH_vRdqj2lOOl-3CgDhvQJlv",
+        "filename": "Metty — Daemon (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1eK1GUIx-VH_vRdqj2lOOl-3CgDhvQJlv/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-SIG-1": {
+      "id": "NIV-SIG-1",
+      "name": "B300-A1",
+      "faction": "Nivi",
+      "category": "signature_unit",
+      "idle_cutout": {
+        "file_id": "1SYaOPF781u8Mb_C77Gn7qLwkeoyR__Od",
+        "filename": "Nivi — B300-A1 (Signature Unit, 2x2 Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1SYaOPF781u8Mb_C77Gn7qLwkeoyR__Od/view"
+      },
+      "attack_sprite": {
+        "file_id": "1p-QWMgQU7tLHFe-CPcLRVIrtWd7_vOt2",
+        "filename": "Nivi — B300-A1 (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1p-QWMgQU7tLHFe-CPcLRVIrtWd7_vOt2/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1ov5yeK62pXaDnS_OwDUiFRi2BGxLj3xy",
+        "filename": "Nivi — B300-A1 (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1ov5yeK62pXaDnS_OwDUiFRi2BGxLj3xy/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-TOK-1": {
+      "id": "MET-TOK-1",
+      "name": "Mini-Daemon",
+      "faction": "Metty",
+      "category": "spawn_token",
+      "idle_cutout": {
+        "file_id": "1at-Gj43qUVPq3l6VDLL-STbWG8O1iKnL",
+        "filename": "Metty — Mini-Daemon (Personal Assistant Token, Single Entity).jpg",
+        "view_url": "https://drive.google.com/file/d/1at-Gj43qUVPq3l6VDLL-STbWG8O1iKnL/view"
+      },
+      "attack_sprite": {
+        "file_id": "1JVEHdCT4lzeIGKAfyZBRdLL0RFvmk0pz",
+        "filename": "Metty — Mini-Daemon (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1JVEHdCT4lzeIGKAfyZBRdLL0RFvmk0pz/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1jY4H-z9UEi3e5m2lqDwO-FyxHJJJfVPJ",
+        "filename": "Metty — Mini-Daemon (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1jY4H-z9UEi3e5m2lqDwO-FyxHJJJfVPJ/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-EXC-1": {
+      "id": "APP-EXC-1",
+      "name": "Timmy",
+      "faction": "Appla",
+      "category": "executive",
+      "idle_cutout": {
+        "file_id": "1T4k5ms0LORo4fEUh0BS6DvTEydjULuCg",
+        "filename": "APP-EXC-1_Timmy.jpg",
+        "view_url": "https://drive.google.com/file/d/1T4k5ms0LORo4fEUh0BS6DvTEydjULuCg/view"
+      },
+      "attack_sprite": {
+        "file_id": "1NEfmWlF6Ag6_vI0iLf2IAXyCHftyQOmn",
+        "filename": "Appla — Timmy (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1NEfmWlF6Ag6_vI0iLf2IAXyCHftyQOmn/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1Bby1iNsXcRYdFUHm10hkfuDx0_mTTvRf",
+        "filename": "Appla — Timmy (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1Bby1iNsXcRYdFUHm10hkfuDx0_mTTvRf/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-EXC-2": {
+      "id": "APP-EXC-2",
+      "name": "Craigy",
+      "faction": "Appla",
+      "category": "executive",
+      "idle_cutout": {
+        "file_id": "1l_pzCpbHwBBC2p0eZlu0y6a0W0FMJFZC",
+        "filename": "APP-EXC-2_Craigy.jpg",
+        "view_url": "https://drive.google.com/file/d/1l_pzCpbHwBBC2p0eZlu0y6a0W0FMJFZC/view"
+      },
+      "attack_sprite": {
+        "file_id": "1dwWXteO3-KPej0m_3QgEOtgZodAI7ZlO",
+        "filename": "Appla — Craigy (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1dwWXteO3-KPej0m_3QgEOtgZodAI7ZlO/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1DBiqpuEVIraKr3RAyLLKxXgFC31EzDPF",
+        "filename": "Appla — Craigy (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1DBiqpuEVIraKr3RAyLLKxXgFC31EzDPF/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-EXC-1": {
+      "id": "MIC-EXC-1",
+      "name": "Satya",
+      "faction": "Micro",
+      "category": "executive",
+      "idle_cutout": {
+        "file_id": "1ykwsLLjr6vamP3hxVtHSWWJiStqcWGI1",
+        "filename": "MIC-EXC-1_Satya.jpg",
+        "view_url": "https://drive.google.com/file/d/1ykwsLLjr6vamP3hxVtHSWWJiStqcWGI1/view"
+      },
+      "attack_sprite": {
+        "file_id": "17FazijwC5htitHYqctToHVHdZbycEGa2",
+        "filename": "Micro — Satya (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/17FazijwC5htitHYqctToHVHdZbycEGa2/view"
+      },
+      "reaction_sprite": {
+        "file_id": "13Bwb8GDtQ-Ryt38N5E3f7Sgs_DjdB4Is",
+        "filename": "Micro — Satya (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/13Bwb8GDtQ-Ryt38N5E3f7Sgs_DjdB4Is/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MIC-EXC-2": {
+      "id": "MIC-EXC-2",
+      "name": "Asha",
+      "faction": "Micro",
+      "category": "executive",
+      "idle_cutout": {
+        "file_id": "1GTL3TeWqvOGgkXJ48ppEbkWIjTfdwutO",
+        "filename": "MIC-EXC-2_Asha.jpg",
+        "view_url": "https://drive.google.com/file/d/1GTL3TeWqvOGgkXJ48ppEbkWIjTfdwutO/view"
+      },
+      "attack_sprite": {
+        "file_id": "1Xj5eK-8dB6QdCWVzs7vmKAJm5FGnQGRu",
+        "filename": "Micro — Asha (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1Xj5eK-8dB6QdCWVzs7vmKAJm5FGnQGRu/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1olk_w06lWOrzXnGShea0FLdFMULle1AZ",
+        "filename": "Micro — Asha (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1olk_w06lWOrzXnGShea0FLdFMULle1AZ/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-EXC-1": {
+      "id": "ALP-EXC-1",
+      "name": "Sundy",
+      "faction": "Alpha",
+      "category": "executive",
+      "idle_cutout": {
+        "file_id": "1GRpQQsa5STEinY03fvp9n2xY1zlfrUiq",
+        "filename": "ALP-EXC-1_Sundy.jpg",
+        "view_url": "https://drive.google.com/file/d/1GRpQQsa5STEinY03fvp9n2xY1zlfrUiq/view"
+      },
+      "attack_sprite": {
+        "file_id": "1hOw0LiyflL2KFqGSkTDByh3uIacRl0mH",
+        "filename": "Alpha — Sundy (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1hOw0LiyflL2KFqGSkTDByh3uIacRl0mH/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1I7FsZbUpJpiogXo_94oLEwKWOa5Ohrq8",
+        "filename": "Alpha — Sundy (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1I7FsZbUpJpiogXo_94oLEwKWOa5Ohrq8/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "ALP-EXC-2": {
+      "id": "ALP-EXC-2",
+      "name": "Demmy",
+      "faction": "Alpha",
+      "category": "executive",
+      "idle_cutout": {
+        "file_id": "1mWaCarSE1UWm_VRDHN_32n5evMknepqw",
+        "filename": "ALP-EXC-2_Demmy.jpg",
+        "view_url": "https://drive.google.com/file/d/1mWaCarSE1UWm_VRDHN_32n5evMknepqw/view"
+      },
+      "attack_sprite": {
+        "file_id": "1vcAsX1j930PdYk3VHjsJEDMo_p0g1Qbr",
+        "filename": "Alpha — Demmy (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1vcAsX1j930PdYk3VHjsJEDMo_p0g1Qbr/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1AFMQe9R78yQIWvHQlLlQfHjClrOhqJbK",
+        "filename": "Alpha — Demmy (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1AFMQe9R78yQIWvHQlLlQfHjClrOhqJbK/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-EXC-1": {
+      "id": "MET-EXC-1",
+      "name": "Boz",
+      "faction": "Metty",
+      "category": "executive",
+      "idle_cutout": {
+        "file_id": "19yi1HxR4KFKfryWaCujedRJfyMAvZQ7X",
+        "filename": "MET-EXC-1_Boz.jpg",
+        "view_url": "https://drive.google.com/file/d/19yi1HxR4KFKfryWaCujedRJfyMAvZQ7X/view"
+      },
+      "attack_sprite": {
+        "file_id": "149_B9yq_xrymrASSg0rLtCcjRN6B5nCh",
+        "filename": "Metty — Boz (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/149_B9yq_xrymrASSg0rLtCcjRN6B5nCh/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1x69qb675JWleDDT0S3LEqmrp1ihfCXny",
+        "filename": "Metty — Boz (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1x69qb675JWleDDT0S3LEqmrp1ihfCXny/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "MET-EXC-2": {
+      "id": "MET-EXC-2",
+      "name": "Mossi",
+      "faction": "Metty",
+      "category": "executive",
+      "idle_cutout": {
+        "file_id": "18PXryQU4tOWTux7CGAgU5jF0mrJLqXJ4",
+        "filename": "MET-EXC-2_Mossi.jpg",
+        "view_url": "https://drive.google.com/file/d/18PXryQU4tOWTux7CGAgU5jF0mrJLqXJ4/view"
+      },
+      "attack_sprite": {
+        "file_id": "1Kh1_kR4NtRPFx7b8V6LdbFeF-EFhpkpL",
+        "filename": "Metty — Mossi (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1Kh1_kR4NtRPFx7b8V6LdbFeF-EFhpkpL/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1u1my4cmSeFtDUawS0fWAViR7AZMbehTH",
+        "filename": "Metty — Mossi (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1u1my4cmSeFtDUawS0fWAViR7AZMbehTH/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-EXC-1": {
+      "id": "NIV-EXC-1",
+      "name": "Coletta",
+      "faction": "Nivi",
+      "category": "executive",
+      "idle_cutout": {
+        "file_id": "1AOs_ydrm7q7zzzWWvncmpq24Vgcu9TZP",
+        "filename": "NIV-EXC-1_Coletta.jpg",
+        "view_url": "https://drive.google.com/file/d/1AOs_ydrm7q7zzzWWvncmpq24Vgcu9TZP/view"
+      },
+      "attack_sprite": {
+        "file_id": "1UC11TBHWVePY4SZUTN2Ln4GTGmv-0ibm",
+        "filename": "Nivi — Coletta (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1UC11TBHWVePY4SZUTN2Ln4GTGmv-0ibm/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1nQRwRrvZEOunY7P4SctsvglV005qCAwY",
+        "filename": "Nivi — Coletta (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1nQRwRrvZEOunY7P4SctsvglV005qCAwY/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "NIV-EXC-2": {
+      "id": "NIV-EXC-2",
+      "name": "Bucky",
+      "faction": "Nivi",
+      "category": "executive",
+      "idle_cutout": {
+        "file_id": "1O1mcP2FwCQC3DBwTy3aAvoBwnGjGjMoj",
+        "filename": "NIV-EXC-2_Bucky.jpg",
+        "view_url": "https://drive.google.com/file/d/1O1mcP2FwCQC3DBwTy3aAvoBwnGjGjMoj/view"
+      },
+      "attack_sprite": {
+        "file_id": "1dS_ZqvM2maEZc_rckxsJRMFtK1nQNnmg",
+        "filename": "Nivi — Bucky (Attack).jpg",
+        "view_url": "https://drive.google.com/file/d/1dS_ZqvM2maEZc_rckxsJRMFtK1nQNnmg/view"
+      },
+      "reaction_sprite": {
+        "file_id": "1wJIxefRR7MtRnJzmbjfk7XnQO_zD_1hI",
+        "filename": "Nivi — Bucky (Reaction).jpg",
+        "view_url": "https://drive.google.com/file/d/1wJIxefRR7MtRnJzmbjfk7XnQO_zD_1hI/view"
+      },
+      "hyperscale_cutin": null
+    },
+    "APP-GOD-1": {
+      "id": "APP-GOD-1",
+      "name": "Appla",
+      "faction": "Appla",
+      "category": "goddess",
+      "idle_cutout": {
+        "file_id": "1Dhi65Rgrco5Xkcy8PGm07rJ12LbjW4UA",
+        "filename": "Appla — Kawaii Human & Hyperscale.jpg",
+        "view_url": "https://drive.google.com/file/d/1Dhi65Rgrco5Xkcy8PGm07rJ12LbjW4UA/view"
+      },
+      "idle_cutout_legacy_hdd_sheet": {
+        "file_id": "1zIj41VgRgftD-LPu4Rom_LP5k3jnDK0z",
+        "filename": "Appla — Kawaii Human & HDD.jpg",
+        "view_url": "https://drive.google.com/file/d/1zIj41VgRgftD-LPu4Rom_LP5k3jnDK0z/view"
+      },
+      "attack_sprite": {
+        "file_id": "1rxkVLsocufy8tnEtpEJ352DlxklRctA_",
+        "filename": "Appla — Human Idle & Attack.jpg",
+        "view_url": "https://drive.google.com/file/d/1rxkVLsocufy8tnEtpEJ352DlxklRctA_/view"
+      },
+      "hyperscale_attack_sprite": {
+        "file_id": "1LApw6Sfuj3KhY0-G0O6NVDURj2-0JUmY",
+        "filename": "Appla — Hyperscale Idle & Attack (4 Wings).jpg",
+        "view_url": "https://drive.google.com/file/d/1LApw6Sfuj3KhY0-G0O6NVDURj2-0JUmY/view"
+      },
+      "reaction_sprite": null,
+      "hyperscale_cutin": {
+        "file_id": "15ey0jl8MfDK75gORsoDyArAh7dww4ER-",
+        "filename": "Appla — One More Thing (Hyperscale Cut-In).jpg",
+        "view_url": "https://drive.google.com/file/d/15ey0jl8MfDK75gORsoDyArAh7dww4ER-/view"
+      }
+    },
+    "MIC-GOD-1": {
+      "id": "MIC-GOD-1",
+      "name": "Micro",
+      "faction": "Micro",
+      "category": "goddess",
+      "idle_cutout": {
+        "file_id": "1z62Swy6cNp_FfwR-_zksrzBr-L-pVTPS",
+        "filename": "Micro — Kawaii Human & Hyperscale.jpg",
+        "view_url": "https://drive.google.com/file/d/1z62Swy6cNp_FfwR-_zksrzBr-L-pVTPS/view"
+      },
+      "idle_cutout_legacy_hdd_sheet": {
+        "file_id": "1g3KjMF-7Y-G02XwkwiWcB_Aj4WMCEaPY",
+        "filename": "Micro — Kawaii Human & HDD.jpg",
+        "view_url": "https://drive.google.com/file/d/1g3KjMF-7Y-G02XwkwiWcB_Aj4WMCEaPY/view"
+      },
+      "attack_sprite": {
+        "file_id": "1tztNyfPt-7nAI2dCwoQJEHDVJawEVCqw",
+        "filename": "Micro — Human Idle & Attack.jpg",
+        "view_url": "https://drive.google.com/file/d/1tztNyfPt-7nAI2dCwoQJEHDVJawEVCqw/view"
+      },
+      "hyperscale_attack_sprite": {
+        "file_id": "1zQmCS5yJdplZ4BuVMWiH-Gzhp6z3lTEW",
+        "filename": "Micro — Hyperscale Idle & Attack (4 Wings).jpg",
+        "view_url": "https://drive.google.com/file/d/1zQmCS5yJdplZ4BuVMWiH-Gzhp6z3lTEW/view"
+      },
+      "reaction_sprite": null,
+      "hyperscale_cutin": {
+        "file_id": "1meEPcmQJ8EovSRCoXzV-Rsj-Z0KTicul",
+        "filename": "Micro — Hostile Takeover (Hyperscale Cut-In).jpg",
+        "view_url": "https://drive.google.com/file/d/1meEPcmQJ8EovSRCoXzV-Rsj-Z0KTicul/view"
+      }
+    },
+    "ALP-GOD-1": {
+      "id": "ALP-GOD-1",
+      "name": "Alpha",
+      "faction": "Alpha",
+      "category": "goddess",
+      "idle_cutout": {
+        "file_id": "1XR_FzHaIBWakMseSBq27p9I9hD5CtGa5",
+        "filename": "Alpha — Kawaii Human & Hyperscale.jpg",
+        "view_url": "https://drive.google.com/file/d/1XR_FzHaIBWakMseSBq27p9I9hD5CtGa5/view"
+      },
+      "idle_cutout_legacy_hdd_sheet": {
+        "file_id": "1vfRNVxRR0A-uOiVQNCf-S-WnI1EIyxTb",
+        "filename": "Alpha — Kawaii Human & HDD.jpg",
+        "view_url": "https://drive.google.com/file/d/1vfRNVxRR0A-uOiVQNCf-S-WnI1EIyxTb/view"
+      },
+      "attack_sprite": {
+        "file_id": "1bZzET0L0oQ5qFP9KyS6KLqpEBujfXaOh",
+        "filename": "Alpha — Human Idle & Attack.jpg",
+        "view_url": "https://drive.google.com/file/d/1bZzET0L0oQ5qFP9KyS6KLqpEBujfXaOh/view"
+      },
+      "hyperscale_attack_sprite": {
+        "file_id": "1FiwsKTDTvlGo7_bIz6MqFH2kTY-gl09m",
+        "filename": "Alpha — Hyperscale Idle & Attack (4 Wings).jpg",
+        "view_url": "https://drive.google.com/file/d/1FiwsKTDTvlGo7_bIz6MqFH2kTY-gl09m/view"
+      },
+      "reaction_sprite": null,
+      "hyperscale_cutin": {
+        "file_id": "1Sj2yvP2JIRFqWBIbMUTeGXQbc886mMy9",
+        "filename": "Alpha — Page Two Banishment (Hyperscale Cut-In).jpg",
+        "view_url": "https://drive.google.com/file/d/1Sj2yvP2JIRFqWBIbMUTeGXQbc886mMy9/view"
+      }
+    },
+    "MET-GOD-1": {
+      "id": "MET-GOD-1",
+      "name": "Metty",
+      "faction": "Metty",
+      "category": "goddess",
+      "idle_cutout": {
+        "file_id": "1MtZNOfRId1CwqIykNf3KZCdG4L7XUq9e",
+        "filename": "Metty — Kawaii Human & Hyperscale.jpg",
+        "view_url": "https://drive.google.com/file/d/1MtZNOfRId1CwqIykNf3KZCdG4L7XUq9e/view"
+      },
+      "idle_cutout_legacy_hdd_sheet": {
+        "file_id": "1x5BTYNET6zjO5kJ9wyricMRl9sEiwNW3",
+        "filename": "Metty — Kawaii Human & HDD.jpg",
+        "view_url": "https://drive.google.com/file/d/1x5BTYNET6zjO5kJ9wyricMRl9sEiwNW3/view"
+      },
+      "attack_sprite": {
+        "file_id": "1g21XYdlnBA8N4fpywv_HkDPAR8j1yIw0",
+        "filename": "Metty — Human Idle & Attack.jpg",
+        "view_url": "https://drive.google.com/file/d/1g21XYdlnBA8N4fpywv_HkDPAR8j1yIw0/view"
+      },
+      "hyperscale_attack_sprite": {
+        "file_id": "1u_C_GW5G_NSXIxcKOtPioewbp2JMNije",
+        "filename": "Metty — Hyperscale Idle & Attack.jpg",
+        "view_url": "https://drive.google.com/file/d/1u_C_GW5G_NSXIxcKOtPioewbp2JMNije/view"
+      },
+      "reaction_sprite": null,
+      "hyperscale_cutin": {
+        "file_id": "1WkcWQ1OnE2jarszMCjJrLiNZaE1hk-EL",
+        "filename": "Metty — Metaverse Meltdown (Hyperscale Cut-In).jpg",
+        "view_url": "https://drive.google.com/file/d/1WkcWQ1OnE2jarszMCjJrLiNZaE1hk-EL/view"
+      }
+    },
+    "NIV-GOD-1": {
+      "id": "NIV-GOD-1",
+      "name": "Nivi",
+      "faction": "Nivi",
+      "category": "goddess",
+      "idle_cutout": {
+        "file_id": "1BSK-2FmjiHdAQYv1NYezgLJFD110-ka5",
+        "filename": "Nivi — Kawaii Human & Hyperscale.jpg",
+        "view_url": "https://drive.google.com/file/d/1BSK-2FmjiHdAQYv1NYezgLJFD110-ka5/view"
+      },
+      "idle_cutout_legacy_hdd_sheet": {
+        "file_id": "1vTqWQJ9M8sXYl_hwWItXEglB9Ze-rCVt",
+        "filename": "Nivi — Kawaii Human & HDD.jpg",
+        "view_url": "https://drive.google.com/file/d/1vTqWQJ9M8sXYl_hwWItXEglB9Ze-rCVt/view"
+      },
+      "attack_sprite": {
+        "file_id": "11WwgRmELgRobJgSt4RV1v-pRWt4HJtuk",
+        "filename": "Nivi — Human Idle & Attack.jpg",
+        "view_url": "https://drive.google.com/file/d/11WwgRmELgRobJgSt4RV1v-pRWt4HJtuk/view"
+      },
+      "hyperscale_attack_sprite": {
+        "file_id": "1k4bB7qLFUirfJC1f9MkJeDdDQgj9-IXP",
+        "filename": "Nivi — Hyperscale Idle & Attack.jpg",
+        "view_url": "https://drive.google.com/file/d/1k4bB7qLFUirfJC1f9MkJeDdDQgj9-IXP/view"
+      },
+      "reaction_sprite": null,
+      "hyperscale_cutin": {
+        "file_id": "1YrU_OuDcWFNlPQhPi2Th8bSh_TIda3E6",
+        "filename": "Nivi — Blackwell Overdrive (Hyperscale Cut-In).jpg",
+        "view_url": "https://drive.google.com/file/d/1YrU_OuDcWFNlPQhPi2Th8bSh_TIda3E6/view"
+      }
+    }
+  }
+}

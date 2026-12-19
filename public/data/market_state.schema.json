@@ -1,0 +1,276 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://nasdaqia-tactics.division6.net/schemas/market_state.schema.json",
+  "title": "Nasdaqia Tactics Online Daily Market State Snapshot",
+  "description": "Formal JSON Schema (draft-07) for the daily cached stock market and VIX snapshot consumed by Nasdaqia Tactics Online v1.1+.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "updated_at_iso",
+    "market_date",
+    "source",
+    "is_market_holiday",
+    "stale_after_hours",
+    "vix",
+    "tickers",
+    "fallback_defaults",
+    "market_session",
+    "fog_of_war_active"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Semantic version of the market_state schema (e.g., '1.1.0')."
+    },
+    "updated_at_iso": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC or offset timestamp when the snapshot was generated."
+    },
+    "market_date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Trading session date (YYYY-MM-DD, US Eastern market calendar)."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Origin identifier (e.g., 'scheduled_push', 'github_actions_cron', 'published_sheet_csv', or 'sample_placeholder' for non-live fixtures)."
+    },
+    "is_market_holiday": {
+      "type": "boolean",
+      "description": "True if the current US market date is a holiday/weekend carryover using the last regular session close."
+    },
+    "stale_after_hours": {
+      "type": "number",
+      "minimum": 1,
+      "default": 78,
+      "description": "Hours after updated_at_iso before the client treats the snapshot as stale and falls back to neutral defaults (78h cleanly spans Fri 16:30 ET through Mon 22:30 ET)."
+    },
+    "vix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "close",
+        "prev_close",
+        "change_pct",
+        "regime"
+      ],
+      "properties": {
+        "close": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Latest daily close of ^VIX."
+        },
+        "prev_close": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Prior trading session close of ^VIX."
+        },
+        "change_pct": {
+          "type": "number",
+          "description": "Percentage change from prev_close to close (e.g., 4.25 for +4.25%)."
+        },
+        "regime": {
+          "type": "string",
+          "enum": [
+            "calm",
+            "normal",
+            "elevated",
+            "panic"
+          ],
+          "description": "Macro volatility bucket: calm (<15), normal (15-20), elevated (>20-30), panic (>30)."
+        }
+      }
+    },
+    "tickers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "appla",
+        "micro",
+        "alpha",
+        "metty",
+        "nivi"
+      ],
+      "properties": {
+        "appla": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ticker_snapshot"
+            },
+            {
+              "properties": {
+                "symbol": {
+                  "const": "AAPL"
+                }
+              }
+            }
+          ]
+        },
+        "micro": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ticker_snapshot"
+            },
+            {
+              "properties": {
+                "symbol": {
+                  "const": "MSFT"
+                }
+              }
+            }
+          ]
+        },
+        "alpha": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ticker_snapshot"
+            },
+            {
+              "properties": {
+                "symbol": {
+                  "const": "GOOGL"
+                }
+              }
+            }
+          ]
+        },
+        "metty": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ticker_snapshot"
+            },
+            {
+              "properties": {
+                "symbol": {
+                  "const": "META"
+                }
+              }
+            }
+          ]
+        },
+        "nivi": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ticker_snapshot"
+            },
+            {
+              "properties": {
+                "symbol": {
+                  "const": "NVDA"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "fallback_defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vix_close",
+        "vix_regime",
+        "daily_change_pct",
+        "trend_5d_pct",
+        "buff_tier"
+      ],
+      "properties": {
+        "vix_close": {
+          "type": "number",
+          "const": 18.0,
+          "description": "Neutral VIX fallback value when live snapshot is missing or stale."
+        },
+        "vix_regime": {
+          "type": "string",
+          "const": "normal"
+        },
+        "daily_change_pct": {
+          "type": "number",
+          "const": 0.0,
+          "description": "Neutral 0.0% daily move fallback for all faction tickers."
+        },
+        "trend_5d_pct": {
+          "type": "number",
+          "const": 0.0
+        },
+        "buff_tier": {
+          "type": "string",
+          "const": "neutral_day"
+        }
+      }
+    },
+    "market_session": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed",
+        "weekend_closed",
+        "holiday_closed"
+      ],
+      "description": "Current US equity market session state driving Open Market vs. Forecast of War."
+    },
+    "fog_of_war_active": {
+      "type": "boolean",
+      "description": "True when Forecast of War (Fog of War) should be active at match initialization (after-hours, weekends, or holidays)."
+    }
+  },
+  "definitions": {
+    "ticker_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "symbol",
+        "close",
+        "prev_close",
+        "daily_change_pct",
+        "trend_5d_pct",
+        "buff_tier"
+      ],
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "enum": [
+            "AAPL",
+            "MSFT",
+            "GOOGL",
+            "META",
+            "NVDA"
+          ]
+        },
+        "close": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Latest regular-session closing price in USD."
+        },
+        "prev_close": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Previous regular-session closing price in USD."
+        },
+        "daily_change_pct": {
+          "type": "number",
+          "description": "Daily % change ((close - prev_close) / prev_close * 100), rounded to 2 decimals."
+        },
+        "trend_5d_pct": {
+          "type": "number",
+          "description": "Rolling 5-trading-day % change, used for optional weekend/after-hours mode or UI sparklines."
+        },
+        "buff_tier": {
+          "type": "string",
+          "enum": [
+            "bull_surge",
+            "green_day",
+            "neutral_day",
+            "red_day",
+            "bear_crash"
+          ],
+          "description": "Maps to game_config.live_market_meta.shifts: bull_surge (>=+3.00%), green_day (+0.75%..+2.99%), neutral_day (-0.74%..+0.74%), red_day (-2.99%..-0.75%), bear_crash (<=-3.00%)."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "schema_version": "1.1.0",
+  "map_id": "medium_cloud_campus",
+  "name": "Cloud Campus",
+  "tier": "medium_ranked",
+  "cols": 18,
+  "rows": 20,
+  "total_tiles": 360,
+  "flanks": [
+    6,
+    6,
+    6
+  ],
+  "deploy_rows": {
+    "p2_north": [
+      0,
+      1,
+      2
+    ],
+    "p1_south": [
+      17,
+      18,
+      19
+    ]
+  },
+  "hazard_type": "hazard_server_vent",
+  "v11_extensions_enabled_default": true,
+  "symmetry": "180_rotational",
+  "sig_2x2_verified": true,
+  "tactical_identity": "Premier Forecast of War scouting map. Dense Grove/Rubble quadrants reward 4-vision scouts, Demmy Zero Privacy, Craigy SkyTag, and Street View Marksman.",
+  "exchange_points": [
+    {
+      "id": "XP_CENTER",
+      "name": "Center Exchange",
+      "flank": 1,
+      "tiles": [
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          9,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "XP_NW",
+      "name": "NW Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "XP_NE",
+      "name": "NE Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          13,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "XP_SW",
+      "name": "SW Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          4,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "XP_SE",
+      "name": "SE Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          13,
+          14
+        ]
+      ]
+    }
+  ],
+  "art_theme": {
+    "backdrop_id": "bg_cloud_campus",
+    "day_palette": {
+      "plain_a": "#d8dee9",
+      "plain_b": "#cfd7e3",
+      "ambient": "#f8fafc"
+    },
+    "night_palette": {
+      "plain_a": "#1c283d",
+      "plain_b": "#182235",
+      "ambient": "#0f172a"
+    },
+    "perimeter_props": [
+      "reflecting_pools",
+      "campus_bikes",
+      "cypress_courtyards",
+      "glass_curtain_walls"
+    ]
+  },
+  "ascii_grid": [
+    "..................",
+    "..................",
+    "..................",
+    ".....=..==..=.....",
+    ".....=..^=..=.....",
+    ".GG.$=..==..=$....",
+    ".GG..=RR==GG=..RR.",
+    "...GG=RR==GG=..RR.",
+    "...GG=..==..=GG...",
+    ".#...!..$$..=GG.#.",
+    ".#.GG=..$$..!...#.",
+    "...GG=..==..=GG...",
+    ".RR..=GG==RR=GG...",
+    ".RR..=GG==RR=..GG.",
+    "....$=..==..=$.GG.",
+    ".....=..=^..=.....",
+    ".....=..==..=.....",
+    "..................",
+    "..................",
+    ".................."
+  ]
+}

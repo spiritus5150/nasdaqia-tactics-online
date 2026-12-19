@@ -1,0 +1,433 @@
+{
+  "schema_version": "1.0.0",
+  "game_version": "v1.0",
+  "source_docs": [
+    "1TbUiJoNiQH6ojNlANBIQgQSDMzda7GJyC55mRRZmQTE",
+    "1kOvT4UR2w8OvwdbGI0ztvZ7TvSpI5F9lbB3OsClf8EU"
+  ],
+  "count": 5,
+  "stat_formula_100_points": {
+    "total_points_per_goddess": 100,
+    "rounding": "ROUND(base + points * rate)",
+    "hp": {
+      "base": 20,
+      "rate": 1.25
+    },
+    "atk": {
+      "base": 10,
+      "rate": 0.35
+    },
+    "def": {
+      "base": 2,
+      "rate": 0.2
+    },
+    "mov": {
+      "base": 3,
+      "rate": 0.12
+    },
+    "leadership": {
+      "base": 1,
+      "rate": 0.13
+    },
+    "bravery": {
+      "base": 0,
+      "rate": 0.17
+    }
+  },
+  "hyperscale_form_rules": {
+    "activation_hype_cost": 10,
+    "action_cp_cost": 0,
+    "max_hype_cap": 12,
+    "stat_boosts": {
+      "atk": 2,
+      "def": 2,
+      "mov": 1
+    },
+    "goddess_skill_hype_discount": -1,
+    "goddess_skill_min_hype_cost": 1,
+    "upkeep_hype_per_turn": 0,
+    "duration": "permanent_unless_hype_hits_0_after_activation_turn",
+    "activation_turn_grace": true,
+    "can_retransform": true
+  },
+  "goddesses": [
+    {
+      "id": "APP-GOD-1",
+      "name": "Appla",
+      "faction": "Appla",
+      "ticker": "AAPL",
+      "archetype": "Tall Elite Control / Tournament Queen",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 0,
+      "human_stats": {
+        "hp": 40,
+        "atk": 16,
+        "def": 5,
+        "mov": 5,
+        "leadership": 3,
+        "bravery": 3
+      },
+      "point_allocation_100": {
+        "hp": 16,
+        "atk": 18,
+        "def": 17,
+        "mov": 16,
+        "leadership": 17,
+        "bravery": 16
+      },
+      "hyperscale_stats": {
+        "hp": 40,
+        "atk": 18,
+        "def": 7,
+        "mov": 6,
+        "leadership": 3,
+        "bravery": 3
+      },
+      "bravery_flank_atk_bonus_pct": 15,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "passive": {
+        "name": "Premium Margins",
+        "type": "two_phase",
+        "description": "Phase 1 (Match Start — Permanent): If the enemy starts the match with more units than Appla, all of Appla's units gain +1 ATK and +1 DEF for the rest of the match. Phase 2 (Live Board — Dynamic): If enemy has 2–3 more live units than Appla, all Appla units gain +1 ATK (up to +2 ATK with Phase 1). If enemy has 4+ more live units, all Appla units gain +2 ATK (up to +3 ATK with Phase 1) AND Appla's Elite units gain an extra +1 ATK (up to +4 ATK total)."
+      },
+      "active_skills": [
+        {
+          "id": "APP-SKL-1",
+          "name": "Walled Garden",
+          "tier": "basic",
+          "hype_cost": 3,
+          "hyperscale_hype_cost": 2,
+          "disabled_during_closing_bell": false,
+          "description": "Grants +3 DEF to all allied units in Appla's flank until the start of her next turn."
+        },
+        {
+          "id": "APP-SKL-2",
+          "name": "Product Launch",
+          "tier": "mid",
+          "hype_cost": 5,
+          "hyperscale_hype_cost": 4,
+          "disabled_during_closing_bell": true,
+          "description": "Restores 100% HP (full heal) to 1 wounded allied unit (disabled during Closing Bell)."
+        },
+        {
+          "id": "APP-SKL-3",
+          "name": "One More Thing",
+          "tier": "ultimate",
+          "hype_cost": 8,
+          "hyperscale_hype_cost": 7,
+          "disabled_during_closing_bell": false,
+          "description": "Deals 20 flat true damage (ignoring all DEF and armor) to up to 3 enemies in a target flank."
+        }
+      ]
+    },
+    {
+      "id": "MIC-GOD-1",
+      "name": "Micro",
+      "faction": "Micro",
+      "ticker": "MSFT",
+      "archetype": "Anti-Elite Acquisition / Disruption",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 0,
+      "human_stats": {
+        "hp": 45,
+        "atk": 15,
+        "def": 7,
+        "mov": 5,
+        "leadership": 3,
+        "bravery": 1
+      },
+      "point_allocation_100": {
+        "hp": 20,
+        "atk": 14,
+        "def": 24,
+        "mov": 17,
+        "leadership": 17,
+        "bravery": 8
+      },
+      "hyperscale_stats": {
+        "hp": 45,
+        "atk": 17,
+        "def": 9,
+        "mov": 6,
+        "leadership": 3,
+        "bravery": 1
+      },
+      "bravery_flank_atk_bonus_pct": 5,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "passive": {
+        "name": "ProPilot",
+        "type": "periodic_disruption",
+        "trigger_turns": "every_3_turns",
+        "description": "Enemy-only disruption every 3 turns (Turns 3, 6, 9...): prompts 2 random enemy units (including the enemy Goddess) to pay 1 Hype per unit or be locked from moving that turn. Whenever the enemy pays Hype to dismiss ProPilot, Micro siphons that Hype directly (+1 Hype for 1 unit, +2 Hype for both)."
+      },
+      "active_skills": [
+        {
+          "id": "MIC-SKL-1",
+          "name": "Patch Tuesday",
+          "tier": "basic",
+          "hype_cost": 4,
+          "hyperscale_hype_cost": 3,
+          "disabled_during_closing_bell": true,
+          "description": "Heals all allied units in Micro's flank for 35% Max HP (disabled during Closing Bell)."
+        },
+        {
+          "id": "MIC-SKL-2",
+          "name": "Acquisition Binge",
+          "tier": "mid",
+          "hype_cost": 6,
+          "hyperscale_hype_cost": 5,
+          "disabled_during_closing_bell": false,
+          "description": "Permanently steals 1 enemy non-Goddess, non-Executive, non-Signature squad at <=50% HP (Appla's Lockdown Mode is immune)."
+        },
+        {
+          "id": "MIC-SKL-3",
+          "name": "Hostile Takeover",
+          "tier": "ultimate",
+          "hype_cost": 8,
+          "hyperscale_hype_cost": 7,
+          "disabled_during_closing_bell": false,
+          "description": "Hijacks all non-Goddess enemy units (squads & Executives; Lockdown Mode immune) inside a target flank for the rest of Micro's turn. Moving/attacking spends Micro's own remaining CP for that flank; surviving hijacked units return to enemy control at the end of Micro's turn wherever Micro left them."
+        }
+      ]
+    },
+    {
+      "id": "ALP-GOD-1",
+      "name": "Alpha",
+      "faction": "Alpha",
+      "ticker": "GOOGL",
+      "archetype": "High-Elo CP Tempo / Monetized Flank",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 0,
+      "human_stats": {
+        "hp": 38,
+        "atk": 16,
+        "def": 5,
+        "mov": 5,
+        "leadership": 4,
+        "bravery": 3
+      },
+      "point_allocation_100": {
+        "hp": 14,
+        "atk": 16,
+        "def": 14,
+        "mov": 14,
+        "leadership": 25,
+        "bravery": 17
+      },
+      "hyperscale_stats": {
+        "hp": 38,
+        "atk": 18,
+        "def": 7,
+        "mov": 6,
+        "leadership": 4,
+        "bravery": 3
+      },
+      "bravery_flank_atk_bonus_pct": 15,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "passive": {
+        "name": "Ad Revenue & Alpha Graveyard",
+        "type": "monetized_flank_and_sunset",
+        "rotation_rounds": 6,
+        "kill_hype_gain": 4,
+        "sunset_hp_threshold_pct": 30,
+        "sunset_hype_gain": 1,
+        "description": "Monetized Flank: At match start, 1 random flank is flagged as the Monetized Flank ($) and rotates randomly every 6 rounds. Ad Revenue: Every enemy unit defeated inside the Monetized Flank grants Alpha +4 Hype. Alpha Graveyard (Active Sunset): Alpha can sacrifice any of her own squads under 30% HP inside the Monetized Flank to generate +1 Hype."
+      },
+      "active_skills": [
+        {
+          "id": "ALP-SKL-1",
+          "name": "Indexed",
+          "tier": "basic",
+          "hype_cost": 3,
+          "hyperscale_hype_cost": 2,
+          "disabled_during_closing_bell": false,
+          "description": "Grants +20% Hit to all allied units in Alpha's flank for the turn."
+        },
+        {
+          "id": "ALP-SKL-2",
+          "name": "Moonshot",
+          "tier": "mid",
+          "hype_cost": 5,
+          "hyperscale_hype_cost": 4,
+          "disabled_during_closing_bell": false,
+          "description": "Grants +2 CP to any chosen flank for the turn."
+        },
+        {
+          "id": "ALP-SKL-3",
+          "name": "Page Two Banishment",
+          "tier": "ultimate",
+          "hype_cost": 8,
+          "hyperscale_hype_cost": 7,
+          "disabled_during_closing_bell": false,
+          "description": "Permanently removes (instant-deletes) 1 enemy non-Goddess, non-Executive, non-Signature squad regardless of HP."
+        }
+      ]
+    },
+    {
+      "id": "MET-GOD-1",
+      "name": "Metty",
+      "faction": "Metty",
+      "ticker": "META",
+      "archetype": "Aggro Swarm / Rage Scaling",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 0,
+      "human_stats": {
+        "hp": 40,
+        "atk": 22,
+        "def": 2,
+        "mov": 6,
+        "leadership": 2,
+        "bravery": 4
+      },
+      "point_allocation_100": {
+        "hp": 16,
+        "atk": 35,
+        "def": 1,
+        "mov": 21,
+        "leadership": 4,
+        "bravery": 23
+      },
+      "hyperscale_stats": {
+        "hp": 40,
+        "atk": 24,
+        "def": 4,
+        "mov": 7,
+        "leadership": 2,
+        "bravery": 4
+      },
+      "bravery_flank_atk_bonus_pct": 20,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "passive": {
+        "name": "The Algorithm",
+        "type": "on_any_unit_death",
+        "hype_per_death": 1,
+        "flank_atk_delta_per_death": 1,
+        "flank_def_delta_per_death": -1,
+        "def_floor": 0,
+        "stack_cap": null,
+        "next_turn_flank_cp_bonus_per_death": 1,
+        "description": "Every unit death on the field (ally or enemy) triggers a viral surge: Metty gains +1 Hype; all Metty squads in the flank where the death occurred gain +1 ATK and -1 DEF for the rest of the battle (no stack cap, DEF floors at 0); that flank also gains +1 bonus CP on Metty's next turn only."
+      },
+      "active_skills": [
+        {
+          "id": "MET-SKL-1",
+          "name": "Boost Post",
+          "tier": "basic",
+          "hype_cost": 3,
+          "hyperscale_hype_cost": 2,
+          "disabled_during_closing_bell": false,
+          "description": "Grants +30% ATK to all allied units in Metty's flank for the turn."
+        },
+        {
+          "id": "MET-SKL-2",
+          "name": "Doomscroll",
+          "tier": "mid",
+          "hype_cost": 6,
+          "hyperscale_hype_cost": 5,
+          "disabled_during_closing_bell": false,
+          "description": "Freezes all enemy units in a target flank for 1 turn (Lockdown Mode immune)."
+        },
+        {
+          "id": "MET-SKL-3",
+          "name": "Metaverse Meltdown",
+          "tier": "ultimate",
+          "hype_cost": 8,
+          "hyperscale_hype_cost": 7,
+          "disabled_during_closing_bell": false,
+          "description": "Deals 30% Max HP true damage (ignoring DEF/armor) to all enemy units in a chosen flank."
+        }
+      ]
+    },
+    {
+      "id": "NIV-GOD-1",
+      "name": "Nivi",
+      "faction": "Nivi",
+      "ticker": "NVDA",
+      "archetype": "Volatility Wildcard / High-CP Scaling",
+      "footprint": "1x1",
+      "models": 1,
+      "cost": 0,
+      "human_stats": {
+        "hp": 33,
+        "atk": 18,
+        "def": 3,
+        "mov": 3,
+        "leadership": 5,
+        "bravery": 5
+      },
+      "point_allocation_100": {
+        "hp": 10,
+        "atk": 23,
+        "def": 7,
+        "mov": 4,
+        "leadership": 29,
+        "bravery": 27
+      },
+      "hyperscale_stats": {
+        "hp": 33,
+        "atk": 20,
+        "def": 5,
+        "mov": 4,
+        "leadership": 5,
+        "bravery": 5
+      },
+      "bravery_flank_atk_bonus_pct": 25,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "passive": {
+        "name": "AI Boom & Bust",
+        "type": "periodic_hype_and_quarterly_check",
+        "boom_turns": "every_2_turns",
+        "boom_bonus_hype_min": 2,
+        "boom_bonus_hype_max": 6,
+        "bust_turns": "every_4_turns",
+        "bust_condition": "fewer_live_units_than_enemy",
+        "bust_penalty_if_hype_gt_0": "lose_all_current_hype",
+        "bust_penalty_if_hype_eq_0": "lose_half_current_hp",
+        "description": "AI Boom (Turns 2, 4, 6...): Nivi rolls +2 to +6 bonus Hype on top of standard +2 Hype/turn (capped by Max Hype). The Bust (Turns 4, 8, 12...): If Nivi has fewer live units on the field than the enemy, she loses ALL current Hype (drops to 0); if she already has 0 Hype, she loses half of her current HP instead."
+      },
+      "active_skills": [
+        {
+          "id": "NIV-SKL-1",
+          "name": "CUDA Lock",
+          "tier": "basic",
+          "hype_cost": 3,
+          "hyperscale_hype_cost": 2,
+          "disabled_during_closing_bell": false,
+          "description": "Freezes 1 target enemy unit for 1 turn (Lockdown Mode immune)."
+        },
+        {
+          "id": "NIV-SKL-2",
+          "name": "Gold Rush",
+          "tier": "mid",
+          "hype_cost": 6,
+          "hyperscale_hype_cost": 5,
+          "disabled_during_closing_bell": false,
+          "description": "Grants +3 CP to ALL THREE of Nivi's flanks for the turn."
+        },
+        {
+          "id": "NIV-SKL-3",
+          "name": "Blackwell Overdrive",
+          "tier": "ultimate",
+          "hype_cost": 9,
+          "hyperscale_hype_cost": 8,
+          "disabled_during_closing_bell": false,
+          "description": "Increases ALL friendly units' ATK by +4 across the entire board for 1 turn."
+        }
+      ]
+    }
+  ]
+}

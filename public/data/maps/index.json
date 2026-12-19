@@ -1,0 +1,186 @@
+{
+  "schema_version": "1.1.0",
+  "source_doc_id": "1y5cxJ_6BUyvOrdCUOasPIwy_zlmPMSEwsxr_ZqJhy0o",
+  "count": 9,
+  "tiers": {
+    "small": [
+      "small_silicon_strip",
+      "small_data_center_bridges",
+      "small_garage_startup"
+    ],
+    "medium_ranked": [
+      "medium_ipo_trading_floor",
+      "medium_antitrust_canyon",
+      "medium_cloud_campus"
+    ],
+    "large": [
+      "large_wall_street_corridor",
+      "large_fab_foundry",
+      "large_metaverse_plaza"
+    ]
+  },
+  "maps": [
+    {
+      "map_id": "small_silicon_strip",
+      "name": "Silicon Strip",
+      "tier": "small",
+      "cols": 16,
+      "rows": 16,
+      "total_tiles": 256,
+      "flanks": [
+        5,
+        6,
+        5
+      ],
+      "hazard_type": "hazard_cable_pit",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "file": "maps/small_silicon_strip.json"
+    },
+    {
+      "map_id": "small_data_center_bridges",
+      "name": "Data Center Bridges",
+      "tier": "small",
+      "cols": 16,
+      "rows": 16,
+      "total_tiles": 256,
+      "flanks": [
+        5,
+        6,
+        5
+      ],
+      "hazard_type": "hazard_server_vent",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "file": "maps/small_data_center_bridges.json"
+    },
+    {
+      "map_id": "small_garage_startup",
+      "name": "Garage Startup",
+      "tier": "small",
+      "cols": 16,
+      "rows": 16,
+      "total_tiles": 256,
+      "flanks": [
+        5,
+        6,
+        5
+      ],
+      "hazard_type": "hazard_cable_pit",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "file": "maps/small_garage_startup.json"
+    },
+    {
+      "map_id": "medium_ipo_trading_floor",
+      "name": "IPO Trading Floor",
+      "tier": "medium_ranked",
+      "cols": 18,
+      "rows": 20,
+      "total_tiles": 360,
+      "flanks": [
+        6,
+        6,
+        6
+      ],
+      "hazard_type": "hazard_server_vent",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "file": "maps/medium_ipo_trading_floor.json"
+    },
+    {
+      "map_id": "medium_antitrust_canyon",
+      "name": "Antitrust Canyon",
+      "tier": "medium_ranked",
+      "cols": 18,
+      "rows": 20,
+      "total_tiles": 360,
+      "flanks": [
+        6,
+        6,
+        6
+      ],
+      "hazard_type": "hazard_litigation",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "file": "maps/medium_antitrust_canyon.json"
+    },
+    {
+      "map_id": "medium_cloud_campus",
+      "name": "Cloud Campus",
+      "tier": "medium_ranked",
+      "cols": 18,
+      "rows": 20,
+      "total_tiles": 360,
+      "flanks": [
+        6,
+        6,
+        6
+      ],
+      "hazard_type": "hazard_server_vent",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "file": "maps/medium_cloud_campus.json"
+    },
+    {
+      "map_id": "large_wall_street_corridor",
+      "name": "Wall Street Corridor",
+      "tier": "large",
+      "cols": 24,
+      "rows": 24,
+      "total_tiles": 576,
+      "flanks": [
+        8,
+        8,
+        8
+      ],
+      "hazard_type": "hazard_construction",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "file": "maps/large_wall_street_corridor.json"
+    },
+    {
+      "map_id": "large_fab_foundry",
+      "name": "Fab Foundry",
+      "tier": "large",
+      "cols": 24,
+      "rows": 24,
+      "total_tiles": 576,
+      "flanks": [
+        8,
+        8,
+        8
+      ],
+      "hazard_type": "hazard_server_vent",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "file": "maps/large_fab_foundry.json"
+    },
+    {
+      "map_id": "large_metaverse_plaza",
+      "name": "The Metaverse Plaza",
+      "tier": "large",
+      "cols": 24,
+      "rows": 24,
+      "total_tiles": 576,
+      "flanks": [
+        8,
+        8,
+        8
+      ],
+      "hazard_type": "hazard_volatility_rift",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "file": "maps/large_metaverse_plaza.json"
+    }
+  ]
+}

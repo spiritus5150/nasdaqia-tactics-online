@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.1.0",
+  "map_id": "small_silicon_strip",
+  "name": "Silicon Strip",
+  "tier": "small",
+  "cols": 16,
+  "rows": 16,
+  "total_tiles": 256,
+  "flanks": [
+    5,
+    6,
+    5
+  ],
+  "deploy_rows": {
+    "p2_north": [
+      0,
+      1,
+      2
+    ],
+    "p1_south": [
+      13,
+      14,
+      15
+    ]
+  },
+  "hazard_type": "hazard_cable_pit",
+  "v11_extensions_enabled_default": true,
+  "symmetry": "180_rotational",
+  "sig_2x2_verified": true,
+  "tactical_identity": "Fast Mover and Soldier heaven. Starting on the central highway grants +1 MOV Charge reach straight onto the Center Exchange Pad by Turn 2. Outer Groves shelter Long Distance squads contesting outer Exchange Points.",
+  "exchange_points": [
+    {
+      "id": "XP_CENTER",
+      "name": "Center Exchange",
+      "flank": 1,
+      "tiles": [
+        [
+          7,
+          7
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "XP_NW",
+      "name": "NW Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          3,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "XP_NE",
+      "name": "NE Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          14,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "XP_SW",
+      "name": "SW Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          1,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "XP_SE",
+      "name": "SE Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          12,
+          10
+        ]
+      ]
+    }
+  ],
+  "art_theme": {
+    "backdrop_id": "bg_silicon_strip",
+    "day_palette": {
+      "plain_a": "#d8dee9",
+      "plain_b": "#cfd7e3",
+      "ambient": "#f8fafc"
+    },
+    "night_palette": {
+      "plain_a": "#1c283d",
+      "plain_b": "#182235",
+      "ambient": "#0f172a"
+    },
+    "perimeter_props": [
+      "el_camino_boulevard",
+      "shuttle_buses",
+      "tech_park_lots",
+      "billboards"
+    ]
+  },
+  "ascii_grid": [
+    "................",
+    "................",
+    ".......==.......",
+    ".......==.......",
+    ".GG....==^..GG..",
+    ".GG$.RR==.....$.",
+    ".......==.R.....",
+    "!......$$.......",
+    ".......$$......!",
+    ".....R.==.......",
+    ".$.....==RR.$GG.",
+    "..GG..^==....GG.",
+    ".......==.......",
+    ".......==.......",
+    "................",
+    "................"
+  ],
+  "symmetry_note": "Row 4 East Grove aligned to (12..13, 4..5) to match prose and exact 180-deg rotational symmetry."
+}

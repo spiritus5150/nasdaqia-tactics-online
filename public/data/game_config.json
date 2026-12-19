@@ -1,0 +1,430 @@
+{
+  "schema_version": "1.0.0",
+  "game_version": "v1.0",
+  "match_tiers": {
+    "small": {
+      "funding_cap_usd": 24,
+      "scale_multiplier": 1,
+      "max_squads": 10,
+      "max_total_units_incl_goddess": 11,
+      "max_executives": 0,
+      "max_signatures": 0,
+      "board_cols": 16,
+      "board_rows": 16,
+      "total_tiles": 256,
+      "flank_columns": {
+        "left": [
+          0,
+          4
+        ],
+        "center": [
+          5,
+          10
+        ],
+        "right": [
+          11,
+          15
+        ],
+        "widths": [
+          5,
+          6,
+          5
+        ]
+      },
+      "deployment_rows_per_side": 3,
+      "neutral_midfield_rows": 10,
+      "round_cap": 16,
+      "closing_bell_start_round": 13,
+      "maps": [
+        "Silicon Strip",
+        "Data Center Bridges",
+        "Garage Startup"
+      ]
+    },
+    "medium_ranked": {
+      "funding_cap_usd": 48,
+      "scale_multiplier": 2,
+      "is_ranked_standard": true,
+      "max_squads": 14,
+      "max_total_units_incl_goddess": 15,
+      "max_executives": 1,
+      "max_signatures": 1,
+      "board_cols": 18,
+      "board_rows": 20,
+      "total_tiles": 360,
+      "flank_columns": {
+        "left": [
+          0,
+          5
+        ],
+        "center": [
+          6,
+          11
+        ],
+        "right": [
+          12,
+          17
+        ],
+        "widths": [
+          6,
+          6,
+          6
+        ]
+      },
+      "deployment_rows_per_side": 3,
+      "neutral_midfield_rows": 14,
+      "round_cap": 20,
+      "closing_bell_start_round": 17,
+      "maps": [
+        "IPO Trading Floor",
+        "Antitrust Canyon",
+        "Cloud Campus"
+      ]
+    },
+    "large": {
+      "funding_cap_usd": 72,
+      "scale_multiplier": 3,
+      "max_squads": 20,
+      "max_total_units_incl_goddess": 21,
+      "max_executives": 2,
+      "max_signatures": 1,
+      "board_cols": 24,
+      "board_rows": 24,
+      "total_tiles": 576,
+      "flank_columns": {
+        "left": [
+          0,
+          7
+        ],
+        "center": [
+          8,
+          15
+        ],
+        "right": [
+          16,
+          23
+        ],
+        "widths": [
+          8,
+          8,
+          8
+        ]
+      },
+      "deployment_rows_per_side": 3,
+      "neutral_midfield_rows": 18,
+      "round_cap": 24,
+      "closing_bell_start_round": 21,
+      "maps": [
+        "Wall Street Corridor",
+        "Fab Foundry",
+        "The Metaverse Plaza"
+      ]
+    }
+  },
+  "army_draft_limits": {
+    "max_copies_per_unit": 3,
+    "max_death_fodder_squads": 4
+  },
+  "economy_and_turn_rules": {
+    "starting_hype": 4,
+    "passive_hype_per_turn": 2,
+    "max_hype": 12,
+    "player1_turn1_cp_penalty_per_active_flank": -1,
+    "min_cp_per_active_flank": 1,
+    "cp_per_unit_activation": 1,
+    "max_activations_per_unit_per_turn": 1,
+    "counterattacks_enabled": false,
+    "flank_crossing_mov_toll": 3,
+    "diagonal_movement_allowed": false
+  },
+  "closing_bell": {
+    "final_rounds_count": 4,
+    "all_units_atk_bonus": 1,
+    "all_units_crit_bonus_pct": 4,
+    "healing_disabled": true,
+    "tiebreakers_in_order": [
+      "highest_remaining_army_funding_usd",
+      "highest_goddess_remaining_hp_pct",
+      "highest_total_damage_dealt"
+    ]
+  },
+  "win_conditions": {
+    "hostile_takeover": "Defeat enemy Goddess OR eliminate all enemy units.",
+    "market_monopoly": {
+      "exchange_points_required": 5,
+      "consecutive_turns_required": 3,
+      "center_exchange_point_footprint": "2x2"
+    }
+  },
+  "terrain": {
+    "plain": {
+      "mov_cost": 1,
+      "def_bonus": 0,
+      "ranged_hit_penalty_pct": 0,
+      "conceals_in_fow": false,
+      "passable": true
+    },
+    "road": {
+      "mov_cost": 1,
+      "start_on_road_bonus_mov": 1,
+      "def_bonus": 0,
+      "ranged_hit_penalty_pct": 0,
+      "conceals_in_fow": false,
+      "passable": true
+    },
+    "grove": {
+      "mov_cost": 2,
+      "def_bonus": 1,
+      "ranged_hit_penalty_pct": -10,
+      "conceals_in_fow": true,
+      "passable": true
+    },
+    "rubble": {
+      "mov_cost": 2,
+      "def_bonus": 2,
+      "ranged_hit_penalty_pct": -15,
+      "conceals_in_fow": true,
+      "passable": true
+    },
+    "river": {
+      "mov_cost": null,
+      "def_bonus": 0,
+      "ranged_hit_penalty_pct": 0,
+      "conceals_in_fow": false,
+      "passable": false,
+      "clear_sightline": true
+    },
+    "bridge": {
+      "mov_cost": 1,
+      "def_bonus": 0,
+      "ranged_hit_penalty_pct": 0,
+      "conceals_in_fow": false,
+      "passable": true
+    },
+    "exchange_point": {
+      "mov_cost": 1,
+      "def_bonus": 0,
+      "ranged_hit_penalty_pct": 0,
+      "sticky_capture": true,
+      "passable": true
+    }
+  },
+  "combat_formulas": {
+    "squad_model_multipliers": {
+      "3_models": [
+        {
+          "min_hp_pct": 67,
+          "models": 3,
+          "atk_mult": 1.0
+        },
+        {
+          "min_hp_pct": 34,
+          "models": 2,
+          "atk_mult": 0.67
+        },
+        {
+          "min_hp_pct": 1,
+          "models": 1,
+          "atk_mult": 0.33
+        }
+      ],
+      "2_models": [
+        {
+          "min_hp_pct": 51,
+          "models": 2,
+          "atk_mult": 1.0
+        },
+        {
+          "min_hp_pct": 1,
+          "models": 1,
+          "atk_mult": 0.5
+        }
+      ],
+      "1_model": [
+        {
+          "min_hp_pct": 1,
+          "models": 1,
+          "atk_mult": 1.0
+        }
+      ]
+    },
+    "charge_atk_bonus_pct": 15,
+    "charge_min_tiles_moved": 2,
+    "anti_large_atk_bonus_pct": 25,
+    "bravery_atk_bonus_per_point_pct": 5,
+    "armor_piercing_def_ignore_pct": 50,
+    "shield_missile_siege_mitigation_pct": 25,
+    "min_final_damage": 1,
+    "hit_rates": {
+      "melee_base_pct": 80,
+      "ranged_sf_base_pct": 80,
+      "ranged_sf_falloff_per_tile_beyond_2_pct": -8,
+      "ray_trace_sniper_falloff_per_tile_beyond_2_pct": -4,
+      "siege_base_pct": 70,
+      "siege_falloff_per_tile_beyond_4_pct": -4,
+      "clamp_min_pct": 35,
+      "clamp_max_pct": 100
+    },
+    "crit_rates": {
+      "base_pct": 6,
+      "precise_sf_pct": 12,
+      "closing_bell_bonus_pct": 4,
+      "damage_multiplier": 1.5
+    }
+  },
+  "live_market_meta": {
+    "tickers": {
+      "Appla": "AAPL",
+      "Micro": "MSFT",
+      "Alpha": "GOOGL",
+      "Metty": "META",
+      "Nivi": "NVDA"
+    },
+    "open_market_window_et": "Mon-Fri 09:30-16:00 ET",
+    "after_hours_mode": "Forecast of War",
+    "vix_macro_modifier_cap": 3,
+    "shifts": [
+      {
+        "condition": "Bull Surge",
+        "min_pct": 3.0,
+        "atk": 2,
+        "def": 2,
+        "starting_hype": 1
+      },
+      {
+        "condition": "Green Day",
+        "min_pct": 0.75,
+        "max_pct": 2.99,
+        "atk": 1,
+        "def": 1,
+        "starting_hype": 0
+      },
+      {
+        "condition": "Neutral Day",
+        "min_pct": -0.74,
+        "max_pct": 0.74,
+        "atk": 0,
+        "def": 0,
+        "starting_hype": 0
+      },
+      {
+        "condition": "Red Day",
+        "min_pct": -2.99,
+        "max_pct": -0.75,
+        "atk": -1,
+        "def": -1,
+        "starting_hype": 0
+      },
+      {
+        "condition": "Bear Crash",
+        "max_pct": -3.0,
+        "atk": -2,
+        "def": -2,
+        "starting_hype": 0
+      }
+    ]
+  },
+  "visual_palette_and_ui": {
+    "standee_base_style": "rimless_solid_fill_no_outline",
+    "standee_base_colors_hex": {
+      "Soldier": "#22c55e",
+      "Long Distance": "#facc15",
+      "Tank": "#3b82f6",
+      "Fast Mover": "#14b8a6",
+      "Damage Dealer": "#ef4444",
+      "Death Fodder": "#94a3b8",
+      "Death Fodder Token": "#94a3b8",
+      "Special Forces": "#a855f7",
+      "Siege": "#f97316",
+      "Goddess": "#f59e0b",
+      "Signature": "#1e293b",
+      "Executive": "#cbd5e1"
+    },
+    "team_cues": {
+      "player_1": {
+        "symbol": "▲",
+        "color_hex": "#38bdf8",
+        "hp_bar_hex": "#38bdf8"
+      },
+      "player_2": {
+        "symbol": "▼",
+        "color_hex": "#fb7185",
+        "hp_bar_hex": "#fb7185"
+      }
+    },
+    "active_selection_glow_hex": "#fde047",
+    "dpr_cap": 2,
+    "responsive_breakpoints": {
+      "desktop_min_width_px": 1024,
+      "root_classes": [
+        ".is-desktop",
+        ".is-mobile"
+      ],
+      "desktop_grid": "clamp(220px, 18vw, 270px) 1fr clamp(240px, 19vw, 290px)",
+      "desktop_top_bar_px": 46,
+      "desktop_unit_dock_px": {
+        "expanded": "72-82px",
+        "collapsed": "28px"
+      },
+      "mobile_portrait_target": "390x844",
+      "mobile_landscape_target": "844x390",
+      "mobile_touch_target_min_px": 44,
+      "mobile_touch_target_recommended_px": 48,
+      "mobile_touch_spacing_min_px": 8,
+      "tap_slop_px": [
+        8,
+        10
+      ]
+    },
+    "camera_presets_ux_v2": {
+      "presets": [
+        {
+          "hotkey": "1",
+          "id": "top_down",
+          "label": "Top-Down"
+        },
+        {
+          "hotkey": "2",
+          "id": "orbit_2_5d",
+          "label": "2.5D Orbit"
+        },
+        {
+          "hotkey": "3",
+          "id": "eye_level",
+          "label": "Eye-Level"
+        }
+      ],
+      "fit_bounds_model": "4_corner_projected_bounding_box",
+      "verified_benchmarks_ux_v2": {
+        "1280x720_desktop": {
+          "title_top_px": 95,
+          "hud_top_overflow_px": 0,
+          "unit_dock_overflow_px": 0,
+          "orbit_fill": "74% x 90%",
+          "eye_level_fill": "99% x 73%"
+        },
+        "1440x900_desktop_wide": {
+          "title_top_px": 185,
+          "hud_top_overflow_px": 0,
+          "unit_dock_overflow_px": 0,
+          "orbit_fill": "88% x 93%",
+          "eye_level_fill": "99% x 63%"
+        },
+        "390x844_mobile_portrait": {
+          "title_top_px": 14,
+          "hud_top_overflow_px": 0,
+          "unit_dock_overflow_px": 0,
+          "orbit_fill": "95% x 45%",
+          "eye_level_fill": "99% x 33%"
+        },
+        "844x390_mobile_landscape": {
+          "title_top_px": 14,
+          "hud_top_overflow_px": 0,
+          "unit_dock_overflow_px": 0,
+          "orbit_fill": "63% x 90%",
+          "eye_level_fill": "99% x 85%"
+        }
+      }
+    }
+  }
+}

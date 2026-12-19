@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.1.0",
+  "map_id": "large_fab_foundry",
+  "name": "Fab Foundry",
+  "tier": "large",
+  "cols": 24,
+  "rows": 24,
+  "total_tiles": 576,
+  "flanks": [
+    8,
+    8,
+    8
+  ],
+  "deploy_rows": {
+    "p2_north": [
+      0,
+      1,
+      2
+    ],
+    "p1_south": [
+      21,
+      22,
+      23
+    ]
+  },
+  "hazard_type": "hazard_server_vent",
+  "v11_extensions_enabled_default": true,
+  "symmetry": "180_rotational",
+  "sig_2x2_verified": true,
+  "tactical_identity": "Defensive staging and Siege warfare showcase with staggered foundry conveyor roads and four >=2-wide bridges across rows 11-12.",
+  "exchange_points": [
+    {
+      "id": "XP_CENTER",
+      "name": "Center Exchange",
+      "flank": 1,
+      "tiles": [
+        [
+          11,
+          11
+        ],
+        [
+          12,
+          11
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          12,
+          12
+        ]
+      ]
+    },
+    {
+      "id": "XP_NW",
+      "name": "NW Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          4,
+          6
+        ]
+      ]
+    },
+    {
+      "id": "XP_NE",
+      "name": "NE Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          19,
+          6
+        ]
+      ]
+    },
+    {
+      "id": "XP_SW",
+      "name": "SW Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          4,
+          17
+        ]
+      ]
+    },
+    {
+      "id": "XP_SE",
+      "name": "SE Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          19,
+          17
+        ]
+      ]
+    }
+  ],
+  "art_theme": {
+    "backdrop_id": "bg_fab_foundry",
+    "day_palette": {
+      "plain_a": "#d8dee9",
+      "plain_b": "#cfd7e3",
+      "ambient": "#f8fafc"
+    },
+    "night_palette": {
+      "plain_a": "#1c283d",
+      "plain_b": "#182235",
+      "ambient": "#0f172a"
+    },
+    "perimeter_props": [
+      "euv_lithography_chambers",
+      "amber_cleanroom_glass",
+      "wafer_monorails",
+      "volcanic_vents"
+    ]
+  },
+  "ascii_grid": [
+    "........................",
+    "........................",
+    "........................",
+    "..==....==..............",
+    "..==....==..............",
+    "..==....==..............",
+    ".G==$...==....GG...$....",
+    ".G==....==....GG........",
+    "..==.RR.==^..^..........",
+    "#.==.RR.==.RR...........",
+    "#.==.!..==!.............",
+    "~~BB~~~~BBB$$BBB~~~~BB~~",
+    "~~BB~~~~BBB$$BBB~~~~BB~~",
+    ".............!==..!.==.#",
+    "...........RR.==.RR.==.#",
+    "..........^..^==.RR.==..",
+    "........GG....==....==G.",
+    "....$...GG....==...$==G.",
+    "..............==....==..",
+    "..............==....==..",
+    "..............==....==..",
+    "........................",
+    "........................",
+    "........................"
+  ]
+}

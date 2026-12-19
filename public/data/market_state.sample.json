@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.1.0",
+  "updated_at_iso": "2026-12-18T21:45:00Z",
+  "market_date": "2026-12-18",
+  "source": "sample_placeholder",
+  "is_market_holiday": false,
+  "stale_after_hours": 78,
+  "vix": {
+    "close": 16.42,
+    "prev_close": 15.8,
+    "change_pct": 3.92,
+    "regime": "normal"
+  },
+  "tickers": {
+    "appla": {
+      "symbol": "AAPL",
+      "close": 238.5,
+      "prev_close": 235.9,
+      "daily_change_pct": 1.1,
+      "trend_5d_pct": 2.45,
+      "buff_tier": "green_day"
+    },
+    "micro": {
+      "symbol": "MSFT",
+      "close": 442.1,
+      "prev_close": 443.25,
+      "daily_change_pct": -0.26,
+      "trend_5d_pct": 0.8,
+      "buff_tier": "neutral_day"
+    },
+    "alpha": {
+      "symbol": "GOOGL",
+      "close": 191.4,
+      "prev_close": 194.2,
+      "daily_change_pct": -1.44,
+      "trend_5d_pct": -0.65,
+      "buff_tier": "red_day"
+    },
+    "metty": {
+      "symbol": "META",
+      "close": 612.8,
+      "prev_close": 633.1,
+      "daily_change_pct": -3.21,
+      "trend_5d_pct": -4.1,
+      "buff_tier": "bear_crash"
+    },
+    "nivi": {
+      "symbol": "NVDA",
+      "close": 146.9,
+      "prev_close": 141.7,
+      "daily_change_pct": 3.67,
+      "trend_5d_pct": 6.15,
+      "buff_tier": "bull_surge"
+    }
+  },
+  "fallback_defaults": {
+    "vix_close": 18.0,
+    "vix_regime": "normal",
+    "daily_change_pct": 0.0,
+    "trend_5d_pct": 0.0,
+    "buff_tier": "neutral_day"
+  },
+  "market_session": "weekend_closed",
+  "fog_of_war_active": true
+}

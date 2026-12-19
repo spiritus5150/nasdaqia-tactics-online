@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.1.0",
+  "map_id": "small_garage_startup",
+  "name": "Garage Startup",
+  "tier": "small",
+  "cols": 16,
+  "rows": 16,
+  "total_tiles": 256,
+  "flanks": [
+    5,
+    6,
+    5
+  ],
+  "deploy_rows": {
+    "p2_north": [
+      0,
+      1,
+      2
+    ],
+    "p1_south": [
+      13,
+      14,
+      15
+    ]
+  },
+  "hazard_type": "hazard_cable_pit",
+  "v11_extensions_enabled_default": true,
+  "symmetry": "180_rotational",
+  "sig_2x2_verified": true,
+  "tactical_identity": "Inverted geometry: tight Rubble brawl in Center favoring Armor-Piercing Damage Dealers and Special Forces, wide outer Roads for Fast Mover back-caps.",
+  "exchange_points": [
+    {
+      "id": "XP_CENTER",
+      "name": "Center Exchange",
+      "flank": 1,
+      "tiles": [
+        [
+          7,
+          7
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "XP_NW",
+      "name": "NW Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          3,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "XP_NE",
+      "name": "NE Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          12,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "XP_SW",
+      "name": "SW Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          3,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "XP_SE",
+      "name": "SE Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          12,
+          10
+        ]
+      ]
+    }
+  ],
+  "art_theme": {
+    "backdrop_id": "bg_garage_startup",
+    "day_palette": {
+      "plain_a": "#d8dee9",
+      "plain_b": "#cfd7e3",
+      "ambient": "#f8fafc"
+    },
+    "night_palette": {
+      "plain_a": "#1c283d",
+      "plain_b": "#182235",
+      "ambient": "#0f172a"
+    },
+    "perimeter_props": [
+      "pizza_boxes",
+      "revenue_whiteboards",
+      "extension_cords",
+      "cul_de_sac"
+    ]
+  },
+  "ascii_grid": [
+    "................",
+    "................",
+    ".==..........==.",
+    ".==..........==.",
+    ".==..R...RR..==.",
+    ".==$.RR...R.$==.",
+    ".==G..^..!.G.==.",
+    "#==....$$....==.",
+    ".==....$$....==#",
+    ".==.G.!..^..G==.",
+    ".==$.R...RR.$==.",
+    ".==..RR...R..==.",
+    ".==..........==.",
+    ".==..........==.",
+    "................",
+    "................"
+  ]
+}

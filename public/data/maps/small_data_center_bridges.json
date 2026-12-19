@@ -1,0 +1,136 @@
+{
+  "schema_version": "1.1.0",
+  "map_id": "small_data_center_bridges",
+  "name": "Data Center Bridges",
+  "tier": "small",
+  "cols": 16,
+  "rows": 16,
+  "total_tiles": 256,
+  "flanks": [
+    5,
+    6,
+    5
+  ],
+  "deploy_rows": {
+    "p2_north": [
+      0,
+      1,
+      2
+    ],
+    "p1_south": [
+      13,
+      14,
+      15
+    ]
+  },
+  "hazard_type": "hazard_server_vent",
+  "v11_extensions_enabled_default": true,
+  "symmetry": "180_rotational",
+  "sig_2x2_verified": true,
+  "tactical_identity": "Classic chokepoint and Siege/Tank showcase. Cooling Moat preserves clear sightlines across water while Tanks lock down the >=2-wide bridges.",
+  "exchange_points": [
+    {
+      "id": "XP_CENTER",
+      "name": "Center Exchange",
+      "flank": 1,
+      "tiles": [
+        [
+          7,
+          7
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "XP_NW",
+      "name": "NW Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "XP_NE",
+      "name": "NE Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          14,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "XP_SW",
+      "name": "SW Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          1,
+          11
+        ]
+      ]
+    },
+    {
+      "id": "XP_SE",
+      "name": "SE Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          12,
+          11
+        ]
+      ]
+    }
+  ],
+  "art_theme": {
+    "backdrop_id": "bg_data_center_bridges",
+    "day_palette": {
+      "plain_a": "#d8dee9",
+      "plain_b": "#cfd7e3",
+      "ambient": "#f8fafc"
+    },
+    "night_palette": {
+      "plain_a": "#1c283d",
+      "plain_b": "#182235",
+      "ambient": "#0f172a"
+    },
+    "perimeter_props": [
+      "liquid_cooled_server_aisles",
+      "cable_trays",
+      "chilled_water_pipes"
+    ]
+  },
+  "ascii_grid": [
+    "................",
+    "................",
+    "................",
+    "..=....==.......",
+    "..=$...==.^...$.",
+    "G.=.G.R==R......",
+    "..=..!.==.......",
+    "~BB~~~B$$B~~~BB~",
+    "~BB~~~B$$B~~~BB~",
+    ".......==.!..=..",
+    "......R==R.G.=.G",
+    ".$...^.==...$=..",
+    ".......==....=..",
+    "................",
+    "................",
+    "................"
+  ]
+}

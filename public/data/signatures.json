@@ -1,0 +1,320 @@
+{
+  "schema_version": "1.0.0",
+  "game_version": "v1.0",
+  "source_sheet_id": "1Ek8dTy5_0ZSN_OyjcLEOGanicQH8JVabfZFPZnsLvwE",
+  "source_tab": "Signature Units",
+  "count": 5,
+  "token_count": 1,
+  "massive_unit_engine_rules": {
+    "draft_and_cap": "Max 1 Signature Unit per army; unlocked in Medium ($48) and Large ($72) tiers. Always Single Entity (100% ATK until destroyed) and Unstealable (immune to Acquisition Binge & Page Two Banishment).",
+    "occupancy_and_movement": "Orthogonal 1 step at a time; all 4 destination tiles must be passable (cannot enter Rivers; entering any Grove/Rubble tile pays 2 MOV).",
+    "targeting_and_control": "Can be attacked if any of its 4 tiles is in range; measures its own attack range from any of its 4 tiles; captures an Exchange Point if any of its 4 tiles lands on it."
+  },
+  "signatures": [
+    {
+      "id": "APP-SIG-1",
+      "name": "Rex Studio",
+      "faction": "Appla",
+      "class": "Signature",
+      "role_type": "Signature Unit",
+      "footprint": "2x2",
+      "footprint_tiles": 4,
+      "models": 1,
+      "cost": 12,
+      "hp": 46,
+      "atk": 19,
+      "def": 7,
+      "mov": 3,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "traits": [
+        "Signature",
+        "Massive (2x2)",
+        "Large",
+        "Armor-Piercing",
+        "Unstealable"
+      ],
+      "passive": {
+        "name": "Blue Bubble",
+        "description": "All non-Elite enemy units in its flank suffer -1 ATK and -1 DEF (min 0 DEF)."
+      },
+      "active": {
+        "name": "Ultra Margins (6 Hype, 1 turn)",
+        "description": "All Elite units in Appla's army across the board gain +3 ATK and +3 MOV.",
+        "hype_cost": 6,
+        "timing": "any_time_on_owner_turn"
+      },
+      "keywords": [
+        "Armor-Piercing",
+        "Hype Economy",
+        "Large",
+        "Massive (2x2)",
+        "Signature",
+        "Unstealable"
+      ],
+      "mechanics": {
+        "blue_bubble_non_elite_enemy_atk_delta": -1,
+        "blue_bubble_non_elite_enemy_def_delta": -1,
+        "blue_bubble_def_floor": 0,
+        "ultra_margins_hype_cost": 6,
+        "ultra_margins_duration_turns": 1,
+        "ultra_margins_elite_atk_delta": 3,
+        "ultra_margins_elite_mov_delta": 3
+      }
+    },
+    {
+      "id": "MIC-SIG-1",
+      "name": "Fairwater Behemoth",
+      "faction": "Micro",
+      "class": "Signature",
+      "role_type": "Signature Unit",
+      "footprint": "2x2",
+      "footprint_tiles": 4,
+      "models": 1,
+      "cost": 10,
+      "hp": 52,
+      "atk": 15,
+      "def": 8,
+      "mov": 2,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "traits": [
+        "Signature",
+        "Massive (2x2)",
+        "Large",
+        "Shield",
+        "Unstealable"
+      ],
+      "passive": {
+        "name": "Bloatware+",
+        "description": "All enemy units in its flank suffer -2 MOV (min 1 MOV)."
+      },
+      "active": {
+        "name": "ProPilot 365 (8 Hype next enemy turn)",
+        "description": "Triggers mass ProPilot pop-up for all enemy units; each must pay 1 Hype to move or stay locked—or opponent pays 12 Hype bulk buyout to unlock all (Hype drained not siphoned).",
+        "hype_cost": 8,
+        "timing": "triggers_next_enemy_turn"
+      },
+      "keywords": [
+        "CP/Hype Siphon",
+        "Hype Economy",
+        "Large",
+        "Massive (2x2)",
+        "Shield",
+        "Signature",
+        "Unstealable"
+      ],
+      "mechanics": {
+        "bloatware_enemy_mov_delta": -2,
+        "bloatware_mov_floor": 1,
+        "propilot_365_hype_cost": 8,
+        "propilot_365_per_unit_unlock_hype": 1,
+        "propilot_365_bulk_buyout_hype": 12,
+        "propilot_365_hype_siphoned_to_micro": false
+      }
+    },
+    {
+      "id": "ALP-SIG-1",
+      "name": "Alpha Bot",
+      "faction": "Alpha",
+      "class": "Signature",
+      "role_type": "Signature Unit",
+      "footprint": "2x2",
+      "footprint_tiles": 4,
+      "models": 1,
+      "cost": 10,
+      "hp": 44,
+      "atk": 16,
+      "def": 6,
+      "mov": 3,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "traits": [
+        "Signature",
+        "Massive (2x2)",
+        "Large",
+        "Unstealable"
+      ],
+      "passive": {
+        "name": "Web Crawling",
+        "description": "Friendly units in Alpha Bot's flank ignore the -3 MOV flank-crossing toll. Enemy units inside Alpha Bot's flank cannot cross out to another flank until Alpha Bot dies or moves to another flank. While Alpha Bot is in the Monetized Flank, any outside unit (friendly or enemy) entering its flank grants Alpha +1 Hype (once per unit per turn, max +4 Hype/turn)."
+      },
+      "active": {
+        "name": "Index Handoff (8 Hype, start of turn only)",
+        "description": "Converts Alpha's CP in that flank into Hype and siphons up to 2 CP from the enemy's next-turn CP in that flank into Hype for Alpha (minimum 1 enemy CP remaining).",
+        "hype_cost": 8,
+        "timing": "start_of_turn_only"
+      },
+      "keywords": [
+        "CP/Hype Siphon",
+        "Flank-Crossing",
+        "Hype Economy",
+        "Large",
+        "Massive (2x2)",
+        "Monetized Flank",
+        "Signature",
+        "Unstealable"
+      ],
+      "mechanics": {
+        "friendly_ignore_flank_crossing_toll": true,
+        "flank_crossing_toll_ignored_mov": 3,
+        "enemy_only_sticky_lock": true,
+        "monetized_flank_entry_hype": 1,
+        "monetized_flank_entry_once_per_unit_per_turn": true,
+        "monetized_flank_entry_hype_cap_per_turn": 4,
+        "index_handoff_hype_cost": 8,
+        "index_handoff_start_of_turn_only": true,
+        "index_handoff_enemy_cp_siphon_max": 2,
+        "index_handoff_enemy_cp_floor": 1
+      }
+    },
+    {
+      "id": "MET-SIG-1",
+      "name": "Daemon",
+      "faction": "Metty",
+      "class": "Signature",
+      "role_type": "Signature Unit",
+      "footprint": "2x2",
+      "footprint_tiles": 4,
+      "models": 1,
+      "cost": 16,
+      "hp": 42,
+      "atk": 20,
+      "def": 4,
+      "mov": 4,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "traits": [
+        "Signature",
+        "Massive (2x2)",
+        "Large",
+        "Unstealable"
+      ],
+      "passive": {
+        "name": "Altered Algorithm",
+        "description": "At the start of Metty's turn, gain +1 Hype for every enemy unit alive in Daemon's flank (max +4 Hype/turn)."
+      },
+      "active": {
+        "name": "Personal Assistants (8 Hype)",
+        "description": "Spawns 3 Mini-Daemons (1 per flank, max 1 active per flank); each guarantees +1 minimum CP/turn in its flank while alive and triggers The Algorithm on death.",
+        "hype_cost": 8,
+        "timing": "any_time_on_owner_turn"
+      },
+      "keywords": [
+        "Hype Economy",
+        "Large",
+        "Massive (2x2)",
+        "Signature",
+        "Unstealable"
+      ],
+      "mechanics": {
+        "altered_algorithm_hype_per_enemy_in_flank": 1,
+        "altered_algorithm_hype_cap_per_turn": 4,
+        "personal_assistants_hype_cost": 8,
+        "spawns_token_id": "MET-TOK-1",
+        "spawn_count": 3,
+        "max_active_tokens_per_flank": 1
+      }
+    },
+    {
+      "id": "NIV-SIG-1",
+      "name": "B300-A1",
+      "faction": "Nivi",
+      "class": "Signature",
+      "role_type": "Signature Unit",
+      "footprint": "2x2",
+      "footprint_tiles": 4,
+      "models": 1,
+      "cost": 16,
+      "hp": 48,
+      "atk": 21,
+      "def": 6,
+      "mov": 2,
+      "range": "1-2",
+      "range_min": 1,
+      "range_max": 2,
+      "traits": [
+        "Signature",
+        "Massive (2x2)",
+        "Large",
+        "Armor-Piercing",
+        "Unstealable"
+      ],
+      "passive": {
+        "name": "Circular Financing",
+        "description": "At the start of Nivi's turn, all enemy units in B300-A1's flank lose 7% Max HP (true damage, rounded up)."
+      },
+      "active": {
+        "name": "Grace (8 Hype)",
+        "description": "Heals all of Nivi's units on the field by +50% Max HP (disabled during Closing Bell).",
+        "hype_cost": 8,
+        "timing": "any_time_on_owner_turn",
+        "disabled_during_closing_bell": true
+      },
+      "keywords": [
+        "Armor-Piercing",
+        "Closing Bell Restricted",
+        "Healing",
+        "Hype Economy",
+        "Large",
+        "Massive (2x2)",
+        "Signature",
+        "True Damage",
+        "Unstealable"
+      ],
+      "mechanics": {
+        "circular_financing_max_hp_true_dmg_pct": 7,
+        "circular_financing_rounding": "ceil",
+        "circular_financing_timing": "start_of_owner_turn",
+        "grace_hype_cost": 8,
+        "grace_heal_max_hp_pct": 50,
+        "grace_disabled_during_closing_bell": true
+      }
+    }
+  ],
+  "spawn_tokens": [
+    {
+      "id": "MET-TOK-1",
+      "name": "Mini-Daemon",
+      "faction": "Metty",
+      "class": "Death Fodder Token",
+      "role_type": "Spawn Token (Daemon)",
+      "footprint": "1x1",
+      "footprint_tiles": 1,
+      "models": 1,
+      "cost": 0,
+      "hp": 8,
+      "atk": 5,
+      "def": 0,
+      "mov": 5,
+      "range": "1",
+      "range_min": 1,
+      "range_max": 1,
+      "traits": [
+        "Token",
+        "Expendable",
+        "Triggers The Algorithm"
+      ],
+      "passive": {
+        "name": "Personal Assistant Floor",
+        "description": "Guarantees +1 minimum CP/turn in its flank while alive (1 per flank max)."
+      },
+      "active": null,
+      "keywords": [
+        "Expendable",
+        "Token",
+        "Triggers The Algorithm"
+      ],
+      "mechanics": {
+        "spawned_by": "MET-SIG-1",
+        "min_cp_floor_per_turn_in_flank": 1,
+        "max_active_per_flank": 1,
+        "triggers_the_algorithm_on_death": true
+      }
+    }
+  ]
+}
