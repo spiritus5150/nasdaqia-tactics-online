@@ -649,7 +649,6 @@
   z-index: var(--z-shell);
   overflow: hidden;
   min-width: 0;
-  transition: height var(--dur-panel) var(--ease-snap);
 }
 
 #unit-dock.is-collapsed {

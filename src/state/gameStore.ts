@@ -57,6 +57,9 @@ import type {
   HyperscaleCutInData,
   VignetteSpeed,
 } from '../ui/battle/types';
+import { createDailyChallenge, recordDailyChallengeWin } from '../ai';
+import type { DailyChallenge } from '../ai';
+import { parseRoomCodeFromUrl } from '../net';
 import { getAIController } from './aiBridge';
 import type { AIDifficulty } from './aiBridge';
 import { getPresetFor } from './presets';
@@ -185,14 +188,6 @@ function resolveIsMobile(override: UiModeOverride): boolean {
   const noHover = window.matchMedia?.('(hover: none)').matches ?? false;
   const narrow = window.innerWidth < 1024;
   return narrow || (coarse && noHover);
-}
-
-function getDailySeed(): number {
-  const now = new Date();
-  const y = now.getUTCFullYear();
-  const m = now.getUTCMonth() + 1;
-  const d = now.getUTCDate();
-  return y * 10000 + m * 100 + d;
 }
 
 export interface BoardVisualEvent {
@@ -450,6 +445,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeqRef = useRef(1);
+  const dailyChallengeRef = useRef<DailyChallenge | null>(null);
 
   const gameStateRef = useRef<GameState | null>(null);
   gameStateRef.current = gameState;
@@ -496,12 +492,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           void audioEngine.playMusic('mus_title_lobby', { fadeMs: 600 });
         });
 
-        // Parse shareable ?room=WXYZ query parameter
+        // Parse shareable ?room=WXYZ query parameter (subpath & alphabet safe)
         if (typeof window !== 'undefined') {
-          const params = new URLSearchParams(window.location.search);
-          const room = params.get('room');
-          if (room && /^[a-zA-Z]{4}$/.test(room)) {
-            setOnlineRoomCode(room.toUpperCase());
+          const room = parseRoomCodeFromUrl();
+          if (room) {
+            setOnlineRoomCode(room);
             setOnlineModalOpen(true);
           }
         }
@@ -947,6 +942,13 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setCurrentReplayLog(replaySnapshot);
       if (res.state.phase === 'FINISHED') {
         saveReplayToHistory(replaySnapshot);
+        if (matchMode === 'daily' && res.state.winner?.winner === 'p1') {
+          const st = recordDailyChallengeWin(res.state.lockedMarketState.market_date);
+          pushToast(
+            `Daily Challenge cleared! Streak: ${st.currentStreak} (Best: ${st.bestStreak})`,
+            'bull'
+          );
+        }
       }
 
       // Sync phase transitions
@@ -996,7 +998,32 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const startMatch = useCallback(
     async (override?: Partial<MatchSetupConfig>) => {
       if (!data) return;
-      const cfg: MatchSetupConfig = { ...setupConfig, ...override };
+      const merged: MatchSetupConfig = { ...setupConfig, ...override };
+      const feedSnapshot =
+        marketFeed?.state ??
+        (await loadMarketState()).state;
+
+      let cfg: MatchSetupConfig = merged;
+      let seed =
+        ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1;
+      let activeChallenge: DailyChallenge | null = null;
+
+      if (merged.mode === 'daily') {
+        activeChallenge = createDailyChallenge(feedSnapshot, data);
+        seed = activeChallenge.seed;
+        cfg = {
+          ...merged,
+          mode: 'daily',
+          tier: activeChallenge.tier,
+          mapId: activeChallenge.mapId,
+          difficulty: activeChallenge.difficulty,
+          marketMode: activeChallenge.fogOfWarActive ? 'fow' : 'open',
+          enableV11Terrain: activeChallenge.enableV11Terrain,
+          enableVixHazards: activeChallenge.enableVixHazards,
+          neutralMarketMode: false,
+        };
+      }
+      dailyChallengeRef.current = activeChallenge;
       setSetupConfigState(cfg);
 
       const mapDef = await ensureMapLoaded(cfg.mapId);
@@ -1005,21 +1032,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         return;
       }
 
-      const feedSnapshot =
-        marketFeed?.state ??
-        (await loadMarketState()).state;
-
       const fogActive =
         cfg.marketMode === 'fow'
           ? true
           : cfg.marketMode === 'open'
             ? false
             : feedSnapshot.fog_of_war_active;
-
-      const seed =
-        cfg.mode === 'daily'
-          ? getDailySeed()
-          : ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1;
 
       const initial = createInitialState({
         data,
@@ -1066,6 +1084,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setTutorialStep(cfg.mode === 'tutorial' ? 0 : null);
       setScreen('draft');
       audioEngine.playSfx('sfx_ui_confirm');
+      if (activeChallenge) {
+        pushToast(`${activeChallenge.title} — ${activeChallenge.modifierFlavor}`, 'bull');
+      }
     },
     [data, ensureMapLoaded, marketFeed, prefs.vixRegimeOverride, pushToast, setupConfig]
   );
@@ -1076,16 +1097,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const startDailyChallenge = useCallback(async () => {
-    await startMatch({
-      mode: 'daily',
-      tier: 'medium_ranked',
-      mapId: 'medium_cloud_campus',
-      difficulty: 'quant_pro',
-      marketMode: 'auto',
-      enableV11Terrain: true,
-      enableVixHazards: false,
-      neutralMarketMode: false,
-    });
+    await startMatch({ mode: 'daily' });
   }, [startMatch]);
 
   const startTutorialMatch = useCallback(async () => {
@@ -1167,6 +1179,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setActiveBanner(null);
     setTutorialStep(null);
     setPrivacyCurtainOpen(false);
+    dailyChallengeRef.current = null;
     void audioEngine.playMusic('mus_title_lobby', { fadeMs: 500 });
   }, []);
 
@@ -1177,16 +1190,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       audioEngine.playSfx('sfx_ui_draft_pick');
       dispatchAction({ type: 'PICK_GODDESS', player: draftPlayer, goddessId });
 
-      // In vs-AI modes, let AI pick immediately after P1
+      // In vs-AI modes, let AI (or Daily Challenge) pick immediately after P1
       if (matchMode !== 'hotseat' && matchMode !== 'online' && draftPlayer === 'p1') {
         const after = gameStateRef.current;
         if (after && !after.players.p2.goddessId) {
-          const aiGoddess = getAIController().pickGoddess(
-            after,
-            'p2',
-            data,
-            setupConfig.difficulty
-          );
+          const challenge = matchMode === 'daily' ? dailyChallengeRef.current : null;
+          const aiGoddess =
+            challenge?.enemyGoddessId ??
+            getAIController().pickGoddess(
+              after,
+              'p2',
+              data,
+              setupConfig.difficulty
+            );
           dispatchAction({ type: 'PICK_GODDESS', player: 'p2', goddessId: aiGoddess });
         }
       } else if (matchMode === 'hotseat' && draftPlayer === 'p1') {
@@ -1206,13 +1222,24 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (matchMode !== 'hotseat' && matchMode !== 'online' && draftPlayer === 'p1') {
         const after = gameStateRef.current;
         if (after && after.players.p2.draftUnitIds.length === 0) {
-          const aiUnits = getAIController().draftArmy(
-            after,
-            'p2',
-            data,
-            setupConfig.difficulty
-          );
-          dispatchAction({ type: 'SUBMIT_DRAFT', player: 'p2', unitIds: aiUnits });
+          const challenge = matchMode === 'daily' ? dailyChallengeRef.current : null;
+          let submitted = false;
+          if (challenge?.enemyArmyUnitIds?.length) {
+            submitted = dispatchAction({
+              type: 'SUBMIT_DRAFT',
+              player: 'p2',
+              unitIds: challenge.enemyArmyUnitIds,
+            }).ok;
+          }
+          if (!submitted) {
+            const aiUnits = getAIController().draftArmy(
+              after,
+              'p2',
+              data,
+              setupConfig.difficulty
+            );
+            dispatchAction({ type: 'SUBMIT_DRAFT', player: 'p2', unitIds: aiUnits });
+          }
         }
         // Auto-deploy AI units on P2 rows
         const postDraft = gameStateRef.current;

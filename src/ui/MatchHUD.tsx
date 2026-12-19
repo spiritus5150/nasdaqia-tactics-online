@@ -420,29 +420,68 @@ export const MatchHUD: React.FC = () => {
     );
   };
 
-  // --- Shared Battle Log Content ---
-  const renderLogContent = () => (
-    <div className="battle-log-list" aria-live="polite" aria-atomic="false">
-      {[...gameState.events].reverse().slice(0, 48).map((ev) => {
-        const cls =
-          ev.isCrit
-            ? 'battle-log-entry--crit'
-            : ev.type === 'CLOSING_BELL_START' || ev.type === 'MONOPOLY_TICK'
-              ? 'battle-log-entry--bell'
-              : ev.player === 'p1'
-                ? 'battle-log-entry--p1'
-                : ev.player === 'p2'
-                  ? 'battle-log-entry--p2'
-                  : '';
-        return (
-          <div key={ev.seq} className={`battle-log-entry tnum ${cls}`}>
-            <span className="text-muted">R{String(ev.round).padStart(2, '0')} </span>
-            <span>{ev.message}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
+  // --- Shared Battle Log Content (FoW-redacted for unspotted enemy activity) ---
+  const renderLogContent = () => {
+    const fogActive = Boolean(visibilityView?.fogOfWarActive);
+    const visibleUnitSet = new Set(visibilityView?.visibleUnitIds ?? []);
+
+    const formatLogMessage = (ev: (typeof gameState.events)[number]): string => {
+      if (!fogActive) return ev.message;
+      const isEnemy = Boolean(ev.player && ev.player !== viewerPlayer);
+      if (!isEnemy) return ev.message;
+
+      const actorSpotted = Boolean(ev.actorId && visibleUnitSet.has(ev.actorId));
+      const targetIsViewer = Boolean(
+        ev.targetId && gameState.units[ev.targetId]?.owner === viewerPlayer
+      );
+
+      if (ev.type === 'UNIT_DEPLOYED') {
+        return actorSpotted ? ev.message : 'Enemy deployment detected in Fog.';
+      }
+      if (
+        ev.type === 'MOVE' ||
+        ev.type === 'FLANK_CROSS' ||
+        ev.type === 'UNDO_MOVE' ||
+        ev.type === 'TOKEN_SPAWNED' ||
+        ev.type === 'SUNSET'
+      ) {
+        return actorSpotted ? ev.message : 'Enemy activity detected in Fog.';
+      }
+      if (
+        (ev.type === 'SKILL_CAST' ||
+          ev.type === 'EFFECT_APPLIED' ||
+          ev.type === 'HYPERSCALE_TRANSFORM') &&
+        !actorSpotted &&
+        !targetIsViewer
+      ) {
+        return 'Enemy signal detected in Fog.';
+      }
+      return ev.message;
+    };
+
+    return (
+      <div className="battle-log-list" aria-live="polite" aria-atomic="false">
+        {[...gameState.events].reverse().slice(0, 48).map((ev) => {
+          const cls =
+            ev.isCrit
+              ? 'battle-log-entry--crit'
+              : ev.type === 'CLOSING_BELL_START' || ev.type === 'MONOPOLY_TICK'
+                ? 'battle-log-entry--bell'
+                : ev.player === 'p1'
+                  ? 'battle-log-entry--p1'
+                  : ev.player === 'p2'
+                    ? 'battle-log-entry--p2'
+                    : '';
+          return (
+            <div key={ev.seq} className={`battle-log-entry tnum ${cls}`}>
+              <span className="text-muted">R{String(ev.round).padStart(2, '0')} </span>
+              <span>{formatLogMessage(ev)}</span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   // --- Shared Legend Content ---
   const renderLegendContent = () => (

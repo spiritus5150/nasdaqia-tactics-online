@@ -758,14 +758,14 @@ export class StandeeManager {
 
     const baseHeight =
       unit.unitClass === 'Signature'
-        ? 2.28
+        ? 2.38
         : unit.unitClass === 'Goddess'
-        ? 1.72
+        ? 1.88
         : unit.unitClass === 'Executive'
-        ? 1.48
+        ? 1.62
         : unit.unitClass === 'Siege'
-        ? 1.36
-        : 1.24;
+        ? 1.46
+        : 1.34;
 
     for (const off of offsets) {
       const h = baseHeight * off.scale;
@@ -1003,12 +1003,15 @@ export class StandeeManager {
     }
   }
 
-  public update(dt: number, elapsed: number, cameraYaw: number): void {
+  public update(dt: number, elapsed: number, cameraYaw: number, cameraPitch = 0.56): void {
     const clampedDt = Math.min(Math.max(dt, 0), 0.1);
+    const tiltX = -Math.max(0, Math.PI / 2 - cameraPitch);
 
-    // Billboard all cutouts cleanly toward camera yaw & animate subtle breathing/auras
+    // Billboard all cutouts cleanly toward camera yaw + pitch so 1×1 sprites never squish vertically
     for (const vis of this.visuals.values()) {
+      vis.modelGroup.rotation.order = 'YXZ';
       vis.modelGroup.rotation.y = cameraYaw;
+      vis.modelGroup.rotation.x = tiltX;
       if (vis.bloomMesh && vis.bloomMesh.visible && !this.reducedMotion) {
         const s = 0.96 + 0.08 * Math.sin(elapsed * 4.2);
         vis.bloomMesh.scale.set(s, s, 1);

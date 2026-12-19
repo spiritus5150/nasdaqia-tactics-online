@@ -613,7 +613,7 @@ export class BoardScene {
     }
 
     this.terrainBuilder.update(this.elapsed);
-    this.standeeManager.update(dt, this.elapsed, yaw);
+    this.standeeManager.update(dt, this.elapsed, yaw, pitch);
     this.fogOverlay.update(dt, this.elapsed);
     this.weatherShaders.update(dt, this.elapsed);
 

@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { buildRoomShareUrl, isValidRoomCode, normalizeRoomCode } from '../net';
 import {
   createTransport,
   hasRegisteredTransport,
@@ -31,9 +32,9 @@ export const OnlineLobbyModal: React.FC = () => {
       : 'PeerJS module connecting in v1 online lobby.'
   );
 
+  // Lifecycle tied strictly to modal visibility so setting onlineRoomCode never drops the host peer
   useEffect(() => {
     if (!onlineModalOpen) return;
-    setJoinInput(onlineRoomCode ?? '');
     const t = createTransport();
     transportRef.current = t;
     const unsubStatus = t.onStatus((st, detail) => {
@@ -45,13 +46,25 @@ export const OnlineLobbyModal: React.FC = () => {
       t.disconnect();
       transportRef.current = null;
     };
+  }, [onlineModalOpen]);
+
+  // Auto-fill join input when opened with a `?room=WXYZ` deep link or created room code
+  useEffect(() => {
+    if (onlineModalOpen && onlineRoomCode) {
+      setJoinInput(onlineRoomCode);
+    }
   }, [onlineModalOpen, onlineRoomCode]);
 
   if (!onlineModalOpen) return null;
 
-  const shareUrl = onlineRoomCode && typeof window !== 'undefined'
-    ? `${window.location.origin}${window.location.pathname}?room=${onlineRoomCode}`
-    : '';
+  let shareUrl = '';
+  if (onlineRoomCode && isValidRoomCode(onlineRoomCode) && typeof window !== 'undefined') {
+    try {
+      shareUrl = buildRoomShareUrl(onlineRoomCode);
+    } catch {
+      shareUrl = `${window.location.origin}${window.location.pathname}?room=${onlineRoomCode}`;
+    }
+  }
 
   const handleCreateRoom = async () => {
     if (!transportRef.current) return;
@@ -61,9 +74,9 @@ export const OnlineLobbyModal: React.FC = () => {
   };
 
   const handleJoinRoom = async () => {
-    const clean = joinInput.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-    if (clean.length !== 4) {
-      pushToast('Enter a 4-letter room code (e.g. WXYZ)', 'warn');
+    const clean = normalizeRoomCode(joinInput);
+    if (!isValidRoomCode(clean)) {
+      pushToast('Enter a valid 4-character room code (no 0/O/1/I/L)', 'warn');
       return;
     }
     setOnlineRoomCode(clean);
@@ -177,11 +190,11 @@ export const OnlineLobbyModal: React.FC = () => {
                 type="text"
                 maxLength={4}
                 value={joinInput}
-                onChange={(e) => setJoinInput(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
+                onChange={(e) => setJoinInput(normalizeRoomCode(e.target.value))}
                 placeholder="WXYZ"
                 className="input-field font-mono"
                 style={{ letterSpacing: '0.2em', textTransform: 'uppercase', maxWidth: 140 }}
-                aria-label="4-letter room code"
+                aria-label="4-character room code"
               />
               <button type="button" className="btn btn-primary" onClick={() => void handleJoinRoom()}>
                 Join Room
