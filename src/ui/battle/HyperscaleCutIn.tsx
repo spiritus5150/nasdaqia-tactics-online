@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { assetUrl } from '../../core/dataLoader';
 import { FACTION_TO_KEY, FACTION_TO_TICKER, type FactionKey } from '../../core/types';
 import { audioEngine } from '../../audio/AudioEngine';
+import {
+  isBattleImageDecoded,
+  preloadAndDecodeImages,
+  resolveBattleAsset,
+} from './spritePreload';
 import type { HyperscaleCutInData, HyperscaleCutInProps } from './types';
 import './battle.css';
 
-type CutInPhase = 'enter' | 'compile' | 'flash' | 'reveal' | 'chips' | 'hold' | 'exit';
+type CutInPhase = 'loading' | 'enter' | 'compile' | 'flash' | 'reveal' | 'chips' | 'hold' | 'exit';
 
 const HYPERSCALE_FORM_NAMES: Readonly<Record<FactionKey, string>> = {
   appla: 'WHITE CORE',
@@ -46,13 +50,6 @@ function resolveMiniSkillSfx(data: HyperscaleCutInData): { cue: string; volume?:
   return { cue: 'sfx_cutin_ultimate', volume: 0.72 };
 }
 
-function resolveBattleAsset(rel: string): string {
-  if (/^(?:https?:|data:|blob:)/i.test(rel)) return rel;
-  const base = (import.meta.env?.BASE_URL ?? '/');
-  if (base !== '/' && rel.startsWith(base)) return rel;
-  return assetUrl(rel);
-}
-
 export function HyperscaleCutIn({
   data,
   speed = 'normal',
@@ -65,7 +62,8 @@ export function HyperscaleCutIn({
     return data.id ?? `${data.mode}:${data.faction}:${data.skillId ?? data.title}:${data.actorName}`;
   }, [data]);
 
-  const [phase, setPhase] = useState<CutInPhase>('enter');
+  const [phase, setPhase] = useState<CutInPhase>('loading');
+  const [showLoadingHint, setShowLoadingHint] = useState(false);
   const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
   const doneRef = useRef(false);
   const startMsRef = useRef<number>(0);
@@ -99,8 +97,13 @@ export function HyperscaleCutIn({
   const handleUserSkip = useCallback(() => {
     const current = dataRef.current;
     if (!current) return;
-    // 250ms safety floor on Hyperscale transform prevents accidental double-click skip
-    if (current.mode === 'hyperscale' && !isReduced && performance.now() - startMsRef.current < 250) {
+    // 250ms safety floor after animation starts prevents accidental double-click skip
+    if (
+      current.mode === 'hyperscale' &&
+      !isReduced &&
+      startMsRef.current > 0 &&
+      performance.now() - startMsRef.current < 250
+    ) {
       return;
     }
     finish(true);
@@ -109,72 +112,109 @@ export function HyperscaleCutIn({
   useEffect(() => {
     const current = dataRef.current;
     if (!current || !cutInKey) return;
+    let cancelled = false;
     doneRef.current = false;
-    startMsRef.current = performance.now();
+    startMsRef.current = 0;
     setFailedUrls(new Set());
+    setShowLoadingHint(false);
 
     if (speed === 'skip') {
       finish(false);
       return;
     }
 
-    // Preload transformation / cut-in sprites for flicker-free reveal swaps
-    if (typeof Image !== 'undefined') {
-      const fk = FACTION_TO_KEY[current.faction];
-      const preloadList = [
+    const fk = FACTION_TO_KEY[current.faction];
+    const preloadList: Array<string | null | undefined> = [];
+    if (current.mode === 'hyperscale' || current.mode === 'revert') {
+      preloadList.push(
         current.humanSprite ?? `assets/sprites/goddess_${fk}_human.webp`,
-        current.hyperSprite ?? `assets/sprites/goddess_${fk}_hyper.webp`,
-        current.mode === 'ultimate' ? (current.cutinSprite ?? `assets/sprites/cutin_${fk}.webp`) : null,
-        current.attackSprite,
-      ];
-      for (const rel of preloadList) {
-        if (!rel) continue;
-        const img = new Image();
-        img.src = resolveBattleAsset(rel);
+        current.hyperSprite ?? `assets/sprites/goddess_${fk}_hyper.webp`
+      );
+    } else if (current.mode === 'ultimate') {
+      preloadList.push(current.cutinSprite ?? `assets/sprites/cutin_${fk}.webp`);
+    } else {
+      const miniRel =
+        current.attackSprite ??
+        (current.actorDefId ? `assets/sprites/atk_${current.actorDefId}.webp` : null);
+      preloadList.push(miniRel);
+      if (current.actorDefId) {
+        preloadList.push(`assets/sprites/${current.actorDefId}.webp`);
       }
     }
 
-    const scale = isReduced ? 0.25 : speed === 'fast' ? 0.55 : 1;
-    const t = (ms: number) => Math.max(20, Math.round(ms * scale));
-
-    const schedule = (delay: number, fn: () => void) => {
-      timersRef.current.push(window.setTimeout(fn, delay));
-    };
-
-    if (current.mode === 'hyperscale') {
-      setPhase('enter');
-      safePlaySfx('sfx_hyperscale_transform');
-      schedule(t(180), () => setPhase('compile'));
-      schedule(t(520), () => setPhase('flash'));
-      schedule(t(580), () => setPhase('reveal'));
-      schedule(t(900), () => {
-        setPhase('chips');
-        safePlaySfx('sfx_fow_reveal', 0.45);
-      });
-      schedule(t(1300), () => setPhase('exit'));
-      schedule(isReduced ? 360 : t(1500), () => finish(false));
-    } else if (current.mode === 'revert') {
-      setPhase('compile');
-      safePlaySfx('sfx_hyperscale_revert');
-      schedule(t(460), () => setPhase('exit'));
-      schedule(isReduced ? 280 : t(650), () => finish(false));
-    } else if (current.mode === 'ultimate') {
-      setPhase('enter');
-      safePlaySfx('sfx_cutin_ultimate');
-      schedule(t(140), () => setPhase('hold'));
-      schedule(t(960), () => setPhase('exit'));
-      schedule(isReduced ? 340 : t(1150), () => finish(false));
-    } else {
-      // executive / signature mini cut-in
-      setPhase('enter');
-      const sfx = resolveMiniSkillSfx(current);
-      safePlaySfx(sfx.cue, sfx.volume);
-      schedule(t(130), () => setPhase('hold'));
-      schedule(t(760), () => setPhase('exit'));
-      schedule(isReduced ? 320 : t(940), () => finish(false));
+    const alreadyWarm = preloadList.every((rel) => isBattleImageDecoded(rel));
+    if (!alreadyWarm) {
+      setPhase('loading');
+      timersRef.current.push(
+        window.setTimeout(() => {
+          if (!cancelled && !doneRef.current) setShowLoadingHint(true);
+        }, 120)
+      );
     }
 
-    return clearTimers;
+    const startChoreography = () => {
+      if (cancelled || doneRef.current) return;
+      clearTimers();
+      setShowLoadingHint(false);
+      startMsRef.current = performance.now();
+
+      const scale = isReduced ? 0.25 : speed === 'fast' ? 0.55 : 1;
+      const t = (ms: number) => Math.max(20, Math.round(ms * scale));
+
+      const schedule = (delay: number, fn: () => void) => {
+        timersRef.current.push(window.setTimeout(fn, delay));
+      };
+
+      if (current.mode === 'hyperscale') {
+        setPhase('enter');
+        safePlaySfx('sfx_hyperscale_transform');
+        schedule(t(280), () => setPhase('compile'));
+        schedule(t(700), () => setPhase('flash'));
+        schedule(t(860), () => setPhase('reveal'));
+        schedule(t(1450), () => {
+          setPhase('chips');
+          safePlaySfx('sfx_fow_reveal', 0.45);
+        });
+        schedule(t(2150), () => setPhase('exit'));
+        schedule(isReduced ? 500 : t(2350), () => finish(false));
+      } else if (current.mode === 'revert') {
+        setPhase('enter');
+        safePlaySfx('sfx_hyperscale_revert');
+        schedule(t(220), () => setPhase('compile'));
+        schedule(t(520), () => setPhase('reveal'));
+        schedule(t(820), () => setPhase('exit'));
+        schedule(isReduced ? 320 : t(980), () => finish(false));
+      } else if (current.mode === 'ultimate') {
+        setPhase('enter');
+        safePlaySfx('sfx_cutin_ultimate');
+        schedule(t(140), () => setPhase('hold'));
+        schedule(t(960), () => setPhase('exit'));
+        schedule(isReduced ? 340 : t(1150), () => finish(false));
+      } else {
+        // executive / signature mini cut-in
+        setPhase('enter');
+        const sfx = resolveMiniSkillSfx(current);
+        safePlaySfx(sfx.cue, sfx.volume);
+        schedule(t(130), () => setPhase('hold'));
+        schedule(t(760), () => setPhase('exit'));
+        schedule(isReduced ? 320 : t(940), () => finish(false));
+      }
+    };
+
+    if (alreadyWarm) {
+      startChoreography();
+    } else {
+      void preloadAndDecodeImages(preloadList, 3000).then(() => {
+        if (!cancelled && !doneRef.current) {
+          startChoreography();
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      clearTimers();
+    };
   }, [cutInKey, speed, isReduced, finish, clearTimers]);
 
   useEffect(() => {
@@ -221,9 +261,8 @@ export function HyperscaleCutIn({
   if (data.mode === 'hyperscale' || data.mode === 'revert') {
     const isRevert = data.mode === 'revert';
     const showingHyper = isRevert
-      ? phase === 'enter'
+      ? phase === 'loading' || phase === 'enter' || phase === 'compile'
       : phase === 'flash' || phase === 'reveal' || phase === 'chips' || phase === 'exit';
-    const activeSprite = showingHyper ? hyperPath : humanPath;
     const chips = data.statBadges ?? (isRevert ? [] : [...DEFAULT_HYPERSCALE_CHIPS]);
 
     return (
@@ -246,15 +285,35 @@ export function HyperscaleCutIn({
           <div className="bt-hyper-flash" aria-hidden="true" />
         )}
 
+        {phase === 'loading' && showLoadingHint && (
+          <div className="bt-loading-pill" role="status" aria-live="polite">
+            <span className="bt-loading-dot" aria-hidden="true" />
+            <span>CHARGING HYPERSCALE...</span>
+          </div>
+        )}
+
         <div className="bt-hyper-stage">
           <div className="bt-hyper-sprite-wrap">
-            {!failedUrls.has(activeSprite) && (
+            {!failedUrls.has(humanPath) && (
               <img
-                className="bt-hyper-sprite"
-                src={activeSprite}
-                alt={`${data.actorName} ${showingHyper ? 'Hyperscale' : 'Human'}`}
+                className={`bt-hyper-sprite bt-hyper-sprite--human ${!showingHyper ? 'bt-hyper-layer-active' : 'bt-hyper-layer-hidden'}`}
+                src={humanPath}
+                alt={`${data.actorName} Human`}
+                loading="eager"
+                decoding="sync"
                 draggable={false}
-                onError={() => markFailed(activeSprite)}
+                onError={() => markFailed(humanPath)}
+              />
+            )}
+            {!failedUrls.has(hyperPath) && (
+              <img
+                className={`bt-hyper-sprite bt-hyper-sprite--hyper ${showingHyper ? 'bt-hyper-layer-active' : 'bt-hyper-layer-hidden'}`}
+                src={hyperPath}
+                alt={`${data.actorName} Hyperscale`}
+                loading="eager"
+                decoding="sync"
+                draggable={false}
+                onError={() => markFailed(hyperPath)}
               />
             )}
             <div className="bt-hyper-scanline" aria-hidden="true" />
@@ -272,7 +331,7 @@ export function HyperscaleCutIn({
             </h2>
           </div>
 
-          {chips.length > 0 && (phase === 'chips' || phase === 'reveal' || phase === 'exit' || isReduced) && (
+          {chips.length > 0 && (phase === 'chips' || phase === 'exit' || (isReduced && phase === 'reveal')) && (
             <div className="bt-hyper-chips">
               {chips.map((chip, idx) => (
                 <span
@@ -311,12 +370,20 @@ export function HyperscaleCutIn({
       aria-label={`${data.actorName} activates ${data.title}`}
       onClick={handleUserSkip}
     >
+      {phase === 'loading' && showLoadingHint && (
+        <div className="bt-loading-pill" role="status" aria-live="polite">
+          <span className="bt-loading-dot" aria-hidden="true" />
+          <span>LOADING CUT-IN...</span>
+        </div>
+      )}
       <div className="bt-slash-ribbon">
         {isUltimate && !failedUrls.has(cutinPath) && (
           <img
             className="bt-slash-art"
             src={cutinPath}
             alt={`${data.actorName} Ultimate Cut-In`}
+            loading="eager"
+            decoding="sync"
             draggable={false}
             onError={() => markFailed(cutinPath)}
           />
@@ -337,6 +404,8 @@ export function HyperscaleCutIn({
               <img
                 src={fallbackPortrait}
                 alt={data.actorName}
+                loading="eager"
+                decoding="sync"
                 draggable={false}
                 onError={() => markFailed(fallbackPortrait)}
               />

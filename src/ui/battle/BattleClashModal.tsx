@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { assetUrl } from '../../core/dataLoader';
 import { FACTION_TO_KEY, type TileType, type UnitClass } from '../../core/types';
 import { audioEngine } from '../../audio/AudioEngine';
+import {
+  isBattleImageDecoded,
+  preloadAndDecodeImages,
+  resolveBattleAsset,
+} from './spritePreload';
 import type {
   BattleClashData,
   BattleClashModalProps,
-  BattleClashUnitData,
   BattleWeaponClass,
 } from './types';
 import './battle.css';
 
-type ClashPhase = 'enter' | 'windup' | 'impact' | 'drain' | 'hold' | 'exit';
+type ClashPhase = 'loading' | 'enter' | 'windup' | 'impact' | 'drain' | 'hold' | 'exit';
 
 const UNIT_BASE_HEX: Readonly<Record<UnitClass, string>> = {
   Soldier: '#22c55e',
@@ -101,36 +104,6 @@ function getModTone(label: string): 'gold' | 'danger' | 'cyan' | 'neutral' {
   return 'neutral';
 }
 
-function resolveBattleAsset(rel: string): string {
-  if (/^(?:https?:|data:|blob:)/i.test(rel)) return rel;
-  const base = (import.meta.env?.BASE_URL ?? '/');
-  if (base !== '/' && rel.startsWith(base)) return rel;
-  return assetUrl(rel);
-}
-
-function getSpriteForPhase(
-  unit: BattleClashUnitData,
-  role: 'attacker' | 'defender',
-  phase: ClashPhase,
-  isHit: boolean,
-  failed: ReadonlySet<string>
-): string | null {
-  const candidates: string[] = [];
-  if (role === 'attacker' && (phase === 'windup' || phase === 'impact' || phase === 'drain')) {
-    if (unit.attackSprite) candidates.push(unit.attackSprite);
-  }
-  if (role === 'defender' && isHit && (phase === 'impact' || phase === 'drain' || phase === 'hold')) {
-    if (unit.reactionSprite) candidates.push(unit.reactionSprite);
-  }
-  if (unit.idleSprite) candidates.push(unit.idleSprite);
-
-  for (const rel of candidates) {
-    const resolved = resolveBattleAsset(rel);
-    if (!failed.has(resolved)) return resolved;
-  }
-  return null;
-}
-
 function unitInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
@@ -152,7 +125,8 @@ export function BattleClashModal({
     );
   }, [data]);
 
-  const [phase, setPhase] = useState<ClashPhase>('enter');
+  const [phase, setPhase] = useState<ClashPhase>('loading');
+  const [showLoadingHint, setShowLoadingHint] = useState(false);
   const [displayedHp, setDisplayedHp] = useState<number>(data?.defender.hpBefore ?? 0);
   const [barHp, setBarHp] = useState<number>(data?.defender.hpBefore ?? 0);
   const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
@@ -190,126 +164,153 @@ export function BattleClashModal({
   );
 
   // Choreography timeline synced to docs/AAA_UI_DESIGN_SYSTEM.md §4.2
+  // Strictly gated behind preloading & decoding all combatant sprites + backdrop first!
   useEffect(() => {
     const current = dataRef.current;
     if (!current || !clashKey) return;
+    let cancelled = false;
     doneRef.current = false;
     setFailedUrls(new Set());
     setDisplayedHp(current.defender.hpBefore);
     setBarHp(current.defender.hpBefore);
+    setShowLoadingHint(false);
 
     if (speed === 'skip') {
       finish(false);
       return;
     }
 
-    // Preload attack/reaction/idle sprites & backdrop so phase swaps are flicker-free
-    if (typeof Image !== 'undefined') {
-      const preloadList = [
-        current.attacker.idleSprite,
-        current.attacker.attackSprite,
-        current.defender.idleSprite,
-        current.defender.reactionSprite,
-        current.mapBackdrop,
-      ];
-      for (const rel of preloadList) {
-        if (!rel) continue;
-        const img = new Image();
-        img.src = resolveBattleAsset(rel);
-      }
+    const backdropRel =
+      current.mapBackdrop ??
+      (current.mapId ? `assets/maps/${current.mapId}_${current.isNight ? 'night' : 'day'}.webp` : null);
+    const preloadList = [
+      current.attacker.idleSprite,
+      current.attacker.attackSprite,
+      current.defender.idleSprite,
+      current.defender.reactionSprite,
+      backdropRel,
+    ];
+
+    const alreadyWarm = preloadList.every((rel) => isBattleImageDecoded(rel));
+    if (!alreadyWarm) {
+      setPhase('loading');
+      timersRef.current.push(
+        window.setTimeout(() => {
+          if (!cancelled && !doneRef.current) setShowLoadingHint(true);
+        }, 120)
+      );
     }
 
-    const scale = isReduced ? 0.3 : speed === 'fast' ? 0.55 : 1;
-    const t = (ms: number) => Math.max(20, Math.round(ms * scale));
+    const startChoreography = () => {
+      if (cancelled || doneRef.current) return;
+      clearTimers();
+      setShowLoadingHint(false);
 
-    const weapon = inferWeaponClass(current);
-    const modelsBefore = computeAliveModels(
-      current.defender.hpBefore,
-      current.defender.maxHp,
-      current.defender.baseModels
-    );
-    const modelsAfter = computeAliveModels(
-      current.defender.hpAfter,
-      current.defender.maxHp,
-      current.defender.baseModels
-    );
+      const scale = isReduced ? 0.3 : speed === 'fast' ? 0.55 : 1;
+      const t = (ms: number) => Math.max(20, Math.round(ms * scale));
 
-    const windupAt = t(120);
-    const impactAt = t(320);
-    const drainAt = t(current.isCrit && current.isHit ? 500 : 440);
-    const holdAt = t(current.isCrit && current.isHit ? 860 : 760);
-    const exitAt = t(current.isCrit && current.isHit ? 1240 : 1000);
-    const endAt = isReduced ? 360 : t(current.isCrit && current.isHit ? 1380 : 1100);
+      const weapon = inferWeaponClass(current);
+      const modelsBefore = computeAliveModels(
+        current.defender.hpBefore,
+        current.defender.maxHp,
+        current.defender.baseModels
+      );
+      const modelsAfter = computeAliveModels(
+        current.defender.hpAfter,
+        current.defender.maxHp,
+        current.defender.baseModels
+      );
 
-    setPhase('enter');
-    safePlaySfx('sfx_ui_click', 0.45);
+      const windupAt = t(120);
+      const impactAt = t(320);
+      const drainAt = t(current.isCrit && current.isHit ? 500 : 440);
+      const holdAt = t(current.isCrit && current.isHit ? 860 : 760);
+      const exitAt = t(current.isCrit && current.isHit ? 1240 : 1000);
+      const endAt = isReduced ? 360 : t(current.isCrit && current.isHit ? 1380 : 1100);
 
-    const schedule = (delay: number, fn: () => void) => {
-      timersRef.current.push(window.setTimeout(fn, delay));
-    };
+      setPhase('enter');
+      safePlaySfx('sfx_ui_click', 0.45);
 
-    schedule(windupAt, () => setPhase('windup'));
+      const schedule = (delay: number, fn: () => void) => {
+        timersRef.current.push(window.setTimeout(fn, delay));
+      };
 
-    schedule(impactAt, () => {
-      setPhase('impact');
-      if (weapon === 'siege') safePlaySfx('sfx_atk_siege');
-      else if (weapon === 'ranged' || (weapon === 'armor_piercing' && (current.distance ?? 1) >= 2)) {
-        safePlaySfx('sfx_atk_ranged');
-      } else {
-        safePlaySfx('sfx_atk_melee');
-      }
+      schedule(windupAt, () => setPhase('windup'));
 
-      if (!current.isHit) {
-        safePlaySfx('sfx_hit_miss');
-      } else if (current.isCrit) {
-        safePlaySfx('sfx_hit_crit');
-      } else if (current.shieldMitigated) {
-        safePlaySfx('sfx_shield_block');
-      }
-    });
-
-    schedule(drainAt, () => {
-      setPhase('drain');
-      setBarHp(current.defender.hpAfter);
-      if (current.isHit && modelsAfter < modelsBefore && !current.isLethal) {
-        safePlaySfx('sfx_model_ko');
-      }
-
-      // Smooth tabular-nums HP counter tween
-      const from = current.defender.hpBefore;
-      const to = current.defender.hpAfter;
-      const duration = Math.max(80, t(260));
-      const start = performance.now();
-      const tick = (now: number) => {
-        const p = Math.min(1, (now - start) / duration);
-        const eased = 1 - Math.pow(1 - p, 3);
-        setDisplayedHp(Math.round(from + (to - from) * eased));
-        if (p < 1) {
-          rafRef.current = window.requestAnimationFrame(tick);
+      schedule(impactAt, () => {
+        setPhase('impact');
+        if (weapon === 'siege') safePlaySfx('sfx_atk_siege');
+        else if (weapon === 'ranged' || (weapon === 'armor_piercing' && (current.distance ?? 1) >= 2)) {
+          safePlaySfx('sfx_atk_ranged');
         } else {
+          safePlaySfx('sfx_atk_melee');
+        }
+
+        if (!current.isHit) {
+          safePlaySfx('sfx_hit_miss');
+        } else if (current.isCrit) {
+          safePlaySfx('sfx_hit_crit');
+        } else if (current.shieldMitigated) {
+          safePlaySfx('sfx_shield_block');
+        }
+      });
+
+      schedule(drainAt, () => {
+        setPhase('drain');
+        setBarHp(current.defender.hpAfter);
+        if (current.isHit && modelsAfter < modelsBefore && !current.isLethal) {
+          safePlaySfx('sfx_model_ko');
+        }
+
+        // Smooth tabular-nums HP counter tween
+        const from = current.defender.hpBefore;
+        const to = current.defender.hpAfter;
+        const duration = Math.max(80, t(260));
+        const start = performance.now();
+        const tick = (now: number) => {
+          const p = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - p, 3);
+          setDisplayedHp(Math.round(from + (to - from) * eased));
+          if (p < 1) {
+            rafRef.current = window.requestAnimationFrame(tick);
+          } else {
+            rafRef.current = null;
+          }
+        };
+        rafRef.current = window.requestAnimationFrame(tick);
+      });
+
+      schedule(holdAt, () => {
+        if (rafRef.current !== null) {
+          window.cancelAnimationFrame(rafRef.current);
           rafRef.current = null;
         }
-      };
-      rafRef.current = window.requestAnimationFrame(tick);
-    });
+        setDisplayedHp(current.defender.hpAfter);
+        setBarHp(current.defender.hpAfter);
+        setPhase('hold');
+        if (current.isLethal && current.isHit) {
+          safePlaySfx('sfx_unit_defeat');
+        }
+      });
 
-    schedule(holdAt, () => {
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-      setDisplayedHp(current.defender.hpAfter);
-      setBarHp(current.defender.hpAfter);
-      setPhase('hold');
-      if (current.isLethal && current.isHit) {
-        safePlaySfx('sfx_unit_defeat');
-      }
-    });
+      schedule(exitAt, () => setPhase('exit'));
+      schedule(endAt, () => finish(false));
+    };
 
-    schedule(exitAt, () => setPhase('exit'));
-    schedule(endAt, () => finish(false));
+    if (alreadyWarm) {
+      startChoreography();
+    } else {
+      void preloadAndDecodeImages(preloadList, 3000).then(() => {
+        if (!cancelled && !doneRef.current) {
+          startChoreography();
+        }
+      });
+    }
 
-    return clearTimers;
+    return () => {
+      cancelled = true;
+      clearTimers();
+    };
   }, [clashKey, speed, isReduced, finish, clearTimers]);
 
   // Keyboard skip (Space / Enter / Esc)
@@ -338,8 +339,27 @@ export function BattleClashModal({
     (data.mapId ? `assets/maps/${data.mapId}_${data.isNight ? 'night' : 'day'}.webp` : null);
   const backdropUrl = backdropRel ? resolveBattleAsset(backdropRel) : null;
 
-  const attackerSrc = getSpriteForPhase(data.attacker, 'attacker', phase, data.isHit, failedUrls);
-  const defenderSrc = getSpriteForPhase(data.defender, 'defender', phase, data.isHit, failedUrls);
+  const atkIdleUrl = data.attacker.idleSprite ? resolveBattleAsset(data.attacker.idleSprite) : null;
+  const atkActionUrl = data.attacker.attackSprite ? resolveBattleAsset(data.attacker.attackSprite) : null;
+  const defIdleUrl = data.defender.idleSprite ? resolveBattleAsset(data.defender.idleSprite) : null;
+  const defReactionUrl = data.defender.reactionSprite ? resolveBattleAsset(data.defender.reactionSprite) : null;
+
+  const atkUseAction =
+    Boolean(atkActionUrl && !failedUrls.has(atkActionUrl)) &&
+    (phase === 'windup' || phase === 'impact' || phase === 'drain');
+  const atkHasIdle = Boolean(atkIdleUrl && !failedUrls.has(atkIdleUrl));
+  const atkHasAction = Boolean(atkActionUrl && !failedUrls.has(atkActionUrl) && atkActionUrl !== atkIdleUrl);
+  const atkHasAny = atkHasIdle || atkHasAction;
+
+  const defUseReaction =
+    data.isHit &&
+    Boolean(defReactionUrl && !failedUrls.has(defReactionUrl)) &&
+    (phase === 'impact' || phase === 'drain' || phase === 'hold');
+  const defHasIdle = Boolean(defIdleUrl && !failedUrls.has(defIdleUrl));
+  const defHasReaction = Boolean(
+    defReactionUrl && !failedUrls.has(defReactionUrl) && defReactionUrl !== defIdleUrl
+  );
+  const defHasAny = defHasIdle || defHasReaction;
 
   const atkModels = computeAliveModels(
     data.attacker.hpBefore,
@@ -422,6 +442,13 @@ export function BattleClashModal({
         <div className="bt-clash-halftone" aria-hidden="true" />
         <div className="bt-clash-seam" aria-hidden="true" />
 
+        {phase === 'loading' && showLoadingHint && (
+          <div className="bt-loading-pill" role="status" aria-live="polite">
+            <span className="bt-loading-dot" aria-hidden="true" />
+            <span>LOADING COMBATANTS...</span>
+          </div>
+        )}
+
         {/* Terrain Accent Strip & Combat Modifier Chips */}
         <div className="bt-clash-topbar">
           <div className="bt-terrain-strip">
@@ -461,6 +488,8 @@ export function BattleClashModal({
                         className="bt-squad-pip-img"
                         src={thumbUrl}
                         alt=""
+                        loading="eager"
+                        decoding="sync"
                         draggable={false}
                         onError={() => markFailed(thumbUrl)}
                       />
@@ -476,14 +505,31 @@ export function BattleClashModal({
             </div>
             <div className="bt-clash-sprite-stage">
               <div className="bt-clash-floor-disc" aria-hidden="true" />
-              {attackerSrc ? (
-                <img
-                  className="bt-clash-sprite-img"
-                  src={attackerSrc}
-                  alt={data.attacker.name}
-                  draggable={false}
-                  onError={() => markFailed(attackerSrc)}
-                />
+              {atkHasAny ? (
+                <>
+                  {atkHasIdle && atkIdleUrl && (
+                    <img
+                      className={`bt-clash-sprite-img ${!atkUseAction || !atkHasAction ? 'bt-sprite-active' : 'bt-sprite-standby'}`}
+                      src={atkIdleUrl}
+                      alt={data.attacker.name}
+                      loading="eager"
+                      decoding="sync"
+                      draggable={false}
+                      onError={() => markFailed(atkIdleUrl)}
+                    />
+                  )}
+                  {atkHasAction && atkActionUrl && (
+                    <img
+                      className={`bt-clash-sprite-img ${atkUseAction || !atkHasIdle ? 'bt-sprite-active' : 'bt-sprite-standby'}`}
+                      src={atkActionUrl}
+                      alt={`${data.attacker.name} attack`}
+                      loading="eager"
+                      decoding="sync"
+                      draggable={false}
+                      onError={() => markFailed(atkActionUrl)}
+                    />
+                  )}
+                </>
               ) : (
                 <div className="bt-clash-sprite-fallback">{unitInitials(data.attacker.name)}</div>
               )}
@@ -508,6 +554,8 @@ export function BattleClashModal({
                         className="bt-squad-pip-img"
                         src={thumbUrl}
                         alt=""
+                        loading="eager"
+                        decoding="sync"
                         draggable={false}
                         onError={() => markFailed(thumbUrl)}
                       />
@@ -526,14 +574,31 @@ export function BattleClashModal({
               {data.isHit && phase === 'impact' && !isReduced && (
                 <div className="bt-defender-hit-flash" aria-hidden="true" />
               )}
-              {defenderSrc ? (
-                <img
-                  className="bt-clash-sprite-img"
-                  src={defenderSrc}
-                  alt={data.defender.name}
-                  draggable={false}
-                  onError={() => markFailed(defenderSrc)}
-                />
+              {defHasAny ? (
+                <>
+                  {defHasIdle && defIdleUrl && (
+                    <img
+                      className={`bt-clash-sprite-img ${!defUseReaction || !defHasReaction ? 'bt-sprite-active' : 'bt-sprite-standby'}`}
+                      src={defIdleUrl}
+                      alt={data.defender.name}
+                      loading="eager"
+                      decoding="sync"
+                      draggable={false}
+                      onError={() => markFailed(defIdleUrl)}
+                    />
+                  )}
+                  {defHasReaction && defReactionUrl && (
+                    <img
+                      className={`bt-clash-sprite-img ${defUseReaction || !defHasIdle ? 'bt-sprite-active' : 'bt-sprite-standby'}`}
+                      src={defReactionUrl}
+                      alt={`${data.defender.name} reaction`}
+                      loading="eager"
+                      decoding="sync"
+                      draggable={false}
+                      onError={() => markFailed(defReactionUrl)}
+                    />
+                  )}
+                </>
               ) : (
                 <div className="bt-clash-sprite-fallback">{unitInitials(data.defender.name)}</div>
               )}

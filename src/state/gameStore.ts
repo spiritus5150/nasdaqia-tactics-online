@@ -63,6 +63,7 @@ import type {
   HyperscaleCutInData,
   VignetteSpeed,
 } from '../ui/battle/types';
+import { prewarmMatchSprites } from '../ui/battle/spritePreload';
 import { createDailyChallenge, recordDailyChallengeWin } from '../ai';
 import type { DailyChallenge } from '../ai';
 import { parseRoomCodeFromUrl } from '../net';
@@ -1309,12 +1310,14 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           (u) => u.owner === (matchMode === 'hotseat' ? 'p1' : viewerPlayer)
         );
         setPendingDeployUnitId(firstUnplaced?.instanceId ?? null);
+        prewarmMatchSprites(Object.values(res.state.units), spriteIndex);
         void audioEngine.playMapMusic(res.state.mapId, res.state.rules.fogOfWarActive, false);
         pushToast('Deploy units onto your highlighted home rows!', 'bull');
       }
 
       if (prev.phase === 'DEPLOY' && res.state.phase === 'PLAYING') {
         setPendingDeployUnitId(null);
+        prewarmMatchSprites(Object.values(res.state.units), spriteIndex);
         if (prefs.vignetteSpeed === 'skip') {
           audioEngine.playSfx('sfx_opening_bell_ring');
         }
@@ -1344,7 +1347,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       processEvents(prev, res.state, res.events, action);
       return { ok: true };
     },
-    [data, enqueueBanner, matchMode, prefs.vignetteSpeed, processEvents, pushToast, viewerPlayer]
+    [data, enqueueBanner, matchMode, prefs.vignetteSpeed, processEvents, pushToast, spriteIndex, viewerPlayer]
   );
 
   // --- Start Match Helper ---

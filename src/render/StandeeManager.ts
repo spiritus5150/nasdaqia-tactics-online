@@ -702,6 +702,15 @@ export class StandeeManager {
     };
 
     this.drawUnitBadge(badgeTex, unit, isHiddenEnemy);
+
+    // Preload Goddess Hyperscale texture into Three.js GPU cache so transform swaps are instant
+    if (unit.unitClass === 'Goddess') {
+      const hyperKey = this.spriteIndex?.sprites?.[unit.defId]?.hyperscaleIdle;
+      if (hyperKey) {
+        this.getTextureForKey(hyperKey, unit.unitClass);
+      }
+    }
+
     return visual;
   }
 
