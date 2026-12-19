@@ -15,7 +15,7 @@ from typing import Any
 from playwright.sync_api import Page, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from responsive_audit import DEFAULT_DIST_DIR, start_server  # noqa: E402
+from responsive_audit import DEFAULT_DIST_DIR, pass_enter_exchange_gate, start_server  # noqa: E402
 from v1_2_0_visual_and_hud_audit import start_hotseat_match  # noqa: E402
 
 OUT_DIR = Path(
@@ -48,6 +48,7 @@ def dismiss_cutin_or_clash(page: Page) -> None:
 
 def start_mobile_metty_match(page: Page, base_url: str) -> None:
     page.goto(base_url, wait_until="networkidle", timeout=30000)
+    pass_enter_exchange_gate(page)
     page.get_by_role("button", name="CONFIGURE DRAFT").first.click()
     page.locator(".modal-card").wait_for(state="visible", timeout=10000)
     enter_btn = page.get_by_role("button", name="Enter Blind Pick").first

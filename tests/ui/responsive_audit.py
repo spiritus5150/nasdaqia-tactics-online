@@ -241,9 +241,24 @@ def check_touch_targets(page: Page) -> list[dict[str, Any]]:
     )
 
 
+def pass_enter_exchange_gate(page: Page, timeout_ms: int = 8000) -> bool:
+    """Clicks the 'Enter Stock Exchange' splash CTA if present and waits for the Main Menu."""
+    btn = page.locator("[data-testid='enter-exchange-btn']")
+    try:
+        btn.wait_for(state="visible", timeout=timeout_ms)
+    except Exception:
+        return False
+    btn.scroll_into_view_if_needed()
+    btn.click()
+    page.locator(".title-hero-card").wait_for(state="visible", timeout=10000)
+    page.wait_for_timeout(300)
+    return True
+
+
 def enter_quick_skirmish_active_board(page: Page, out_dir: Path | None, vp_name: str) -> dict[str, Any]:
     """Drives Title -> Quick Skirmish -> (Setup Modal) -> Blind Goddess Pick -> Draft (Preset) -> Deploy -> Active Match."""
     info: dict[str, Any] = {}
+    pass_enter_exchange_gate(page, timeout_ms=1500)
     page.get_by_role("button", name="Quick Skirmish").click()
     wait_settled(page, 600)
 
@@ -506,6 +521,7 @@ def run_companion_screens(page: Page, base_url: str, out_dir: Path | None) -> di
     page.set_viewport_size({"width": 1280, "height": 720})
     page.goto(base_url, wait_until="domcontentloaded")
     wait_settled(page, 900)
+    pass_enter_exchange_gate(page)
 
     # 1. Codex (141 entities)
     page.locator("button:has-text('Codex')").first.click()
@@ -677,6 +693,7 @@ def main() -> int:
 
                 page.goto(base_url, wait_until="domcontentloaded")
                 wait_settled(page, 1200)
+                pass_enter_exchange_gate(page)
 
                 title_metrics = measure_overflow(page)
                 if not args.smoke_only:

@@ -15,7 +15,7 @@ from typing import Any
 from playwright.sync_api import Page, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from responsive_audit import DEFAULT_DIST_DIR, start_server  # noqa: E402
+from responsive_audit import DEFAULT_DIST_DIR, pass_enter_exchange_gate, start_server  # noqa: E402
 
 OUT_DIR = Path(
     "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/"
@@ -31,6 +31,7 @@ def start_hotseat_match(
     p2_goddess: str,
 ) -> None:
     page.goto(base_url, wait_until="networkidle", timeout=30000)
+    pass_enter_exchange_gate(page)
     page.get_by_role("button", name="Local Hotseat").first.click()
 
     def dismiss_curtain() -> None:
@@ -86,6 +87,7 @@ def start_ai_match_on_map(
     market_mode: str,
 ) -> None:
     page.goto(base_url, wait_until="networkidle", timeout=30000)
+    pass_enter_exchange_gate(page)
     page.get_by_role("button", name="CONFIGURE DRAFT").click()
     page.locator(".modal-card").wait_for(state="visible", timeout=10000)
 

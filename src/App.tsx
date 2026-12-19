@@ -12,6 +12,7 @@ import { GameStoreProvider, useGameStore } from './state/gameStore';
 import { ArmyBuilderScreen } from './ui/ArmyBuilderScreen';
 import { CodexScreen } from './ui/CodexScreen';
 import { DraftScreen } from './ui/DraftScreen';
+import { EnterExchangeScreen } from './ui/EnterExchangeScreen';
 import { HelpModal } from './ui/HelpModal';
 import { JukeboxScreen } from './ui/JukeboxScreen';
 import { MatchHUD } from './ui/MatchHUD';
@@ -27,6 +28,7 @@ const AppContent: React.FC = () => {
   const {
     ready,
     loadError,
+    hasEnteredExchange,
     screen,
     setScreen,
     prefs,
@@ -91,6 +93,14 @@ const AppContent: React.FC = () => {
         <div className="font-mono text-hype" style={{ fontSize: 'var(--type-micro)', letterSpacing: '0.16em' }}>
           INITIALIZING TRADING FLOOR…
         </div>
+      </div>
+    );
+  }
+
+  if (!hasEnteredExchange) {
+    return (
+      <div className="app-root">
+        <EnterExchangeScreen />
       </div>
     );
   }

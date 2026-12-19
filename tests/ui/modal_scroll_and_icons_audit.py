@@ -387,6 +387,8 @@ def run_viewport_audit(
 
     page.goto(base_url, wait_until="domcontentloaded")
     wait_settled(page, 900)
+    from responsive_audit import pass_enter_exchange_gate
+    pass_enter_exchange_gate(page)
 
     # Title screen logo check
     logo_info = page.evaluate(
@@ -577,6 +579,7 @@ def run_viewport_audit(
     if vp_name in ("390x844", "844x390"):
         page.goto(base_url, wait_until="domcontentloaded")
         wait_settled(page, 700)
+        pass_enter_exchange_gate(page)
 
         # HelpModal
         page.locator("button[aria-label='Help and keybindings']").first.click()

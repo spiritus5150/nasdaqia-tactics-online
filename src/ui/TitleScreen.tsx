@@ -4,7 +4,8 @@
  * `getBoundingClientRect().top >= 0` across 1280x720, 1440x900, 390x844, and 844x390.
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { audioEngine } from '../audio/AudioEngine';
 import { assetUrl } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { TickerRibbon } from './TickerRibbon';
@@ -31,6 +32,16 @@ export const TitleScreen: React.FC = () => {
   } = useGameStore();
 
   const heroBackdrop = assetUrl(mapThemes?.titleBackdrop ?? 'assets/maps/title_exchange_hero.webp');
+  const [nowPlayingTitle, setNowPlayingTitle] = useState<string | null>(
+    () => audioEngine.getCurrentTrack()?.title ?? null
+  );
+
+  useEffect(() => {
+    return audioEngine.subscribe((snap) => {
+      const tr = audioEngine.getCurrentTrack();
+      setNowPlayingTitle(tr?.title ?? (snap.currentTrackId === 'mus_title_lobby' ? 'Opening Bell Lounge' : null));
+    });
+  }, []);
 
   return (
     <div className="title-screen">
@@ -84,7 +95,7 @@ export const TitleScreen: React.FC = () => {
                 />
                 <h1 className="title-wordmark">NASDAQIA</h1>
               </div>
-              <div className="title-subtag">TACTICS ONLINE // v1.1</div>
+              <div className="title-subtag">TACTICS ONLINE // v1.4</div>
             </header>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -287,6 +298,15 @@ export const TitleScreen: React.FC = () => {
                 {marketFeed?.statusLabel ?? 'Loading...'}
               </strong>
             </span>
+            {nowPlayingTitle && (
+              <span
+                className="pill pill-flat"
+                data-testid="title-now-playing"
+                style={{ fontSize: 'var(--type-micro)', color: audioMuted ? 'var(--text-muted)' : 'var(--hype-primary)' }}
+              >
+                {audioMuted ? '🔇' : '♪'} {nowPlayingTitle}
+              </span>
+            )}
             <span>5 Goddesses · 141 Entities · 9 Maps · 14 Tracks · 44 SFX</span>
           </div>
         </div>

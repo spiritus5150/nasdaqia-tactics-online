@@ -12,7 +12,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { audioEngine } from '../audio/AudioEngine';
+import { audioEngine, resolveMapMusicTrackId } from '../audio/AudioEngine';
 import {
   FACTION_LIST,
   applyAction,
@@ -219,6 +219,8 @@ export interface GameStoreValue {
   ensureMapLoaded: (mapId: string) => Promise<MapDef | null>;
 
   // Navigation & overlays
+  hasEnteredExchange: boolean;
+  enterExchange: (opts?: { muted?: boolean }) => void;
   screen: AppScreen;
   setScreen: (s: AppScreen) => void;
   setupModalOpen: boolean;
@@ -381,6 +383,20 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const [audioMuted, setAudioMuted] = useState<boolean>(() => audioEngine.muted);
+  const [hasEnteredExchange, setHasEnteredExchange] = useState(false);
+
+  const enterExchange = useCallback((opts?: { muted?: boolean }) => {
+    if (opts?.muted) {
+      audioEngine.setMuted(true);
+    }
+    // Unlock synchronously inside the user gesture before any async work
+    void audioEngine.unlock();
+    if (!opts?.muted && !audioEngine.muted) {
+      audioEngine.playSfx('sfx_opening_bell_ring', { volume: 0.45 });
+    }
+    void audioEngine.playMusic('mus_title_lobby', { fadeMs: 450 });
+    setHasEnteredExchange(true);
+  }, []);
 
   const [screen, setScreen] = useState<AppScreen>('title');
   const [setupModalOpen, setSetupModalOpen] = useState(false);
@@ -548,6 +564,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             return r.json() as Promise<SpriteIndex>;
           }),
           loadMarketState(),
+          audioEngine.init().catch(() => {}),
         ]);
 
         if (!alive) return;
@@ -561,10 +578,6 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (alive && defaultMap) {
           setMapsById((prev) => ({ ...prev, [defaultMap.map_id]: defaultMap }));
         }
-
-        void audioEngine.init().then(() => {
-          void audioEngine.playMusic('mus_title_lobby', { fadeMs: 600 });
-        });
 
         // Parse shareable ?room=WXYZ query parameter (subpath & alphabet safe)
         if (typeof window !== 'undefined') {
@@ -1407,6 +1420,14 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (prev.phase === 'DEPLOY' && res.state.phase === 'PLAYING') {
         setPendingDeployUnitId(null);
         prewarmMatchSprites(Object.values(res.state.units), spriteIndex);
+        const expectedTrack = resolveMapMusicTrackId(res.state.mapId, res.state.closingBellActive);
+        if (audioEngine.getCurrentTrackId() !== expectedTrack) {
+          void audioEngine.playMapMusic(
+            res.state.mapId,
+            res.state.rules.fogOfWarActive,
+            res.state.closingBellActive
+          );
+        }
         if (prefs.vignetteSpeed === 'skip') {
           audioEngine.playSfx('sfx_opening_bell_ring');
         }
@@ -2549,6 +2570,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     marketFeed,
     mapsById,
     ensureMapLoaded,
+    hasEnteredExchange,
+    enterExchange,
     screen,
     setScreen,
     setupModalOpen,

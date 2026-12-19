@@ -104,6 +104,8 @@ def main() -> int:
 
             # 1. Open app & start Small Open Market match as Nivi
             page.goto(base_url, wait_until="networkidle", timeout=30000)
+            from responsive_audit import pass_enter_exchange_gate
+            pass_enter_exchange_gate(page)
             page.get_by_role("button", name="CONFIGURE DRAFT").click()
             page.locator(".modal-card").wait_for(state="visible", timeout=10000)
 

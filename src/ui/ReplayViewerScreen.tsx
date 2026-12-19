@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { audioEngine } from '../audio/AudioEngine';
 import { applyAction, createInitialState, loadMap, parseMapGrid } from '../core';
 import type { GameState, MapDef, ReplayLog } from '../core';
 import { BoardCanvas } from '../render';
@@ -45,6 +46,7 @@ export const ReplayViewerScreen: React.FC = () => {
   useEffect(() => {
     if (!selectedReplay) return;
     let alive = true;
+    void audioEngine.playMapMusic(selectedReplay.rules.mapId, false, false, 600);
     void loadMap(selectedReplay.rules.mapId)
       .then((m) => {
         if (alive) setMapDef(m);
@@ -158,7 +160,14 @@ export const ReplayViewerScreen: React.FC = () => {
             </span>
           )}
         </div>
-        <button type="button" className="btn btn-sm btn-touch" onClick={() => setScreen('title')}>
+        <button
+          type="button"
+          className="btn btn-sm btn-touch"
+          onClick={() => {
+            void audioEngine.playMusic('mus_title_lobby', { fadeMs: 500 });
+            setScreen('title');
+          }}
+        >
           ← Title
         </button>
       </div>

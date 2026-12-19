@@ -122,6 +122,24 @@ const MAP_MUSIC_FALLBACKS: Readonly<Record<string, string>> = {
   large_metaverse_plaza: 'mus_map_metaverse_plaza',
 };
 
+export function resolveMapMusicTrackId(
+  mapId: string,
+  closingBell = false,
+  tracks?: readonly MusicTrackEntry[]
+): string {
+  if (closingBell) {
+    return 'mus_closing_bell';
+  }
+  const byMapField = tracks?.find((t) => t.mapId === mapId);
+  if (byMapField) {
+    return byMapField.id;
+  }
+  return (
+    MAP_MUSIC_FALLBACKS[mapId] ??
+    `mus_map_${mapId.replace(/^(small|medium|large)_/, '')}`
+  );
+}
+
 interface MusicDeck {
   index: 0 | 1;
   audio: HTMLAudioElement;
@@ -731,30 +749,13 @@ export class AudioEngine {
 
   async playMapMusic(
     mapId: string,
-    fogOfWar = false,
+    _fogOfWar = false,
     closingBell = false,
     fadeMs = DEFAULT_CROSSFADE_MS
   ): Promise<void> {
-    if (closingBell) {
-      await this.playMusic('mus_closing_bell', { fadeMs });
-      return;
-    }
-    if (fogOfWar) {
-      await this.playMusic('mus_battle_forecast_war', { fadeMs });
-      return;
-    }
-
-    const byMapField = this.musicTracks.find((t) => t.mapId === mapId);
-    if (byMapField) {
-      await this.playMusic(byMapField.id, { fadeMs });
-      return;
-    }
-
-    const mappedId =
-      MAP_MUSIC_FALLBACKS[mapId] ??
-      `mus_map_${mapId.replace(/^(small|medium|large)_/, '')}`;
-    if (this.musicById.has(mappedId) || !this.manifestsLoaded) {
-      await this.playMusic(mappedId, { fadeMs });
+    const resolvedId = resolveMapMusicTrackId(mapId, closingBell, this.musicTracks);
+    if (this.musicById.has(resolvedId) || !this.manifestsLoaded) {
+      await this.playMusic(resolvedId, { fadeMs });
       return;
     }
 
@@ -1071,6 +1072,12 @@ export class AudioEngine {
 
   private emit(): void {
     const snap = this.getStateSnapshot();
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __NASDAQIA_AUDIO_STATE__?: unknown }).__NASDAQIA_AUDIO_STATE__ = {
+        ...snap,
+        currentTrackTitle: this.getCurrentTrack()?.title ?? null,
+      };
+    }
     for (const cb of this.listeners) {
       try {
         cb(snap);
