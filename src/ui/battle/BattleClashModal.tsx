@@ -475,28 +475,19 @@ export function BattleClashModal({
           {/* Attacker (Left) */}
           <div className="bt-clash-side bt-clash-side--attacker" style={atkSideStyle}>
             <div className="bt-squad-pips" aria-label={`${atkModels} of ${data.attacker.baseModels} models`}>
-              {Array.from({ length: Math.max(1, data.attacker.baseModels) }).map((_, i) => {
-                const thumbUrl = data.attacker.idleSprite ? resolveBattleAsset(data.attacker.idleSprite) : null;
-                return (
-                  <span
-                    key={i}
-                    className="bt-squad-pip"
-                    data-state={i < atkModels ? 'alive' : 'dead'}
-                  >
-                    {thumbUrl && !failedUrls.has(thumbUrl) && (
-                      <img
-                        className="bt-squad-pip-img"
-                        src={thumbUrl}
-                        alt=""
-                        loading="eager"
-                        decoding="sync"
-                        draggable={false}
-                        onError={() => markFailed(thumbUrl)}
-                      />
-                    )}
-                  </span>
-                );
-              })}
+              {Array.from({ length: Math.max(1, data.attacker.baseModels) }).map((_, i) => (
+                <span
+                  key={i}
+                  className="bt-squad-pip"
+                  data-state={i < atkModels ? 'alive' : 'dead'}
+                >
+                  <svg className="bt-squad-pip-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="8" cy="4.8" r="2.7" />
+                    <path d="M4.2 12.2c0-2.1 1.7-3.6 3.8-3.6s3.8 1.5 3.8 3.6v.6H4.2z" />
+                    <rect x="3" y="13.2" width="10" height="1.5" rx="0.75" />
+                  </svg>
+                </span>
+              ))}
               {data.attacker.baseModels > 1 && (
                 <span className="bt-squad-label bt-tnum">
                   {atkModels}/{data.attacker.baseModels}
@@ -546,20 +537,13 @@ export function BattleClashModal({
                     : i < defModelsBefore && showDamagePopup
                       ? 'dropped'
                       : 'dead';
-                const thumbUrl = data.defender.idleSprite ? resolveBattleAsset(data.defender.idleSprite) : null;
                 return (
                   <span key={i} className="bt-squad-pip" data-state={state}>
-                    {thumbUrl && !failedUrls.has(thumbUrl) && (
-                      <img
-                        className="bt-squad-pip-img"
-                        src={thumbUrl}
-                        alt=""
-                        loading="eager"
-                        decoding="sync"
-                        draggable={false}
-                        onError={() => markFailed(thumbUrl)}
-                      />
-                    )}
+                    <svg className="bt-squad-pip-icon" viewBox="0 0 16 16" aria-hidden="true">
+                      <circle cx="8" cy="4.8" r="2.7" />
+                      <path d="M4.2 12.2c0-2.1 1.7-3.6 3.8-3.6s3.8 1.5 3.8 3.6v.6H4.2z" />
+                      <rect x="3" y="13.2" width="10" height="1.5" rx="0.75" />
+                    </svg>
                   </span>
                 );
               })}

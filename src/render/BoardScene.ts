@@ -715,6 +715,16 @@ export class BoardScene {
     }
   }
 
+  public getStandeeStats(): Array<{
+    instanceId: string;
+    defId: string;
+    baseModels: number;
+    liveModels: number;
+    meshCount: number;
+  }> {
+    return this.standeeManager.getStandeeStats();
+  }
+
   private applyLightingAndTheme(
     theme: MapThemeEntry | null,
     mapId: string,

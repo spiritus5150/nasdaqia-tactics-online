@@ -19,6 +19,7 @@ import { assetUrl } from '../core/dataLoader';
 import { isUnitActiveOnBoard } from '../core/movement';
 import type { GridPos, SpriteIndex, TileType, UnitInstance } from '../core/types';
 import { BoardScene } from './BoardScene';
+import { computeLiveModelCount } from './StandeeManager';
 import {
   CAMERA_PRESETS,
   RENDER_TEAM_COLORS,
@@ -216,6 +217,29 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     ]
   );
 
+  const publishStandeeStats = useCallback(
+    (
+      stats: Array<{
+        instanceId: string;
+        defId: string;
+        baseModels: number;
+        liveModels: number;
+        meshCount: number;
+      }>
+    ) => {
+      const container = containerRef.current;
+      const maxMeshes = stats.reduce((acc, s) => Math.max(acc, s.meshCount), 0);
+      if (container) {
+        container.dataset.maxStandeeMeshes = String(maxMeshes);
+      }
+      if (typeof window !== 'undefined') {
+        (window as unknown as { __NASDAQIA_STANDEE_STATS__?: unknown }).__NASDAQIA_STANDEE_STATS__ =
+          stats;
+      }
+    },
+    []
+  );
+
   // Mount Three.js BoardScene with graceful fallback on WebGL failure / context loss
   useEffect(() => {
     const container = containerRef.current;
@@ -235,6 +259,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         },
       });
       sceneRef.current = instance;
+      publishStandeeStats(instance.getStandeeStats());
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       callbacksRef.current.onWebGLError?.(error);
@@ -246,6 +271,10 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         instance.dispose();
         sceneRef.current = null;
       }
+      if (typeof window !== 'undefined') {
+        delete (window as unknown as { __NASDAQIA_STANDEE_STATS__?: unknown })
+          .__NASDAQIA_STANDEE_STATS__;
+      }
     };
     // Mount once per fallback mode transition; state updates sync below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -255,8 +284,9 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
   useEffect(() => {
     if (!useFallback2D && sceneRef.current) {
       sceneRef.current.applyState(buildSceneState(), false);
+      publishStandeeStats(sceneRef.current.getStandeeStats());
     }
-  }, [useFallback2D, buildSceneState]);
+  }, [useFallback2D, buildSceneState, publishStandeeStats]);
 
   // ---------------------------------------------------------------------------
   // 2D `<canvas>` Headless / No-WebGL Graceful Isometric Fallback Renderer
@@ -775,6 +805,17 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         const fillW = Math.max(0, barW - 11);
         ctx.fillRect(cx - barW / 2 + 9, barY + 2, fillW * hpPct, 4);
       }
+      publishStandeeStats(
+        units.map((u) => ({
+          instanceId: u.instanceId,
+          defId: u.defId,
+          baseModels: u.baseModels,
+          liveModels: computeLiveModelCount(u),
+          meshCount: 1,
+        }))
+      );
+    } else {
+      publishStandeeStats([]);
     }
 
     // Popups (with jitter stacking so simultaneous AoE popups never overlap unreadably)

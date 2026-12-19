@@ -34,7 +34,9 @@ import {
   type BoardViewer,
 } from './types';
 
-function computeLiveModelCount(unit: UnitInstance): number {
+export function computeLiveModelCount(
+  unit: Pick<UnitInstance, 'hp' | 'maxHp' | 'baseModels'>
+): number {
   if (unit.hp <= 0) return 0;
   const pct = unit.maxHp > 0 ? unit.hp / unit.maxHp : 0;
   if (unit.baseModels >= 3) {
@@ -48,33 +50,17 @@ function computeLiveModelCount(unit: UnitInstance): number {
   return 1;
 }
 
-function getFormationOffsets(baseModels: number, liveCount: number): Array<{ x: number; z: number; scale: number }> {
-  if (baseModels >= 3) {
-    if (liveCount >= 3) {
-      return [
-        { x: 0, z: -0.15, scale: 0.84 },
-        { x: -0.2, z: 0.11, scale: 0.82 },
-        { x: 0.2, z: 0.11, scale: 0.82 },
-      ];
-    }
-    if (liveCount === 2) {
-      return [
-        { x: -0.17, z: 0.02, scale: 0.89 },
-        { x: 0.17, z: 0.02, scale: 0.89 },
-      ];
-    }
-    return [{ x: 0, z: 0, scale: 0.96 }];
-  }
-  if (baseModels === 2) {
-    if (liveCount >= 2) {
-      return [
-        { x: -0.17, z: 0.0, scale: 0.92 },
-        { x: 0.17, z: 0.0, scale: 0.92 },
-      ];
-    }
-    return [{ x: 0, z: 0, scale: 1.0 }];
-  }
-  return [{ x: 0, z: 0, scale: 1.0 }];
+export function getStandeePlaneSpec(
+  unitClass: UnitClass,
+  baseModels: number
+): { width: number; height: number } {
+  if (unitClass === 'Signature') return { width: 2.38, height: 2.38 };
+  if (unitClass === 'Goddess') return { width: 1.88, height: 1.88 };
+  if (unitClass === 'Executive') return { width: 1.62, height: 1.62 };
+  if (unitClass === 'Siege') return { width: 1.46, height: 1.46 };
+  if (baseModels >= 3) return { width: 1.48, height: 1.48 };
+  if (baseModels === 2) return { width: 1.42, height: 1.42 };
+  return { width: 1.34, height: 1.34 };
 }
 
 function createRoundedSquareShape(size: number, radius: number): THREE.Shape {
@@ -116,6 +102,7 @@ interface UnitVisual {
   worldX: number;
   worldY: number;
   worldZ: number;
+  baseModels: number;
   liveModels: number;
   hpSig: string;
   spriteKeyLoaded: string;
@@ -301,6 +288,32 @@ export class StandeeManager {
     return out;
   }
 
+  public getStandeeStats(): Array<{
+    instanceId: string;
+    defId: string;
+    baseModels: number;
+    liveModels: number;
+    meshCount: number;
+  }> {
+    const out: Array<{
+      instanceId: string;
+      defId: string;
+      baseModels: number;
+      liveModels: number;
+      meshCount: number;
+    }> = [];
+    for (const v of this.visuals.values()) {
+      out.push({
+        instanceId: v.instanceId,
+        defId: v.defId,
+        baseModels: v.baseModels,
+        liveModels: v.liveModels,
+        meshCount: v.modelMeshes.length,
+      });
+    }
+    return out;
+  }
+
   public syncUnits(params: {
     gameState: GameState | null;
     cols: number;
@@ -373,14 +386,15 @@ export class StandeeManager {
       if (newModels < vis.liveModels && !this.reducedMotion) {
         this.spawnBurst(wx, wy + 0.45, wz, STANDEE_BASE_COLORS[unit.unitClass], 14, 1.15);
       }
+      vis.baseModels = unit.baseModels;
       vis.liveModels = newModels;
       vis.isHyperscale = unit.isHyperscale;
       vis.hiddenMasked = isHiddenEnemy;
       vis.actedDimmed = shouldDim;
 
-      // Refresh cutout sprite texture if needed
+      // Refresh cutout sprite texture if needed (always 1 pre-composed cutout plane per unit)
       const desiredSpriteKey = this.resolveSpriteKey(unit, isHiddenEnemy);
-      if (vis.spriteKeyLoaded !== desiredSpriteKey || vis.modelMeshes.length !== newModels) {
+      if (vis.spriteKeyLoaded !== desiredSpriteKey || vis.modelMeshes.length !== 1) {
         this.rebuildModelCluster(vis, unit, isHiddenEnemy, desiredSpriteKey);
         vis.spriteKeyLoaded = desiredSpriteKey;
       }
@@ -574,10 +588,10 @@ export class StandeeManager {
     modelGroup.position.y = plinthTopY;
     root.add(modelGroup);
 
-    // Front-facing P1 Cyan ▲ / P2 Rose ▼ + HP Bar sprite
+    // Front-facing P1 Cyan ▲ / P2 Rose ▼ + Model Pips + HP Bar sprite
     const badgeCanvas = document.createElement('canvas');
     badgeCanvas.width = 256;
-    badgeCanvas.height = 64;
+    badgeCanvas.height = 80;
     const badgeTex = new THREE.CanvasTexture(badgeCanvas);
     badgeTex.colorSpace = THREE.SRGBColorSpace;
     const badgeMat = new THREE.SpriteMaterial({
@@ -587,8 +601,8 @@ export class StandeeManager {
     });
     const badgeSprite = new THREE.Sprite(badgeMat);
     const badgeW = is2x2 ? 1.55 : isGoddess ? 1.15 : 0.96;
-    badgeSprite.scale.set(badgeW, badgeW * 0.25, 1);
-    badgeSprite.position.set(0, plinthTopY + (is2x2 ? 0.08 : 0.06), is2x2 ? 0.92 : 0.46);
+    badgeSprite.scale.set(badgeW, badgeW * (80 / 256), 1);
+    badgeSprite.position.set(0, plinthTopY + (is2x2 ? 0.11 : 0.08), is2x2 ? 0.92 : 0.46);
     badgeSprite.renderOrder = 35;
     root.add(badgeSprite);
 
@@ -693,6 +707,7 @@ export class StandeeManager {
       worldX: 0,
       worldY: 0,
       worldZ: 0,
+      baseModels: unit.baseModels,
       liveModels: computeLiveModelCount(unit),
       hpSig: '',
       spriteKeyLoaded: '',
@@ -820,37 +835,21 @@ export class StandeeManager {
     vis.modelMeshes = [];
 
     const tex = this.getTextureForKey(spriteKey, unit.unitClass);
-    const liveCount = computeLiveModelCount(unit);
-    const offsets = getFormationOffsets(unit.baseModels, liveCount);
+    const spec = getStandeePlaneSpec(unit.unitClass, unit.baseModels);
 
-    const baseHeight =
-      unit.unitClass === 'Signature'
-        ? 2.38
-        : unit.unitClass === 'Goddess'
-        ? 1.88
-        : unit.unitClass === 'Executive'
-        ? 1.62
-        : unit.unitClass === 'Siege'
-        ? 1.46
-        : 1.34;
-
-    for (const off of offsets) {
-      const h = baseHeight * off.scale;
-      const w = h;
-      const geo = new THREE.PlaneGeometry(w, h);
-      geo.translate(0, h * 0.44, 0);
-      const mat = new THREE.MeshBasicMaterial({
-        map: tex,
-        alphaTest: 0.25,
-        side: THREE.DoubleSide,
-        color: vis.actedDimmed ? 0xbfc7d4 : 0xffffff,
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(off.x, 0, off.z);
-      mesh.renderOrder = 25;
-      vis.modelGroup.add(mesh);
-      vis.modelMeshes.push(mesh);
-    }
+    const geo = new THREE.PlaneGeometry(spec.width, spec.height);
+    geo.translate(0, spec.height * 0.44, 0);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      alphaTest: 0.25,
+      side: THREE.DoubleSide,
+      color: vis.actedDimmed ? 0xbfc7d4 : 0xffffff,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(0, 0, 0);
+    mesh.renderOrder = 25;
+    vis.modelGroup.add(mesh);
+    vis.modelMeshes.push(mesh);
   }
 
   private drawUnitBadge(
@@ -866,33 +865,76 @@ export class StandeeManager {
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
+    const teamHex = unit.owner === 'p1' ? RENDER_TEAM_COLORS.p1 : RENDER_TEAM_COLORS.p2;
+    const showModelRow = unit.baseModels > 1 && !isHiddenEnemy;
+    const liveModels = computeLiveModelCount(unit);
+
     // Sleek dark pill backing
-    ctx.fillStyle = 'rgba(9, 14, 26, 0.88)';
+    const pillY = showModelRow ? 6 : 22;
+    const pillH = showModelRow ? 66 : 36;
+    ctx.fillStyle = 'rgba(9, 14, 26, 0.9)';
     ctx.beginPath();
-    ctx.roundRect(10, 14, w - 20, 36, 12);
+    ctx.roundRect(10, pillY, w - 20, pillH, 12);
     ctx.fill();
 
     // Non-outline Team Arrow Badge (▲ P1 Cyan / ▼ P2 Rose)
-    const teamHex = unit.owner === 'p1' ? RENDER_TEAM_COLORS.p1 : RENDER_TEAM_COLORS.p2;
+    const barX = 60;
+    const barW = w - 84;
+    const barH = 20;
+    const barY = showModelRow ? 42 : 30;
+    const arrowTop = barY - 1;
+    const arrowBot = barY + barH + 1;
+
     ctx.fillStyle = teamHex;
     ctx.beginPath();
     if (unit.owner === 'p1') {
-      ctx.moveTo(34, 21);
-      ctx.lineTo(48, 43);
-      ctx.lineTo(20, 43);
+      ctx.moveTo(34, arrowTop);
+      ctx.lineTo(48, arrowBot);
+      ctx.lineTo(20, arrowBot);
     } else {
-      ctx.moveTo(20, 21);
-      ctx.lineTo(48, 21);
-      ctx.lineTo(34, 43);
+      ctx.moveTo(20, arrowTop);
+      ctx.lineTo(48, arrowTop);
+      ctx.lineTo(34, arrowBot);
     }
     ctx.closePath();
     ctx.fill();
 
+    // Multi-model live pips row directly above the HP bar
+    if (showModelRow) {
+      const pipY = 23;
+      const pipR = 7.5;
+      const pipGap = 22;
+      const total = Math.max(1, unit.baseModels);
+      const startX = barX + 10;
+
+      for (let i = 0; i < total; i++) {
+        const cx = startX + i * pipGap;
+        const alive = i < liveModels;
+        ctx.beginPath();
+        ctx.arc(cx, pipY, pipR, 0, Math.PI * 2);
+        if (alive) {
+          ctx.fillStyle = '#fef08a';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#1e293b';
+          ctx.fill();
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 16px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${liveModels}/${unit.baseModels}`, barX + barW, pipY + 1);
+    }
+
     // HP Bar track
-    const barX = 60;
-    const barY = 23;
-    const barW = w - 84;
-    const barH = 18;
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
     ctx.roundRect(barX, barY, barW, barH, 6);
