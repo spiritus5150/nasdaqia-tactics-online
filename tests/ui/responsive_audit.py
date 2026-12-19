@@ -259,7 +259,7 @@ def enter_quick_skirmish_active_board(page: Page, out_dir: Path | None, vp_name:
     """Drives Title -> Quick Skirmish -> (Setup Modal) -> Blind Goddess Pick -> Draft (Preset) -> Deploy -> Active Match."""
     info: dict[str, Any] = {}
     pass_enter_exchange_gate(page, timeout_ms=1500)
-    page.get_by_role("button", name="Quick Skirmish").click()
+    page.get_by_role("button", name="PLAY SKIRMISH").first.click()
     wait_settled(page, 600)
 
     # Match Setup Modal opens from Quick Skirmish

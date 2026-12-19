@@ -247,12 +247,11 @@ def main() -> int:
             page.keyboard.press("Escape")
             modal.wait_for(state="hidden", timeout=5000)
 
-            # 5. End-to-End Post-Match Paper Rank Update (Small / Easy -> Forfeit -> -16 Shares -> 884 Shares)
-            page.get_by_role("button", name="PLAY SKIRMISH").first.click()
-            page.locator(".modal-card").first.wait_for(state="visible", timeout=8000)
-            page.locator(".tier-picker-grid button").nth(0).click()  # Small
-            page.locator(".modal-card button", has_text="Easy").first.click()
-            page.get_by_role("button", name="Enter Blind Pick").click()
+            # 5. End-to-End Post-Match Paper Rank Update via Ranked Skirmish (Small-Cap -> Forfeit)
+            page.locator('[data-testid="btn-ranked-skirmish"]').click()
+            page.locator('[data-testid="ranked-playlist-modal"]').wait_for(state="visible", timeout=8000)
+            page.locator('[data-testid="ranked-playlist-small"]').click()
+            page.locator('[data-testid="ranked-playlist-start-btn"]').click()
 
             page.locator(".goddess-card").first.wait_for(state="visible", timeout=10000)
             page.locator(".goddess-card").first.click()
@@ -286,17 +285,21 @@ def main() -> int:
             time.sleep(0.35)
             endgame_text = rank_summary.inner_text()
             results["endgame_rank"]["banner_text"] = endgame_text.replace("\n", " ").strip()
-            if "-16 Shares" not in endgame_text or "884 Shares" not in endgame_text:
-                failures.append(f"Endgame rank summary unexpected text: {endgame_text}")
+            new_shares = page.evaluate("() => window.__NASDAQIA_RANK_STATE__?.paper?.shares ?? null")
+            results["endgame_rank"]["new_shares"] = new_shares
+            if new_shares is None or new_shares >= 900:
+                failures.append(f"Endgame Paper Shares did not drop below 900: {new_shares} ({endgame_text})")
+            if f"{new_shares} Shares" not in endgame_text:
+                failures.append(f"Endgame rank summary missing updated shares {new_shares}: {endgame_text}")
 
             persisted = page.evaluate("() => localStorage.getItem('nasdaqia_tactics_shares_rank_v1')")
-            results["endgame_rank"]["localStorage_persisted"] = bool(persisted and '"shares":884' in persisted)
+            results["endgame_rank"]["localStorage_persisted"] = bool(persisted and f'"shares":{new_shares}' in persisted)
             if not results["endgame_rank"]["localStorage_persisted"]:
-                failures.append(f"localStorage nasdaqia_tactics_shares_rank_v1 did not persist 884 shares: {persisted}")
+                failures.append(f"localStorage nasdaqia_tactics_shares_rank_v1 did not persist {new_shares} shares: {persisted}")
 
             page.screenshot(path=str(OUT_DIR / "endgame_rank_desktop.png"))
 
-            # Return to Lobby and verify title-rank-pill reflects 884 Shares
+            # Return to Lobby and verify title-rank-pill reflects updated Shares
             lobby_btn = page.get_by_role("button", name="Lobby").first
             if lobby_btn.count() > 0 and lobby_btn.is_visible():
                 lobby_btn.click()
@@ -306,8 +309,8 @@ def main() -> int:
             page.locator('[data-testid="title-rank-pill"]').wait_for(state="visible", timeout=10000)
             updated_pill = page.locator('[data-testid="title-rank-pill"]').inner_text().replace("\n", " ").strip()
             results["endgame_rank"]["updated_title_pill"] = updated_pill
-            if "884" not in updated_pill:
-                failures.append(f"Title rank pill did not update to 884: {updated_pill}")
+            if str(new_shares) not in updated_pill:
+                failures.append(f"Title rank pill did not update to {new_shares}: {updated_pill}")
 
             ctx.close()
             browser.close()

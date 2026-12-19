@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_RANKING_CONFIG,
+  RANKED_PLAYLISTS,
   RANK_STORAGE_KEY,
   aiDifficultyToRankOpponent,
   applyQuarterlySeasonReset,
@@ -13,13 +14,16 @@ import {
   formatSharesDelta,
   getCurrentQuarterSeasonId,
   getRankBadgeMeta,
+  getScaledAiPoolForShares,
   getTierForShares,
   getTierProgress,
   loadRankState,
+  rankOpponentToAiDifficulty,
   recordPaperMatch,
   recordTradingMatch,
   resultToScore,
   saveRankState,
+  selectScaledRankedAi,
   type RankingConfig,
 } from '../../src/core/rankingEngine';
 
@@ -271,5 +275,41 @@ describe('Ranking Tiers v1.1 Engine', () => {
     const recovered = loadRankState(mockStorage);
     expect(recovered.paper.shares).toBe(DEFAULT_RANKING_CONFIG.tracks.paper.startingShares);
     expect(recovered.trading.shares).toBe(DEFAULT_RANKING_CONFIG.tracks.trading.startingShares);
+  });
+
+  it('exposes Small-Cap, Mid-Cap, and Large-Cap playlists and scales random AI upward with player Shares', () => {
+    expect(RANKED_PLAYLISTS.map((p) => p.name)).toEqual(['Small-Cap', 'Mid-Cap', 'Large-Cap']);
+    expect(RANKED_PLAYLISTS.map((p) => p.id)).toEqual(['small', 'medium_ranked', 'large']);
+
+    expect(rankOpponentToAiDifficulty('intern')).toBe('easy');
+    expect(rankOpponentToAiDifficulty('analyst')).toBe('standard');
+    expect(rankOpponentToAiDifficulty('quant')).toBe('quant_pro');
+    expect(rankOpponentToAiDifficulty('grandmaster')).toBe('grandmaster');
+
+    // Retail (900): Intern (65%) / Analyst (35%)
+    const lowPool = getScaledAiPoolForShares(900);
+    expect(lowPool.map((c) => c.opponent.id)).toEqual(['intern', 'analyst']);
+    expect(selectScaledRankedAi(900, DEFAULT_RANKING_CONFIG, () => 0.1).opponent.id).toBe('intern');
+    expect(selectScaledRankedAi(900, DEFAULT_RANKING_CONFIG, () => 0.9).opponent.id).toBe('analyst');
+
+    // Day Trader / Analyst (1200): Intern / Analyst / Quant
+    expect(getScaledAiPoolForShares(1200).map((c) => c.opponent.id)).toEqual([
+      'intern',
+      'analyst',
+      'quant',
+    ]);
+
+    // Associate / Portfolio Manager (1500): Analyst / Quant / Grandmaster
+    expect(getScaledAiPoolForShares(1500).map((c) => c.opponent.id)).toEqual([
+      'analyst',
+      'quant',
+      'grandmaster',
+    ]);
+
+    // Hedge Fund / Market Maker (1850): Quant (30%) / Grandmaster (70%)
+    const highPool = getScaledAiPoolForShares(1850);
+    expect(highPool.map((c) => c.opponent.id)).toEqual(['quant', 'grandmaster']);
+    expect(selectScaledRankedAi(1850, DEFAULT_RANKING_CONFIG, () => 0.1).opponent.id).toBe('quant');
+    expect(selectScaledRankedAi(1850, DEFAULT_RANKING_CONFIG, () => 0.8).opponent.id).toBe('grandmaster');
   });
 });

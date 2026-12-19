@@ -231,7 +231,7 @@ export const MatchSetupModal: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
             <div>
               <div className="rail-section-title" style={{ marginBottom: 6, flexWrap: 'wrap', gap: 6 }}>
-                <span>AI Difficulty (Paper Rank)</span>
+                <span>AI Difficulty (Casual Skirmish)</span>
                 <button
                   type="button"
                   className="rank-inline-link font-mono tnum"

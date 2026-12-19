@@ -733,3 +733,123 @@ export function saveRankState(
     return false;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Ranked Playlists (Small-Cap / Mid-Cap / Large-Cap) & Scaled Random AI
+// ---------------------------------------------------------------------------
+
+export type RankedPlaylistId = 'small' | 'medium_ranked' | 'large';
+
+export interface RankedPlaylistDef {
+  id: RankedPlaylistId;
+  name: string;
+  cap: string;
+  size: string;
+  subtitle: string;
+  tradingWeightPct: number;
+  recommended?: boolean;
+}
+
+export const RANKED_PLAYLISTS: readonly RankedPlaylistDef[] = [
+  {
+    id: 'small',
+    name: 'Small-Cap',
+    cap: '$24',
+    size: '16×16',
+    subtitle: '0 Exec · 0 Sig · Fast Tactical',
+    tradingWeightPct: 85,
+  },
+  {
+    id: 'medium_ranked',
+    name: 'Mid-Cap',
+    cap: '$48',
+    size: '18×20',
+    subtitle: '1 Exec · 1 Sig · Competitive Standard',
+    tradingWeightPct: 100,
+    recommended: true,
+  },
+  {
+    id: 'large',
+    name: 'Large-Cap',
+    cap: '$72',
+    size: '24×24',
+    subtitle: '2 Exec · 1 Sig · Macro Warfare',
+    tradingWeightPct: 100,
+  },
+];
+
+export type EngineAiDifficulty = 'easy' | 'standard' | 'quant_pro' | 'grandmaster';
+
+export interface ScaledAiCandidate {
+  opponent: AiRankOpponentDef;
+  difficulty: EngineAiDifficulty;
+  weight: number;
+}
+
+export function rankOpponentToAiDifficulty(oppId: AiRankOpponentId): EngineAiDifficulty {
+  switch (oppId) {
+    case 'intern':
+      return 'easy';
+    case 'analyst':
+      return 'standard';
+    case 'quant':
+      return 'quant_pro';
+    case 'grandmaster':
+      return 'grandmaster';
+  }
+}
+
+/**
+ * Returns the weighted AI opponent bracket scaled to the player's current
+ * Paper Trading Shares so Ranked Skirmish ramps naturally as the player climbs.
+ */
+export function getScaledAiPoolForShares(
+  playerShares: number,
+  config: RankingConfig = DEFAULT_RANKING_CONFIG
+): ScaledAiCandidate[] {
+  const opps = config.aiOpponents;
+  if (playerShares < 1050) {
+    return [
+      { opponent: opps.intern, difficulty: rankOpponentToAiDifficulty('intern'), weight: 0.65 },
+      { opponent: opps.analyst, difficulty: rankOpponentToAiDifficulty('analyst'), weight: 0.35 },
+    ];
+  }
+  if (playerShares < 1350) {
+    return [
+      { opponent: opps.intern, difficulty: rankOpponentToAiDifficulty('intern'), weight: 0.2 },
+      { opponent: opps.analyst, difficulty: rankOpponentToAiDifficulty('analyst'), weight: 0.55 },
+      { opponent: opps.quant, difficulty: rankOpponentToAiDifficulty('quant'), weight: 0.25 },
+    ];
+  }
+  if (playerShares < 1700) {
+    return [
+      { opponent: opps.analyst, difficulty: rankOpponentToAiDifficulty('analyst'), weight: 0.25 },
+      { opponent: opps.quant, difficulty: rankOpponentToAiDifficulty('quant'), weight: 0.55 },
+      { opponent: opps.grandmaster, difficulty: rankOpponentToAiDifficulty('grandmaster'), weight: 0.2 },
+    ];
+  }
+  return [
+    { opponent: opps.quant, difficulty: rankOpponentToAiDifficulty('quant'), weight: 0.3 },
+    { opponent: opps.grandmaster, difficulty: rankOpponentToAiDifficulty('grandmaster'), weight: 0.7 },
+  ];
+}
+
+export function selectScaledRankedAi(
+  playerShares: number,
+  config: RankingConfig = DEFAULT_RANKING_CONFIG,
+  rand: () => number = Math.random
+): { opponent: AiRankOpponentDef; difficulty: EngineAiDifficulty } {
+  const pool = getScaledAiPoolForShares(playerShares, config);
+  const totalWeight = pool.reduce((sum, item) => sum + item.weight, 0);
+  const roll = Math.max(0, Math.min(0.999999999, rand())) * totalWeight;
+  let acc = 0;
+  for (const item of pool) {
+    acc += item.weight;
+    if (roll < acc) {
+      return { opponent: item.opponent, difficulty: item.difficulty };
+    }
+  }
+  const last = pool[pool.length - 1];
+  return { opponent: last.opponent, difficulty: last.difficulty };
+}
+

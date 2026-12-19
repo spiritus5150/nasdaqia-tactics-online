@@ -42,6 +42,7 @@ export const DraftScreen: React.FC = () => {
     spriteIndex,
     marketFeed,
     matchMode,
+    activeRankedMatchMeta,
     hotseatDraftPlayer,
     submitBlindGoddessPick,
     submitArmyDraft,
@@ -185,8 +186,15 @@ export const DraftScreen: React.FC = () => {
                 {draftPlayer === 'p1' ? '▲ P1' : '▼ P2'}
               </span>
             </h1>
-            <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-              {gameState.rules.tier.replace('_', ' ').toUpperCase()} (${activeTierCfg.funding_cap_usd}) · {gameState.mapId.replace(/_/g, ' ')}
+            <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+              <span>
+                {gameState.rules.tier.replace('_', ' ').toUpperCase()} (${activeTierCfg.funding_cap_usd}) · {gameState.mapId.replace(/_/g, ' ')}
+              </span>
+              {matchMode === 'ranked_skirmish' && activeRankedMatchMeta && (
+                <span className="pill pill-indigo tnum" data-testid="draft-ranked-skirmish-badge">
+                  RANKED SKIRMISH · {activeRankedMatchMeta.playlistName.toUpperCase()} · VS {activeRankedMatchMeta.opponentLabel.toUpperCase()} ({activeRankedMatchMeta.opponentShares.toLocaleString('en-US')})
+                </span>
+              )}
             </div>
           </div>
           <button type="button" className="btn btn-sm" onClick={leaveMatchToTitle}>

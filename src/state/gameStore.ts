@@ -16,6 +16,7 @@ import { audioEngine, resolveMapMusicTrackId } from '../audio/AudioEngine';
 import {
   DEFAULT_RANKING_CONFIG,
   FACTION_LIST,
+  RANKED_PLAYLISTS,
   aiDifficultyToRankOpponent,
   applyAction,
   assetUrl,
@@ -45,9 +46,11 @@ import {
   recordPaperMatch,
   recordTradingMatch,
   saveRankState,
+  selectScaledRankedAi,
 } from '../core';
 import type {
   Action,
+  AiRankOpponentId,
   BattleEvent,
   CanonicalGameData,
   CombatForecast,
@@ -63,6 +66,7 @@ import type {
   PlayerRankState,
   RankBadgeMeta,
   RankingConfig,
+  RankingTrackId,
   ReplayActionEntry,
   ReplayLog,
   SpriteIndex,
@@ -104,11 +108,22 @@ export type AppScreen =
 
 export type MatchMode =
   | 'skirmish'
+  | 'ranked_skirmish'
   | 'draft'
   | 'online'
+  | 'ranked_online'
   | 'daily'
   | 'hotseat'
   | 'tutorial';
+
+export interface ActiveRankedMatchMeta {
+  track: RankingTrackId;
+  playlistName: string;
+  tier: MatchTierId;
+  opponentId: AiRankOpponentId;
+  opponentLabel: string;
+  opponentShares: number;
+}
 
 export type UiModeOverride = 'auto' | 'mobile' | 'desktop';
 export type ActiveDrawer = null | 'goddess' | 'log' | 'legend' | 'settings';
@@ -242,6 +257,9 @@ export interface GameStoreValue {
   setOnlineModalOpen: (open: boolean) => void;
   rankingsModalOpen: boolean;
   setRankingsModalOpen: (open: boolean) => void;
+  rankedPlaylistModalTrack: RankingTrackId | null;
+  openRankedPlaylist: (track: RankingTrackId) => void;
+  closeRankedPlaylist: () => void;
   helpOpen: boolean;
   setHelpOpen: (open: boolean) => void;
   activeDrawer: ActiveDrawer;
@@ -254,6 +272,7 @@ export interface GameStoreValue {
   paperRankBadge: RankBadgeMeta;
   tradingRankBadge: RankBadgeMeta;
   lastMatchRankSummary: MatchRankSummary | null;
+  activeRankedMatchMeta: ActiveRankedMatchMeta | null;
 
   // Responsive & QA prefs
   prefs: UiPrefs;
@@ -272,6 +291,7 @@ export interface GameStoreValue {
   setSetupConfig: (patch: Partial<MatchSetupConfig>) => void;
   startMatch: (override?: Partial<MatchSetupConfig>) => Promise<void>;
   startQuickSkirmish: () => Promise<void>;
+  startRankedSkirmish: (tier: MatchTierId) => Promise<void>;
   startTutorialMatch: () => Promise<void>;
   startDailyChallenge: () => Promise<void>;
   leaveMatchToTitle: () => void;
@@ -428,8 +448,20 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [setupModalOpen, setSetupModalOpen] = useState(false);
   const [onlineModalOpen, setOnlineModalOpen] = useState(false);
   const [rankingsModalOpen, setRankingsModalOpen] = useState(false);
+  const [rankedPlaylistModalTrack, setRankedPlaylistModalTrack] = useState<RankingTrackId | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
+
+  const openRankedPlaylist = useCallback((track: RankingTrackId) => {
+    setSetupModalOpen(false);
+    setOnlineModalOpen(false);
+    setRankingsModalOpen(false);
+    setRankedPlaylistModalTrack(track);
+  }, []);
+
+  const closeRankedPlaylist = useCallback(() => {
+    setRankedPlaylistModalTrack(null);
+  }, []);
 
   const [rankingConfig, setRankingConfig] = useState<RankingConfig>(DEFAULT_RANKING_CONFIG);
   const [rankState, setRankState] = useState<PlayerRankState>(() => {
@@ -439,6 +471,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return rolled;
   });
   const [lastMatchRankSummary, setLastMatchRankSummary] = useState<MatchRankSummary | null>(null);
+  const [activeRankedMatchMeta, setActiveRankedMatchMeta] = useState<ActiveRankedMatchMeta | null>(null);
+  const activeRankedMatchMetaRef = useRef<ActiveRankedMatchMeta | null>(null);
+  activeRankedMatchMetaRef.current = activeRankedMatchMeta;
   const rankStateRef = useRef<PlayerRankState>(rankState);
   rankStateRef.current = rankState;
   const rankingConfigRef = useRef<RankingConfig>(rankingConfig);
@@ -461,9 +496,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         paper: paperRankBadge,
         trading: tradingRankBadge,
         lastMatchRankSummary,
+        activeRankedMatchMeta,
       };
     }
-  }, [rankState.seasonId, paperRankBadge, tradingRankBadge, lastMatchRankSummary]);
+  }, [rankState.seasonId, paperRankBadge, tradingRankBadge, lastMatchRankSummary, activeRankedMatchMeta]);
 
   const [setupConfig, setSetupConfigState] = useState<MatchSetupConfig>({
     mode: 'skirmish',
@@ -1484,8 +1520,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           });
 
           let bannerRankSummary: EventBannerRankSummary | undefined;
-          const isPaperMode = matchMode === 'skirmish' || matchMode === 'draft' || matchMode === 'daily';
-          const isTradingMode = matchMode === 'online';
+          const isPaperMode = matchMode === 'ranked_skirmish';
+          const isTradingMode = matchMode === 'ranked_online';
           if ((isPaperMode || isTradingMode) && recordedRankMatchIdRef.current !== nextState.matchId) {
             recordedRankMatchIdRef.current = nextState.matchId;
             const cfg = rankingConfigRef.current;
@@ -1495,7 +1531,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               ? recordPaperMatch(
                   currentRank,
                   {
-                    aiDifficulty: aiDifficultyToRankOpponent(setupConfig.difficulty),
+                    aiDifficulty:
+                      activeRankedMatchMetaRef.current?.opponentId ??
+                      aiDifficultyToRankOpponent(setupConfig.difficulty),
                     result: matchOutcome,
                   },
                   cfg
@@ -1783,6 +1821,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         let seed =
           ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1;
         let activeChallenge: DailyChallenge | null = null;
+        let rankedMeta: ActiveRankedMatchMeta | null = null;
 
         if (merged.mode === 'daily') {
           activeChallenge = createDailyChallenge(feedSnapshot, data);
@@ -1798,6 +1837,35 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             enableVixHazards: activeChallenge.enableVixHazards,
             neutralMarketMode: false,
           };
+        } else if (merged.mode === 'ranked_skirmish') {
+          const rankCfg = rankingConfigRef.current;
+          const currentRank = ensureCurrentQuarterSeason(rankStateRef.current, new Date(), rankCfg).state;
+          const rolled = selectScaledRankedAi(currentRank.paper.shares, rankCfg);
+          const tierMaps = data.mapIndex.maps.filter((m) => m.tier === merged.tier);
+          const pickedMap =
+            tierMaps.length > 0
+              ? tierMaps[Math.floor(Math.random() * tierMaps.length)]
+              : data.mapIndex.maps[0];
+          const playlistDef = RANKED_PLAYLISTS.find((p) => p.id === merged.tier);
+          rankedMeta = {
+            track: 'paper',
+            playlistName: playlistDef?.name ?? merged.tier,
+            tier: merged.tier,
+            opponentId: rolled.opponent.id,
+            opponentLabel: rolled.opponent.label,
+            opponentShares: rolled.opponent.shares,
+          };
+          cfg = {
+            ...merged,
+            mode: 'ranked_skirmish',
+            tier: merged.tier,
+            mapId: pickedMap?.map_id ?? merged.mapId,
+            difficulty: rolled.difficulty,
+            marketMode: 'auto',
+            enableV11Terrain: true,
+            enableVixHazards: true,
+            neutralMarketMode: false,
+          };
         }
 
         // Guarantee mapId belongs to the selected tier (prevents mismatch after Tutorial -> Custom Draft)
@@ -1810,6 +1878,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
 
         dailyChallengeRef.current = activeChallenge;
+        activeRankedMatchMetaRef.current = rankedMeta;
+        setActiveRankedMatchMeta(rankedMeta);
         setSetupConfigState(cfg);
 
         const mapDef = await ensureMapLoaded(cfg.mapId);
@@ -1838,7 +1908,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             enableVixHazards: cfg.enableVixHazards,
             fogOfWarActive: fogActive,
             neutralMarketMode: cfg.neutralMarketMode,
-            isRanked: cfg.mode === 'online',
+            isRanked: cfg.mode === 'ranked_skirmish' || cfg.mode === 'ranked_online',
             allowUndoMove: true,
           },
         });
@@ -1867,6 +1937,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setSetupModalOpen(false);
         setOnlineModalOpen(false);
         setRankingsModalOpen(false);
+        setRankedPlaylistModalTrack(null);
         setLastMatchRankSummary(null);
         setAiThinking(false);
         clearTheaterQueues();
@@ -1877,6 +1948,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         audioEngine.playSfx('sfx_ui_confirm');
         if (activeChallenge) {
           pushToast(`${activeChallenge.title} — ${activeChallenge.modifierFlavor}`, 'bull');
+        } else if (rankedMeta) {
+          pushToast(
+            `Ranked Skirmish · ${rankedMeta.playlistName} vs ${rankedMeta.opponentLabel} (${rankedMeta.opponentShares.toLocaleString('en-US')} Shares)`,
+            'info'
+          );
         }
       } finally {
         startingMatchRef.current = false;
@@ -1889,6 +1965,13 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setSetupConfigState((prev) => ({ ...prev, mode: 'skirmish' }));
     setSetupModalOpen(true);
   }, []);
+
+  const startRankedSkirmish = useCallback(
+    async (tier: MatchTierId) => {
+      await startMatch({ mode: 'ranked_skirmish', tier });
+    },
+    [startMatch]
+  );
 
   const startDailyChallenge = useCallback(async () => {
     await startMatch({ mode: 'daily' });
@@ -1939,6 +2022,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setSetupModalOpen(false);
       setOnlineModalOpen(false);
       setRankingsModalOpen(false);
+      setRankedPlaylistModalTrack(null);
+      setActiveRankedMatchMeta(null);
+      activeRankedMatchMetaRef.current = null;
       setLastMatchRankSummary(null);
       setPrivacyCurtainOpen(false);
       setAiThinking(false);
@@ -1997,6 +2083,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setBoardEvents([]);
     setTutorialStep(null);
     setPrivacyCurtainOpen(false);
+    setRankedPlaylistModalTrack(null);
+    setActiveRankedMatchMeta(null);
+    activeRankedMatchMetaRef.current = null;
     dailyChallengeRef.current = null;
     void audioEngine.playMusic('mus_title_lobby', { fadeMs: 500 });
   }, [clearTheaterQueues, clearToasts, setHoveredTile]);
@@ -2010,7 +2099,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!res.ok) return;
 
       // In vs-AI modes, let AI (or Daily Challenge) pick immediately after P1
-      if (matchMode !== 'hotseat' && matchMode !== 'online' && draftPlayer === 'p1') {
+      if (matchMode !== 'hotseat' && matchMode !== 'online' && matchMode !== 'ranked_online' && draftPlayer === 'p1') {
         const after = gameStateRef.current;
         if (after && !after.players.p2.goddessId) {
           const challenge = matchMode === 'daily' ? dailyChallengeRef.current : null;
@@ -2038,7 +2127,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!res.ok) return;
       audioEngine.playSfx('sfx_deploy_lock');
 
-      if (matchMode !== 'hotseat' && matchMode !== 'online' && draftPlayer === 'p1') {
+      if (matchMode !== 'hotseat' && matchMode !== 'online' && matchMode !== 'ranked_online' && draftPlayer === 'p1') {
         const after = gameStateRef.current;
         if (after && after.players.p2.draftUnitIds.length === 0) {
           const challenge = matchMode === 'daily' ? dailyChallengeRef.current : null;
@@ -2751,7 +2840,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       gameState?.phase === 'PLAYING' &&
       gameState.activePlayer === 'p2' &&
       matchMode !== 'hotseat' &&
-      matchMode !== 'online'
+      matchMode !== 'online' &&
+      matchMode !== 'ranked_online'
     ) {
       setAiPostOverlayCooldown(true);
       const beatMs = prefs.vignetteSpeed === 'skip' ? 100 : prefs.vignetteSpeed === 'fast' ? 240 : 380;
@@ -2771,6 +2861,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       gameState.winner ||
       matchMode === 'hotseat' ||
       matchMode === 'online' ||
+      matchMode === 'ranked_online' ||
       gameState.activePlayer !== 'p2' ||
       overlayBusy ||
       aiPostOverlayCooldown
@@ -2989,11 +3080,15 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setOnlineModalOpen,
       rankingsModalOpen,
       setRankingsModalOpen,
+      rankedPlaylistModalTrack,
+      openRankedPlaylist,
+      closeRankedPlaylist,
       rankingConfig,
       rankState,
       paperRankBadge,
       tradingRankBadge,
       lastMatchRankSummary,
+      activeRankedMatchMeta,
       helpOpen,
       setHelpOpen,
       activeDrawer,
@@ -3011,6 +3106,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setSetupConfig,
       startMatch,
       startQuickSkirmish,
+      startRankedSkirmish,
       startTutorialMatch,
       startDailyChallenge,
       leaveMatchToTitle,
@@ -3100,11 +3196,15 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setupModalOpen,
       onlineModalOpen,
       rankingsModalOpen,
+      rankedPlaylistModalTrack,
+      openRankedPlaylist,
+      closeRankedPlaylist,
       rankingConfig,
       rankState,
       paperRankBadge,
       tradingRankBadge,
       lastMatchRankSummary,
+      activeRankedMatchMeta,
       helpOpen,
       activeDrawer,
       openDrawer,
@@ -3121,6 +3221,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setSetupConfig,
       startMatch,
       startQuickSkirmish,
+      startRankedSkirmish,
       startTutorialMatch,
       startDailyChallenge,
       leaveMatchToTitle,

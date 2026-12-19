@@ -23,6 +23,7 @@ export const TitleScreen: React.FC = () => {
     setSetupModalOpen,
     setOnlineModalOpen,
     setRankingsModalOpen,
+    openRankedPlaylist,
     rankState,
     paperRankBadge,
     tradingRankBadge,
@@ -100,7 +101,7 @@ export const TitleScreen: React.FC = () => {
                 />
                 <h1 className="title-wordmark">NASDAQIA</h1>
               </div>
-              <div className="title-subtag">TACTICS ONLINE // v1.6</div>
+              <div className="title-subtag">TACTICS ONLINE // v1.7</div>
             </header>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -158,11 +159,7 @@ export const TitleScreen: React.FC = () => {
 
           {/* Primary Play Modes (2x2 Desktop / 1-col Mobile) */}
           <div className="title-mode-grid">
-            <button
-              type="button"
-              className="mode-card mode-card--primary"
-              onClick={() => void startQuickSkirmish()}
-            >
+            <div className="mode-card mode-card--primary mode-card--split">
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                   <span className="pill pill-indigo">VS AI</span>
@@ -170,33 +167,59 @@ export const TitleScreen: React.FC = () => {
                 </div>
                 <div className="mode-card-title">Quick Skirmish</div>
                 <div className="mode-card-desc">
-                  Small $24 · Medium $48 · Large $72 vs. AI with Blind Goddess Pick, v1.1+ terrain &amp; live market meta.
+                  Casual practice vs. AI or climb your Paper Trading Rank in Ranked Skirmish with scaled random opponents.
                 </div>
               </div>
-              <span className="btn btn-cta" style={{ alignSelf: 'flex-start' }}>
-                PLAY SKIRMISH ▶
-              </span>
-            </button>
+              <div className="mode-card-actions">
+                <button
+                  type="button"
+                  className="btn btn-cta btn-touch"
+                  onClick={() => void startQuickSkirmish()}
+                >
+                  PLAY SKIRMISH ▶
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ranked-paper btn-touch"
+                  data-testid="btn-ranked-skirmish"
+                  onClick={() => openRankedPlaylist('paper')}
+                >
+                  RANKED SKIRMISH ★
+                </button>
+              </div>
+            </div>
 
-            <button
-              type="button"
-              className="mode-card mode-card--featured"
-              onClick={() => setOnlineModalOpen(true)}
-            >
+            <div className="mode-card mode-card--featured mode-card--split">
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                   <span className="pill pill-hype">ONLINE PVP</span>
                   <span className="pill pill-flat">4-LETTER CODE</span>
                 </div>
-                <div className="mode-card-title">Online PvP Room</div>
+                <div className="mode-card-title">Online</div>
                 <div className="mode-card-desc">
-                  Host or join a private PeerJS room (<code>?room=WXYZ</code>) with commit-reveal Blind Goddess Pick &amp; Fischer clocks.
+                  Host a private PeerJS room (<code>?room=WXYZ</code>) or preview Ranked Online matchmaking playlists.
                 </div>
               </div>
-              <span className="btn btn-hype" style={{ alignSelf: 'flex-start', minHeight: 38, padding: '0 20px' }}>
-                OPEN LOBBY ⚡
-              </span>
-            </button>
+              <div className="mode-card-actions">
+                <button
+                  type="button"
+                  className="btn btn-hype btn-touch"
+                  style={{ minHeight: 38, padding: '0 18px' }}
+                  onClick={() => setOnlineModalOpen(true)}
+                >
+                  OPEN LOBBY ⚡
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ranked-online btn-touch"
+                  data-testid="btn-ranked-online"
+                  onClick={() => openRankedPlaylist('trading')}
+                >
+                  <span>RANKED ONLINE</span>
+                  <span className="btn-soon-chip">SOON</span>
+                </button>
+              </div>
+            </div>
 
             <button
               type="button"

@@ -88,7 +88,7 @@ def main() -> int:
             page.goto(base_url, wait_until="domcontentloaded")
             wait_settled(page, 1200)
 
-            page.get_by_role("button", name="Quick Skirmish").click()
+            page.get_by_role("button", name="PLAY SKIRMISH").first.click()
             wait_settled(page, 500)
 
             # Select Quant-Pro AI difficulty & force Forecast of War (After-Hours)

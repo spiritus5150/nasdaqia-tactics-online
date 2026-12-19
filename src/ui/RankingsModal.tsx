@@ -274,7 +274,7 @@ export const RankingsModal: React.FC = () => {
                 ))}
               </div>
               <div className="rank-rules-foot">
-                Shares-gap scaling prevents low-tier AI farming · Placement K=32 (first{' '}
+                Earned exclusively in <strong>Ranked Skirmish</strong> (Small-Cap / Mid-Cap / Large-Cap) vs. scaled random AI · Placement K=32 (first{' '}
                 {rankingConfig.tracks.paper.placementMatches} games), Standard K=16.
               </div>
             </div>
@@ -285,8 +285,13 @@ export const RankingsModal: React.FC = () => {
               </div>
               <ul className="rank-rules-list">
                 <li>
+                  <strong>Ranked Online Playlists (Coming Soon):</strong> Earned exclusively in{' '}
+                  <strong>Small-Cap</strong>, <strong>Mid-Cap</strong>, and <strong>Large-Cap</strong>{' '}
+                  Ranked Online matchmaking; private Open Lobby rooms are casual/unranked.
+                </li>
+                <li>
                   <strong>IPO Placement:</strong> First {rankingConfig.tracks.trading.placementMatches}{' '}
-                  Online PvP matches (K={rankingConfig.tracks.trading.kFactorPlacement}, then K=
+                  Ranked Online matches (K={rankingConfig.tracks.trading.kFactorPlacement}, then K=
                   {rankingConfig.tracks.trading.kFactorStandard}).
                 </li>
                 <li>
@@ -295,13 +300,13 @@ export const RankingsModal: React.FC = () => {
                   award or deduct Shares.
                 </li>
                 <li>
-                  <strong>Map Weights:</strong> Small{' '}
+                  <strong>Playlist Weights:</strong> Small-Cap{' '}
                   {Math.round((rankingConfig.tracks.trading.mapTierWeights.small ?? 0.85) * 100)}% ·
-                  Medium Ranked{' '}
+                  Mid-Cap{' '}
                   {Math.round(
                     (rankingConfig.tracks.trading.mapTierWeights.medium_ranked ?? 1) * 100
                   )}
-                  % · Large{' '}
+                  % · Large-Cap{' '}
                   {Math.round((rankingConfig.tracks.trading.mapTierWeights.large ?? 1) * 100)}%.
                 </li>
                 <li>

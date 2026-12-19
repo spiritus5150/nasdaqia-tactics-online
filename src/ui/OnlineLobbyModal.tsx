@@ -124,10 +124,10 @@ export const OnlineLobbyModal: React.FC = () => {
         <div className="modal-header">
           <div>
             <h2 id="online-lobby-title" className="font-display" style={{ margin: 0, fontSize: '1.18rem' }}>
-              ONLINE PVP ROOM
+              ONLINE — PRIVATE LOBBY
             </h2>
             <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-              PeerJS Direct WebRTC · Medium $48 Ranked · Commit-Reveal Blind Pick
+              PeerJS Direct WebRTC · Casual / Unranked · Trading Rank earned in Ranked Online
             </div>
           </div>
           <button
