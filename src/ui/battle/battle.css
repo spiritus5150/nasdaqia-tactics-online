@@ -1439,6 +1439,13 @@
   border-color: var(--bt-accent-ui);
 }
 
+.bt-event-slab[data-kind='PASSIVE_TRIGGER'] {
+  border-color: var(--bt-fac-accent, #00d4ff);
+  background: rgba(10, 18, 34, 0.95);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--bt-fac-accent, #00d4ff) 32%, transparent),
+    0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
 .bt-shockwave-ring {
   position: absolute;
   width: 240px;

@@ -664,11 +664,13 @@ export function processSimultaneousDeaths(
     incrementAlgorithmFlankStacks(draft, deathFlank);
 
     // Metty — The Algorithm (triggers on ANY unit death, incl. Death Fodder, Mini-Daemon, Sunset)
+    const flankNames = ['WEST', 'CENTER', 'EAST'] as const;
     for (const pid of ['p1', 'p2'] as PlayerId[]) {
       if (draft.players[pid].faction !== 'Metty') continue;
-      addHype(draft, batch, pid, 1, 'The Algorithm');
+      const gained = addHype(draft, batch, pid, 1, 'The Algorithm');
       draft.players[pid].nextTurnBonusCp[deathFlank] += 1;
 
+      let buffedCount = 0;
       for (const u of Object.values(draft.units)) {
         if (
           isUnitActiveOnBoard(u) &&
@@ -678,16 +680,47 @@ export function processSimultaneousDeaths(
         ) {
           u.algorithmAtkStacks += 1;
           u.algorithmDefStacks += 1;
+          buffedCount += 1;
         }
       }
+
+      const goddess = findPlayerGoddess(draft, pid);
+      emitEvent(draft, batch, {
+        type: 'PASSIVE_TRIGGER',
+        player: pid,
+        actorId: goddess?.instanceId,
+        targetId: dead.instanceId,
+        flank: deathFlank,
+        pos: { x: dead.x, y: dead.y },
+        skillId: 'MET-PASSIVE-ALGORITHM',
+        value: gained,
+        secondaryValue: buffedCount,
+        message: `The Algorithm (${flankNames[deathFlank]})! ${gained > 0 ? `+${gained}H` : 'Hype 12/12'}, ${buffedCount} squad${buffedCount === 1 ? '' : 's'} +1 ATK/-1 DEF, +1 CP next turn!`,
+        payload: {
+          buffedSquads: buffedCount,
+          nextTurnBonusCp: draft.players[pid].nextTurnBonusCp[deathFlank],
+          flankName: flankNames[deathFlank],
+        },
+      });
     }
 
     if (!options?.isSunset) {
       // Alpha — Ad Revenue (+4 Hype per enemy unit defeated in Monetized Flank)
-      if (deathFlank === draft.monetizedFlank) {
+      if (hasAlphaInMatch(draft) && deathFlank === draft.monetizedFlank) {
         const opp = getOpponent(dead.owner);
         if (draft.players[opp].faction === 'Alpha') {
-          addHype(draft, batch, opp, 4, 'Ad Revenue');
+          const gained = addHype(draft, batch, opp, 4, 'Ad Revenue');
+          emitEvent(draft, batch, {
+            type: 'PASSIVE_TRIGGER',
+            player: opp,
+            actorId: findPlayerGoddess(draft, opp)?.instanceId,
+            targetId: dead.instanceId,
+            flank: deathFlank,
+            pos: { x: dead.x, y: dead.y },
+            skillId: 'ALP-PASSIVE-AD-REVENUE',
+            value: gained,
+            message: `Ad Revenue! Enemy KO in Monetized Flank granted Alpha +${gained} Hype.`,
+          });
         }
       }
 
@@ -2020,9 +2053,30 @@ export function triggerTurnStartSystems(
     }
   }
 
+  // Capture Hype before Passive Income / AI Boom for Nivi's 0-Hype Bust check
+  const hypeAtTurnStart = player.hype;
+
   // Standard passive +2 Hype/turn (skip on Round 1 P1/P2? Wait: both start at 4 Hype on T1!)
   if (draft.round > 1) {
     addHype(draft, batch, playerId, 2, 'Passive Income');
+  }
+
+  // Appla — Premium Margins Phase 2 start-of-turn announcement
+  if (player.faction === 'Appla') {
+    const diff = getLiveUnitCount(draft, oppId) - getLiveUnitCount(draft, playerId);
+    if (diff >= 2) {
+      emitEvent(draft, batch, {
+        type: 'PASSIVE_TRIGGER',
+        player: playerId,
+        actorId: findPlayerGoddess(draft, playerId)?.instanceId,
+        skillId: 'APP-PASSIVE-PREMIUM-MARGINS-P2',
+        value: diff,
+        message:
+          diff >= 4
+            ? 'Premium Margins Phase 2 active (4+ deficit): +2 ATK (+3 ATK Elites)!'
+            : 'Premium Margins Phase 2 active (2-3 deficit): +1 ATK!',
+      });
+    }
   }
 
   // Metty Signature — Daemon: Altered Algorithm (+1 Hype per enemy in Daemon's flank, max +4)
@@ -2045,15 +2099,23 @@ export function triggerTurnStartSystems(
     if (draft.round % 2 === 0) {
       const roll = nextInt(rng, 2, 6);
       rng = roll.cursor;
-      addHype(draft, batch, playerId, roll.value, 'AI Boom');
+      const boomGained = addHype(draft, batch, playerId, roll.value, 'AI Boom');
+      if (boomGained === 0) {
+        emitEvent(draft, batch, {
+          type: 'PASSIVE_TRIGGER',
+          player: playerId,
+          actorId: findPlayerGoddess(draft, playerId)?.instanceId,
+          skillId: 'NIV-PASSIVE-AI-BOOM',
+          value: roll.value,
+          message: `AI Boom rolled +${roll.value} Hype (capped at ${MAX_HYPE}/${MAX_HYPE})!`,
+        });
+      }
     }
     if (draft.round % 4 === 0) {
       const myLive = getLiveUnitCount(draft, playerId);
       const oppLive = getLiveUnitCount(draft, oppId);
       if (myLive < oppLive) {
-        if (player.hype > 0) {
-          spendHype(draft, batch, playerId, player.hype, 'AI Bust');
-        } else {
+        if (hypeAtTurnStart === 0) {
           const niviGoddess = findPlayerGoddess(draft, playerId);
           if (niviGoddess && niviGoddess.alive) {
             const loss = Math.floor(niviGoddess.hp / 2);
@@ -2065,10 +2127,12 @@ export function triggerTurnStartSystems(
                 targetId: niviGoddess.instanceId,
                 value: loss,
                 isTrueDamage: true,
-                message: `AI Bust! Nivi lost ${loss} HP (0 Hype).`,
+                message: `AI Bust! Nivi entered at 0 Hype and lost ${loss} HP.`,
               });
             }
           }
+        } else if (player.hype > 0) {
+          spendHype(draft, batch, playerId, player.hype, 'AI Bust');
         }
       }
     }

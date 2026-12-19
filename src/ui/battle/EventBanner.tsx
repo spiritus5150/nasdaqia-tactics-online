@@ -29,6 +29,7 @@ const DEFAULT_DURATION_MS: Readonly<Record<EventBannerKind, number>> = {
   TURN_START: 650,
   MONETIZED_FLANK: 950,
   PROPILOT_ALERT: 1200,
+  PASSIVE_TRIGGER: 1250,
   VICTORY: 0,
   DEFEAT: 0,
 };
@@ -57,6 +58,7 @@ function getSfxForEvent(data: EventBannerData): string | null {
     case 'GUIDANCE_BEAT':
     case 'AI_BOOM':
     case 'MONETIZED_FLANK':
+    case 'PASSIVE_TRIGGER':
       return 'sfx_hype_gain';
     case 'GUIDANCE_MISS':
       return 'sfx_hype_drain';
@@ -184,6 +186,12 @@ function buildCopy(data: EventBannerData): {
       return {
         title: data.title ?? 'PROPILOT ALERT',
         subtitle: data.subtitle ?? 'PAY 1H TO MOVE OR LOCK',
+        chips,
+      };
+    case 'PASSIVE_TRIGGER':
+      return {
+        title: data.title ?? 'PASSIVE ACTIVATED',
+        subtitle: data.subtitle,
         chips,
       };
     case 'VICTORY':
@@ -342,7 +350,8 @@ export function EventBanner({
     data.kind === 'TURN_START' ||
     data.kind === 'MONETIZED_FLANK' ||
     data.kind === 'EARNINGS_CALL_PING' ||
-    data.kind === 'MARKET_SHIFT';
+    data.kind === 'MARKET_SHIFT' ||
+    data.kind === 'PASSIVE_TRIGGER';
   const monopolyLit =
     data.kind === 'MONOPOLY_COUNTDOWN' ? (data.exchangeCount ?? 5) : 0;
 

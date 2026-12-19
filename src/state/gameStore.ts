@@ -17,6 +17,7 @@ import {
   FACTION_LIST,
   applyAction,
   assetUrl,
+  computeEffectiveStats,
   computeStateHash,
   createInitialState,
   encodeActionPacket,
@@ -72,8 +73,12 @@ import { getAIController } from './aiBridge';
 import type { AIDifficulty } from './aiBridge';
 import { getPresetFor } from './presets';
 import { saveReplayToHistory } from './replayStore';
+import { ALPHA_ACTIVE_SUNSET_ID, buildSkillPreview } from './skillPreview';
+import type { TargetingSkillState } from './skillPreview';
 import { TUTORIAL_STEPS } from './tutorialSteps';
 import { FACTION_META } from '../ui/uiIcons';
+
+export type { TargetingSkillState } from './skillPreview';
 
 export type AppScreen =
   | 'title'
@@ -105,15 +110,6 @@ export interface MatchSetupConfig {
   enableV11Terrain: boolean;
   enableVixHazards: boolean;
   neutralMarketMode: boolean;
-}
-
-export interface TargetingSkillState {
-  actorId: string;
-  skillId: string;
-  skillName: string;
-  targetType: 'none' | 'unit_ally' | 'unit_enemy' | 'unit_any' | 'flank' | 'tile' | 'swap_two';
-  hypeCost: number;
-  selectedTargets?: string[];
 }
 
 export interface ToastItem {
@@ -309,7 +305,8 @@ export interface GameStoreValue {
   triggerEndTurn: () => void;
   triggerUndoMove: () => void;
   triggerHyperscale: () => void;
-  triggerSkillButton: (actor: UnitInstance, skillId: string, skillName: string, hypeCost: number) => void;
+  triggerSkillButton: (actor: UnitInstance, skillId: string, skillName?: string, hypeCost?: number) => void;
+  confirmPreviewedSkill: () => void;
   castFlankSkill: (flank: FlankIndex) => void;
   resolveProPilotChoice: (payUnitIds: string[], bulkBuyout?: boolean) => void;
   triggerRevealTwoDrive: (unitId: string) => void;
@@ -361,29 +358,6 @@ function rawSpritePath(
   const entry = spriteIndex?.sprites[defId];
   if (!entry) return undefined;
   return entry[variant] ?? entry.idle ?? undefined;
-}
-
-function inferSkillTargetType(skillId: string): TargetingSkillState['targetType'] {
-  switch (skillId) {
-    case 'APP-SKL-2': // Product Launch (1 wounded/active ally)
-      return 'unit_ally';
-    case 'MIC-SKL-2': // Acquisition Binge (<=50% enemy squad)
-    case 'ALP-SKL-3': // Page Two Banishment (1 enemy squad)
-    case 'NIV-SKL-1': // CUDA Lock (1 enemy unit)
-    case 'MET-EXC-2-ACT': // Shadowban (1 non-Elite enemy)
-      return 'unit_enemy';
-    case 'APP-SKL-3': // One More Thing (target flank)
-    case 'MIC-SKL-3': // Hostile Takeover (target flank)
-    case 'ALP-SKL-2': // Moonshot (+2 CP target flank)
-    case 'MET-SKL-2': // Doomscroll (target flank)
-    case 'MET-SKL-3': // Metaverse Meltdown (target flank)
-      return 'flank';
-    case 'NIV-EXC-2-ACT': // Parallel Compute (2-step swap across flanks)
-      return 'swap_two';
-    default:
-      // All other Goddess, Exec, and Signature actives take no manual target
-      return 'none';
-  }
 }
 
 export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -809,6 +783,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
           if (!isSkip) {
             clashQueuedTargetId = action.targetId;
+            const effAtkStats = computeEffectiveStats(prevState, atkUnit, { isAttacking: true, target: defUnit });
+            const effDefStats = computeEffectiveStats(prevState, defUnit);
             enqueueClash({
               attacker: {
                 id: atkUnit.instanceId,
@@ -826,8 +802,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 hpAfter: atkUnit.hp,
                 maxHp: atkUnit.maxHp,
                 baseModels: atkUnit.baseModels,
-                atk: atkUnit.atk,
-                def: atkUnit.def,
+                atk: Math.round(effAtkStats.atk),
+                def: Math.round(effAtkStats.def),
                 isLarge: atkUnit.isLarge,
                 isElite: atkUnit.isElite,
                 traits: atkUnit.traits,
@@ -847,8 +823,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 hpAfter,
                 maxHp: defUnit.maxHp,
                 baseModels: defUnit.baseModels,
-                atk: defUnit.atk,
-                def: defUnit.def,
+                atk: Math.round(effDefStats.atk),
+                def: Math.round(effDefStats.def),
                 isLarge: defUnit.isLarge,
                 isElite: defUnit.isElite,
                 traits: defUnit.traits,
@@ -1040,6 +1016,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               subtitle: evt.message,
               owner: evt.player,
             });
+          } else if (/circular financing/i.test(evt.message)) {
+            pushToast(evt.message, 'warn');
           }
         } else if (evt.type === 'HAZARD_TRIGGER') {
           const p = evt.pos ?? unitPos(evt.targetId);
@@ -1057,15 +1035,111 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           pushToast(evt.message, 'warn');
         } else if (evt.type === 'HEAL') {
           const p = evt.pos ?? unitPos(evt.targetId);
+          const isSavior = /asha savior/i.test(evt.message);
           if (p && (evt.value ?? 0) > 0) {
             emitBoardEvent({
               kind: 'popup',
               to: p,
-              text: `+${evt.value}`,
+              text: isSavior ? `+${evt.value} SAVIOR!` : `+${evt.value}`,
               color: '#00e5a0',
             });
           }
+          if (isSavior) {
+            pushToast(evt.message, 'bull');
+          }
           audioEngine.playSfx('sfx_skill_buff_heal');
+        } else if (evt.type === 'PASSIVE_TRIGGER') {
+          const sid = evt.skillId ?? '';
+          if (sid === 'MET-PASSIVE-ALGORITHM') {
+            const p = evt.pos ?? unitPos(evt.actorId);
+            if (p) {
+              emitBoardEvent({
+                kind: 'popup',
+                to: p,
+                text: (evt.value ?? 0) > 0 ? '+1H ALGORITHM' : 'ALGORITHM +1/-1',
+                color: '#00d4ff',
+              });
+            }
+            enqueueBanner({
+              kind: 'PASSIVE_TRIGGER',
+              title: 'THE ALGORITHM',
+              subtitle: evt.message,
+              faction: 'Metty',
+              owner: evt.player,
+              chips: ['+1H', '+1/-1 FLANK', '+1 CP NEXT'],
+            });
+            if (isSkip) {
+              audioEngine.playSfx('sfx_hype_gain');
+              pushToast(evt.message, 'bull');
+            }
+          } else if (sid === 'ALP-PASSIVE-AD-REVENUE') {
+            const p = evt.pos ?? unitPos(evt.actorId);
+            if (p) {
+              emitBoardEvent({
+                kind: 'popup',
+                to: p,
+                text: `+${evt.value ?? 4}H AD REV`,
+                color: '#f59e0b',
+              });
+            }
+            enqueueBanner({
+              kind: 'PASSIVE_TRIGGER',
+              title: 'AD REVENUE',
+              subtitle: evt.message,
+              faction: 'Alpha',
+              owner: evt.player,
+              chips: ['+4 HYPE'],
+            });
+            if (isSkip) {
+              audioEngine.playSfx('sfx_hype_gain');
+              pushToast(evt.message, 'bull');
+            }
+          } else if (
+            sid === 'APP-PASSIVE-PREMIUM-MARGINS' ||
+            sid === 'APP-PASSIVE-PREMIUM-MARGINS-P2'
+          ) {
+            const p = unitPos(evt.actorId);
+            if (p) {
+              emitBoardEvent({
+                kind: 'popup',
+                to: p,
+                text: 'PREMIUM MARGINS',
+                color: '#e2e8f0',
+              });
+            }
+            enqueueBanner({
+              kind: 'PASSIVE_TRIGGER',
+              title: 'PREMIUM MARGINS',
+              subtitle: evt.message,
+              faction: 'Appla',
+              owner: evt.player,
+            });
+            if (isSkip) {
+              audioEngine.playSfx('sfx_hype_gain');
+              pushToast(evt.message, 'bull');
+            }
+          } else if (sid === 'MIC-PASSIVE-PROPILOT-SIPHON') {
+            const p = unitPos(evt.actorId);
+            if (p) {
+              emitBoardEvent({
+                kind: 'popup',
+                to: p,
+                text: `+${evt.value ?? 1}H SIPHON`,
+                color: '#38bdf8',
+              });
+            }
+            pushToast(evt.message, 'bull');
+          } else if (sid === 'NIV-PASSIVE-AI-BOOM') {
+            enqueueBanner({
+              kind: 'AI_BOOM',
+              title: 'AI BOOM',
+              subtitle: evt.message,
+              hypeDelta: evt.value,
+              owner: evt.player,
+            });
+          } else {
+            pushToast(evt.message, 'bull');
+          }
         } else if (evt.type === 'EARNINGS_CALL') {
           audioEngine.playSfx('sfx_earnings_ping');
           const isBeat = (evt.value ?? 1) >= 0;
@@ -1092,6 +1166,20 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               subtitle: evt.message,
               owner: evt.player,
             });
+          } else if (/\(Supply Chain\)/i.test(evt.message)) {
+            const g = evt.player ? findPlayerGoddess(nextState, evt.player) : null;
+            if (g) emitBoardEvent({ kind: 'popup', to: { x: g.x, y: g.y }, text: '+1H SUPPLY CHAIN', color: '#fbbf24' });
+            pushToast(evt.message, 'bull');
+          } else if (/\(Altered Algorithm\)/i.test(evt.message)) {
+            const g = evt.player ? findPlayerGoddess(nextState, evt.player) : null;
+            if (g) emitBoardEvent({ kind: 'popup', to: { x: g.x, y: g.y }, text: `+${evt.value ?? 1}H DAEMON`, color: '#00d4ff' });
+            pushToast(evt.message, 'bull');
+          } else if (/\(Web Crawling Monetized Flank Entry\)/i.test(evt.message)) {
+            const g = evt.player ? findPlayerGoddess(nextState, evt.player) : null;
+            if (g) emitBoardEvent({ kind: 'popup', to: { x: g.x, y: g.y }, text: '+1H WEB CRAWL', color: '#f59e0b' });
+            pushToast(evt.message, 'bull');
+          } else if (/\((DGX SuperPOD|Shadow Profile Op)\)/i.test(evt.message)) {
+            pushToast(evt.message, 'bull');
           }
         } else if (evt.type === 'MONETIZED_FLANK_ROTATE' && hasAlphaInMatch(nextState)) {
           const flankLabel = FLANK_NAMES[evt.flank ?? nextState.monetizedFlank] ?? 'ROTATED';
@@ -1721,7 +1809,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [attackableTargets, gameState]);
 
   const skillTargetTiles = useMemo<{ allyTiles: GridPos[]; enemyTiles: GridPos[] }>(() => {
-    if (!gameState || !targetingSkill || gameState.phase !== 'PLAYING') {
+    if (!gameState || !targetingSkill || !targetingSkill.canCast || gameState.phase !== 'PLAYING') {
       return { allyTiles: [], enemyTiles: [] };
     }
     const allyTiles: GridPos[] = [];
@@ -1776,6 +1864,15 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         pushFootprint(enemyTiles, u);
       } else if (targetingSkill.targetType === 'flank') {
         if (targetingSkill.skillId !== 'ALP-SKL-2' && u.owner !== actor.owner) {
+          if (
+            targetingSkill.skillId === 'MIC-SKL-3' &&
+            (u.roleCategory === 'goddess' || u.roleCategory === 'signature' || isLockdownImmune(u))
+          ) {
+            continue;
+          }
+          if (targetingSkill.skillId === 'MET-SKL-2' && isLockdownImmune(u)) {
+            continue;
+          }
           pushFootprint(enemyTiles, u);
         }
       } else if (targetingSkill.targetType === 'swap_two') {
@@ -1861,6 +1958,16 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       // Active skill targeting mode
       if (targetingSkill) {
+        if (!targetingSkill.canCast) {
+          audioEngine.playSfx('sfx_ui_invalid');
+          if (targetingSkill.disabledReason) {
+            pushToast(targetingSkill.disabledReason, 'warn');
+          }
+          return;
+        }
+        if (targetingSkill.targetType === 'none' || targetingSkill.targetType === 'sunset_self') {
+          return;
+        }
         if (targetingSkill.targetType === 'swap_two') {
           const actor = st.units[targetingSkill.actorId];
           if (!actor || !isUnitActiveOnBoard(actor)) {
@@ -2008,41 +2115,39 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       if (st.phase !== 'PLAYING') return;
 
-      // Active tile-targeted skill
-      if (targetingSkill && targetingSkill.targetType === 'tile') {
-        const res = dispatchAction({
-          type: 'USE_SKILL',
-          player: st.activePlayer,
-          actorId: targetingSkill.actorId,
-          skillId: targetingSkill.skillId,
-          targetPos: pos,
-        });
-        if (res.ok) setTargetingSkill(null);
-        return;
-      }
-
-      // Active flank-targeted skill
-      if (targetingSkill && targetingSkill.targetType === 'flank') {
-        const flank = getFlankForUnitPos(st, pos);
-        const res = dispatchAction({
-          type: 'USE_SKILL',
-          player: st.activePlayer,
-          actorId: targetingSkill.actorId,
-          skillId: targetingSkill.skillId,
-          targetFlank: flank,
-        });
-        if (res.ok) setTargetingSkill(null);
-        return;
-      }
-
-      // Keep unit-targeting modes active on stray empty tile clicks (Esc / Cancel exits)
-      if (
-        targetingSkill &&
-        (targetingSkill.targetType === 'unit_ally' ||
-          targetingSkill.targetType === 'unit_enemy' ||
-          targetingSkill.targetType === 'unit_any' ||
-          targetingSkill.targetType === 'swap_two')
-      ) {
+      // Active preview/targeting mode
+      if (targetingSkill) {
+        if (!targetingSkill.canCast) {
+          audioEngine.playSfx('sfx_ui_invalid');
+          if (targetingSkill.disabledReason) {
+            pushToast(targetingSkill.disabledReason, 'warn');
+          }
+          return;
+        }
+        if (targetingSkill.targetType === 'tile') {
+          const res = dispatchAction({
+            type: 'USE_SKILL',
+            player: st.activePlayer,
+            actorId: targetingSkill.actorId,
+            skillId: targetingSkill.skillId,
+            targetPos: pos,
+          });
+          if (res.ok) setTargetingSkill(null);
+          return;
+        }
+        if (targetingSkill.targetType === 'flank') {
+          const flank = getFlankForUnitPos(st, pos);
+          const res = dispatchAction({
+            type: 'USE_SKILL',
+            player: st.activePlayer,
+            actorId: targetingSkill.actorId,
+            skillId: targetingSkill.skillId,
+            targetFlank: flank,
+          });
+          if (res.ok) setTargetingSkill(null);
+          return;
+        }
+        // Keep preview/unit-targeting open on stray empty tile clicks (Esc / Cancel exits)
         return;
       }
 
@@ -2067,7 +2172,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setTargetingSkill(null);
       if (isMobile) setUnitSheetState(0);
     },
-    [dispatchAction, isMobile, matchMode, pendingDeployUnitId, reachableMoves, selectedUnitId, targetingSkill, viewerPlayer]
+    [dispatchAction, isMobile, matchMode, pendingDeployUnitId, pushToast, reachableMoves, selectedUnitId, targetingSkill, viewerPlayer]
   );
 
   // --- Action Shortcuts ---
@@ -2108,44 +2213,61 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [dispatchAction]);
 
   const triggerSkillButton = useCallback(
-    (actor: UnitInstance, skillId: string, skillName: string, hypeCost: number) => {
-      const targetType = inferSkillTargetType(skillId);
-      if (targetType === 'none') {
-        dispatchAction({
-          type: 'USE_SKILL',
-          player: actor.owner,
-          actorId: actor.instanceId,
-          skillId,
-        });
+    (actor: UnitInstance, skillId: string) => {
+      const st = gameStateRef.current;
+      if (!st || !data) return;
+
+      // Toggle preview off when clicking the already-selected skill
+      if (targetingSkill?.skillId === skillId && targetingSkill?.actorId === actor.instanceId) {
         setTargetingSkill(null);
-      } else {
-        setTargetingSkill({
-          actorId: actor.instanceId,
-          skillId,
-          skillName,
-          targetType,
-          hypeCost,
-          selectedTargets: targetType === 'swap_two' ? [] : undefined,
-        });
+        audioEngine.playSfx('sfx_ui_click');
+        return;
+      }
+
+      const isMyTurn = matchMode === 'hotseat' ? actor.owner === st.activePlayer : st.activePlayer === viewerPlayer && actor.owner === viewerPlayer;
+      const preview = buildSkillPreview(st, data, actor, skillId, isMyTurn, viewerPlayer);
+      setTargetingSkill(preview);
+      audioEngine.playSfx('sfx_unit_select');
+      if (isMobile) {
         setActiveDrawer(null);
-        if (targetType === 'swap_two') {
-          const st = gameStateRef.current;
-          const actorFlank = st ? getFlankForUnitPos(st, { x: actor.x, y: actor.y }) : 0;
-          pushToast(
-            `${skillName} (1/2): Select a non-Elite unit in ${FLANK_NAMES[actorFlank]} flank.`,
-            'warn'
-          );
-        } else {
-          pushToast(`Select target for ${skillName} (${targetType.replace(/_/g, ' ')})`, 'warn');
-        }
       }
     },
-    [dispatchAction, pushToast]
+    [data, isMobile, matchMode, targetingSkill, viewerPlayer]
   );
+
+  const confirmPreviewedSkill = useCallback(() => {
+    const st = gameStateRef.current;
+    if (!st || !targetingSkill) return;
+    if (!targetingSkill.canCast) {
+      audioEngine.playSfx('sfx_ui_invalid');
+      if (targetingSkill.disabledReason) {
+        pushToast(targetingSkill.disabledReason, 'warn');
+      }
+      return;
+    }
+    if (targetingSkill.skillId === ALPHA_ACTIVE_SUNSET_ID || targetingSkill.targetType === 'sunset_self') {
+      const res = dispatchAction({
+        type: 'SUNSET_UNIT',
+        player: st.activePlayer,
+        unitId: targetingSkill.actorId,
+      });
+      if (res.ok) setTargetingSkill(null);
+      return;
+    }
+    if (targetingSkill.targetType === 'none') {
+      const res = dispatchAction({
+        type: 'USE_SKILL',
+        player: st.activePlayer,
+        actorId: targetingSkill.actorId,
+        skillId: targetingSkill.skillId,
+      });
+      if (res.ok) setTargetingSkill(null);
+    }
+  }, [dispatchAction, pushToast, targetingSkill]);
 
   const castFlankSkill = useCallback(
     (flank: FlankIndex) => {
-      if (!targetingSkill || !gameStateRef.current) return;
+      if (!targetingSkill || !targetingSkill.canCast || !gameStateRef.current) return;
       const res = dispatchAction({
         type: 'USE_SKILL',
         player: gameStateRef.current.activePlayer,
@@ -2501,6 +2623,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     triggerUndoMove,
     triggerHyperscale,
     triggerSkillButton,
+    confirmPreviewedSkill,
     castFlankSkill,
     resolveProPilotChoice,
     triggerRevealTwoDrive,

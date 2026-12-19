@@ -1023,9 +1023,23 @@ export function applyAction(
         draft.players.p2.initialUnitCount = p2Count;
         if (draft.players.p1.faction === 'Appla' && p2Count > p1Count) {
           draft.players.p1.premiumMarginsPhase1Active = true;
+          emitEvent(draft, batch, {
+            type: 'PASSIVE_TRIGGER',
+            player: 'p1',
+            actorId: findPlayerGoddess(draft, 'p1')?.instanceId,
+            skillId: 'APP-PASSIVE-PREMIUM-MARGINS',
+            message: 'Premium Margins Phase 1 active! All Appla units gain permanent +1 ATK / +1 DEF.',
+          });
         }
         if (draft.players.p2.faction === 'Appla' && p1Count > p2Count) {
           draft.players.p2.premiumMarginsPhase1Active = true;
+          emitEvent(draft, batch, {
+            type: 'PASSIVE_TRIGGER',
+            player: 'p2',
+            actorId: findPlayerGoddess(draft, 'p2')?.instanceId,
+            skillId: 'APP-PASSIVE-PREMIUM-MARGINS',
+            message: 'Premium Margins Phase 1 active! All Appla units gain permanent +1 ATK / +1 DEF.',
+          });
         }
 
         // Apply Live Market Meta starting Hype bonus (+1 for bull_surge, clamped 12)
@@ -1121,7 +1135,15 @@ export function applyAction(
         if (totalCost > 0) {
           spendHype(draft, batch, actorPlayer, totalCost, 'ProPilot Payment');
           if (activePrompt.siphonToOpponent) {
-            addHype(draft, batch, oppId, totalCost, 'ProPilot Hype Siphon');
+            const siphoned = addHype(draft, batch, oppId, totalCost, 'ProPilot Hype Siphon');
+            emitEvent(draft, batch, {
+              type: 'PASSIVE_TRIGGER',
+              player: oppId,
+              actorId: findPlayerGoddess(draft, oppId)?.instanceId,
+              skillId: 'MIC-PASSIVE-PROPILOT-SIPHON',
+              value: siphoned,
+              message: `ProPilot Siphon! Micro siphoned +${siphoned} Hype.`,
+            });
           }
         }
         for (const uid of activePrompt.unitInstanceIds) {

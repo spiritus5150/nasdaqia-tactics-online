@@ -149,6 +149,7 @@ export type EventBannerKind =
   | 'TURN_START'
   | 'MONETIZED_FLANK'
   | 'PROPILOT_ALERT'
+  | 'PASSIVE_TRIGGER'
   | 'VICTORY'
   | 'DEFEAT';
 

@@ -575,7 +575,7 @@ export function getEffectiveMov(state: GameState, unit: UnitInstance): number {
       mov += eff.movDelta;
     } else if (eff.targetScope === 'player' && eff.targetPlayer === unit.owner) {
       if (eff.kind === 'ULTRA_MARGINS') {
-        if (unit.isElite) mov += eff.movDelta;
+        if (unit.isElite || unit.tier === 'Elite') mov += eff.movDelta;
       } else {
         mov += eff.movDelta;
       }

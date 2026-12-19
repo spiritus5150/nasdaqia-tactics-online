@@ -10,19 +10,25 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   HYPERSCALE_COST,
+  computeEffectiveStats,
   computeVisibilityView,
   findPlayerGoddess,
+  getAlgorithmFlankStacks,
   getEffectiveGoddessSkillCost,
+  getEffectiveMov,
   getFlankForUnitPos,
+  getLiveUnitCount,
   getUnitSignatureOrExecSkillId,
   getSkillDefLookupInfo,
   hasAlphaInMatch,
   isUnitActiveOnBoard,
+  isUnitFrozen,
 } from '../core';
 import type { FlankIndex, UnitClass, UnitInstance, VisibilityView } from '../core';
 import { BoardCanvas } from '../render';
 import type { BoardCanvasHandle } from '../render/types';
 import { useGameStore } from '../state/gameStore';
+import { ALPHA_ACTIVE_SUNSET_ID } from '../state/skillPreview';
 import { CombatForecastCard } from './CombatForecastCard';
 import { TickerRibbon } from './TickerRibbon';
 import {
@@ -106,10 +112,10 @@ export const MatchHUD: React.FC = () => {
     triggerUndoMove,
     triggerHyperscale,
     triggerSkillButton,
+    confirmPreviewedSkill,
     castFlankSkill,
     resolveProPilotChoice,
     triggerRevealTwoDrive,
-    triggerSunsetUnit,
     leaveMatchToTitle,
     aiThinking,
     matchMode,
@@ -204,6 +210,36 @@ export const MatchHUD: React.FC = () => {
   const facMeta = commandGoddess ? FACTION_META[commandGoddess.faction] : null;
 
   const selectedUnit = selectedUnitId ? gameState.units[selectedUnitId] ?? null : null;
+  const selectedEffStats = selectedUnit ? computeEffectiveStats(gameState, selectedUnit) : null;
+  const selectedEffMov = selectedUnit ? getEffectiveMov(gameState, selectedUnit) : null;
+  const selectedUnitPassive = useMemo<{ name: string; description: string } | null>(() => {
+    if (!selectedUnit) return null;
+    if (selectedUnit.roleCategory === 'goddess') {
+      const g = data.goddessesById[selectedUnit.defId];
+      return g ? { name: g.passive.name, description: g.passive.description } : null;
+    }
+    if (selectedUnit.roleCategory === 'executive') {
+      const ex = data.executivesById[selectedUnit.defId];
+      return ex?.passive ? { name: ex.passive.name, description: ex.passive.description } : null;
+    }
+    if (selectedUnit.roleCategory === 'signature') {
+      const sig = data.signaturesById[selectedUnit.defId];
+      return sig?.passive ? { name: sig.passive.name, description: sig.passive.description } : null;
+    }
+    if (selectedUnit.roleCategory === 'token') {
+      const tok = data.tokensById[selectedUnit.defId];
+      return tok?.passive ? { name: tok.passive.name, description: tok.passive.description } : null;
+    }
+    const base = data.unitsById[selectedUnit.defId];
+    if (base?.passive) {
+      return {
+        name: base.passive.name ?? base.name,
+        description: base.passive.description,
+      };
+    }
+    return null;
+  }, [data, selectedUnit]);
+
   const selectedTileType = selectedUnit
     ? gameState.tiles[selectedUnit.y]?.[selectedUnit.x] ?? 'plain'
     : 'plain';
@@ -243,6 +279,17 @@ export const MatchHUD: React.FC = () => {
     : 'Undo last move (U)';
 
   const roundRemainingBell = Math.max(0, gameState.roundCap - gameState.round + 1);
+
+  const renderStatValue = (base: number, eff: number) => {
+    const rounded = Math.round(eff);
+    const delta = rounded - base;
+    if (delta === 0) return <strong>{rounded}</strong>;
+    return (
+      <strong className={delta > 0 ? 'stat-delta-up' : 'stat-delta-down'}>
+        {rounded} ({delta > 0 ? `+${delta}` : delta})
+      </strong>
+    );
+  };
 
   const boardCanvasEl = (
     <BoardCanvas
@@ -316,6 +363,98 @@ export const MatchHUD: React.FC = () => {
       !commandGoddess.isHyperscale &&
       commandPs.hype >= HYPERSCALE_COST;
 
+    // Live Goddess passive telemetry
+    const myLiveCount = getLiveUnitCount(gameState, commandPs.id);
+    const oppLiveCount = getLiveUnitCount(gameState, oppPs.id);
+    const unitDeficit = oppLiveCount - myLiveCount;
+    const flankNamesShort = ['WEST', 'CENTER', 'EAST'] as const;
+
+    const renderPassiveTelemetry = () => {
+      switch (commandGoddess.faction) {
+        case 'Appla': {
+          const p1On = commandPs.premiumMarginsPhase1Active;
+          const p2Label =
+            unitDeficit >= 4
+              ? 'P2: +2 ATK (+3 Elite)'
+              : unitDeficit >= 2
+                ? 'P2: +1 ATK'
+                : `P2: Even (${myLiveCount}v${oppLiveCount})`;
+          return (
+            <>
+              <span className={`passive-chip ${p1On ? 'is-active' : ''}`}>
+                P1: {p1On ? 'ACTIVE +1/+1' : 'OFF'}
+              </span>
+              <span className={`passive-chip ${unitDeficit >= 2 ? 'is-hype' : ''}`}>
+                {p2Label}
+              </span>
+            </>
+          );
+        }
+        case 'Micro': {
+          const nextProPilotRound =
+            gameState.round % 3 === 0 ? gameState.round : gameState.round + (3 - (gameState.round % 3));
+          const isProPilotNow = gameState.round % 3 === 0;
+          return (
+            <>
+              <span className={`passive-chip ${isProPilotNow ? 'is-active' : ''}`}>
+                {isProPilotNow ? `ACTIVE R${gameState.round}!` : `Next: R${nextProPilotRound}`}
+              </span>
+              <span className="passive-chip is-hype">Siphons paid Hype</span>
+            </>
+          );
+        }
+        case 'Alpha': {
+          const mFlankName = flankNamesShort[gameState.monetizedFlank] ?? 'CENTER';
+          const nextRotate = gameState.monetizedFlankLastRotatedRound + 6;
+          return (
+            <>
+              <span className="passive-chip is-hype">Monetized: {mFlankName} ($)</span>
+              <span className="passive-chip is-active">+4H/KO · Rot R{nextRotate}</span>
+            </>
+          );
+        }
+        case 'Metty': {
+          const s0 = getAlgorithmFlankStacks(gameState, 0);
+          const s1 = getAlgorithmFlankStacks(gameState, 1);
+          const s2 = getAlgorithmFlankStacks(gameState, 2);
+          const bcp = commandPs.nextTurnBonusCp;
+          const hasNextCp = bcp[0] > 0 || bcp[1] > 0 || bcp[2] > 0;
+          return (
+            <>
+              <span className={`passive-chip ${s0 > 0 ? 'is-active' : ''}`}>
+                W:+{s0}/-{s0}
+              </span>
+              <span className={`passive-chip ${s1 > 0 ? 'is-active' : ''}`}>
+                C:+{s1}/-{s1}
+              </span>
+              <span className={`passive-chip ${s2 > 0 ? 'is-active' : ''}`}>
+                E:+{s2}/-{s2}
+              </span>
+              {hasNextCp && (
+                <span className="passive-chip is-hype">
+                  Next CP: {bcp[0] > 0 ? `W+${bcp[0]} ` : ''}{bcp[1] > 0 ? `C+${bcp[1]} ` : ''}{bcp[2] > 0 ? `E+${bcp[2]}` : ''}
+                </span>
+              )}
+            </>
+          );
+        }
+        case 'Nivi': {
+          const nextBoom = gameState.round % 2 === 0 ? gameState.round + 2 : gameState.round + 1;
+          const nextBust =
+            gameState.round % 4 === 0 ? gameState.round + 4 : gameState.round + (4 - (gameState.round % 4));
+          const atRisk = myLiveCount < oppLiveCount;
+          return (
+            <>
+              <span className="passive-chip is-hype">Boom R{nextBoom}</span>
+              <span className={`passive-chip ${atRisk ? 'is-warn' : 'is-active'}`}>
+                Bust R{nextBust}: {atRisk ? `AT RISK (${myLiveCount}v${oppLiveCount})` : `SAFE (${myLiveCount}v${oppLiveCount})`}
+              </span>
+            </>
+          );
+        }
+      }
+    };
+
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div className="goddess-panel-card" data-faction={facMeta.key}>
@@ -383,7 +522,21 @@ export const MatchHUD: React.FC = () => {
           </div>
         </div>
 
-        {/* Goddess Active Skills */}
+        {/* Goddess Passive Live Status Card */}
+        <div
+          className="goddess-passive-card"
+          data-testid="goddess-passive-card"
+          data-faction={facMeta.key}
+        >
+          <div className="goddess-passive-head">
+            <span className="goddess-passive-title">★ {commandGoddessDef.passive.name}</span>
+            <span className="pill pill-indigo">PASSIVE</span>
+          </div>
+          <div className="goddess-passive-telemetry tnum">{renderPassiveTelemetry()}</div>
+          <div className="goddess-passive-desc">{commandGoddessDef.passive.description}</div>
+        </div>
+
+        {/* Goddess Active Skills (Click to Inspect & Preview before Triggering) */}
         <div className="rail-section-title">
           <span>Goddess Skills</span>
           {commandGoddess.isHyperscale && <span className="pill pill-hype">-1H</span>}
@@ -392,7 +545,7 @@ export const MatchHUD: React.FC = () => {
           {commandGoddessDef.active_skills.map((sk) => {
             const effCost = getEffectiveGoddessSkillCost(gameState, commandPs.id, sk.id, sk);
             const bellLocked = sk.disabled_during_closing_bell && gameState.closingBellActive;
-            const disabled =
+            const unready =
               !isMyTurn ||
               gameState.phase !== 'PLAYING' ||
               bellLocked ||
@@ -403,8 +556,9 @@ export const MatchHUD: React.FC = () => {
               <button
                 key={sk.id}
                 type="button"
-                className={`skill-btn ${isTargeting ? 'is-active-target' : ''}`}
-                disabled={disabled}
+                data-testid={`skill-btn-${sk.id}`}
+                className={`skill-btn ${isTargeting ? 'is-active-target' : ''} ${unready ? 'is-unready' : ''}`}
+                disabled={gameState.phase !== 'PLAYING'}
                 onClick={() => triggerSkillButton(commandGoddess, sk.id, sk.name, effCost)}
               >
                 <div className="skill-btn-top">
@@ -620,9 +774,11 @@ export const MatchHUD: React.FC = () => {
         </div>
       )}
 
-      {/* Active Skill Targeting Prompt */}
+      {/* Active Skill Preview & Confirmation Card (Inspect before Triggering) */}
       {targetingSkill && (() => {
         const isSwapTwo = targetingSkill.targetType === 'swap_two';
+        const isInstant =
+          targetingSkill.targetType === 'none' || targetingSkill.targetType === 'sunset_self';
         const picked = targetingSkill.selectedTargets ?? [];
         const firstUnit = picked[0] ? gameState.units[picked[0]] : null;
         const actor = gameState.units[targetingSkill.actorId];
@@ -630,39 +786,132 @@ export const MatchHUD: React.FC = () => {
           ? (['WEST', 'CENTER', 'EAST'][getFlankForUnitPos(gameState, { x: actor.x, y: actor.y })] ?? '')
           : '';
         return (
-          <div className="targeting-banner" style={{ flexWrap: 'wrap' }}>
-            <span>
+          <div
+            className={`skill-preview-card ${targetingSkill.canCast ? '' : 'is-blocked'}`}
+            data-testid="skill-preview-card"
+            role="dialog"
+            aria-label={`Ability preview: ${targetingSkill.skillName}`}
+          >
+            <div className="skill-preview-head">
+              <div className="skill-preview-title-group">
+                <span className="skill-preview-name" data-testid="skill-preview-name">
+                  {targetingSkill.skillName}
+                </span>
+                <span className="pill pill-indigo">{targetingSkill.categoryLabel}</span>
+                <span className="pill pill-hype tnum">
+                  {targetingSkill.targetType === 'sunset_self'
+                    ? '+1H · 0 CP'
+                    : `${targetingSkill.hypeCost}H`}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => setTargetingSkill(null)}
+                aria-label="Close ability preview"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="skill-preview-desc" data-testid="skill-preview-desc">
+              {targetingSkill.description}
+            </div>
+
+            <div className="skill-preview-meta tnum">
+              <span>Actor: {targetingSkill.actorName}</span>
+              {targetingSkill.discountNote && (
+                <span className="text-hype">· {targetingSkill.discountNote}</span>
+              )}
+              {targetingSkill.timingNote && <span>· {targetingSkill.timingNote}</span>}
+              {targetingSkill.validTargetCount !== undefined && targetingSkill.canCast && (
+                <span className="text-bull">
+                  · {targetingSkill.validTargetCount} valid target
+                  {targetingSkill.validTargetCount === 1 ? '' : 's'} highlighted
+                </span>
+              )}
+            </div>
+
+            {!targetingSkill.canCast && targetingSkill.disabledReason && (
+              <div className="skill-preview-reason" data-testid="skill-preview-reason">
+                {targetingSkill.disabledReason}
+              </div>
+            )}
+
+            <div className="skill-preview-meta">
               {isSwapTwo
                 ? firstUnit
-                  ? `${targetingSkill.skillName} (2/2): ${firstUnit.name} locked → pick non-Elite in another flank`
-                  : `${targetingSkill.skillName} (1/2): pick non-Elite in ${actorFlankName} flank`
-                : `TARGETING: ${targetingSkill.skillName} (${targetingSkill.targetType.replace(/_/g, ' ')})`}
-            </span>
-            {isSwapTwo && firstUnit && (
+                  ? `Step 2/2: ${firstUnit.name} locked → click a non-Elite in another flank`
+                  : `Step 1/2: Click a non-Elite unit in ${actorFlankName} flank`
+                : targetingSkill.targetHint}
+            </div>
+
+            <div className="skill-preview-actions">
+              {isInstant && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary btn-touch"
+                  data-testid="skill-confirm-cast-btn"
+                  disabled={!targetingSkill.canCast}
+                  onClick={confirmPreviewedSkill}
+                >
+                  {targetingSkill.targetType === 'sunset_self'
+                    ? 'Confirm Sunset (+1H)'
+                    : `Activate ${targetingSkill.skillName} (${targetingSkill.hypeCost}H)`}
+                </button>
+              )}
+
+              {targetingSkill.targetType === 'flank' && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-hype btn-touch"
+                    data-testid="skill-flank-btn-0"
+                    disabled={!targetingSkill.canCast}
+                    onClick={() => castFlankSkill(0 as FlankIndex)}
+                  >
+                    Cast West
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-hype btn-touch"
+                    data-testid="skill-flank-btn-1"
+                    disabled={!targetingSkill.canCast}
+                    onClick={() => castFlankSkill(1 as FlankIndex)}
+                  >
+                    Cast Center
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-hype btn-touch"
+                    data-testid="skill-flank-btn-2"
+                    disabled={!targetingSkill.canCast}
+                    onClick={() => castFlankSkill(2 as FlankIndex)}
+                  >
+                    Cast East
+                  </button>
+                </>
+              )}
+
+              {isSwapTwo && firstUnit && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setTargetingSkill({ ...targetingSkill, selectedTargets: [] })}
+                >
+                  Change 1st
+                </button>
+              )}
+
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => setTargetingSkill({ ...targetingSkill, selectedTargets: [] })}
+                data-testid="skill-preview-cancel-btn"
+                onClick={() => setTargetingSkill(null)}
               >
-                Change 1st
+                Cancel (Esc)
               </button>
-            )}
-            {targetingSkill.targetType === 'flank' && (
-              <>
-                <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(0 as FlankIndex)}>
-                  West
-                </button>
-                <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(1 as FlankIndex)}>
-                  Center
-                </button>
-                <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(2 as FlankIndex)}>
-                  East
-                </button>
-              </>
-            )}
-            <button type="button" className="btn btn-sm" onClick={() => setTargetingSkill(null)}>
-              Cancel (Esc)
-            </button>
+            </div>
           </div>
         );
       })()}
@@ -779,20 +1028,23 @@ export const MatchHUD: React.FC = () => {
     </div>
   );
 
-  // Selected Unit active skill button helper
+  // Selected Unit active skill button helper (always clickable to preview before triggering)
   const renderSelectedUnitSkillBtn = (u: UnitInstance) => {
-    if (u.owner !== activePlayer || !isMyTurn || !isUnitActiveOnBoard(u)) return null;
+    if (u.owner !== activePlayer || !isMyTurn || !isUnitActiveOnBoard(u) || gameState.phase !== 'PLAYING') {
+      return null;
+    }
     if (u.roleCategory === 'executive' || u.roleCategory === 'signature') {
       const skId = getUnitSignatureOrExecSkillId(u);
       const info = skId ? getSkillDefLookupInfo(skId) : null;
       if (skId && info) {
         const bellLocked = info.disabledCB && gameState.closingBellActive;
         const isTargeting = targetingSkill?.skillId === skId;
+        const unready = bellLocked || activePs.hype < info.cost;
         return (
           <button
             type="button"
-            className={`btn btn-sm ${isTargeting ? 'btn-primary' : 'btn-hype'} btn-touch`}
-            disabled={bellLocked || activePs.hype < info.cost}
+            data-testid={`unit-skill-btn-${skId}`}
+            className={`btn btn-sm ${isTargeting ? 'btn-primary' : 'btn-hype'} btn-touch ${unready ? 'is-unready' : ''}`}
             onClick={() => triggerSkillButton(u, skId, info.name, info.cost)}
           >
             {bellLocked ? `${info.name} (BELL LOCK)` : `${info.name} (${info.cost}H)`}
@@ -800,17 +1052,19 @@ export const MatchHUD: React.FC = () => {
         );
       }
     }
-    // Alpha Active Sunset button for own squad <30% HP in Monetized Flank
+    // Alpha Active Sunset button for own squad <30% HP inside Monetized Flank
     if (
-      u.faction === 'Alpha' &&
-      u.roleCategory === 'base' &&
-      u.hp / Math.max(1, u.maxHp) < 0.3
+      activePs.faction === 'Alpha' &&
+      (u.roleCategory === 'base' || u.roleCategory === 'token') &&
+      getFlankForUnitPos(gameState, { x: u.x, y: u.y }) === gameState.monetizedFlank &&
+      u.hp * 10 < u.maxHp * 3
     ) {
       return (
         <button
           type="button"
+          data-testid="unit-skill-btn-ALP-ACTIVE-SUNSET"
           className="btn btn-sm btn-warn btn-touch"
-          onClick={() => triggerSunsetUnit(u.instanceId)}
+          onClick={() => triggerSkillButton(u, ALPHA_ACTIVE_SUNSET_ID, 'Active Sunset', 0)}
         >
           Sunset (+1H)
         </button>
@@ -877,15 +1131,24 @@ export const MatchHUD: React.FC = () => {
                   </strong>
                   <TeamBadge owner={selectedUnit.owner} compact />
                 </div>
-                <div className="font-mono tnum" style={{ fontSize: 'var(--type-micro)', color: 'var(--text-secondary)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+                <div
+                  className="font-mono tnum"
+                  style={{ fontSize: 'var(--type-micro)', color: 'var(--text-secondary)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}
+                  title={selectedEffStats?.modifiers.join(' · ') || undefined}
+                >
                   <span>HP {selectedUnit.hp}/{selectedUnit.maxHp}</span>
-                  <span>ATK {selectedUnit.atk}</span>
-                  <span>DEF {selectedUnit.def}</span>
-                  <span>MOV {selectedUnit.mov}</span>
+                  <span>ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)}</span>
+                  <span>DEF {renderStatValue(selectedUnit.def, selectedEffStats?.def ?? selectedUnit.def)}</span>
+                  <span>MOV {renderStatValue(selectedUnit.mov, selectedEffMov ?? selectedUnit.mov)}</span>
                 </div>
                 <div className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)' }}>
                   {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)} · {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
                 </div>
+                {selectedUnit.algorithmAtkStacks > 0 && (
+                  <span className="passive-chip is-active tnum" data-testid="unit-algorithm-badge">
+                    ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
+                  </span>
+                )}
                 {renderSelectedUnitSkillBtn(selectedUnit)}
                 {revealEnemyBtn}
               </div>
@@ -1074,7 +1337,7 @@ export const MatchHUD: React.FC = () => {
                       <TeamBadge owner={selectedUnit.owner} compact />
                     </div>
                     <div className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
-                      HP {selectedUnit.hp}/{selectedUnit.maxHp} · A{selectedUnit.atk} D{selectedUnit.def} M{selectedUnit.mov} R{selectedUnit.rangeMin}-{selectedUnit.rangeMax}
+                      HP {selectedUnit.hp}/{selectedUnit.maxHp} · A{Math.round(selectedEffStats?.atk ?? selectedUnit.atk)} D{Math.round(selectedEffStats?.def ?? selectedUnit.def)} M{selectedEffMov ?? selectedUnit.mov} R{selectedUnit.rangeMin}-{selectedUnit.rangeMax}
                     </div>
                   </div>
                   <button
@@ -1109,10 +1372,32 @@ export const MatchHUD: React.FC = () => {
                       <span className="pill pill-flat">
                         {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
                       </span>
+                      {selectedUnit.algorithmAtkStacks > 0 && (
+                        <span className="passive-chip is-active tnum" data-testid="unit-algorithm-badge">
+                          ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
+                        </span>
+                      )}
+                      {selectedEffStats?.rageBaited && (
+                        <span className="passive-chip is-warn">RAGE BAIT</span>
+                      )}
+                      {isUnitFrozen(selectedUnit) && (
+                        <span className="passive-chip is-warn">FROZEN</span>
+                      )}
                       {selectedUnit.traits.map((t, i) => (
                         <span key={i} className="pill pill-hype">{t}</span>
                       ))}
                     </div>
+                    {selectedEffStats && selectedEffStats.modifiers.length > 0 && (
+                      <div className="font-mono text-secondary" style={{ fontSize: 10 }}>
+                        Active: {selectedEffStats.modifiers.join(' · ')}
+                      </div>
+                    )}
+                    {selectedUnitPassive && (
+                      <div className="goddess-passive-desc">
+                        <strong className="text-primary">★ {selectedUnitPassive.name}:</strong>{' '}
+                        {selectedUnitPassive.description}
+                      </div>
+                    )}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {renderSelectedUnitSkillBtn(selectedUnit)}
                       {revealEnemyBtn}
@@ -1443,23 +1728,45 @@ export const MatchHUD: React.FC = () => {
                   <span className="pill pill-flat">
                     {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
                   </span>
+                  {selectedUnitPassive && (
+                    <span
+                      className="passive-chip is-hype"
+                      title={`${selectedUnitPassive.name}: ${selectedUnitPassive.description}`}
+                    >
+                      ★ {selectedUnitPassive.name}
+                    </span>
+                  )}
                 </div>
-                <div className="dock-stats-row tnum">
+                <div
+                  className="dock-stats-row tnum"
+                  title={selectedEffStats?.modifiers.join(' · ') || undefined}
+                >
                   <span className="dock-stat-chip">
                     HP <strong className="text-primary">{selectedUnit.hp}/{selectedUnit.maxHp}</strong>
                   </span>
-                  <span className="dock-stat-chip">
-                    ATK <strong>{selectedUnit.atk}</strong>
+                  <span className="dock-stat-chip" data-testid="dock-stat-atk">
+                    ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)}
                   </span>
-                  <span className="dock-stat-chip">
-                    DEF <strong>{selectedUnit.def}</strong>
+                  <span className="dock-stat-chip" data-testid="dock-stat-def">
+                    DEF {renderStatValue(selectedUnit.def, selectedEffStats?.def ?? selectedUnit.def)}
                   </span>
-                  <span className="dock-stat-chip">
-                    MOV <strong>{selectedUnit.mov}</strong>
+                  <span className="dock-stat-chip" data-testid="dock-stat-mov">
+                    MOV {renderStatValue(selectedUnit.mov, selectedEffMov ?? selectedUnit.mov)}
                   </span>
                   <span className="dock-stat-chip">
                     RNG <strong>{selectedUnit.rangeMin}-{selectedUnit.rangeMax}</strong>
                   </span>
+                  {selectedUnit.algorithmAtkStacks > 0 && (
+                    <span className="passive-chip is-active" data-testid="unit-algorithm-badge">
+                      ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
+                    </span>
+                  )}
+                  {selectedEffStats?.rageBaited && (
+                    <span className="passive-chip is-warn">RAGE BAIT</span>
+                  )}
+                  {isUnitFrozen(selectedUnit) && (
+                    <span className="passive-chip is-warn">FROZEN</span>
+                  )}
                   {selectedUnit.traits.slice(0, 2).map((tr, i) => (
                     <span key={i} className="pill pill-hype">
                       {tr}

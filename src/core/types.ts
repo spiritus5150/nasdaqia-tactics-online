@@ -1049,6 +1049,7 @@ export type BattleEventType =
   | 'PROPILOT_PROMPT'
   | 'PROPILOT_RESOLVED'
   | 'FOW_REVEAL'
+  | 'PASSIVE_TRIGGER'
   | 'EFFECT_APPLIED'
   | 'EFFECT_EXPIRED'
   | 'MATCH_END';

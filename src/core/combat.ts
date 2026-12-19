@@ -30,6 +30,7 @@ import {
   getEffectiveTileType,
   getUnitPrimaryFlank,
   getUnitTiles,
+  hasAlphaInMatch,
   hasTrait,
   isEliteOrLeader,
   isUnitActiveOnBoard,
@@ -114,10 +115,10 @@ export function getPremiumMarginsBonuses(
   state: GameState,
   unit: UnitInstance
 ): { atk: number; def: number; labels: string[] } {
-  if (unit.faction !== 'Appla') {
+  const ownerState = state.players[unit.owner];
+  if (unit.faction !== 'Appla' || ownerState.faction !== 'Appla') {
     return { atk: 0, def: 0, labels: [] };
   }
-  const ownerState = state.players[unit.owner];
   let atk = 0;
   let def = 0;
   const labels: string[] = [];
@@ -463,7 +464,9 @@ export function computeEffectiveStats(
     if (
       options.target &&
       unit.defId === 'ALP-SPC-3' &&
-      getUnitPrimaryFlank(options.target, state.flankColumns) === state.monetizedFlank
+      hasAlphaInMatch(state) &&
+      (primaryFlank === state.monetizedFlank ||
+        getUnitPrimaryFlank(options.target, state.flankColumns) === state.monetizedFlank)
     ) {
       pctAtkBonus += 20;
       modifiers.push('Project Zero (+20% ATK)');
