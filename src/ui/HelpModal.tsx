@@ -5,16 +5,16 @@
 import React from 'react';
 import { useGameStore } from '../state/gameStore';
 
-const SHORTCUTS: ReadonlyArray<{ key: string; desc: string }> = [
-  { key: '1 / 2 / 3', desc: 'Switch camera: Top-Down / 2.5D Orbit / Eye-Level' },
-  { key: 'L', desc: 'Toggle Right Intel Rail Legend tab / drawer' },
-  { key: 'G', desc: 'Select active Goddess / open Goddess drawer' },
-  { key: 'Tab', desc: 'Cycle to next unacted ready unit' },
-  { key: 'Space / E', desc: 'End Turn (when not inside a modal/input)' },
-  { key: 'U', desc: 'Undo last Move (if unlocked)' },
-  { key: 'M', desc: 'Mute / Unmute all audio' },
-  { key: 'Esc', desc: 'Deselect unit, cancel skill target, or close overlay' },
-  { key: '?', desc: 'Open or close this Help reference' },
+const SHORTCUTS: ReadonlyArray<{ keys: string[]; desc: string }> = [
+  { keys: ['1', '2', '3'], desc: 'Switch camera: Top-Down / 2.5D Orbit / Eye-Level' },
+  { keys: ['L'], desc: 'Toggle Right Intel Rail Legend tab / drawer' },
+  { keys: ['G'], desc: 'Select active Goddess / open Goddess drawer' },
+  { keys: ['Tab'], desc: 'Cycle to next unacted ready unit' },
+  { keys: ['Space', 'E'], desc: 'End Turn (when not inside a modal/input)' },
+  { keys: ['U'], desc: 'Undo last Move (if unlocked)' },
+  { keys: ['M'], desc: 'Mute / Unmute all audio' },
+  { keys: ['Esc'], desc: 'Deselect unit, cancel skill target, or close overlay' },
+  { keys: ['?'], desc: 'Open or close this Help reference' },
 ];
 
 export const HelpModal: React.FC = () => {
@@ -31,7 +31,7 @@ export const HelpModal: React.FC = () => {
         if (e.target === e.currentTarget) setHelpOpen(false);
       }}
     >
-      <div className="modal-card" style={{ maxWidth: 640 }}>
+      <div className="modal-card" style={{ maxWidth: 660 }}>
         <div className="modal-header">
           <h2 id="help-modal-title" className="font-display" style={{ margin: 0, fontSize: '1.15rem' }}>
             HELP &amp; KEYBOARD SHORTCUTS
@@ -39,7 +39,7 @@ export const HelpModal: React.FC = () => {
           <button
             type="button"
             className="drawer-close-btn"
-            style={{ minWidth: 36, minHeight: 36 }}
+            style={{ minWidth: 44, minHeight: 44 }}
             onClick={() => setHelpOpen(false)}
             aria-label="Close help"
           >
@@ -52,10 +52,10 @@ export const HelpModal: React.FC = () => {
             <div className="rail-section-title" style={{ marginBottom: 6 }}>
               Keyboard Controls
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 6 }}>
               {SHORTCUTS.map((s) => (
                 <div
-                  key={s.key}
+                  key={s.keys.join('-')}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -67,7 +67,14 @@ export const HelpModal: React.FC = () => {
                     fontSize: 'var(--type-micro)',
                   }}
                 >
-                  <span className="keycap">{s.key}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
+                    {s.keys.map((k, idx) => (
+                      <React.Fragment key={k}>
+                        <kbd>{k}</kbd>
+                        {idx < s.keys.length - 1 && <span className="text-muted">/</span>}
+                      </React.Fragment>
+                    ))}
+                  </span>
                   <span className="text-secondary">{s.desc}</span>
                 </div>
               ))}
@@ -90,7 +97,7 @@ export const HelpModal: React.FC = () => {
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn btn-primary" onClick={() => setHelpOpen(false)}>
+          <button type="button" className="btn btn-primary btn-touch" onClick={() => setHelpOpen(false)}>
             Got It
           </button>
         </div>

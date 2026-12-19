@@ -198,6 +198,8 @@ export interface BoardCanvasProps {
   showFlankDividers?: boolean;
   /** Disable camera shake / weather drift / looping animations. */
   reducedMotion?: boolean;
+  /** Optional low-FX performance detail tier (auto-reads `html.low-fx` if omitted). */
+  lowFx?: boolean;
   className?: string;
   onTileClick?: (pos: GridPos) => void;
   onTileHover?: (pos: GridPos | null, screenPos?: ScreenPoint | null) => void;
@@ -247,4 +249,5 @@ export interface BoardSceneState {
   showCoords: boolean;
   showFlankDividers: boolean;
   reducedMotion: boolean;
+  lowFx: boolean;
 }

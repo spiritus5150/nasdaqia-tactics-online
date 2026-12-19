@@ -159,6 +159,9 @@
   clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
   transform: translate3d(0, 0, 0);
   will-change: transform, opacity, clip-path;
+}
+
+.bt-clash-overlay[data-phase='enter'] .bt-clash-frame {
   animation: bt-clash-wipe-in 140ms var(--bt-ease-snap) both;
 }
 
@@ -385,11 +388,11 @@
 }
 
 /* Attacker / Defender Choreography */
-.bt-clash-side--attacker .bt-clash-sprite-stage {
+.bt-clash-overlay[data-phase='enter'] .bt-clash-side--attacker .bt-clash-sprite-stage {
   animation: bt-enter-left 130ms var(--bt-ease-snap) both;
 }
 
-.bt-clash-side--defender .bt-clash-sprite-stage {
+.bt-clash-overlay[data-phase='enter'] .bt-clash-side--defender .bt-clash-sprite-stage {
   animation: bt-enter-right 130ms var(--bt-ease-snap) both;
 }
 
@@ -404,7 +407,9 @@
 }
 
 .bt-clash-overlay[data-weapon='ranged'][data-phase='impact'] .bt-clash-side--attacker .bt-clash-sprite-stage,
-.bt-clash-overlay[data-weapon='siege'][data-phase='impact'] .bt-clash-side--attacker .bt-clash-sprite-stage {
+.bt-clash-overlay[data-weapon='ranged'][data-phase='drain'] .bt-clash-side--attacker .bt-clash-sprite-stage,
+.bt-clash-overlay[data-weapon='siege'][data-phase='impact'] .bt-clash-side--attacker .bt-clash-sprite-stage,
+.bt-clash-overlay[data-weapon='siege'][data-phase='drain'] .bt-clash-side--attacker .bt-clash-sprite-stage {
   animation: bt-attacker-recoil 200ms var(--bt-ease-snap) both;
 }
 
@@ -548,6 +553,35 @@
   background: linear-gradient(115deg, rgba(254, 240, 138, 0.92) 0%, rgba(255, 255, 255, 0.96) 50%, rgba(245, 158, 11, 0.85) 100%);
   pointer-events: none;
   animation: bt-crit-flash-anim 140ms linear forwards;
+}
+
+.bt-crit-shatter {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: bt-shatter-burst 260ms var(--bt-ease-out-expo) forwards;
+}
+
+.bt-defender-hit-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.78) 0%, rgba(255, 77, 106, 0.48) 46%, transparent 74%);
+  pointer-events: none;
+  animation: bt-crit-flash-anim 160ms linear forwards;
+}
+
+.bt-lethal-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  background: radial-gradient(circle at 72% 52%, rgba(255, 77, 106, 0.52) 0%, rgba(15, 23, 42, 0.16) 55%, rgba(5, 8, 15, 0.42) 100%);
+  pointer-events: none;
+  animation: bt-lethal-flash-anim 280ms var(--bt-ease-out-expo) forwards;
 }
 
 .bt-crit-callout {
@@ -1778,6 +1812,18 @@
   100% { opacity: 0; }
 }
 
+@keyframes bt-shatter-burst {
+  0% { opacity: 0; transform: scale(0.86); }
+  28% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.16); }
+}
+
+@keyframes bt-lethal-flash-anim {
+  0% { opacity: 0; transform: scale(0.95); }
+  30% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+
 @keyframes bt-crit-callout-in {
   from { opacity: 0; transform: translateX(-50%) rotate(-4deg) scale(1.35); }
   to { opacity: 1; transform: translateX(-50%) rotate(-4deg) scale(1); }
@@ -2044,6 +2090,9 @@
 
   .bt-cutin-speedlines,
   .bt-crit-flash,
+  .bt-crit-shatter,
+  .bt-defender-hit-flash,
+  .bt-lethal-flash,
   .bt-shockwave-ring {
     display: none !important;
   }
@@ -2062,9 +2111,15 @@
 
 :root[data-reduced-motion='true'] .bt-scope .bt-cutin-speedlines,
 :root[data-reduced-motion='true'] .bt-scope .bt-crit-flash,
+:root[data-reduced-motion='true'] .bt-scope .bt-crit-shatter,
+:root[data-reduced-motion='true'] .bt-scope .bt-defender-hit-flash,
+:root[data-reduced-motion='true'] .bt-scope .bt-lethal-flash,
 :root[data-reduced-motion='true'] .bt-scope .bt-shockwave-ring,
 .bt-scope[data-reduced='true'] .bt-cutin-speedlines,
 .bt-scope[data-reduced='true'] .bt-crit-flash,
+.bt-scope[data-reduced='true'] .bt-crit-shatter,
+.bt-scope[data-reduced='true'] .bt-defender-hit-flash,
+.bt-scope[data-reduced='true'] .bt-lethal-flash,
 .bt-scope[data-reduced='true'] .bt-shockwave-ring {
   display: none !important;
 }

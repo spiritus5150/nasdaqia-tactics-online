@@ -5,7 +5,7 @@
  * and Undo Lock / Exchange Flip warnings.
  */
 
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { CombatForecast, UnitInstance } from '../core';
 import { UnitSwatch } from './uiIcons';
 
@@ -16,12 +16,53 @@ export interface CombatForecastCardProps {
   anchorPos?: { x: number; y: number } | null;
 }
 
+const PAD = 12;
+const EST_W = 326;
+const EST_H = 252;
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(Math.max(min, max), val));
+}
+
+function classifyModifierChip(mod: string): { cls: string; label: string } {
+  const lower = mod.toLowerCase();
+  if (lower.includes('armor-piercing') || lower.includes('ap ')) {
+    return { cls: 'pill-danger', label: `AP · ${mod}` };
+  }
+  if (lower.includes('shield') || lower.includes('firewall')) {
+    return { cls: 'pill-indigo', label: `SHIELD · ${mod}` };
+  }
+  if (lower.includes('flank') || lower.includes('toll') || lower.includes('crossing')) {
+    return { cls: 'pill-warn', label: `FLANK · ${mod}` };
+  }
+  if (lower.includes('high ground') || lower.includes('uphill')) {
+    return { cls: 'pill-warn', label: mod };
+  }
+  if (lower.includes('ignores cover') || lower.includes('skytag') || lower.includes('zero privacy')) {
+    return { cls: 'pill-bull', label: mod };
+  }
+  return { cls: 'pill-hype', label: mod };
+}
+
 export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
   forecast,
   attacker,
   defender,
   anchorPos,
 }) => {
+  const cardRef = useRef<HTMLElement | null>(null);
+  const [size, setSize] = useState<{ w: number; h: number }>({ w: EST_W, h: EST_H });
+
+  useLayoutEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const w = Math.ceil(el.offsetWidth);
+    const h = Math.ceil(el.offsetHeight);
+    if (w > 0 && h > 0 && (Math.abs(w - size.w) > 2 || Math.abs(h - size.h) > 2)) {
+      setSize({ w, h });
+    }
+  }, [forecast, attacker.instanceId, defender.instanceId, size.w, size.h]);
+
   const afterHp = Math.max(0, defender.hp - forecast.expectedDamage);
   const currentPct = Math.max(0, Math.min(100, (defender.hp / Math.max(1, defender.maxHp)) * 100));
   const afterPct = Math.max(0, Math.min(100, (afterHp / Math.max(1, defender.maxHp)) * 100));
@@ -29,26 +70,59 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+  const cardW = Math.min(size.w, vw - PAD * 2);
+  const cardH = Math.min(size.h, vh - PAD * 2);
 
-  let left = vw - 340;
-  let top = 64;
+  let left = vw - cardW - PAD;
+  let top = Math.max(54, PAD);
   if (anchorPos) {
-    left = anchorPos.x + 28;
-    if (left + 328 > vw) left = anchorPos.x - 344;
-    if (left < 12) left = 12;
-    top = anchorPos.y - 40;
-    if (top + 210 > vh) top = vh - 220;
-    if (top < 54) top = 54;
+    // Prefer right side of hovered tile; flip left if it would overflow right edge
+    const preferRight = anchorPos.x + 28;
+    const preferLeft = anchorPos.x - cardW - 22;
+    if (preferRight + cardW + PAD <= vw) {
+      left = preferRight;
+    } else if (preferLeft >= PAD) {
+      left = preferLeft;
+    } else {
+      left = vw - cardW - PAD;
+    }
+    top = anchorPos.y - Math.round(cardH * 0.25);
   }
+  left = clamp(left, PAD, vw - cardW - PAD);
+  top = clamp(top, Math.min(54, vh - cardH - PAD), vh - cardH - PAD);
 
   const coverBypassed =
     !forecast.isRanged && !forecast.isSiege
       ? true
       : forecast.modifiers.some((m) => m.toLowerCase().includes('ignore') || m.toLowerCase().includes('marksman'));
 
+  const hasApMod = forecast.modifiers.some((m) => m.toLowerCase().includes('armor-piercing'));
+  const hasShieldMod = forecast.modifiers.some((m) => m.toLowerCase().includes('shield') || m.toLowerCase().includes('firewall'));
+  const hasHighGroundMod = forecast.modifiers.some((m) => m.toLowerCase().includes('high ground') || m.toLowerCase().includes('uphill'));
+  const hasFlankToll =
+    forecast.modifiers.some((m) => m.toLowerCase().includes('flank') || m.toLowerCase().includes('toll')) ||
+    attacker.tilesMovedThisTurn > 0 && attacker.effects.some((e) => e.kind.toLowerCase().includes('toll'));
+
+  const stateClass = !forecast.canAttack
+    ? 'is-blocked'
+    : forecast.isLethal
+      ? 'is-lethal'
+      : forecast.critIsLethal
+        ? 'is-crit-lethal'
+        : '';
+
+  // Avoid repeating high-ground or cover chips already rendered explicitly
+  const extraModifiers = forecast.modifiers.filter((m) => {
+    const low = m.toLowerCase();
+    if (low.includes('terrain cover (')) return false;
+    if (hasHighGroundMod && forecast.highGroundModifierPct !== 0 && (low.includes('high ground (+') || low.includes('uphill melee'))) return false;
+    return true;
+  });
+
   return (
     <aside
-      className="forecast-card forecast-math tnum"
+      ref={cardRef}
+      className={`forecast-card forecast-math tnum ${stateClass}`}
       style={{ left, top }}
       aria-live="polite"
       aria-label="Combat forecast preview"
@@ -78,7 +152,7 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
 
       {/* Post-hit HP Bar Preview + Model KO ticks */}
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--type-micro)', marginBottom: 3 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 'var(--type-micro)', marginBottom: 4 }}>
           <span className="text-secondary">
             HP {defender.hp}/{defender.maxHp} →{' '}
             <strong className={forecast.isLethal ? 'text-danger' : 'text-primary'}>
@@ -86,9 +160,9 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
             </strong>
           </span>
           {forecast.isLethal ? (
-            <span className="pill pill-danger">☠ LETHAL</span>
+            <span className="pill pill-danger">☠ LETHAL CHECK</span>
           ) : forecast.critIsLethal ? (
-            <span className="pill pill-warn">CRIT LETHAL</span>
+            <span className="pill pill-warn">⚡ CRIT LETHAL</span>
           ) : (
             <span className="pill pill-bull">NO COUNTER</span>
           )}
@@ -119,27 +193,37 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
 
       {/* Core Numbers */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, textAlign: 'center' }}>
-        <div style={{ padding: '4px 6px', borderRadius: 4, background: 'var(--surface-inset)' }}>
+        <div className="forecast-stat-box">
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>DMG</div>
-          <strong style={{ fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+          <strong style={{ fontSize: '1.08rem', color: forecast.isLethal ? '#ff8ea1' : 'var(--text-primary)' }}>
             {forecast.expectedDamage}
           </strong>
           <div className="text-hype" style={{ fontSize: 'var(--type-micro)' }}>
             CRIT {forecast.critDamage}
           </div>
         </div>
-        <div style={{ padding: '4px 6px', borderRadius: 4, background: 'var(--surface-inset)' }}>
+        <div className="forecast-stat-box">
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>HIT</div>
-          <strong style={{ fontSize: '1.05rem', color: forecast.hitPct >= 80 ? 'var(--bull-text)' : forecast.hitPct >= 60 ? 'var(--hype-primary)' : 'var(--bear-text)' }}>
+          <strong
+            style={{
+              fontSize: '1.08rem',
+              color:
+                forecast.hitPct >= 80
+                  ? 'var(--bull-text)'
+                  : forecast.hitPct >= 60
+                    ? 'var(--hype-primary)'
+                    : 'var(--bear-text)',
+            }}
+          >
             {forecast.hitPct}%
           </strong>
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>
             {coverBypassed ? 'NO PEN' : `${forecast.terrainHitPenaltyPct}% CVR`}
           </div>
         </div>
-        <div style={{ padding: '4px 6px', borderRadius: 4, background: 'var(--surface-inset)' }}>
+        <div className="forecast-stat-box">
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>CRIT</div>
-          <strong style={{ fontSize: '1.05rem', color: 'var(--hype-primary)' }}>
+          <strong style={{ fontSize: '1.08rem', color: 'var(--hype-primary)' }}>
             {forecast.critPct}%
           </strong>
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>
@@ -150,7 +234,17 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
 
       {/* Breakdown Chips */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-        <span className="pill pill-flat">NO COUNTER</span>
+        {(forecast.isLethal || forecast.critIsLethal) && (
+          <span className="pill pill-flat">NO COUNTER</span>
+        )}
+        {forecast.isRanged && <span className="pill pill-flat">RANGED</span>}
+        {forecast.isSiege && <span className="pill pill-warn">SIEGE</span>}
+        {!hasApMod && attacker.traits.some((t) => t.toLowerCase().includes('pierc')) && (
+          <span className="pill pill-danger">AP</span>
+        )}
+        {!hasShieldMod && defender.traits.some((t) => t.toLowerCase().includes('shield')) && (
+          <span className="pill pill-indigo">SHIELD</span>
+        )}
         {forecast.terrainDefBonus !== 0 && (
           <span className="pill pill-indigo">
             CVR {forecast.terrainDefBonus > 0 ? `+${forecast.terrainDefBonus}` : forecast.terrainDefBonus} DEF
@@ -164,11 +258,17 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
             HG {forecast.highGroundModifierPct > 0 ? `+${forecast.highGroundModifierPct}%` : `${forecast.highGroundModifierPct}%`}
           </span>
         )}
-        {forecast.modifiers.slice(0, 5).map((m, i) => (
-          <span key={i} className="pill pill-hype">
-            {m}
-          </span>
-        ))}
+        {hasFlankToll && (
+          <span className="pill pill-warn">FLANK TOLL</span>
+        )}
+        {extraModifiers.slice(0, 5).map((m, i) => {
+          const chip = classifyModifierChip(m);
+          return (
+            <span key={i} className={`pill ${chip.cls}`}>
+              {chip.label}
+            </span>
+          );
+        })}
       </div>
 
       {!forecast.canAttack && (

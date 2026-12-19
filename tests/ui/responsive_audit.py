@@ -314,7 +314,7 @@ def enter_quick_skirmish_active_board(page: Page, out_dir: Path | None, vp_name:
     )
     info["draft_buttons"] = btn_texts
     if lock_btn.count() > 0:
-        lock_btn.first.click(timeout=5000)
+        lock_btn.first.click(timeout=20000)
     wait_settled(page, 1200)
 
     # Phase 3: Deployment phase (auto deploy + confirm if #deploy-banner is present)

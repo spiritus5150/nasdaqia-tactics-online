@@ -57,13 +57,13 @@ export const TitleScreen: React.FC = () => {
                 <span className="pill pill-hype">LIVE MARKET META</span>
               </div>
               <h1 className="title-wordmark">NASDAQIA</h1>
-              <div className="title-subtag">TACTICS ONLINE // v1.0</div>
+              <div className="title-subtag">TACTICS ONLINE // v1.1</div>
             </header>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm btn-touch"
                 onClick={toggleMute}
                 aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
               >
@@ -72,7 +72,7 @@ export const TitleScreen: React.FC = () => {
               </button>
               <button
                 type="button"
-                className="btn btn-sm font-mono"
+                className="btn btn-sm btn-touch font-mono"
                 onClick={cycleUiMode}
                 title="Cycle UI responsive layout override"
               >
@@ -80,7 +80,7 @@ export const TitleScreen: React.FC = () => {
               </button>
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm btn-touch"
                 onClick={() => setHelpOpen(true)}
                 aria-label="Help and keybindings"
               >
@@ -88,7 +88,7 @@ export const TitleScreen: React.FC = () => {
               </button>
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm btn-touch"
                 onClick={() => openDrawer('settings')}
                 aria-label="Settings"
               >
@@ -105,7 +105,7 @@ export const TitleScreen: React.FC = () => {
               onClick={() => void startQuickSkirmish()}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                   <span className="pill pill-indigo">VS AI</span>
                   <span className="pill pill-flat">ALL 9 MAPS</span>
                 </div>
@@ -125,7 +125,7 @@ export const TitleScreen: React.FC = () => {
               onClick={() => setOnlineModalOpen(true)}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                   <span className="pill pill-hype">ONLINE PVP</span>
                   <span className="pill pill-flat">4-LETTER CODE</span>
                 </div>
@@ -148,7 +148,7 @@ export const TitleScreen: React.FC = () => {
               }}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                   <span className="pill pill-bull">RANKED / CUSTOM</span>
                   <span className="pill pill-flat">$48 STANDARD</span>
                 </div>
@@ -162,7 +162,7 @@ export const TitleScreen: React.FC = () => {
               </span>
             </button>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+            <div className="title-mode-subgrid">
               <button
                 type="button"
                 className="mode-card"

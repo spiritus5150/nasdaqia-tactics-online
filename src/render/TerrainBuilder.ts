@@ -60,6 +60,12 @@ interface ExchangePointVisual {
   emblemMat: THREE.MeshBasicMaterial;
   pulseMesh: THREE.Mesh;
   pulseMat: THREE.MeshBasicMaterial;
+  holoRing: THREE.Mesh;
+  holoRingMat: THREE.MeshBasicMaterial;
+  beaconGroup: THREE.Group;
+  beaconMat: THREE.MeshBasicMaterial;
+  beaconHaloMat: THREE.MeshBasicMaterial;
+  beaconBaseY: number;
 }
 
 interface FlankStripVisual {
@@ -74,20 +80,39 @@ interface VentParticle {
   mesh: THREE.Mesh;
   baseX: number;
   baseZ: number;
+  driftX: number;
+  driftZ: number;
   phase: number;
   speed: number;
+  isExtra: boolean;
 }
 
 interface SparkVisual {
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   phase: number;
   period: number;
 }
 
 interface CandleBarVisual {
   mesh: THREE.Mesh;
+  wick: THREE.Mesh;
   baseScaleY: number;
   phase: number;
+}
+
+interface SwayTreeVisual {
+  pivot: THREE.Object3D;
+  phase: number;
+  speed: number;
+  amp: number;
+}
+
+interface BlinkLedVisual {
+  mat: THREE.MeshBasicMaterial;
+  phase: number;
+  speed: number;
+  onColor: THREE.Color;
+  offColor: THREE.Color;
 }
 
 export class TerrainBuilder {
@@ -116,8 +141,12 @@ export class TerrainBuilder {
   private ventParticles: VentParticle[] = [];
   private cableSparks: SparkVisual[] = [];
   private candleBars: CandleBarVisual[] = [];
+  private riftRings: THREE.Mesh[] = [];
+  private swayTrees: SwayTreeVisual[] = [];
+  private rubbleLeds: BlinkLedVisual[] = [];
   private pickPlane: THREE.Mesh | null = null;
   private reducedMotion = false;
+  private lowFx = false;
 
   // Dynamic overlay signature to avoid unnecessary rebuilds
   private lastOverlaySig = '';
@@ -135,6 +164,13 @@ export class TerrainBuilder {
 
   public setReducedMotion(reduced: boolean): void {
     this.reducedMotion = reduced;
+  }
+
+  public setLowFx(lowFx: boolean): void {
+    this.lowFx = lowFx;
+    for (const vp of this.ventParticles) {
+      if (vp.isExtra) vp.mesh.visible = !lowFx;
+    }
   }
 
   public getPickMeshes(): THREE.Object3D[] {
@@ -681,22 +717,49 @@ export class TerrainBuilder {
     const inst = new THREE.InstancedMesh(baseGeo, turfMat, groves.length);
     inst.receiveShadow = true;
 
-    const curbGeo = new THREE.BoxGeometry(0.94, 0.035, 0.94);
+    const curbGeo = new THREE.BoxGeometry(0.94, 0.038, 0.94);
     const curbMat = new THREE.MeshStandardMaterial({
       color: isNight ? '#3a4a4d' : '#85918f',
       roughness: 0.85,
     });
-    const bushGeo = new THREE.DodecahedronGeometry(0.155, 0);
-    const bushMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#327557' : '#3d7a5e',
+    const potGeo = new THREE.BoxGeometry(0.24, 0.08, 0.24);
+    const potMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#475569' : '#94a3b8',
+      roughness: 0.78,
+    });
+    const trunkGeo = new THREE.CylinderGeometry(0.022, 0.034, 0.16, 6);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#524032', roughness: 0.95 });
+    const cypressConeA = new THREE.ConeGeometry(0.115, 0.22, 6);
+    const cypressConeB = new THREE.ConeGeometry(0.085, 0.19, 6);
+    const cypressConeC = new THREE.ConeGeometry(0.055, 0.14, 6);
+    const bonsaiPadGeo = new THREE.DodecahedronGeometry(0.11, 0);
+    const foliageA = new THREE.MeshStandardMaterial({
+      color: isNight ? '#2f7255' : '#3a7a5c',
       roughness: 0.86,
-      metalness: 0.02,
       flatShading: true,
     });
-    const trunkGeo = new THREE.CylinderGeometry(0.025, 0.032, 0.12, 6);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: '#4a3b2c', roughness: 0.95 });
+    const foliageB = new THREE.MeshStandardMaterial({
+      color: isNight ? '#21543f' : '#2d6349',
+      roughness: 0.9,
+      flatShading: true,
+    });
 
-    this.sharedResources.push(baseGeo, turfMat, curbGeo, curbMat, bushGeo, bushMat, trunkGeo, trunkMat);
+    this.sharedResources.push(
+      baseGeo,
+      turfMat,
+      curbGeo,
+      curbMat,
+      potGeo,
+      potMat,
+      trunkGeo,
+      trunkMat,
+      cypressConeA,
+      cypressConeB,
+      cypressConeC,
+      bonsaiPadGeo,
+      foliageA,
+      foliageB
+    );
 
     const dummy = new THREE.Object3D();
     groves.forEach((p, idx) => {
@@ -705,31 +768,63 @@ export class TerrainBuilder {
       dummy.updateMatrix();
       inst.setMatrixAt(idx, dummy.matrix);
 
-      // Keep standee center pad clear by clustering low-poly manicured planters at outer corners
-      const offsets: Array<[number, number, number]> = [
-        [-0.31, -0.31, 0.92],
-        [0.32, -0.29, 0.78],
-        [-0.3, 0.31, 0.72],
-        [0.31, 0.3, 0.85],
+      const curb = new THREE.Mesh(curbGeo, curbMat);
+      curb.position.set(wx, -0.002, wz);
+      this.terrainGroup.add(curb);
+
+      // Keep standee center pad clear by clustering bonsai & cypress planters at outer corners
+      const offsets: Array<[number, number, boolean]> = [
+        [-0.31, -0.31, true],
+        [0.32, -0.3, false],
+        [-0.31, 0.31, false],
+        [0.31, 0.3, true],
       ];
       for (let k = 0; k < 3; k++) {
-        const idxOff = (k + (p.x * 3 + p.y * 7)) % offsets.length;
-        const [ox, oz, sc] = offsets[idxOff];
-        const bush = new THREE.Mesh(bushGeo, bushMat);
-        bush.position.set(wx + ox, 0.11 * sc, wz + oz);
-        bush.scale.set(sc, sc * 0.82, sc);
-        bush.rotation.y = (p.x + p.y + k) * 0.9;
-        this.terrainGroup.add(bush);
-        if (k === 0) {
-          const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-          trunk.position.set(wx + ox, 0.04, wz + oz);
-          this.terrainGroup.add(trunk);
+        const idxOff = (k + (p.x * 3 + p.y * 5)) % offsets.length;
+        const [ox, oz, isCypress] = offsets[idxOff];
+
+        const pot = new THREE.Mesh(potGeo, potMat);
+        pot.position.set(wx + ox, 0.04, wz + oz);
+        this.terrainGroup.add(pot);
+
+        const pivot = new THREE.Group();
+        pivot.position.set(wx + ox, 0.08, wz + oz);
+
+        if (isCypress) {
+          const t = new THREE.Mesh(trunkGeo, trunkMat);
+          t.position.y = 0.06;
+          t.scale.setScalar(0.85);
+          const c1 = new THREE.Mesh(cypressConeA, foliageA);
+          c1.position.y = 0.17;
+          const c2 = new THREE.Mesh(cypressConeB, foliageB);
+          c2.position.y = 0.29;
+          c2.rotation.y = 0.5;
+          const c3 = new THREE.Mesh(cypressConeC, foliageA);
+          c3.position.y = 0.4;
+          pivot.add(t, c1, c2, c3);
+        } else {
+          // Layered stylized bonsai canopy
+          const t = new THREE.Mesh(trunkGeo, trunkMat);
+          t.position.set(0.01, 0.07, 0);
+          t.rotation.z = k % 2 === 0 ? 0.2 : -0.2;
+          const pad1 = new THREE.Mesh(bonsaiPadGeo, foliageB);
+          pad1.position.set(-0.04, 0.16, 0.01);
+          pad1.scale.set(1.22, 0.55, 1.05);
+          const pad2 = new THREE.Mesh(bonsaiPadGeo, foliageA);
+          pad2.position.set(0.04, 0.24, -0.02);
+          pad2.scale.set(0.95, 0.52, 0.85);
+          pivot.add(t, pad1, pad2);
         }
+
+        pivot.rotation.y = (p.x + p.y + k) * 0.85;
+        this.terrainGroup.add(pivot);
+        this.swayTrees.push({
+          pivot,
+          phase: idx * 0.9 + k * 1.4,
+          speed: 1.35 + ((idx + k) % 3) * 0.28,
+          amp: 0.055,
+        });
       }
-      // Subtle low planter edge frame
-      const curb = new THREE.Mesh(curbGeo, curbMat);
-      curb.position.set(wx, -0.004, wz);
-      this.terrainGroup.add(curb);
     });
     inst.instanceMatrix.needsUpdate = true;
     this.terrainGroup.add(inst);
@@ -745,20 +840,62 @@ export class TerrainBuilder {
     const inst = new THREE.InstancedMesh(baseGeo, mat, rubbles.length);
     inst.receiveShadow = true;
 
-    const rackGeo = new THREE.BoxGeometry(0.24, 0.14, 0.13);
-    const rackMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#2c3445' : '#434c5e',
-      roughness: 0.55,
-      metalness: 0.52,
+    const rackFaceTex = this.createCanvasTexture(64, 128, (ctx, w, h) => {
+      ctx.fillStyle = isNight ? '#1e2533' : '#334155';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 10; y < h - 8; y += 16) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(6, y, w - 12, 10);
+        ctx.fillStyle = 'rgba(148,163,184,0.45)';
+        ctx.fillRect(10, y + 3, w - 26, 3);
+      }
     });
-    const barrierGeo = new THREE.BoxGeometry(0.26, 0.09, 0.1);
+    const rackGeo = new THREE.BoxGeometry(0.24, 0.22, 0.14);
+    const rackMatSide = new THREE.MeshStandardMaterial({
+      color: isNight ? '#2b3344' : '#434c5e',
+      roughness: 0.55,
+      metalness: 0.55,
+    });
+    const rackMatFace = new THREE.MeshStandardMaterial({
+      map: rackFaceTex,
+      roughness: 0.45,
+      metalness: 0.45,
+    });
+    const rackMats = [rackMatSide, rackMatSide, rackMatSide, rackMatSide, rackMatFace, rackMatSide];
+
+    const barrierBaseGeo = new THREE.BoxGeometry(0.28, 0.048, 0.11);
+    const barrierTopGeo = new THREE.BoxGeometry(0.26, 0.068, 0.06);
     const barrierMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#5c6b82' : '#94a3b8',
+      color: isNight ? '#606f87' : '#9aa4b2',
       roughness: 0.88,
     });
-    const ledGeo = new THREE.BoxGeometry(0.035, 0.02, 0.02);
-    const ledAmberMat = new THREE.MeshBasicMaterial({ color: '#d97706' });
-    this.sharedResources.push(baseGeo, mat, rackGeo, rackMat, barrierGeo, barrierMat, ledGeo, ledAmberMat);
+    const cubPanelGeo = new THREE.BoxGeometry(0.28, 0.24, 0.032);
+    const cubPanelMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#94a3b8' : '#cbd5e1',
+      transparent: true,
+      opacity: 0.48,
+      roughness: 0.25,
+      metalness: 0.25,
+    });
+    const cubPostGeo = new THREE.BoxGeometry(0.024, 0.26, 0.038);
+    const cubPostMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.65, roughness: 0.38 });
+    const ledGeo = new THREE.BoxGeometry(0.065, 0.018, 0.018);
+
+    this.sharedResources.push(
+      baseGeo,
+      mat,
+      rackGeo,
+      rackMatSide,
+      rackMatFace,
+      barrierBaseGeo,
+      barrierTopGeo,
+      barrierMat,
+      cubPanelGeo,
+      cubPanelMat,
+      cubPostGeo,
+      cubPostMat,
+      ledGeo
+    );
 
     const dummy = new THREE.Object3D();
     rubbles.forEach((p, idx) => {
@@ -767,20 +904,52 @@ export class TerrainBuilder {
       dummy.updateMatrix();
       inst.setMatrixAt(idx, dummy.matrix);
 
-      // Corner server rack blade tilted slightly + concrete Jersey barrier
-      const rack = new THREE.Mesh(rackGeo, rackMat);
-      rack.position.set(wx - 0.28, 0.06, wz - 0.28);
-      rack.rotation.set(0.18, 0.45 + (p.x % 3) * 0.25, -0.16);
-      this.terrainGroup.add(rack);
+      // Detailed tilted server rack blade w/ blinking amber/cyan LED strips
+      const rackGrp = new THREE.Group();
+      rackGrp.position.set(wx - 0.29, 0.095, wz - 0.29);
+      rackGrp.rotation.set(0.16, 0.42 + (p.x % 3) * 0.24, -0.18);
+      const rack = new THREE.Mesh(rackGeo, rackMats);
+      rackGrp.add(rack);
 
-      const led = new THREE.Mesh(ledGeo, ledAmberMat);
-      led.position.set(wx - 0.24, 0.11, wz - 0.22);
-      this.terrainGroup.add(led);
+      for (let l = 0; l < 2; l++) {
+        const isCyan = (idx + l) % 2 === 0;
+        const onHex = isCyan ? '#38bdf8' : '#f59e0b';
+        const ledMat = new THREE.MeshBasicMaterial({ color: onHex });
+        const led = new THREE.Mesh(ledGeo, ledMat);
+        led.position.set(-0.03 + l * 0.06, 0.055 - l * 0.07, 0.074);
+        rackGrp.add(led);
+        this.sharedResources.push(ledMat);
+        this.rubbleLeds.push({
+          mat: ledMat,
+          phase: idx * 1.3 + l * 2.1,
+          speed: 2.0 + ((idx + l) % 3) * 0.9,
+          onColor: new THREE.Color(onHex),
+          offColor: new THREE.Color('#1e293b'),
+        });
+      }
+      this.terrainGroup.add(rackGrp);
 
-      const barrier = new THREE.Mesh(barrierGeo, barrierMat);
-      barrier.position.set(wx + 0.27, 0.045, wz + 0.28);
-      barrier.rotation.y = -0.35 + (p.y % 2) * 0.5;
-      this.terrainGroup.add(barrier);
+      // Tapered concrete Jersey barrier
+      const bGrp = new THREE.Group();
+      bGrp.position.set(wx + 0.28, 0.024, wz + 0.28);
+      bGrp.rotation.y = -0.35 + (p.y % 2) * 0.48;
+      const bBase = new THREE.Mesh(barrierBaseGeo, barrierMat);
+      const bTop = new THREE.Mesh(barrierTopGeo, barrierMat);
+      bTop.position.y = 0.048;
+      bGrp.add(bBase, bTop);
+      this.terrainGroup.add(bGrp);
+
+      // Frosted cubicle divider pane on opposite corner
+      const cub = new THREE.Group();
+      cub.position.set(wx + 0.29, 0.12, wz - 0.31);
+      cub.rotation.y = 0.38 - (p.x % 2) * 0.72;
+      const pane = new THREE.Mesh(cubPanelGeo, cubPanelMat);
+      const postL = new THREE.Mesh(cubPostGeo, cubPostMat);
+      postL.position.x = -0.14;
+      const postR = new THREE.Mesh(cubPostGeo, cubPostMat);
+      postR.position.x = 0.14;
+      cub.add(pane, postL, postR);
+      this.terrainGroup.add(cub);
     });
     inst.instanceMatrix.needsUpdate = true;
     this.terrainGroup.add(inst);
@@ -887,13 +1056,76 @@ export class TerrainBuilder {
       roughness: 0.56,
       metalness: 0.55,
     });
-    const railGeoX = new THREE.BoxGeometry(TILE_SIZE, 0.14, 0.055);
-    const railGeoZ = new THREE.BoxGeometry(0.055, 0.14, TILE_SIZE);
-    const railMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.42, metalness: 0.6 });
+    const railGeoX = new THREE.BoxGeometry(TILE_SIZE, 0.045, 0.055);
+    const railGeoZ = new THREE.BoxGeometry(0.055, 0.045, TILE_SIZE);
+    const railMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.38, metalness: 0.68 });
     const ochreMat = new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.72 });
-    const ochreGeoX = new THREE.BoxGeometry(TILE_SIZE - 0.04, 0.022, 0.07);
-    const ochreGeoZ = new THREE.BoxGeometry(0.07, 0.022, TILE_SIZE - 0.04);
-    this.sharedResources.push(deckGeo, deckMat, railGeoX, railGeoZ, railMat, ochreMat, ochreGeoX, ochreGeoZ);
+    const ochreGeoX = new THREE.BoxGeometry(TILE_SIZE - 0.04, 0.022, 0.065);
+    const ochreGeoZ = new THREE.BoxGeometry(0.065, 0.022, TILE_SIZE - 0.04);
+    const postGeo = new THREE.BoxGeometry(0.055, 0.24, 0.055);
+    const braceGeo = new THREE.BoxGeometry(0.032, 0.28, 0.032);
+    const beaconCapGeo = new THREE.BoxGeometry(0.068, 0.04, 0.068);
+    const beaconCapMat = new THREE.MeshBasicMaterial({ color: isNight ? '#7dd3fc' : '#f59e0b' });
+    this.sharedResources.push(
+      deckGeo,
+      deckMat,
+      railGeoX,
+      railGeoZ,
+      railMat,
+      ochreMat,
+      ochreGeoX,
+      ochreGeoZ,
+      postGeo,
+      braceGeo,
+      beaconCapGeo,
+      beaconCapMat
+    );
+
+    const addTrussEdge = (wx: number, wz: number, axis: 'x' | 'z', side: -1 | 1) => {
+      const grp = new THREE.Group();
+      if (axis === 'x') {
+        grp.position.set(wx, 0, wz + side * 0.465);
+        const topRail = new THREE.Mesh(railGeoX, railMat);
+        topRail.position.y = 0.21;
+        const lowRail = new THREE.Mesh(railGeoX, railMat);
+        lowRail.position.y = 0.04;
+        const strip = new THREE.Mesh(ochreGeoX, ochreMat);
+        strip.position.set(0, 0.026, -side * 0.045);
+        grp.add(topRail, lowRail, strip);
+        for (const sx of [-0.42, 0, 0.42]) {
+          const post = new THREE.Mesh(postGeo, railMat);
+          post.position.set(sx, 0.12, 0);
+          grp.add(post);
+        }
+        for (const [bx, rz] of [[-0.21, 0.72], [-0.21, -0.72], [0.21, 0.72], [0.21, -0.72]]) {
+          const b = new THREE.Mesh(braceGeo, railMat);
+          b.position.set(bx, 0.125, 0);
+          b.rotation.z = rz;
+          grp.add(b);
+        }
+      } else {
+        grp.position.set(wx + side * 0.465, 0, wz);
+        const topRail = new THREE.Mesh(railGeoZ, railMat);
+        topRail.position.y = 0.21;
+        const lowRail = new THREE.Mesh(railGeoZ, railMat);
+        lowRail.position.y = 0.04;
+        const strip = new THREE.Mesh(ochreGeoZ, ochreMat);
+        strip.position.set(-side * 0.045, 0.026, 0);
+        grp.add(topRail, lowRail, strip);
+        for (const sz of [-0.42, 0, 0.42]) {
+          const post = new THREE.Mesh(postGeo, railMat);
+          post.position.set(0, 0.12, sz);
+          grp.add(post);
+        }
+        for (const [bz, rx] of [[-0.21, 0.72], [-0.21, -0.72], [0.21, 0.72], [0.21, -0.72]]) {
+          const b = new THREE.Mesh(braceGeo, railMat);
+          b.position.set(0, 0.125, bz);
+          b.rotation.x = rx;
+          grp.add(b);
+        }
+      }
+      this.terrainGroup.add(grp);
+    };
 
     for (const p of bridges) {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
@@ -902,34 +1134,44 @@ export class TerrainBuilder {
       deck.receiveShadow = true;
       this.terrainGroup.add(deck);
 
-      // Guardrails & muted ochre caution edge ONLY where bridge borders river
-      if (this.effectiveTypes[p.y - 1]?.[p.x] === 'river') {
-        const r = new THREE.Mesh(railGeoX, railMat);
-        r.position.set(wx, 0.07, wz - 0.47);
-        const s = new THREE.Mesh(ochreGeoX, ochreMat);
-        s.position.set(wx, 0.028, wz - 0.42);
-        this.terrainGroup.add(r, s);
+      const nRiver = this.effectiveTypes[p.y - 1]?.[p.x] === 'river';
+      const sRiver = this.effectiveTypes[p.y + 1]?.[p.x] === 'river';
+      const wRiver = this.effectiveTypes[p.y]?.[p.x - 1] === 'river';
+      const eRiver = this.effectiveTypes[p.y]?.[p.x + 1] === 'river';
+
+      if (nRiver) addTrussEdge(wx, wz, 'x', -1);
+      if (sRiver) addTrussEdge(wx, wz, 'x', 1);
+      if (wRiver) addTrussEdge(wx, wz, 'z', -1);
+      if (eRiver) addTrussEdge(wx, wz, 'z', 1);
+
+      // Subtle bridgehead beacon posts at corners where bridge transitions to land
+      const addBeaconPost = (bx: number, bz: number) => {
+        const post = new THREE.Mesh(postGeo, railMat);
+        post.position.set(bx, 0.14, bz);
+        const cap = new THREE.Mesh(beaconCapGeo, beaconCapMat);
+        cap.position.set(bx, 0.28, bz);
+        this.terrainGroup.add(post, cap);
+      };
+      const nLand = this.effectiveTypes[p.y - 1]?.[p.x] !== 'river' && this.effectiveTypes[p.y - 1]?.[p.x] !== 'bridge';
+      const sLand = this.effectiveTypes[p.y + 1]?.[p.x] !== 'river' && this.effectiveTypes[p.y + 1]?.[p.x] !== 'bridge';
+      const wLand = this.effectiveTypes[p.y]?.[p.x - 1] !== 'river' && this.effectiveTypes[p.y]?.[p.x - 1] !== 'bridge';
+      const eLand = this.effectiveTypes[p.y]?.[p.x + 1] !== 'river' && this.effectiveTypes[p.y]?.[p.x + 1] !== 'bridge';
+
+      if ((wRiver || eRiver) && nLand) {
+        if (wRiver) addBeaconPost(wx - 0.46, wz - 0.44);
+        if (eRiver) addBeaconPost(wx + 0.46, wz - 0.44);
       }
-      if (this.effectiveTypes[p.y + 1]?.[p.x] === 'river') {
-        const r = new THREE.Mesh(railGeoX, railMat);
-        r.position.set(wx, 0.07, wz + 0.47);
-        const s = new THREE.Mesh(ochreGeoX, ochreMat);
-        s.position.set(wx, 0.028, wz + 0.42);
-        this.terrainGroup.add(r, s);
+      if ((wRiver || eRiver) && sLand) {
+        if (wRiver) addBeaconPost(wx - 0.46, wz + 0.44);
+        if (eRiver) addBeaconPost(wx + 0.46, wz + 0.44);
       }
-      if (this.effectiveTypes[p.y]?.[p.x - 1] === 'river') {
-        const r = new THREE.Mesh(railGeoZ, railMat);
-        r.position.set(wx - 0.47, 0.07, wz);
-        const s = new THREE.Mesh(ochreGeoZ, ochreMat);
-        s.position.set(wx - 0.42, 0.028, wz);
-        this.terrainGroup.add(r, s);
+      if ((nRiver || sRiver) && wLand) {
+        if (nRiver) addBeaconPost(wx - 0.44, wz - 0.46);
+        if (sRiver) addBeaconPost(wx - 0.44, wz + 0.46);
       }
-      if (this.effectiveTypes[p.y]?.[p.x + 1] === 'river') {
-        const r = new THREE.Mesh(railGeoZ, railMat);
-        r.position.set(wx + 0.47, 0.07, wz);
-        const s = new THREE.Mesh(ochreGeoZ, ochreMat);
-        s.position.set(wx + 0.42, 0.028, wz);
-        this.terrainGroup.add(r, s);
+      if ((nRiver || sRiver) && eLand) {
+        if (nRiver) addBeaconPost(wx + 0.44, wz - 0.46);
+        if (sRiver) addBeaconPost(wx + 0.44, wz + 0.46);
       }
     }
   }
@@ -988,7 +1230,7 @@ export class TerrainBuilder {
       const trimMat = new THREE.MeshStandardMaterial({
         color: '#f59e0b',
         emissive: '#f59e0b',
-        emissiveIntensity: 0.35,
+        emissiveIntensity: 0.45,
         roughness: 0.3,
         metalness: 0.72,
         side: THREE.DoubleSide,
@@ -997,11 +1239,11 @@ export class TerrainBuilder {
       trim.position.set(wx, 0.033, wz);
       this.terrainGroup.add(trim);
 
-      // Centered `$` emblem canvas texture
+      // Centered flat `$` emblem canvas texture
       const emblemTex = this.createCanvasTexture(256, 256, (ctx, w, h) => {
         ctx.clearRect(0, 0, w, h);
         if (isCenter) {
-          ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+          ctx.strokeStyle = 'rgba(255,255,255,0.32)';
           ctx.lineWidth = 6;
           ctx.beginPath();
           ctx.arc(w / 2, h / 2, w * 0.39, 0, Math.PI * 2);
@@ -1026,14 +1268,14 @@ export class TerrainBuilder {
       emblem.position.set(wx, 0.036, wz);
       this.terrainGroup.add(emblem);
 
-      // Subtle rising glow ring inside pit
+      // Subtle rising floor pulse ring inside pit
       const pulseGeo = new THREE.RingGeometry(radius * 0.52, radius * 0.62, 8);
       pulseGeo.rotateX(-Math.PI / 2);
       pulseGeo.rotateY(Math.PI / 8);
       const pulseMat = new THREE.MeshBasicMaterial({
         color: '#f59e0b',
         transparent: true,
-        opacity: 0.25,
+        opacity: 0.3,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
@@ -1041,7 +1283,88 @@ export class TerrainBuilder {
       pulseMesh.position.set(wx, 0.042, wz);
       this.terrainGroup.add(pulseMesh);
 
-      this.sharedResources.push(inlayGeo, inlayMat, trimGeo, trimMat, emblemGeo, emblemMat, pulseGeo, pulseMat);
+      // Elevated glowing bronze-gold octagonal holo-ring (rotates slowly & shifts on capture!)
+      const holoRingGeo = new THREE.TorusGeometry(radius * 0.9, isCenter ? 0.028 : 0.018, 6, 8);
+      holoRingGeo.rotateX(Math.PI / 2);
+      const holoRingMat = new THREE.MeshBasicMaterial({
+        color: '#f59e0b',
+        transparent: true,
+        opacity: 0.58,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const holoRing = new THREE.Mesh(holoRingGeo, holoRingMat);
+      holoRing.position.set(wx, isCenter ? 0.24 : 0.16, wz);
+      this.terrainGroup.add(holoRing);
+
+      // Gently bobbing / rotating translucent `$` holo-beacon
+      const beaconGroup = new THREE.Group();
+      const beaconBaseY = isCenter ? 0.64 : 0.44;
+      beaconGroup.position.set(wx, beaconBaseY, wz);
+
+      const beaconTex = this.createCanvasTexture(128, 128, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+          const rx = w / 2 + Math.cos(a) * 46;
+          const ry = h / 2 + Math.sin(a) * 46;
+          if (i === 0) ctx.moveTo(rx, ry);
+          else ctx.lineTo(rx, ry);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 66px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('$', w / 2, h / 2 + 4);
+      });
+      const beaconSize = isCenter ? 0.68 : 0.4;
+      const beaconGeo = new THREE.PlaneGeometry(beaconSize, beaconSize);
+      const beaconMat = new THREE.MeshBasicMaterial({
+        map: beaconTex,
+        color: '#f59e0b',
+        transparent: true,
+        opacity: 0.56,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const beaconPlane = new THREE.Mesh(beaconGeo, beaconMat);
+      beaconPlane.renderOrder = 22;
+
+      const beaconHaloGeo = new THREE.RingGeometry(beaconSize * 0.44, beaconSize * 0.52, 8);
+      const beaconHaloMat = new THREE.MeshBasicMaterial({
+        color: '#f59e0b',
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const beaconHalo = new THREE.Mesh(beaconHaloGeo, beaconHaloMat);
+      beaconHalo.renderOrder = 21;
+      beaconGroup.add(beaconPlane, beaconHalo);
+      this.terrainGroup.add(beaconGroup);
+
+      this.sharedResources.push(
+        inlayGeo,
+        inlayMat,
+        trimGeo,
+        trimMat,
+        emblemGeo,
+        emblemMat,
+        pulseGeo,
+        pulseMat,
+        holoRingGeo,
+        holoRingMat,
+        beaconGeo,
+        beaconMat,
+        beaconHaloGeo,
+        beaconHaloMat
+      );
 
       this.exchangeVisuals.set(ep.id, {
         id: ep.id,
@@ -1052,6 +1375,12 @@ export class TerrainBuilder {
         emblemMat,
         pulseMesh,
         pulseMat,
+        holoRing,
+        holoRingMat,
+        beaconGroup,
+        beaconMat,
+        beaconHaloMat,
+        beaconBaseY,
       });
     }
   }
@@ -1109,20 +1438,59 @@ export class TerrainBuilder {
     const glassMat = new THREE.MeshStandardMaterial({
       color: '#bae6fd',
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.3,
       roughness: 0.15,
-      metalness: 0.2,
+      metalness: 0.22,
     });
-    const railX = new THREE.BoxGeometry(TILE_SIZE - 0.08, 0.12, 0.035);
-    const railZ = new THREE.BoxGeometry(0.035, 0.12, TILE_SIZE - 0.08);
-
-    const rampGeo = new THREE.BoxGeometry(0.46, 0.04, 0.28);
-    const rampMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#475569' : '#9aa6b5',
-      roughness: 0.65,
+    const railMetalMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#94a3b8' : '#64748b',
+      roughness: 0.3,
+      metalness: 0.72,
     });
+    const edgeLedMat = new THREE.MeshBasicMaterial({
+      color: isNight ? '#67e8f9' : '#e0f2fe',
+      transparent: true,
+      opacity: isNight ? 0.52 : 0.36,
+    });
+    const railX = new THREE.BoxGeometry(TILE_SIZE - 0.1, 0.11, 0.032);
+    const railZ = new THREE.BoxGeometry(0.032, 0.11, TILE_SIZE - 0.1);
+    const capX = new THREE.BoxGeometry(TILE_SIZE - 0.08, 0.02, 0.05);
+    const capZ = new THREE.BoxGeometry(0.05, 0.02, TILE_SIZE - 0.08);
+    const edgeX = new THREE.BoxGeometry(TILE_SIZE - 0.06, 0.014, 0.018);
+    const edgeZ = new THREE.BoxGeometry(0.018, 0.014, TILE_SIZE - 0.06);
 
-    this.sharedResources.push(deckGeo, deckMat, topLipGeo, topLipMat, glassMat, railX, railZ, rampGeo, rampMat);
+    const stepGeo = new THREE.BoxGeometry(0.46, 0.075, 0.11);
+    const stepLedGeo = new THREE.BoxGeometry(0.42, 0.014, 0.018);
+    const stepMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#50617a' : '#96a2b2',
+      roughness: 0.62,
+      metalness: 0.28,
+    });
+    const bollardGeo = new THREE.CylinderGeometry(0.034, 0.04, 0.16, 8);
+    const bollardCapGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.024, 8);
+    const bollardCapMat = new THREE.MeshBasicMaterial({ color: isNight ? '#7dd3fc' : '#fde68a' });
+
+    this.sharedResources.push(
+      deckGeo,
+      deckMat,
+      topLipGeo,
+      topLipMat,
+      glassMat,
+      railMetalMat,
+      edgeLedMat,
+      railX,
+      railZ,
+      capX,
+      capZ,
+      edgeX,
+      edgeZ,
+      stepGeo,
+      stepLedGeo,
+      stepMat,
+      bollardGeo,
+      bollardCapGeo,
+      bollardCapMat
+    );
 
     for (const p of tiles) {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
@@ -1135,29 +1503,57 @@ export class TerrainBuilder {
       lip.position.set(wx, HIGH_GROUND_HEIGHT - 0.014, wz);
       this.terrainGroup.add(lip);
 
-      // Balustrade on edges facing lower tiles, mini stair ramp on one passable lower side
+      // Balustrade + handrail + edge LED on lower edges; stepped edge-lit stairs on one passable side
       let placedRamp = false;
-      const dirs: Array<[number, number, THREE.BufferGeometry, number, number, number]> = [
-        [0, 1, railX, 0, 0.47, 0],
-        [0, -1, railX, 0, -0.47, Math.PI],
-        [-1, 0, railZ, -0.47, 0, Math.PI / 2],
-        [1, 0, railZ, 0.47, 0, -Math.PI / 2],
+      const dirs: Array<[number, number, THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry, number, number, number]> = [
+        [0, 1, railX, capX, edgeX, 0, 0.47, 0],
+        [0, -1, railX, capX, edgeX, 0, -0.47, Math.PI],
+        [-1, 0, railZ, capZ, edgeZ, -0.47, 0, Math.PI / 2],
+        [1, 0, railZ, capZ, edgeZ, 0.47, 0, -Math.PI / 2],
       ];
-      for (const [dx, dy, rGeo, ox, oz, rotY] of dirs) {
+      let hasLowerEdge = false;
+      for (const [dx, dy, rGeo, cGeo, eGeo, ox, oz, rotY] of dirs) {
         const nt = this.effectiveTypes[p.y + dy]?.[p.x + dx];
         if (nt && nt !== 'high_ground') {
+          hasLowerEdge = true;
+          const led = new THREE.Mesh(eGeo, edgeLedMat);
+          led.position.set(wx + ox, HIGH_GROUND_HEIGHT - 0.002, wz + oz);
+          this.terrainGroup.add(led);
+
           if (!placedRamp && nt !== 'river' && nt !== 'wall') {
             placedRamp = true;
-            const ramp = new THREE.Mesh(rampGeo, rampMat);
-            ramp.position.set(wx + dx * 0.52, HIGH_GROUND_HEIGHT * 0.5, wz + dy * 0.52);
-            ramp.rotation.y = rotY;
-            ramp.rotation.x = 0.72;
-            this.terrainGroup.add(ramp);
+            // 3 edge-lit stepped stair treads
+            const stairGrp = new THREE.Group();
+            stairGrp.position.set(wx + dx * 0.48, 0, wz + dy * 0.48);
+            stairGrp.rotation.y = rotY;
+            for (let s = 0; s < 3; s++) {
+              const tread = new THREE.Mesh(stepGeo, stepMat);
+              const sy = HIGH_GROUND_HEIGHT * (0.28 + s * 0.3);
+              const sz = 0.22 - s * 0.095;
+              tread.position.set(0, sy - 0.036, sz);
+              const sLed = new THREE.Mesh(stepLedGeo, edgeLedMat);
+              sLed.position.set(0, sy + 0.002, sz + 0.052);
+              stairGrp.add(tread, sLed);
+            }
+            this.terrainGroup.add(stairGrp);
           } else {
             const glass = new THREE.Mesh(rGeo, glassMat);
             glass.position.set(wx + ox, HIGH_GROUND_HEIGHT + 0.055, wz + oz);
-            this.terrainGroup.add(glass);
+            const cap = new THREE.Mesh(cGeo, railMetalMat);
+            cap.position.set(wx + ox, HIGH_GROUND_HEIGHT + 0.115, wz + oz);
+            this.terrainGroup.add(glass, cap);
           }
+        }
+      }
+
+      // Corner bollards on mezzanine perimeter tiles
+      if (hasLowerEdge) {
+        for (const [bx, bz] of [[-0.44, -0.44], [0.44, -0.44], [-0.44, 0.44], [0.44, 0.44]]) {
+          const bol = new THREE.Mesh(bollardGeo, railMetalMat);
+          bol.position.set(wx + bx, HIGH_GROUND_HEIGHT + 0.08, wz + bz);
+          const cap = new THREE.Mesh(bollardCapGeo, bollardCapMat);
+          cap.position.set(wx + bx, HIGH_GROUND_HEIGHT + 0.165, wz + bz);
+          this.terrainGroup.add(bol, cap);
         }
       }
     }
@@ -1186,9 +1582,21 @@ export class TerrainBuilder {
     });
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.14, TILE_SIZE - 0.015);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0.45 });
-    const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
-    const sparkMat = new THREE.MeshBasicMaterial({ color: '#67e8f9', transparent: true, opacity: 0.85 });
-    this.sharedResources.push(geo, mat, sparkGeo, sparkMat);
+    const sparkGeo = new THREE.OctahedronGeometry(0.06, 0);
+    const segGeo = new THREE.BoxGeometry(0.022, 0.022, 0.16);
+    const sparkMat = new THREE.MeshBasicMaterial({
+      color: '#67e8f9',
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+    });
+    const arcMat = new THREE.MeshBasicMaterial({
+      color: '#e0f2fe',
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+    });
+    this.sharedResources.push(geo, mat, sparkGeo, segGeo, sparkMat, arcMat);
 
     tiles.forEach((p, idx) => {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
@@ -1196,11 +1604,20 @@ export class TerrainBuilder {
       pit.position.set(wx, -0.09, wz);
       this.terrainGroup.add(pit);
 
-      const spark = new THREE.Mesh(sparkGeo, sparkMat.clone());
-      spark.position.set(wx + (idx % 2 === 0 ? -0.18 : 0.2), 0.06, wz + 0.1);
-      this.terrainGroup.add(spark);
-      this.sharedResources.push(spark.material as THREE.Material);
-      this.cableSparks.push({ mesh: spark, phase: idx * 1.7, period: 2.8 + (idx % 3) * 0.9 });
+      // Multi-segment jagged electric arc spark assembly
+      const arcGrp = new THREE.Group();
+      arcGrp.position.set(wx + (idx % 2 === 0 ? -0.08 : 0.08), 0.055, wz);
+      const core = new THREE.Mesh(sparkGeo, sparkMat);
+      arcGrp.add(core);
+      for (let s = 0; s < 3; s++) {
+        const seg = new THREE.Mesh(segGeo, s === 1 ? arcMat : sparkMat);
+        seg.position.set(-0.14 + s * 0.14, 0.03 + (s % 2) * 0.055, (s - 1) * 0.06);
+        seg.rotation.y = (s % 2 === 0 ? 0.85 : -0.65);
+        seg.rotation.z = s === 1 ? 0.45 : -0.35;
+        arcGrp.add(seg);
+      }
+      this.terrainGroup.add(arcGrp);
+      this.cableSparks.push({ mesh: arcGrp, phase: idx * 1.45, period: 2.2 + (idx % 3) * 0.65 });
     });
   }
 
@@ -1211,7 +1628,7 @@ export class TerrainBuilder {
       ctx.fillRect(0, 0, w, h);
       for (let y = 16; y < h - 10; y += 16) {
         ctx.fillStyle = elevated ? '#c2410c' : '#7c2d12';
-        ctx.globalAlpha = elevated ? 0.55 : 0.34;
+        ctx.globalAlpha = elevated ? 0.6 : 0.36;
         ctx.fillRect(14, y, w - 28, 6);
         ctx.globalAlpha = 1;
         ctx.fillStyle = '#1c1917';
@@ -1220,7 +1637,7 @@ export class TerrainBuilder {
     });
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, metalness: 0.45 });
-    const wispGeo = new THREE.SphereGeometry(0.14, 8, 8);
+    const wispGeo = new THREE.SphereGeometry(0.13, 8, 8);
     this.sharedResources.push(geo, mat, wispGeo);
 
     tiles.forEach((p, idx) => {
@@ -1229,23 +1646,30 @@ export class TerrainBuilder {
       vent.position.set(wx, -0.075, wz);
       this.terrainGroup.add(vent);
 
-      const wispMat = new THREE.MeshBasicMaterial({
-        color: elevated ? '#fdba74' : '#cbd5e1',
-        transparent: true,
-        opacity: 0.22,
-        depthWrite: false,
-      });
-      const wisp = new THREE.Mesh(wispGeo, wispMat);
-      wisp.position.set(wx, 0.12, wz);
-      this.terrainGroup.add(wisp);
-      this.sharedResources.push(wispMat);
-      this.ventParticles.push({
-        mesh: wisp,
-        baseX: wx,
-        baseZ: wz,
-        phase: idx * 1.1,
-        speed: elevated ? 0.75 : 0.4,
-      });
+      // 3 layered staggered thermal steam puffs per vent tile (extra 2 hidden under lowFx)
+      for (let k = 0; k < 3; k++) {
+        const wispMat = new THREE.MeshBasicMaterial({
+          color: elevated ? '#fdba74' : '#e2e8f0',
+          transparent: true,
+          opacity: 0.24,
+          depthWrite: false,
+        });
+        const wisp = new THREE.Mesh(wispGeo, wispMat);
+        const isExtra = k > 0;
+        if (isExtra && this.lowFx) wisp.visible = false;
+        this.terrainGroup.add(wisp);
+        this.sharedResources.push(wispMat);
+        this.ventParticles.push({
+          mesh: wisp,
+          baseX: wx + (k - 1) * 0.16,
+          baseZ: wz + ((k % 2) * 0.16 - 0.08),
+          driftX: (k - 1) * 0.08,
+          driftZ: k === 1 ? 0.06 : -0.05,
+          phase: idx * 0.71 + k * 0.34,
+          speed: elevated ? 0.78 : 0.42,
+          isExtra,
+        });
+      }
     });
   }
 
@@ -1254,7 +1678,7 @@ export class TerrainBuilder {
       ctx.fillStyle = '#3f3c36';
       ctx.fillRect(0, 0, w, h);
       // Shredded documents specks
-      ctx.fillStyle = 'rgba(226, 222, 210, 0.26)';
+      ctx.fillStyle = 'rgba(226, 222, 210, 0.28)';
       for (let i = 0; i < 24; i++) {
         ctx.save();
         ctx.translate((i * 47) % w, (i * 29) % h);
@@ -1271,7 +1695,7 @@ export class TerrainBuilder {
       ctx.moveTo(-10, 102);
       ctx.lineTo(w + 10, 24);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(180, 130, 70, 0.55)';
+      ctx.strokeStyle = 'rgba(180, 130, 70, 0.58)';
       ctx.lineWidth = 2;
       ctx.setLineDash([8, 6]);
       ctx.beginPath();
@@ -1281,13 +1705,32 @@ export class TerrainBuilder {
     });
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
-    this.sharedResources.push(geo, mat);
+    const postGeo = new THREE.CylinderGeometry(0.024, 0.028, 0.26, 6);
+    const postMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.45, metalness: 0.65 });
+    const tapeGeoX = new THREE.BoxGeometry(0.84, 0.044, 0.014);
+    const tapeGeoZ = new THREE.BoxGeometry(0.014, 0.044, 0.84);
+    const tapeMat = new THREE.MeshBasicMaterial({ color: '#b45309', transparent: true, opacity: 0.85 });
+    this.sharedResources.push(geo, mat, postGeo, postMat, tapeGeoX, tapeGeoZ, tapeMat);
 
     for (const p of tiles) {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
       const m = new THREE.Mesh(geo, mat);
       m.position.set(wx, -0.075, wz);
       this.terrainGroup.add(m);
+
+      // Subpoena tape corner posts + taut perimeter ribbon (standee pad stays open!)
+      for (const [ox, oz] of [[-0.41, -0.41], [0.41, -0.41], [-0.41, 0.41], [0.41, 0.41]]) {
+        const post = new THREE.Mesh(postGeo, postMat);
+        post.position.set(wx + ox, 0.12, wz + oz);
+        this.terrainGroup.add(post);
+      }
+      const tn = new THREE.Mesh(tapeGeoX, tapeMat);
+      tn.position.set(wx, 0.2, wz - 0.41);
+      const ts = new THREE.Mesh(tapeGeoX, tapeMat);
+      ts.position.set(wx, 0.16, wz + 0.41);
+      const tw = new THREE.Mesh(tapeGeoZ, tapeMat);
+      tw.position.set(wx - 0.41, 0.18, wz);
+      this.terrainGroup.add(tn, ts, tw);
     }
   }
 
@@ -1297,25 +1740,54 @@ export class TerrainBuilder {
       color: isNight ? '#3b3b3b' : '#787878',
       roughness: 0.95,
     });
-    // Muted rust-brown cones (#9a3412) so Siege orange (#f97316) stays unmistakable!
-    const coneGeo = new THREE.ConeGeometry(0.068, 0.16, 8);
+    // Muted rust-brown cones (#9a3412) w/ reflective silver collar so Siege orange (#f97316) stays unmistakable!
+    const coneGeo = new THREE.ConeGeometry(0.068, 0.17, 8);
     const coneMat = new THREE.MeshStandardMaterial({ color: '#9a3412', roughness: 0.65 });
-    const barGeo = new THREE.BoxGeometry(0.56, 0.03, 0.03);
-    const barMat = new THREE.MeshStandardMaterial({ color: '#52525b', metalness: 0.7, roughness: 0.4 });
-    this.sharedResources.push(geo, mat, coneGeo, coneMat, barGeo, barMat);
+    const collarGeo = new THREE.CylinderGeometry(0.044, 0.056, 0.036, 8);
+    const collarMat = new THREE.MeshBasicMaterial({ color: '#e2e8f0' });
+    const coneBaseGeo = new THREE.BoxGeometry(0.16, 0.02, 0.16);
+    const barGeo = new THREE.BoxGeometry(0.56, 0.028, 0.028);
+    const barMat = new THREE.MeshStandardMaterial({ color: '#52525b', metalness: 0.72, roughness: 0.38 });
+    const footGeo = new THREE.BoxGeometry(0.14, 0.06, 0.14);
+    const footMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.9 });
+    this.sharedResources.push(geo, mat, coneGeo, coneMat, collarGeo, collarMat, coneBaseGeo, barGeo, barMat, footGeo, footMat);
+
+    const addCone = (cx: number, cz: number) => {
+      const base = new THREE.Mesh(coneBaseGeo, barMat);
+      base.position.set(cx, 0.01, cz);
+      const c = new THREE.Mesh(coneGeo, coneMat);
+      c.position.set(cx, 0.095, cz);
+      const col = new THREE.Mesh(collarGeo, collarMat);
+      col.position.set(cx, 0.105, cz);
+      this.terrainGroup.add(base, c, col);
+    };
 
     for (const p of tiles) {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
       const base = new THREE.Mesh(geo, mat);
       base.position.set(wx, -0.075, wz);
-      const c1 = new THREE.Mesh(coneGeo, coneMat);
-      c1.position.set(wx - 0.31, 0.08, wz - 0.31);
-      const c2 = new THREE.Mesh(coneGeo, coneMat);
-      c2.position.set(wx + 0.31, 0.08, wz + 0.3);
+      this.terrainGroup.add(base);
+
+      addCone(wx - 0.33, wz - 0.33);
+      addCone(wx + 0.33, wz + 0.32);
+
+      // Concrete footing block with crossed exposed rebar rods
+      const foot = new THREE.Mesh(footGeo, footMat);
+      foot.position.set(wx + 0.3, 0.03, wz - 0.3);
+      this.terrainGroup.add(foot);
+      for (let r = 0; r < 2; r++) {
+        const reb = new THREE.Mesh(barGeo, barMat);
+        reb.scale.x = 0.65;
+        reb.position.set(wx + 0.3, 0.08 + r * 0.03, wz - 0.3);
+        reb.rotation.y = r === 0 ? 0.45 : -0.65;
+        reb.rotation.z = 0.18;
+        this.terrainGroup.add(reb);
+      }
+
       const bar = new THREE.Mesh(barGeo, barMat);
-      bar.position.set(wx - 0.08, 0.025, wz - 0.36);
-      bar.rotation.y = 0.25;
-      this.terrainGroup.add(base, c1, c2, bar);
+      bar.position.set(wx - 0.08, 0.032, wz - 0.36);
+      bar.rotation.y = 0.22;
+      this.terrainGroup.add(bar);
     }
   }
 
@@ -1326,19 +1798,20 @@ export class TerrainBuilder {
       roughness: 0.55,
       metalness: 0.4,
     });
-    const ringGeo = new THREE.RingGeometry(0.28, 0.34, 6);
+    const ringGeo = new THREE.RingGeometry(0.32, 0.4, 6);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
       color: active ? '#f59e0b' : '#475569',
       transparent: true,
-      opacity: active ? 0.55 : 0.22,
+      opacity: active ? 0.65 : 0.22,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const barGeo = new THREE.BoxGeometry(0.055, 0.16, 0.055);
-    const greenMat = new THREE.MeshBasicMaterial({ color: '#00e5a0', transparent: true, opacity: 0.65 });
-    const redMat = new THREE.MeshBasicMaterial({ color: '#ff5277', transparent: true, opacity: 0.65 });
-    this.sharedResources.push(geo, mat, ringGeo, ringMat, barGeo, greenMat, redMat);
+    const barGeo = new THREE.BoxGeometry(0.052, 0.16, 0.052);
+    const wickGeo = new THREE.BoxGeometry(0.016, 0.28, 0.016);
+    const greenMat = new THREE.MeshBasicMaterial({ color: '#00e5a0', transparent: true, opacity: 0.78 });
+    const redMat = new THREE.MeshBasicMaterial({ color: '#ff5277', transparent: true, opacity: 0.78 });
+    this.sharedResources.push(geo, mat, ringGeo, ringMat, barGeo, wickGeo, greenMat, redMat);
 
     tiles.forEach((p, idx) => {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
@@ -1348,20 +1821,27 @@ export class TerrainBuilder {
         this.terrainGroup.add(base);
       }
       const ring = new THREE.Mesh(ringGeo, ringMat);
-      ring.position.set(wx, 0.012, wz);
+      ring.position.set(wx, 0.016, wz);
       this.terrainGroup.add(ring);
+      if (active) {
+        this.riftRings.push(ring);
+      }
 
       if (active) {
-        for (let b = 0; b < 3; b++) {
+        for (let b = 0; b < 5; b++) {
           const isGreen = (idx + b) % 2 === 0;
-          const bar = new THREE.Mesh(barGeo, isGreen ? greenMat : redMat);
-          const ox = -0.26 + b * 0.26;
-          bar.position.set(wx + ox, 0.09, wz - 0.28);
-          this.terrainGroup.add(bar);
+          const m = isGreen ? greenMat : redMat;
+          const bar = new THREE.Mesh(barGeo, m);
+          const wick = new THREE.Mesh(wickGeo, m);
+          const ox = -0.32 + b * 0.16;
+          bar.position.set(wx + ox, 0.09, wz - 0.34);
+          wick.position.set(wx + ox, 0.12, wz - 0.34);
+          this.terrainGroup.add(bar, wick);
           this.candleBars.push({
             mesh: bar,
-            baseScaleY: 0.6 + ((idx + b) % 3) * 0.35,
-            phase: idx * 0.9 + b * 1.4,
+            wick,
+            baseScaleY: 0.55 + ((idx + b) % 4) * 0.32,
+            phase: idx * 0.9 + b * 1.15,
           });
         }
       }
@@ -1484,6 +1964,9 @@ export class TerrainBuilder {
       vis.trimMat.emissive.set(color);
       vis.emblemMat.color.set(color);
       vis.pulseMat.color.set(color);
+      vis.holoRingMat.color.set(color);
+      vis.beaconMat.color.set(color);
+      vis.beaconHaloMat.color.set(color);
     }
   }
 
@@ -1719,10 +2202,15 @@ export class TerrainBuilder {
       if (this.reducedMotion) {
         ev.pulseMesh.scale.setScalar(1);
         ev.pulseMat.opacity = 0.28;
+        ev.beaconGroup.position.y = ev.beaconBaseY;
       } else {
         const wave = 0.5 + 0.5 * Math.sin(elapsed * 2.2);
         ev.pulseMesh.scale.setScalar(0.92 + wave * 0.16);
-        ev.pulseMat.opacity = 0.16 + wave * 0.26;
+        ev.pulseMat.opacity = 0.18 + wave * 0.28;
+        ev.holoRing.rotation.y = elapsed * 0.48;
+        ev.holoRing.position.y = (ev.isCenter2x2 ? 0.24 : 0.16) + Math.sin(elapsed * 1.9) * 0.03;
+        ev.beaconGroup.position.y = ev.beaconBaseY + Math.sin(elapsed * 2.4) * 0.08;
+        ev.beaconGroup.rotation.y = elapsed * 0.95;
       }
     }
 
@@ -1733,11 +2221,20 @@ export class TerrainBuilder {
     }
 
     for (const vp of this.ventParticles) {
+      if (vp.isExtra && this.lowFx) {
+        vp.mesh.visible = false;
+        continue;
+      }
+      vp.mesh.visible = true;
       const cycle = this.reducedMotion ? 0.35 : (elapsed * vp.speed + vp.phase) % 1;
-      vp.mesh.position.set(vp.baseX, 0.06 + cycle * 0.58, vp.baseZ);
-      vp.mesh.scale.setScalar(0.65 + cycle * 0.9);
+      vp.mesh.position.set(
+        vp.baseX + vp.driftX * cycle,
+        0.05 + cycle * 0.68,
+        vp.baseZ + vp.driftZ * cycle
+      );
+      vp.mesh.scale.setScalar(0.58 + cycle * 1.05);
       const m = vp.mesh.material as THREE.MeshBasicMaterial;
-      m.opacity = (1 - cycle) * 0.26;
+      m.opacity = Math.sin(cycle * Math.PI) * 0.28;
     }
 
     for (const sp of this.cableSparks) {
@@ -1746,18 +2243,36 @@ export class TerrainBuilder {
         continue;
       }
       const mod = (elapsed + sp.phase) % sp.period;
-      const flashing = mod < 0.14;
+      const flashing = mod < 0.18;
       sp.mesh.visible = flashing;
       if (flashing) {
-        sp.mesh.scale.setScalar(0.8 + (mod / 0.14) * 0.8);
+        const s = 0.78 + (mod / 0.18) * 0.65;
+        sp.mesh.scale.setScalar(s);
+        sp.mesh.rotation.y = Math.floor(elapsed * 22) * 1.1;
       }
     }
 
     for (const cb of this.candleBars) {
-      const wave = this.reducedMotion ? 1 : 0.72 + 0.45 * Math.abs(Math.sin(elapsed * 2.4 + cb.phase));
+      const wave = this.reducedMotion ? 1 : 0.65 + 0.55 * Math.abs(Math.sin(elapsed * 2.5 + cb.phase));
       const sy = cb.baseScaleY * wave;
       cb.mesh.scale.y = sy;
       cb.mesh.position.y = 0.02 + sy * 0.08;
+      cb.wick.scale.y = 0.8 + wave * 0.4;
+      cb.wick.position.y = 0.02 + sy * 0.09;
+    }
+
+    if (!this.reducedMotion) {
+      for (const rr of this.riftRings) {
+        rr.rotation.y = elapsed * 0.65;
+      }
+      for (const st of this.swayTrees) {
+        st.pivot.rotation.z = Math.sin(elapsed * st.speed + st.phase) * st.amp;
+        st.pivot.rotation.x = Math.cos(elapsed * st.speed * 0.8 + st.phase) * (st.amp * 0.5);
+      }
+      for (const led of this.rubbleLeds) {
+        const on = Math.sin(elapsed * led.speed + led.phase) > 0.12;
+        led.mat.color.copy(on ? led.onColor : led.offColor);
+      }
     }
   }
 
@@ -1793,6 +2308,9 @@ export class TerrainBuilder {
     this.ventParticles = [];
     this.cableSparks = [];
     this.candleBars = [];
+    this.riftRings = [];
+    this.swayTrees = [];
+    this.rubbleLeds = [];
 
     for (const res of this.sharedResources) {
       res.dispose();

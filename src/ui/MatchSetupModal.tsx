@@ -4,8 +4,9 @@
  * AI difficulty, market visibility mode, v1.1+ terrain toggle, VIX Hazards, Neutral Market.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
+import type { MusicTrackEntry } from '../audio/AudioEngine';
 import { assetUrl } from '../core';
 import type { MatchTierId } from '../core';
 import type { AIDifficulty } from '../state/aiBridge';
@@ -35,6 +36,14 @@ export const MatchSetupModal: React.FC = () => {
   } = useGameStore();
 
   const [thumbMode, setThumbMode] = useState<'day' | 'night'>('day');
+  const [tracks, setTracks] = useState<MusicTrackEntry[]>(() => audioEngine.getMusicTracks());
+
+  useEffect(() => {
+    if (!setupModalOpen) return;
+    void audioEngine.loadManifests().then(() => {
+      setTracks(audioEngine.getMusicTracks());
+    });
+  }, [setupModalOpen]);
 
   const mapsInTier = useMemo(() => {
     if (!data) return [];
@@ -42,14 +51,14 @@ export const MatchSetupModal: React.FC = () => {
   }, [data, setupConfig.tier]);
 
   const musicByMap = useMemo(() => {
-    const out: Record<string, { genre: string; hasChoir: boolean; bpm: number }> = {};
-    for (const t of audioEngine.getMusicTracks()) {
+    const out: Record<string, { genre: string; hasChoir: boolean; bpm: number; title: string }> = {};
+    for (const t of tracks) {
       if (t.mapId) {
-        out[t.mapId] = { genre: t.genre, hasChoir: t.hasChoir, bpm: t.bpm };
+        out[t.mapId] = { genre: t.genre, hasChoir: t.hasChoir, bpm: t.bpm, title: t.title };
       }
     }
     return out;
-  }, [setupModalOpen]);
+  }, [tracks]);
 
   if (!setupModalOpen || !data) return null;
 
@@ -84,7 +93,7 @@ export const MatchSetupModal: React.FC = () => {
           <button
             type="button"
             className="drawer-close-btn"
-            style={{ minWidth: 36, minHeight: 36 }}
+            style={{ minWidth: 44, minHeight: 44 }}
             onClick={() => setSetupModalOpen(false)}
             aria-label="Close match setup"
           >
@@ -98,12 +107,12 @@ export const MatchSetupModal: React.FC = () => {
             <div className="rail-section-title" style={{ marginBottom: 6 }}>
               <span>Match Tier &amp; Funding Cap</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+            <div className="tier-picker-grid">
               {TIER_INFO.map((t) => (
                 <button
                   key={t.id}
                   type="button"
-                  className={`btn ${setupConfig.tier === t.id ? 'btn-active' : ''}`}
+                  className={`btn btn-touch ${setupConfig.tier === t.id ? 'btn-active' : ''}`}
                   style={{ flexDirection: 'column', minHeight: 54, padding: '6px 8px', gap: 2 }}
                   onClick={() => handleSelectTier(t.id)}
                 >
@@ -120,7 +129,7 @@ export const MatchSetupModal: React.FC = () => {
 
           {/* Map Selector */}
           <div>
-            <div className="rail-section-title" style={{ marginBottom: 6 }}>
+            <div className="rail-section-title" style={{ marginBottom: 6, flexWrap: 'wrap', gap: 6 }}>
               <span>Arena Selector ({mapsInTier.length} Maps)</span>
               <div style={{ display: 'inline-flex', gap: 4 }}>
                 <button
@@ -154,7 +163,22 @@ export const MatchSetupModal: React.FC = () => {
                     className={`map-thumb-card ${isSelected ? 'is-selected' : ''}`}
                     onClick={() => setSetupConfig({ mapId: m.map_id })}
                   >
-                    {thumb && <img src={thumb} alt={m.name} className="map-thumb-img" />}
+                    <div className="map-thumb-wrap">
+                      {thumb && <img src={thumb} alt={`${m.name} (${thumbMode})`} className="map-thumb-img" />}
+                      <div className="map-thumb-badges">
+                        <span
+                          className={`pill ${thumbMode === 'day' ? 'pill-warn' : 'pill-indigo'}`}
+                          style={{ background: 'rgba(9, 14, 26, 0.85)' }}
+                        >
+                          {thumbMode === 'day' ? '☀ DAY' : '🌙 NIGHT'}
+                        </span>
+                        {isSelected && (
+                          <span className="pill pill-bull" style={{ background: 'rgba(9, 14, 26, 0.9)' }}>
+                            ✓ SELECTED
+                          </span>
+                        )}
+                      </div>
+                    </div>
                     <div className="map-thumb-meta">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                         <strong className="font-display" style={{ fontSize: '0.88rem' }}>
@@ -166,14 +190,17 @@ export const MatchSetupModal: React.FC = () => {
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                         {track && (
-                          <span className="pill pill-indigo">
-                            ♪ {track.bpm} BPM{track.hasChoir ? ' · Choir' : ''}
+                          <span className="pill pill-indigo tnum">
+                            ♪ {track.bpm} BPM
                           </span>
                         )}
-                        <span className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)' }}>
-                          {track?.genre ?? m.hazard_type.replace('hazard_', '')}
-                        </span>
+                        {track?.hasChoir && (
+                          <span className="pill pill-hype">Choir</span>
+                        )}
                       </div>
+                      <span className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)', lineHeight: 1.25 }}>
+                        {track?.genre ?? m.hazard_type.replace('hazard_', '')}
+                      </span>
                     </div>
                   </button>
                 );
@@ -192,7 +219,7 @@ export const MatchSetupModal: React.FC = () => {
                   <button
                     key={opt.id}
                     type="button"
-                    className={`btn btn-sm ${setupConfig.difficulty === opt.id ? 'btn-active' : ''}`}
+                    className={`btn btn-sm btn-touch ${setupConfig.difficulty === opt.id ? 'btn-active' : ''}`}
                     style={{ flex: 1 }}
                     onClick={() => setSetupConfig({ difficulty: opt.id })}
                   >
@@ -206,10 +233,10 @@ export const MatchSetupModal: React.FC = () => {
               <div className="rail-section-title" style={{ marginBottom: 6 }}>
                 Lighting &amp; Fog Mode
               </div>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className={`btn btn-sm ${setupConfig.marketMode === 'auto' ? 'btn-active' : ''}`}
+                  className={`btn btn-sm btn-touch ${setupConfig.marketMode === 'auto' ? 'btn-active' : ''}`}
                   style={{ flex: 1 }}
                   onClick={() => setSetupConfig({ marketMode: 'auto' })}
                 >
@@ -217,7 +244,7 @@ export const MatchSetupModal: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  className={`btn btn-sm ${setupConfig.marketMode === 'open' ? 'btn-active' : ''}`}
+                  className={`btn btn-sm btn-touch ${setupConfig.marketMode === 'open' ? 'btn-active' : ''}`}
                   style={{ flex: 1 }}
                   onClick={() => setSetupConfig({ marketMode: 'open' })}
                 >
@@ -225,7 +252,7 @@ export const MatchSetupModal: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  className={`btn btn-sm ${setupConfig.marketMode === 'fow' ? 'btn-active' : ''}`}
+                  className={`btn btn-sm btn-touch ${setupConfig.marketMode === 'fow' ? 'btn-active' : ''}`}
                   style={{ flex: 1 }}
                   onClick={() => setSetupConfig({ marketMode: 'fow' })}
                 >
@@ -241,6 +268,7 @@ export const MatchSetupModal: React.FC = () => {
               <button
                 type="button"
                 role="switch"
+                aria-label="v1.1+ Terrain"
                 aria-checked={setupConfig.enableV11Terrain}
                 className={`toggle-switch ${setupConfig.enableV11Terrain ? 'is-on' : ''}`}
                 onClick={() => setSetupConfig({ enableV11Terrain: !setupConfig.enableV11Terrain })}
@@ -251,6 +279,7 @@ export const MatchSetupModal: React.FC = () => {
               <button
                 type="button"
                 role="switch"
+                aria-label="VIX Volatility Rifts"
                 aria-checked={setupConfig.enableVixHazards}
                 className={`toggle-switch ${setupConfig.enableVixHazards ? 'is-on' : ''}`}
                 onClick={() => setSetupConfig({ enableVixHazards: !setupConfig.enableVixHazards })}
@@ -261,6 +290,7 @@ export const MatchSetupModal: React.FC = () => {
               <button
                 type="button"
                 role="switch"
+                aria-label="Neutral Market (0/0)"
                 aria-checked={setupConfig.neutralMarketMode}
                 className={`toggle-switch ${setupConfig.neutralMarketMode ? 'is-on' : ''}`}
                 onClick={() => setSetupConfig({ neutralMarketMode: !setupConfig.neutralMarketMode })}
@@ -270,11 +300,11 @@ export const MatchSetupModal: React.FC = () => {
           </div>
         </div>
 
-        <div className="modal-footer">
-          <button type="button" className="btn" onClick={() => setSetupModalOpen(false)}>
+        <div className="modal-footer" style={{ flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-touch" onClick={() => setSetupModalOpen(false)}>
             Cancel
           </button>
-          <button type="button" className="btn btn-cta" onClick={() => void startMatch()}>
+          <button type="button" className="btn btn-cta btn-touch" onClick={() => void startMatch()}>
             Enter Blind Pick ▶
           </button>
         </div>

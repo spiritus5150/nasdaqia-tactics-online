@@ -6,7 +6,7 @@
  * - Curated faction presets + saved custom armies from localStorage
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { validateDraft } from '../core';
 import type { Faction, UnitClass } from '../core';
 import { useGameStore } from '../state/gameStore';
@@ -59,6 +59,22 @@ export const DraftScreen: React.FC = () => {
   const [allFactions, setAllFactions] = useState(false);
 
   const draftPlayer = matchMode === 'hotseat' ? hotseatDraftPlayer : 'p1';
+  const draftFaction = gameState?.players[draftPlayer].faction ?? null;
+  const draftTier = gameState?.rules.tier ?? null;
+  const draftPhase = gameState?.phase ?? null;
+
+  useEffect(() => {
+    if (draftPhase === 'GODDESS_PICK') {
+      setSelectedGoddessId(null);
+      return;
+    }
+    if (draftPhase === 'ARMY_DRAFT' && draftFaction && draftTier) {
+      setDraftIds([...getPresetFor(draftFaction, draftTier).unitIds]);
+      setClassFilter('ALL');
+      setSearch('');
+      setAllFactions(false);
+    }
+  }, [draftPhase, draftPlayer, draftFaction, draftTier]);
 
   const activeTierCfg = useMemo(() => {
     if (!data || !gameState) return null;
@@ -375,17 +391,52 @@ export const DraftScreen: React.FC = () => {
           {catalog.map((u) => {
             const sprite = resolveSpritePath(spriteIndex, u.id, 'idle');
             const count = draftCounts.copyMap.get(u.id) ?? 0;
+            const maxCopies = u.class === 'Executive' || u.class === 'Signature' ? 1 : 3;
             const isExecLocked = u.class === 'Executive' && activeTierCfg.max_executives === 0;
             const isSigLocked = u.class === 'Signature' && activeTierCfg.max_signatures === 0;
-            const isMaxCopy =
-              u.class === 'Executive' || u.class === 'Signature' ? count >= 1 : count >= 3;
+            const isExecFull =
+              u.class === 'Executive' &&
+              activeTierCfg.max_executives > 0 &&
+              draftCounts.execs >= activeTierCfg.max_executives;
+            const isSigFull =
+              u.class === 'Signature' &&
+              activeTierCfg.max_signatures > 0 &&
+              draftCounts.sigs >= activeTierCfg.max_signatures;
+            const isFodderFull =
+              u.class === 'Death Fodder' && draftCounts.fodder >= 4;
+            const isSquadsFull =
+              u.class !== 'Executive' &&
+              u.class !== 'Signature' &&
+              draftCounts.squads >= activeTierCfg.max_squads;
+            const isMaxCopy = count >= maxCopies;
+            const overBudgetNext = draftCounts.spent + u.cost > activeTierCfg.funding_cap_usd + 0.001;
             const locked = isExecLocked || isSigLocked;
+
+            let disabledReason = '';
+            if (isExecLocked) disabledReason = `Executives are locked in ${gameState.rules.tier.replace('_', ' ')} tier (0 max).`;
+            else if (isSigLocked) disabledReason = `2×2 Signatures are locked in ${gameState.rules.tier.replace('_', ' ')} tier (0 max).`;
+            else if (isMaxCopy) disabledReason = `Copy cap reached (${count}/${maxCopies}).`;
+            else if (isExecFull) disabledReason = `Executive cap reached (${draftCounts.execs}/${activeTierCfg.max_executives}).`;
+            else if (isSigFull) disabledReason = `Signature 2×2 cap reached (${draftCounts.sigs}/${activeTierCfg.max_signatures}).`;
+            else if (isFodderFull) disabledReason = `Death Fodder cap reached (${draftCounts.fodder}/4).`;
+            else if (isSquadsFull) disabledReason = `Squad slot cap reached (${draftCounts.squads}/${activeTierCfg.max_squads}).`;
+
+            const addDisabled = locked || isMaxCopy;
+            const addTitle = disabledReason
+              ? disabledReason
+              : overBudgetNext
+                ? `Adding ${u.name} (${formatCost(u.cost)}) exceeds ${formatCost(activeTierCfg.funding_cap_usd)} budget.`
+                : `Add ${u.name} (${formatCost(u.cost)})`;
+
+            const facKey = FACTION_META[u.faction].key;
 
             return (
               <div
                 key={u.id}
+                data-faction={facKey}
                 className={`draft-unit-card ${count > 0 ? 'is-picked' : ''}`}
-                style={{ opacity: locked ? 0.5 : 1 }}
+                style={{ opacity: locked ? 0.56 : 1 }}
+                title={disabledReason || undefined}
               >
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <div className="draft-unit-thumb">
@@ -400,9 +451,11 @@ export const DraftScreen: React.FC = () => {
                       <strong className="font-display" style={{ fontSize: '0.88rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {u.name}
                       </strong>
-                      <span className="pill pill-hype tnum">{formatCost(u.cost)}</span>
+                      <span className={`pill tnum ${overBudgetNext && !addDisabled ? 'pill-warn' : 'pill-hype'}`}>
+                        {formatCost(u.cost)}
+                      </span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--type-micro)', color: 'var(--text-muted)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--type-micro)', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
                       <UnitSwatch unitClass={u.class} size="sm" />
                       <span>{u.class}</span>
                       {'footprint' in u && u.footprint === '2x2' && (
@@ -421,8 +474,14 @@ export const DraftScreen: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', gap: 6 }}>
-                  <span className="font-mono text-muted tnum" style={{ fontSize: 'var(--type-micro)' }}>
-                    {locked ? '🔒 Locked in tier' : `In Army: ${count}`}
+                  <span className={`font-mono tnum ${locked || isMaxCopy ? 'text-warn' : 'text-muted'}`} style={{ fontSize: 'var(--type-micro)' }}>
+                    {locked
+                      ? '🔒 Tier Locked'
+                      : isMaxCopy
+                        ? `Copy ${count}/${maxCopies} (MAX)`
+                        : isExecFull || isSigFull || isFodderFull || isSquadsFull
+                          ? `Cap Full (${count}/${maxCopies})`
+                          : `Copy ${count}/${maxCopies}`}
                   </span>
                   <div style={{ display: 'flex', gap: 4 }}>
                     {count > 0 && (
@@ -431,6 +490,7 @@ export const DraftScreen: React.FC = () => {
                         className="btn btn-sm btn-touch"
                         onClick={() => removeOneUnit(u.id)}
                         aria-label={`Remove ${u.name}`}
+                        title={`Remove one ${u.name}`}
                       >
                         −
                       </button>
@@ -438,7 +498,8 @@ export const DraftScreen: React.FC = () => {
                     <button
                       type="button"
                       className="btn btn-sm btn-primary btn-touch"
-                      disabled={locked || isMaxCopy}
+                      disabled={addDisabled}
+                      title={addTitle}
                       onClick={() => addUnit(u.id)}
                       aria-label={`Add ${u.name}`}
                     >
@@ -449,10 +510,22 @@ export const DraftScreen: React.FC = () => {
               </div>
             );
           })}
+          {catalog.length === 0 && (
+            <div className="text-muted" style={{ padding: 18, gridColumn: '1 / -1', textAlign: 'center', fontSize: 'var(--type-ui)' }}>
+              No units match your search or class filter.
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
+
+  const tierSavedArmies = savedArmies.filter((a) => a.tier === gameState.rules.tier);
+  const lockDisabledReason = draftIds.length === 0
+    ? 'Add at least 1 unit or load a faction preset.'
+    : !draftValidation.ok
+      ? draftValidation.message
+      : undefined;
 
   const cartView = (
     <div className="draft-cart">
@@ -460,39 +533,43 @@ export const DraftScreen: React.FC = () => {
         <span className="font-display" style={{ fontSize: '0.92rem', fontWeight: 700 }}>
           MY ARMY ({draftIds.length})
         </span>
-        <span className="font-mono text-hype tnum" style={{ fontSize: 'var(--type-micro)' }}>
+        <span className={`font-mono tnum ${isOverBudget ? 'text-bear' : 'text-hype'}`} style={{ fontSize: 'var(--type-micro)' }}>
           {formatCost(draftCounts.spent)} / {formatCost(activeTierCfg.funding_cap_usd)}
         </span>
       </div>
 
       {/* Saved Custom Armies Quick Load */}
-      {savedArmies.filter((a) => a.tier === gameState.rules.tier).length > 0 && (
-        <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--border-hairline)', display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          {savedArmies
-            .filter((a) => a.tier === gameState.rules.tier)
-            .slice(0, 4)
-            .map((a) => (
+      {tierSavedArmies.length > 0 && (
+        <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--border-hairline)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <div className="rail-section-title" style={{ paddingTop: 0 }}>Saved Armies ({tierSavedArmies.length})</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            {tierSavedArmies.slice(0, 6).map((a) => (
               <button
                 key={a.id}
                 type="button"
                 className="btn btn-sm"
+                data-faction={FACTION_META[a.faction].key}
+                style={{ borderLeft: '3px solid var(--fac-primary, var(--accent-primary))' }}
                 onClick={() => setDraftIds([...a.unitIds])}
+                title={`Load ${a.name} (${a.faction} · ${a.unitIds.length} entries)`}
               >
                 {a.name}
               </button>
             ))}
+          </div>
         </div>
       )}
 
       <div className="scroll-y" style={{ flex: 1, minHeight: 0, padding: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
         {draftIds.length === 0 && (
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)', padding: 12, textAlign: 'center' }}>
-            Pick units from the catalog or load a faction preset!
+            Pick units from the catalog or click <strong>Load {chosenFaction} Preset</strong>!
           </div>
         )}
         {Array.from(draftCounts.copyMap.entries()).map(([id, cnt]) => {
           const def = data.unitsById[id] ?? data.executivesById[id] ?? data.signaturesById[id];
           if (!def) return null;
+          const maxCopies = data.executivesById[id] || data.signaturesById[id] ? 1 : 3;
           return (
             <div
               key={id}
@@ -504,6 +581,7 @@ export const DraftScreen: React.FC = () => {
                 background: 'var(--surface-inset)',
                 borderRadius: 'var(--radius-xs)',
                 fontSize: 'var(--type-micro)',
+                border: cnt > maxCopies ? '1px solid var(--border-danger)' : '1px solid var(--border-hairline)',
               }}
             >
               <UnitSwatch unitClass={def.class} size="sm" />
@@ -511,12 +589,15 @@ export const DraftScreen: React.FC = () => {
                 {def.name}
               </span>
               <span className="font-mono text-hype tnum">{formatCost(def.cost * cnt)}</span>
-              <span className="pill pill-flat tnum">×{cnt}</span>
+              <span className={`pill tnum ${cnt > maxCopies ? 'pill-danger' : 'pill-flat'}`}>
+                {cnt}/{maxCopies}
+              </span>
               <button
                 type="button"
                 className="btn btn-sm"
                 style={{ minHeight: 24, padding: '0 6px' }}
                 onClick={() => removeOneUnit(id)}
+                aria-label={`Remove one ${def.name}`}
               >
                 −
               </button>
@@ -535,9 +616,9 @@ export const DraftScreen: React.FC = () => {
           type="button"
           className="btn btn-cta btn-touch"
           disabled={!draftValidation.ok || draftIds.length === 0}
+          title={lockDisabledReason}
           onClick={() => {
             submitArmyDraft(draftIds, draftPlayer);
-            setDraftIds([]);
           }}
         >
           Lock Army &amp; Deploy ▶
@@ -545,6 +626,8 @@ export const DraftScreen: React.FC = () => {
       </div>
     </div>
   );
+
+  const maxCopyUsed = Array.from(draftCounts.copyMap.values()).reduce((m, n) => Math.max(m, n), 0);
 
   return (
     <div className="screen-overlay">
@@ -564,7 +647,7 @@ export const DraftScreen: React.FC = () => {
             </span>
           </h1>
         </div>
-        <button type="button" className="btn btn-sm" onClick={leaveMatchToTitle}>
+        <button type="button" className="btn btn-sm btn-touch" onClick={leaveMatchToTitle}>
           ← Exit
         </button>
       </div>
@@ -580,14 +663,37 @@ export const DraftScreen: React.FC = () => {
             <div className="budget-gauge-track">
               <div className={`budget-gauge-fill ${isOverBudget ? 'is-over' : ''}`} style={{ width: `${capPct}%` }} />
             </div>
-            <span className="pill pill-flat">Squads {draftCounts.squads}/{activeTierCfg.max_squads}</span>
-            <span className={`pill ${activeTierCfg.max_executives === 0 ? 'pill-flat' : 'pill-hype'}`}>
+            <span className={`pill ${draftCounts.squads > activeTierCfg.max_squads ? 'pill-danger' : 'pill-flat'}`}>
+              Squads {draftCounts.squads}/{activeTierCfg.max_squads}
+            </span>
+            <span
+              className={`pill ${
+                draftCounts.execs > activeTierCfg.max_executives
+                  ? 'pill-danger'
+                  : activeTierCfg.max_executives === 0
+                    ? 'pill-flat'
+                    : 'pill-hype'
+              }`}
+            >
               Exec {draftCounts.execs}/{activeTierCfg.max_executives}
             </span>
-            <span className={`pill ${activeTierCfg.max_signatures === 0 ? 'pill-flat' : 'pill-indigo'}`}>
+            <span
+              className={`pill ${
+                draftCounts.sigs > activeTierCfg.max_signatures
+                  ? 'pill-danger'
+                  : activeTierCfg.max_signatures === 0
+                    ? 'pill-flat'
+                    : 'pill-indigo'
+              }`}
+            >
               Sig 2×2 {draftCounts.sigs}/{activeTierCfg.max_signatures}
             </span>
-            <span className="pill pill-flat">Fodder {draftCounts.fodder}/4</span>
+            <span className={`pill ${maxCopyUsed > 3 ? 'pill-danger' : 'pill-flat'}`}>
+              Copy {Math.min(maxCopyUsed, 9)}/3
+            </span>
+            <span className={`pill ${draftCounts.fodder > 4 ? 'pill-danger' : 'pill-flat'}`}>
+              Fodder {draftCounts.fodder}/4
+            </span>
           </div>
 
           {isMobile && (
@@ -597,7 +703,7 @@ export const DraftScreen: React.FC = () => {
                 className={`btn btn-touch ${mobileTab === 'catalog' ? 'btn-active' : ''}`}
                 onClick={() => setMobileTab('catalog')}
               >
-                Catalog
+                Catalog ({catalog.length})
               </button>
               <button
                 type="button"

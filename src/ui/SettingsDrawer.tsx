@@ -162,25 +162,29 @@ export const SettingsDrawer: React.FC = () => {
         <div className="rail-section-title" style={{ marginBottom: 6 }}>
           Visual &amp; Motion
         </div>
-        <div style={{ marginBottom: 8 }}>
+        <div style={{ marginBottom: 10 }}>
           <div className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)', marginBottom: 4 }}>
-            Day / Night Lighting
+            Day / Night Lighting Override
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
-            {(['auto', 'day', 'night'] as DayNightMode[]).map((mode) => (
+            {([
+              ['auto', 'Auto'],
+              ['day', '☀ Day'],
+              ['night', '🌙 Night'],
+            ] as Array<[DayNightMode, string]>).map(([mode, label]) => (
               <button
                 key={mode}
                 type="button"
-                className={`btn btn-sm ${prefs.dayNightMode === mode ? 'btn-active' : ''}`}
+                className={`btn btn-sm btn-touch ${prefs.dayNightMode === mode ? 'btn-active' : ''}`}
                 onClick={() => updatePrefs({ dayNightMode: mode })}
               >
-                {mode.toUpperCase()}
+                {label}
               </button>
             ))}
           </div>
         </div>
 
-        <div style={{ marginBottom: 8 }}>
+        <div style={{ marginBottom: 10 }}>
           <div className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)', marginBottom: 4 }}>
             VIX Weather Override
           </div>
@@ -188,37 +192,55 @@ export const SettingsDrawer: React.FC = () => {
             <button
               type="button"
               className={`btn btn-sm ${prefs.vixRegimeOverride === null ? 'btn-active' : ''}`}
+              style={{ padding: '0 4px', minHeight: isMobile ? 38 : 28 }}
               onClick={() => updatePrefs({ vixRegimeOverride: null })}
             >
               Auto
             </button>
-            {(['calm', 'normal', 'elevated', 'panic'] as VixRegime[]).map((r) => (
+            {([
+              ['calm', 'Calm'],
+              ['normal', 'Norm'],
+              ['elevated', 'Elev'],
+              ['panic', 'Panic'],
+            ] as Array<[VixRegime, string]>).map(([r, label]) => (
               <button
                 key={r}
                 type="button"
                 className={`btn btn-sm ${prefs.vixRegimeOverride === r ? 'btn-active' : ''}`}
-                style={{ padding: '0 4px' }}
+                style={{ padding: '0 4px', minHeight: isMobile ? 38 : 28 }}
+                title={`Force ^VIX ${r} weather`}
                 onClick={() => updatePrefs({ vixRegimeOverride: r })}
               >
-                {r.slice(0, 4).toUpperCase()}
+                {label}
               </button>
             ))}
           </div>
         </div>
 
-        <div style={{ marginBottom: 8 }}>
+        <div style={{ marginBottom: 10 }}>
           <div className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)', marginBottom: 4 }}>
-            Battle Vignette Speed
+            Battle Animations
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
-            {(['normal', 'fast', 'skip'] as VignetteSpeed[]).map((sp) => (
+            {([
+              ['normal', 'Normal'],
+              ['fast', 'Fast'],
+              ['skip', 'Skip'],
+            ] as Array<[VignetteSpeed, string]>).map(([sp, label]) => (
               <button
                 key={sp}
                 type="button"
-                className={`btn btn-sm ${prefs.vignetteSpeed === sp ? 'btn-active' : ''}`}
+                className={`btn btn-sm btn-touch ${prefs.vignetteSpeed === sp ? 'btn-active' : ''}`}
+                title={
+                  sp === 'normal'
+                    ? 'Full Battle Clash & Cut-In speed'
+                    : sp === 'fast'
+                      ? 'Accelerated 0.55× combat animation speed'
+                      : 'Skip clash vignettes (instant hit feedback)'
+                }
                 onClick={() => updatePrefs({ vignetteSpeed: sp })}
               >
-                {sp.toUpperCase()}
+                {label}
               </button>
             ))}
           </div>
@@ -229,6 +251,7 @@ export const SettingsDrawer: React.FC = () => {
           <button
             type="button"
             role="switch"
+            aria-label="v1.1+ Terrain Default"
             aria-checked={setupConfig.enableV11Terrain}
             className={`toggle-switch ${setupConfig.enableV11Terrain ? 'is-on' : ''}`}
             onClick={() => setSetupConfig({ enableV11Terrain: !setupConfig.enableV11Terrain })}
@@ -239,26 +262,34 @@ export const SettingsDrawer: React.FC = () => {
           <button
             type="button"
             role="switch"
+            aria-label="Reduced Motion"
             aria-checked={prefs.reducedMotion}
             className={`toggle-switch ${prefs.reducedMotion ? 'is-on' : ''}`}
             onClick={() => updatePrefs({ reducedMotion: !prefs.reducedMotion })}
           />
         </div>
         <div className="toggle-row">
-          <span>Colorblind Pattern Assist</span>
+          <span>Colorblind Assist</span>
           <button
             type="button"
             role="switch"
+            aria-label="Colorblind Assist"
             aria-checked={prefs.colorblindAssist}
             className={`toggle-switch ${prefs.colorblindAssist ? 'is-on' : ''}`}
             onClick={() => updatePrefs({ colorblindAssist: !prefs.colorblindAssist })}
           />
         </div>
-        <div className="toggle-row">
-          <span>Low-FX Glass (No Blur)</span>
+        <div className="toggle-row" style={{ alignItems: 'center' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <span>Low-FX / Lighter 2.5D Props</span>
+            <span className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>
+              Disables glass blur &amp; gloss sweeps for smoother GPU FPS
+            </span>
+          </div>
           <button
             type="button"
             role="switch"
+            aria-label="Low-FX / Lighter 2.5D Props"
             aria-checked={prefs.lowFx}
             className={`toggle-switch ${prefs.lowFx ? 'is-on' : ''}`}
             onClick={() => updatePrefs({ lowFx: !prefs.lowFx })}

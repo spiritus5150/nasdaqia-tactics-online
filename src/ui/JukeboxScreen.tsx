@@ -10,12 +10,32 @@ import type { MusicTrackEntry, SfxCueEntry } from '../audio/AudioEngine';
 import { useGameStore } from '../state/gameStore';
 import { TickerRibbon } from './TickerRibbon';
 
+type MusicFilter = 'all' | 'choir' | 'maps' | 'stings';
+
+const SFX_CATEGORY_LABELS: Record<string, string> = {
+  ui: 'UI & Terminal Feedback',
+  movement: 'Movement & Deployment',
+  combat: 'Combat, Hits & Crits',
+  hype: 'Hype & Hyperscale',
+  skill: 'Goddess & Exec Skills',
+  event: 'Bells & Match Events',
+};
+
+const EqualizerBars: React.FC<{ paused?: boolean }> = ({ paused = false }) => (
+  <span className={`eq-bars ${paused ? 'is-paused' : ''}`} aria-hidden="true">
+    <span className="eq-bar" />
+    <span className="eq-bar" />
+    <span className="eq-bar" />
+  </span>
+);
+
 export const JukeboxScreen: React.FC = () => {
   const { marketFeed, prefs, setScreen } = useGameStore();
   const [tracks, setTracks] = useState<MusicTrackEntry[]>(() => audioEngine.getMusicTracks());
   const [cues, setCues] = useState<SfxCueEntry[]>(() => audioEngine.getSfxCues());
   const [audioSnap, setAudioSnap] = useState(() => audioEngine.getStateSnapshot());
   const [tab, setTab] = useState<'music' | 'sfx'>('music');
+  const [musicFilter, setMusicFilter] = useState<MusicFilter>('all');
   const [sfxFilter, setSfxFilter] = useState<string>('all');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -94,8 +114,21 @@ export const JukeboxScreen: React.FC = () => {
   }, [audioSnap.muted, prefs.reducedMotion]);
 
   const currentTrack = tracks.find((t) => t.id === audioSnap.currentTrackId) ?? null;
+  const choirTracks = tracks.filter((t) => t.hasChoir);
+  const mapTracks = tracks.filter((t) => Boolean(t.mapId));
+  const stingTracks = tracks.filter((t) => !t.loop);
+
+  const visibleTracks =
+    musicFilter === 'choir'
+      ? choirTracks
+      : musicFilter === 'maps'
+        ? mapTracks
+        : musicFilter === 'stings'
+          ? stingTracks
+          : tracks;
+
   const sfxCategories = ['all', 'ui', 'movement', 'combat', 'hype', 'skill', 'event'];
-  const visibleCues = sfxFilter === 'all' ? cues : cues.filter((c) => c.category === sfxFilter);
+  const activeSfxCats = sfxFilter === 'all' ? sfxCategories.slice(1) : [sfxFilter];
 
   return (
     <div className="screen-overlay">
@@ -106,14 +139,15 @@ export const JukeboxScreen: React.FC = () => {
       />
 
       <div className="screen-header-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <h1 className="screen-title" style={{ fontSize: '1.15rem' }}>
             SOUND TEST JUKEBOX
           </h1>
           <span className="pill pill-bull tnum">{tracks.length} Tracks</span>
+          <span className="pill pill-hype tnum">{choirTracks.length} Choir</span>
           <span className="pill pill-indigo tnum">{cues.length} SFX</span>
         </div>
-        <button type="button" className="btn btn-sm" onClick={() => setScreen('title')}>
+        <button type="button" className="btn btn-sm btn-touch" onClick={() => setScreen('title')}>
           ← Title
         </button>
       </div>
@@ -124,12 +158,13 @@ export const JukeboxScreen: React.FC = () => {
           <div className="jukebox-visualizer-box">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <div>
-                <div className="font-display" style={{ fontSize: '1.15rem', fontWeight: 700 }}>
-                  {currentTrack ? currentTrack.title : 'Select a Track'}
+                <div className="font-display" style={{ fontSize: '1.15rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {currentTrack && <EqualizerBars paused={!audioSnap.playing || audioSnap.muted} />}
+                  <span>{currentTrack ? currentTrack.title : 'Select a Track'}</span>
                 </div>
                 <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
                   {currentTrack
-                    ? `${currentTrack.genre} · ${currentTrack.bpm} BPM${currentTrack.hasChoir ? ' · CATHEDRAL CHOIR' : ''}`
+                    ? `${currentTrack.genre} · ${currentTrack.bpm} BPM${currentTrack.hasChoir ? ' · CHOIR & CHANTING' : ''}`
                     : 'Live Web Audio AnalyserNode Spectrum'}
                 </div>
               </div>
@@ -213,7 +248,7 @@ export const JukeboxScreen: React.FC = () => {
               type="button"
               role="tab"
               aria-selected={tab === 'music'}
-              className={`btn ${tab === 'music' ? 'btn-active' : ''}`}
+              className={`btn btn-touch ${tab === 'music' ? 'btn-active' : ''}`}
               onClick={() => setTab('music')}
             >
               🎵 Music Tracks ({tracks.length})
@@ -222,7 +257,7 @@ export const JukeboxScreen: React.FC = () => {
               type="button"
               role="tab"
               aria-selected={tab === 'sfx'}
-              className={`btn ${tab === 'sfx' ? 'btn-active' : ''}`}
+              className={`btn btn-touch ${tab === 'sfx' ? 'btn-active' : ''}`}
               onClick={() => setTab('sfx')}
             >
               ⚡ SFX Cues ({cues.length})
@@ -230,83 +265,124 @@ export const JukeboxScreen: React.FC = () => {
           </div>
 
           {tab === 'music' ? (
-            <div className="jukebox-grid">
-              {tracks.map((tr) => {
-                const isPlaying = audioSnap.currentTrackId === tr.id && audioSnap.playing;
-                return (
-                  <div key={tr.id} className={`jukebox-row ${isPlaying ? 'is-playing' : ''}`}>
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${isPlaying ? 'btn-primary' : ''}`}
-                      style={{ minWidth: 36, minHeight: 36 }}
-                      onClick={() => {
-                        void audioEngine.unlock().then(() =>
-                          audioEngine.playMusic(tr.id, { fadeMs: 350, restart: true })
-                        );
-                      }}
-                      aria-label={`Play ${tr.title}`}
-                    >
-                      {isPlaying ? '♫' : '▶'}
-                    </button>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="font-display" style={{ fontSize: '0.92rem', fontWeight: 700 }}>
-                        {tr.title}
-                      </div>
-                      <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-                        {tr.genre}
-                      </div>
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
-                        <span className="pill pill-flat tnum">{tr.bpm} BPM</span>
-                        <span className="pill pill-flat tnum">{tr.durationSec.toFixed(0)}s</span>
-                        {tr.hasChoir && <span className="pill pill-hype">Choir</span>}
-                        {tr.mapId && <span className="pill pill-indigo">{tr.mapId.replace(/^(small|medium|large)_/, '')}</span>}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                {sfxCategories.map((cat) => (
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }} aria-label="Music track filters">
+                {([
+                  ['all', `All (${tracks.length})`],
+                  ['choir', `Choir & Chanting (${choirTracks.length})`],
+                  ['maps', `Maps (${mapTracks.length})`],
+                  ['stings', `Stings (${stingTracks.length})`],
+                ] as Array<[MusicFilter, string]>).map(([key, label]) => (
                   <button
-                    key={cat}
+                    key={key}
                     type="button"
-                    className={`btn btn-sm ${sfxFilter === cat ? 'btn-active' : ''}`}
-                    onClick={() => setSfxFilter(cat)}
+                    className={`btn btn-sm tnum ${musicFilter === key ? 'btn-active' : ''}`}
+                    onClick={() => setMusicFilter(key)}
                   >
-                    {cat.toUpperCase()}
+                    {label}
                   </button>
                 ))}
               </div>
               <div className="jukebox-grid">
-                {visibleCues.map((cue) => (
-                  <div key={cue.id} className="jukebox-row">
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      style={{ minWidth: 36, minHeight: 36 }}
-                      onClick={() => audioEngine.playSfx(cue.id)}
-                      aria-label={`Play SFX ${cue.label}`}
-                    >
-                      ▶
-                    </button>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                        <strong style={{ fontSize: 'var(--type-ui)' }}>{cue.label}</strong>
-                        <span className="pill pill-flat tnum">{cue.durationSec.toFixed(2)}s</span>
-                      </div>
-                      <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-                        {cue.id}
-                      </div>
-                      <div className="text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
-                        {cue.description}
+                {visibleTracks.map((tr) => {
+                  const isActive = audioSnap.currentTrackId === tr.id;
+                  const isPlaying = isActive && audioSnap.playing;
+                  return (
+                    <div key={tr.id} className={`jukebox-row ${isPlaying ? 'is-playing' : ''}`}>
+                      <button
+                        type="button"
+                        className={`btn btn-sm btn-touch ${isPlaying ? 'btn-primary' : ''}`}
+                        style={{ minWidth: 38, minHeight: 38 }}
+                        onClick={() => {
+                          void audioEngine.unlock().then(() =>
+                            audioEngine.playMusic(tr.id, { fadeMs: 350, restart: true })
+                          );
+                        }}
+                        aria-label={`Play ${tr.title}`}
+                      >
+                        {isPlaying ? <EqualizerBars paused={audioSnap.muted} /> : '▶'}
+                      </button>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                          <div className="font-display" style={{ fontSize: '0.92rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {tr.title}
+                          </div>
+                          {isPlaying && <span className="pill pill-bull">LIVE</span>}
+                        </div>
+                        <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
+                          {tr.genre}
+                        </div>
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                          <span className="pill pill-flat tnum">{tr.bpm} BPM</span>
+                          <span className="pill pill-flat tnum">{tr.durationSec.toFixed(0)}s</span>
+                          {!tr.loop && <span className="pill pill-warn">Sting</span>}
+                          {tr.hasChoir && <span className="pill pill-hype">Choir</span>}
+                          {tr.mapId && <span className="pill pill-indigo">{tr.mapId.replace(/^(small|medium|large)_/, '').replace(/_/g, ' ')}</span>}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {sfxCategories.map((cat) => {
+                  const cnt = cat === 'all' ? cues.length : cues.filter((c) => c.category === cat).length;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      className={`btn btn-sm tnum ${sfxFilter === cat ? 'btn-active' : ''}`}
+                      onClick={() => setSfxFilter(cat)}
+                    >
+                      {cat.toUpperCase()} ({cnt})
+                    </button>
+                  );
+                })}
+              </div>
+              {activeSfxCats.map((cat) => {
+                const groupCues = cues.filter((c) => c.category === cat);
+                if (groupCues.length === 0) return null;
+                return (
+                  <section key={cat}>
+                    <div className="jukebox-sfx-group-header">
+                      <span className="rail-section-title" style={{ paddingTop: 0 }}>
+                        {SFX_CATEGORY_LABELS[cat] ?? cat.toUpperCase()}
+                      </span>
+                      <span className="pill pill-flat tnum">{groupCues.length} cues</span>
+                    </div>
+                    <div className="jukebox-grid">
+                      {groupCues.map((cue) => (
+                        <div key={cue.id} className="jukebox-row">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-touch"
+                            style={{ minWidth: 38, minHeight: 38 }}
+                            onClick={() => audioEngine.playSfx(cue.id)}
+                            aria-label={`Play SFX ${cue.label}`}
+                          >
+                            ▶
+                          </button>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                              <strong style={{ fontSize: 'var(--type-ui)' }}>{cue.label}</strong>
+                              <span className="pill pill-flat tnum">{cue.durationSec.toFixed(2)}s</span>
+                            </div>
+                            <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
+                              {cue.id}
+                            </div>
+                            <div className="text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
+                              {cue.description}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           )}
         </div>

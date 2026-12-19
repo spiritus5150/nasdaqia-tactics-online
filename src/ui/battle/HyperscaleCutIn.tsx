@@ -46,6 +46,13 @@ function resolveMiniSkillSfx(data: HyperscaleCutInData): { cue: string; volume?:
   return { cue: 'sfx_cutin_ultimate', volume: 0.72 };
 }
 
+function resolveBattleAsset(rel: string): string {
+  if (/^(?:https?:|data:|blob:)/i.test(rel)) return rel;
+  const base = (import.meta.env?.BASE_URL ?? '/');
+  if (base !== '/' && rel.startsWith(base)) return rel;
+  return assetUrl(rel);
+}
+
 export function HyperscaleCutIn({
   data,
   speed = 'normal',
@@ -111,6 +118,22 @@ export function HyperscaleCutIn({
       return;
     }
 
+    // Preload transformation / cut-in sprites for flicker-free reveal swaps
+    if (typeof Image !== 'undefined') {
+      const fk = FACTION_TO_KEY[current.faction];
+      const preloadList = [
+        current.humanSprite ?? `assets/sprites/goddess_${fk}_human.webp`,
+        current.hyperSprite ?? `assets/sprites/goddess_${fk}_hyper.webp`,
+        current.mode === 'ultimate' ? (current.cutinSprite ?? `assets/sprites/cutin_${fk}.webp`) : null,
+        current.attackSprite,
+      ];
+      for (const rel of preloadList) {
+        if (!rel) continue;
+        const img = new Image();
+        img.src = resolveBattleAsset(rel);
+      }
+    }
+
     const scale = isReduced ? 0.25 : speed === 'fast' ? 0.55 : 1;
     const t = (ms: number) => Math.max(20, Math.round(ms * scale));
 
@@ -174,14 +197,14 @@ export function HyperscaleCutIn({
   const ticker = data.ticker ?? FACTION_TO_TICKER[data.faction];
   const formName = data.formName ?? HYPERSCALE_FORM_NAMES[factionKey];
 
-  const humanPath = assetUrl(data.humanSprite ?? `assets/sprites/goddess_${factionKey}_human.webp`);
-  const hyperPath = assetUrl(data.hyperSprite ?? `assets/sprites/goddess_${factionKey}_hyper.webp`);
-  const cutinPath = assetUrl(data.cutinSprite ?? `assets/sprites/cutin_${factionKey}.webp`);
+  const humanPath = resolveBattleAsset(data.humanSprite ?? `assets/sprites/goddess_${factionKey}_human.webp`);
+  const hyperPath = resolveBattleAsset(data.hyperSprite ?? `assets/sprites/goddess_${factionKey}_hyper.webp`);
+  const cutinPath = resolveBattleAsset(data.cutinSprite ?? `assets/sprites/cutin_${factionKey}.webp`);
   const miniPortraitPath = data.attackSprite
-    ? assetUrl(data.attackSprite)
+    ? resolveBattleAsset(data.attackSprite)
     : data.mode === 'executive' || data.mode === 'signature'
       ? data.actorDefId
-        ? assetUrl(`assets/sprites/atk_${data.actorDefId}.webp`)
+        ? resolveBattleAsset(`assets/sprites/atk_${data.actorDefId}.webp`)
         : hyperPath
       : null;
 
@@ -273,7 +296,7 @@ export function HyperscaleCutIn({
   const isUltimate = data.mode === 'ultimate';
   const fallbackPortrait =
     data.actorDefId && miniPortraitPath && failedUrls.has(miniPortraitPath)
-      ? assetUrl(`assets/sprites/${data.actorDefId}.webp`)
+      ? resolveBattleAsset(`assets/sprites/${data.actorDefId}.webp`)
       : miniPortraitPath;
 
   return (

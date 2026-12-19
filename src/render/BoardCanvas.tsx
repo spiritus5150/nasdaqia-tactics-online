@@ -90,6 +90,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     showCoords = false,
     showFlankDividers = true,
     reducedMotion: propReducedMotion,
+    lowFx: propLowFx,
     className,
     onTileClick,
     onTileHover,
@@ -134,9 +135,24 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
 
   const [autoSpriteIndex, setAutoSpriteIndex] = useState<SpriteIndex | null>(null);
   const [useFallback2D, setUseFallback2D] = useState(false);
+  const [docLowFx, setDocLowFx] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('low-fx') : false
+  );
+
+  useEffect(() => {
+    if (propLowFx !== undefined || typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+      return;
+    }
+    const sync = () => setDocLowFx(document.documentElement.classList.contains('low-fx'));
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => mo.disconnect();
+  }, [propLowFx]);
 
   const effectiveSpriteIndex = propSpriteIndex ?? autoSpriteIndex;
   const effectiveReducedMotion = propReducedMotion ?? prefersReducedMotion();
+  const effectiveLowFx = propLowFx ?? docLowFx;
   const effectiveV11 = enableV11Terrain ?? gameState?.rules.enableV11Terrain ?? true;
 
   // Auto-load sprite_index.json if caller did not supply it
@@ -173,6 +189,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       showCoords,
       showFlankDividers,
       reducedMotion: effectiveReducedMotion,
+      lowFx: effectiveLowFx,
     }),
     [
       map,
@@ -195,6 +212,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       showCoords,
       showFlankDividers,
       effectiveReducedMotion,
+      effectiveLowFx,
     ]
   );
 
@@ -406,25 +424,118 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           ctx.fillStyle = 'rgba(56,189,248,0.42)';
           ctx.fillRect(px + tileW * 0.44, py + tileH * 0.2, tileW * 0.12, tileH * 0.6);
         } else if (t === 'grove') {
+          // Planter frame + layered cypress/bonsai corner tufts
+          ctx.strokeStyle = isNight ? '#475569' : '#94a3b8';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(px + 2, py + 2, tileW - 4, tileH - 4);
           ctx.fillStyle = '#2d6a4f';
           ctx.beginPath();
-          ctx.arc(px + tileW * 0.26, py + tileH * 0.28, tileW * 0.14, 0, Math.PI * 2);
+          ctx.arc(px + tileW * 0.24, py + tileH * 0.26, tileW * 0.15, 0, Math.PI * 2);
           ctx.fill();
-        } else if (t === 'high_ground') {
-          ctx.fillStyle = 'rgba(148,163,184,0.35)';
-          ctx.fillRect(px + 1, py + 1, tileW - 2, tileH - 2);
-        } else if (t === 'hazard_litigation') {
-          ctx.strokeStyle = '#92400e';
-          ctx.lineWidth = Math.max(2, tileW * 0.08);
+          ctx.fillStyle = '#3a7a5c';
           ctx.beginPath();
-          ctx.moveTo(px + 2, py + 2);
-          ctx.lineTo(px + tileW - 2, py + tileH - 2);
+          ctx.moveTo(px + tileW * 0.78, py + tileH * 0.12);
+          ctx.lineTo(px + tileW * 0.88, py + tileH * 0.4);
+          ctx.lineTo(px + tileW * 0.68, py + tileH * 0.4);
+          ctx.closePath();
+          ctx.fill();
+        } else if (t === 'rubble') {
+          // Tilted server rack w/ amber/cyan LED dots + Jersey barrier
+          ctx.fillStyle = '#2b3344';
+          ctx.fillRect(px + tileW * 0.1, py + tileH * 0.12, tileW * 0.28, tileH * 0.22);
+          ctx.fillStyle = (x + y) % 2 === 0 ? '#38bdf8' : '#f59e0b';
+          ctx.fillRect(px + tileW * 0.15, py + tileH * 0.18, Math.max(2, tileW * 0.08), 2);
+          ctx.fillStyle = 'rgba(203,213,225,0.45)';
+          ctx.fillRect(px + tileW * 0.66, py + tileH * 0.14, tileW * 0.22, tileH * 0.12);
+          ctx.fillStyle = '#64748b';
+          ctx.fillRect(px + tileW * 0.6, py + tileH * 0.72, tileW * 0.28, Math.max(3, tileH * 0.14));
+        } else if (t === 'bridge') {
+          // Steel truss rails & bridgehead beacon dots
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px + 1, py + 1, tileW - 2, tileH - 2);
+          ctx.fillStyle = isNight ? '#7dd3fc' : '#f59e0b';
+          ctx.fillRect(px + 2, py + 2, 3, 3);
+          ctx.fillRect(px + tileW - 5, py + 2, 3, 3);
+        } else if (t === 'high_ground') {
+          // Edge-lit rim + corner bollards + stair ticks
+          ctx.fillStyle = 'rgba(186,230,253,0.28)';
+          ctx.fillRect(px + 2, py + 2, tileW - 4, tileH - 4);
+          ctx.strokeStyle = isNight ? 'rgba(103,232,249,0.55)' : 'rgba(224,242,254,0.85)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(px + 1.5, py + 1.5, tileW - 3, tileH - 3);
+          ctx.fillStyle = '#fde68a';
+          for (const [bx, by] of [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]) {
+            ctx.beginPath();
+            ctx.arc(px + tileW * bx, py + tileH * by, Math.max(1.5, tileW * 0.045), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (t === 'hazard_cable_pit') {
+          ctx.strokeStyle = '#9a633b';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(px + 2, py + tileH * 0.35);
+          ctx.lineTo(px + tileW - 2, py + tileH * 0.65);
           ctx.stroke();
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(px + tileW * 0.25, py + tileH * 0.45);
+          ctx.lineTo(px + tileW * 0.48, py + tileH * 0.28);
+          ctx.lineTo(px + tileW * 0.62, py + tileH * 0.62);
+          ctx.lineTo(px + tileW * 0.8, py + tileH * 0.4);
+          ctx.stroke();
+        } else if (t === 'hazard_server_vent') {
+          ctx.fillStyle = 'rgba(194,65,12,0.55)';
+          ctx.fillRect(px + tileW * 0.16, py + tileH * 0.26, tileW * 0.68, Math.max(2, tileH * 0.1));
+          ctx.fillRect(px + tileW * 0.16, py + tileH * 0.56, tileW * 0.68, Math.max(2, tileH * 0.1));
+          ctx.fillStyle = 'rgba(226,232,240,0.28)';
+          ctx.beginPath();
+          ctx.arc(px + tileW * 0.36, py + tileH * 0.42, tileW * 0.14, 0, Math.PI * 2);
+          ctx.arc(px + tileW * 0.62, py + tileH * 0.34, tileW * 0.12, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (t === 'hazard_litigation') {
+          ctx.save();
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = Math.max(2, tileW * 0.06);
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(px + 3, py + 3);
+          ctx.lineTo(px + tileW - 3, py + tileH - 3);
+          ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = '#475569';
+          for (const [ox, oy] of [[2, 2], [tileW - 5, 2], [2, tileH - 5], [tileW - 5, tileH - 5]]) {
+            ctx.fillRect(px + ox, py + oy, 3, 3);
+          }
+        } else if (t === 'hazard_construction') {
+          ctx.fillStyle = '#9a3412';
+          ctx.beginPath();
+          ctx.moveTo(px + tileW * 0.22, py + tileH * 0.14);
+          ctx.lineTo(px + tileW * 0.32, py + tileH * 0.36);
+          ctx.lineTo(px + tileW * 0.12, py + tileH * 0.36);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(px + tileW * 0.6, py + tileH * 0.18);
+          ctx.lineTo(px + tileW * 0.86, py + tileH * 0.38);
+          ctx.stroke();
+        } else if (t === 'hazard_volatility_rift') {
+          ctx.strokeStyle = 'rgba(245,158,11,0.65)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(px + tileW * 0.16, py + tileH * 0.16, tileW * 0.68, tileH * 0.68);
+          const barW = Math.max(2, tileW * 0.1);
+          for (let b = 0; b < 4; b++) {
+            ctx.fillStyle = (x + y + b) % 2 === 0 ? '#00e5a0' : '#ff5277';
+            ctx.fillRect(px + tileW * (0.2 + b * 0.16), py + tileH * (0.26 + (b % 2) * 0.18), barW, tileH * 0.34);
+          }
         }
       }
     }
 
-    // Exchange points
+    // Exchange points (octagonal holo-ring + glowing `$` beacon shifting to owner Cyan / Rose)
     const eps =
       gameState?.exchangePoints ??
       map?.def.exchange_points.map((ep) => ({
@@ -454,13 +565,29 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           : ep.owner === 'p2'
           ? RENDER_TEAM_COLORS.p2
           : '#f59e0b';
+      const drawOctagon = (r: number) => {
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+          const ox = cx + Math.cos(a) * r;
+          const oy = cy + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(ox, oy);
+          else ctx.lineTo(ox, oy);
+        }
+        ctx.closePath();
+      };
       ctx.fillStyle = '#3b2f14';
-      ctx.beginPath();
-      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      drawOctagon(rad);
       ctx.fill();
       ctx.strokeStyle = col;
       ctx.lineWidth = Math.max(2, rad * 0.14);
       ctx.stroke();
+      ctx.save();
+      ctx.globalAlpha = 0.52;
+      ctx.lineWidth = Math.max(1.5, rad * 0.08);
+      drawOctagon(rad * 1.16);
+      ctx.stroke();
+      ctx.restore();
       ctx.fillStyle = col;
       ctx.font = `800 ${Math.max(10, Math.round(rad * 1.15))}px "Chakra Petch", sans-serif`;
       ctx.textAlign = 'center';
@@ -650,17 +777,26 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       }
     }
 
-    // Popups
+    // Popups (with jitter stacking so simultaneous AoE popups never overlap unreadably)
     const now = performance.now();
-    fallbackPopupsRef.current = fallbackPopupsRef.current.filter((p) => now - p.startedAt < 1050);
+    fallbackPopupsRef.current = fallbackPopupsRef.current.filter((p) => now - p.startedAt < 1100);
+    const seenByTile = new Map<string, number>();
     for (const p of fallbackPopupsRef.current) {
-      const progress = (now - p.startedAt) / 1050;
-      const px = originX + (p.x + 0.5) * tileW;
-      const py = originY + (p.y + 0.2) * tileH - progress * 28;
+      const k = `${p.x},${p.y}`;
+      const stackIdx = seenByTile.get(k) ?? 0;
+      seenByTile.set(k, stackIdx + 1);
+      const progress = (now - p.startedAt) / 1100;
+      const sx = stackIdx === 0 ? 0 : stackIdx % 2 === 1 ? 18 : -18;
+      const sy = stackIdx * 20;
+      const px = originX + (p.x + 0.5) * tileW + sx;
+      const py = originY + (p.y + 0.2) * tileH - progress * 30 - sy;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - progress);
-      ctx.font = '800 15px "Chakra Petch", sans-serif';
+      ctx.globalAlpha = Math.max(0, 1 - progress * 0.9);
+      ctx.font = 'italic 800 15px "Chakra Petch", sans-serif';
       ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(5, 8, 15, 0.95)';
+      ctx.strokeText(p.text, px, py);
       ctx.fillStyle = p.color;
       ctx.fillText(p.text, px, py);
       ctx.restore();

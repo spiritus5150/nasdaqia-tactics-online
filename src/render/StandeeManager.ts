@@ -137,15 +137,29 @@ interface LungeAnimState {
   dirZ: number;
   elapsed: number;
   duration: number;
+  isMissile: boolean;
+}
+
+interface HitRecoilState {
+  unitId: string;
+  dirX: number;
+  dirZ: number;
+  elapsed: number;
+  duration: number;
+  isCrit: boolean;
 }
 
 interface ProjectileVisual {
-  mesh: THREE.Mesh;
+  group: THREE.Group;
+  coreMat: THREE.MeshBasicMaterial;
+  haloMat: THREE.MeshBasicMaterial;
   start: THREE.Vector3;
   end: THREE.Vector3;
+  prevPos: THREE.Vector3;
   arcHeight: number;
   elapsed: number;
   duration: number;
+  trailAccum: number;
   isCrit: boolean;
   onImpact?: () => void;
 }
@@ -155,15 +169,41 @@ interface ParticleBurst {
   vx: number;
   vy: number;
   vz: number;
+  gravity: number;
   elapsed: number;
   duration: number;
+  baseScale: number;
+  shrink: boolean;
+}
+
+interface ImpactRingVisual {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  elapsed: number;
+  duration: number;
+  maxScale: number;
+  delay: number;
+}
+
+interface StarburstVisual {
+  sprite: THREE.Sprite;
+  mat: THREE.SpriteMaterial;
+  elapsed: number;
+  duration: number;
+  maxScale: number;
 }
 
 interface FloatingPopup {
   sprite: THREE.Sprite;
   mat: THREE.SpriteMaterial;
   tex: THREE.CanvasTexture;
+  tileX: number;
+  tileY: number;
+  baseX: number;
   startY: number;
+  baseZ: number;
+  driftX: number;
+  scaleMult: number;
   elapsed: number;
   duration: number;
 }
@@ -183,8 +223,11 @@ export class StandeeManager {
   private visuals = new Map<string, UnitVisual>();
   private moveAnims = new Map<string, MoveAnimState>();
   private lungeAnims = new Map<string, LungeAnimState>();
+  private recoilAnims = new Map<string, HitRecoilState>();
   private projectiles: ProjectileVisual[] = [];
   private particles: ParticleBurst[] = [];
+  private impactRings: ImpactRingVisual[] = [];
+  private starbursts: StarburstVisual[] = [];
   private popups: FloatingPopup[] = [];
 
   private cols = 12;
@@ -199,11 +242,17 @@ export class StandeeManager {
   private readonly lockTex: THREE.CanvasTexture;
   private readonly twoDriveTex: THREE.CanvasTexture;
   private readonly hiddenCutoutTex: THREE.CanvasTexture;
+  private readonly starburstTex: THREE.CanvasTexture;
   private readonly discShadowGeo = new THREE.PlaneGeometry(0.98, 0.98);
   private readonly sigShadowGeo = new THREE.PlaneGeometry(2.1, 2.1);
   private readonly bloomGeo = new THREE.PlaneGeometry(1.38, 1.38);
   private readonly sigBloomGeo = new THREE.PlaneGeometry(2.65, 2.65);
-  private readonly burstGeo = new THREE.BoxGeometry(0.085, 0.085, 0.085);
+  private readonly burstGeo = new THREE.BoxGeometry(0.055, 0.055, 0.22);
+  private readonly trailGeo = new THREE.SphereGeometry(0.072, 6, 6);
+  private readonly impactRingGeo = new THREE.RingGeometry(0.32, 0.46, 28);
+  private readonly projCoreGeo = new THREE.SphereGeometry(0.12, 10, 10);
+  private readonly projHaloGeo = new THREE.SphereGeometry(0.24, 10, 10);
+  private readonly projConeGeo = new THREE.ConeGeometry(0.09, 0.34, 8);
 
   constructor(
     maxAnisotropy: number,
@@ -218,12 +267,15 @@ export class StandeeManager {
     this.sigShadowGeo.rotateX(-Math.PI / 2);
     this.bloomGeo.rotateX(-Math.PI / 2);
     this.sigBloomGeo.rotateX(-Math.PI / 2);
+    this.impactRingGeo.rotateX(-Math.PI / 2);
+    this.projConeGeo.rotateX(Math.PI / 2);
 
     this.shadowTex = this.makeRadialTex('rgba(5,8,15,0.48)', 'rgba(5,8,15,0)');
     this.bloomTex = this.makeRadialTex('rgba(253,224,71,0.78)', 'rgba(253,224,71,0)');
     this.lockTex = this.makeLockIconTex();
     this.twoDriveTex = this.makeTwoDriveTex();
     this.hiddenCutoutTex = this.makeHiddenSilhouetteTex();
+    this.starburstTex = this.makeStarburstTex();
 
     this.group.add(this.fxGroup);
   }
@@ -308,14 +360,18 @@ export class StandeeManager {
       vis.worldX = wx;
       vis.worldY = wy;
       vis.worldZ = wz;
-      if (!this.moveAnims.has(unit.instanceId) && !this.lungeAnims.has(unit.instanceId)) {
+      if (
+        !this.moveAnims.has(unit.instanceId) &&
+        !this.lungeAnims.has(unit.instanceId) &&
+        !this.recoilAnims.has(unit.instanceId)
+      ) {
         vis.root.position.set(wx, wy, wz);
       }
 
       // Check model KO pop!
       const newModels = computeLiveModelCount(unit);
       if (newModels < vis.liveModels && !this.reducedMotion) {
-        this.spawnBurst(wx, wy + 0.45, wz, STANDEE_BASE_COLORS[unit.unitClass], 12);
+        this.spawnBurst(wx, wy + 0.45, wz, STANDEE_BASE_COLORS[unit.unitClass], 14, 1.15);
       }
       vis.liveModels = newModels;
       vis.isHyperscale = unit.isHyperscale;
@@ -329,11 +385,13 @@ export class StandeeManager {
         vis.spriteKeyLoaded = desiredSpriteKey;
       }
 
-      // Dim acted units gently (preserve base hue clarity)
-      const tint = shouldDim ? 0xbfc7d4 : 0xffffff;
-      for (const m of vis.modelMeshes) {
-        const mat = m.material as THREE.MeshBasicMaterial;
-        mat.color.setHex(tint);
+      // Dim acted units gently (preserve base hue clarity and active hit recoil flashes)
+      if (!this.recoilAnims.has(unit.instanceId)) {
+        const tint = shouldDim ? 0xbfc7d4 : 0xffffff;
+        for (const m of vis.modelMeshes) {
+          const mat = m.material as THREE.MeshBasicMaterial;
+          mat.color.setHex(tint);
+        }
       }
 
       // Update HP bar & team badge canvas only when changed
@@ -889,118 +947,348 @@ export class StandeeManager {
   ): void {
     const fW = tileToWorld(from.x, from.y, this.cols, this.rows);
     const tW = tileToWorld(to.x, to.y, this.cols, this.rows);
-    const startY = this.getElevation(from.x, from.y) + 0.68;
-    const endY = this.getElevation(to.x, to.y) + 0.56;
+    let attackerStartX = fW.wx;
+    let attackerStartZ = fW.wz;
+    const startY = this.getElevation(from.x, from.y) + 0.72;
+    const endY = this.getElevation(to.x, to.y) + 0.62;
 
-    // Lunge any unit occupying `from` (including 2x2 non-anchor tiles)
-    for (const vis of this.visuals.values()) {
-      const span = vis.footprint === '2x2' ? 1 : 0;
-      const onUnit =
-        from.x >= vis.gridX &&
-        from.x <= vis.gridX + span &&
-        from.y >= vis.gridY &&
-        from.y <= vis.gridY + span;
-      if (onUnit && !this.reducedMotion) {
-        const dx = tW.wx - fW.wx;
-        const dz = tW.wz - fW.wz;
-        const len = Math.hypot(dx, dz) || 1;
-        this.lungeAnims.set(vis.instanceId, {
-          unitId: vis.instanceId,
-          dirX: dx / len,
-          dirZ: dz / len,
-          elapsed: 0,
-          duration: 0.28,
-        });
+    const findUnitAt = (pos: GridPos): UnitVisual | null => {
+      for (const vis of this.visuals.values()) {
+        const span = vis.footprint === '2x2' ? 1 : 0;
+        if (
+          pos.x >= vis.gridX &&
+          pos.x <= vis.gridX + span &&
+          pos.y >= vis.gridY &&
+          pos.y <= vis.gridY + span
+        ) {
+          return vis;
+        }
       }
+      return null;
+    };
+
+    const attackerVis = findUnitAt(from);
+    const defenderVis = findUnitAt(to);
+    if (attackerVis) {
+      attackerStartX = attackerVis.worldX;
+      attackerStartZ = attackerVis.worldZ;
+    }
+    const targetX = defenderVis ? defenderVis.worldX : tW.wx;
+    const targetZ = defenderVis ? defenderVis.worldZ : tW.wz;
+
+    const dx = targetX - attackerStartX;
+    const dz = targetZ - attackerStartZ;
+    const dist = Math.hypot(dx, dz) || 1;
+    const dirX = dx / dist;
+    const dirZ = dz / dist;
+
+    // Attacker anticipation windup + directional lunge (works cleanly for 1×1 & 2×2!)
+    if (attackerVis && !this.reducedMotion) {
+      this.lungeAnims.set(attackerVis.instanceId, {
+        unitId: attackerVis.instanceId,
+        dirX,
+        dirZ,
+        elapsed: 0,
+        duration: isMissile ? 0.36 : 0.4,
+        isMissile,
+      });
     }
 
+    const triggerImpact = () => {
+      this.spawnImpactFX(targetX, endY, targetZ, isCrit, dirX, dirZ, defenderVis?.instanceId ?? null);
+    };
+
     if (this.reducedMotion) {
-      this.spawnBurst(tW.wx, endY, tW.wz, isCrit ? '#fef08a' : '#fb7185', 8);
+      this.spawnBurst(targetX, endY, targetZ, isCrit ? '#fef08a' : '#fb7185', isCrit ? 12 : 8, 0.9);
       return;
     }
 
     if (isMissile) {
-      const dist = Math.hypot(tW.wx - fW.wx, tW.wz - fW.wz);
-      const projGeo = new THREE.SphereGeometry(isCrit ? 0.16 : 0.11, 10, 10);
-      const projMat = new THREE.MeshBasicMaterial({
-        color: isCrit ? '#fef08a' : '#f97316',
+      const group = new THREE.Group();
+      const coreColor = isCrit ? '#fef08a' : '#f97316';
+      const haloColor = isCrit ? '#f59e0b' : '#fbbf24';
+      const coreMat = new THREE.MeshBasicMaterial({ color: coreColor });
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: haloColor,
+        transparent: true,
+        opacity: 0.48,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
       });
-      const mesh = new THREE.Mesh(projGeo, projMat);
-      mesh.position.set(fW.wx, startY, fW.wz);
-      this.fxGroup.add(mesh);
+      const core = new THREE.Mesh(this.projCoreGeo, coreMat);
+      const halo = new THREE.Mesh(this.projHaloGeo, haloMat);
+      const nose = new THREE.Mesh(this.projConeGeo, coreMat);
+      nose.position.z = 0.14;
+      group.add(halo, core, nose);
+      group.scale.setScalar(isCrit ? 1.32 : 1.0);
+      group.position.set(attackerStartX, startY, attackerStartZ);
+      this.fxGroup.add(group);
+
+      const startVec = new THREE.Vector3(attackerStartX, startY, attackerStartZ);
       this.projectiles.push({
-        mesh,
-        start: new THREE.Vector3(fW.wx, startY, fW.wz),
-        end: new THREE.Vector3(tW.wx, endY, tW.wz),
-        arcHeight: Math.min(3.4, 0.9 + dist * 0.34),
+        group,
+        coreMat,
+        haloMat,
+        start: startVec,
+        end: new THREE.Vector3(targetX, endY, targetZ),
+        prevPos: startVec.clone(),
+        arcHeight: Math.min(3.8, 1.0 + dist * 0.36),
         elapsed: 0,
-        duration: 0.34,
+        duration: Math.min(0.48, Math.max(0.28, 0.22 + dist * 0.025)),
+        trailAccum: 0,
         isCrit,
-        onImpact: () => {
-          this.spawnBurst(tW.wx, endY, tW.wz, isCrit ? '#fef08a' : '#f97316', isCrit ? 22 : 12);
-          this.onImpactShake?.(isCrit ? 0.26 : 0.12, isCrit ? 0.22 : 0.14);
-        },
+        onImpact: triggerImpact,
       });
     } else {
-      this.spawnBurst(tW.wx, endY, tW.wz, isCrit ? '#fef08a' : '#f3f6fb', isCrit ? 18 : 10);
-      this.onImpactShake?.(isCrit ? 0.24 : 0.1, isCrit ? 0.2 : 0.12);
+      // Short beat lets anticipation lunge snap into impact!
+      triggerImpact();
     }
+  }
+
+  private spawnImpactFX(
+    x: number,
+    y: number,
+    z: number,
+    isCrit: boolean,
+    dirX: number,
+    dirZ: number,
+    defenderId: string | null
+  ): void {
+    // 1. Expanding impact flash ring(s)
+    const addRing = (color: string, maxScale: number, duration: number, delay: number) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(this.impactRingGeo, mat);
+      mesh.position.set(x, Math.max(0.18, y - 0.32), z);
+      mesh.scale.setScalar(0.35);
+      mesh.renderOrder = 32;
+      mesh.visible = delay <= 0;
+      this.fxGroup.add(mesh);
+      this.impactRings.push({ mesh, mat, elapsed: 0, duration, maxScale, delay });
+    };
+
+    if (isCrit) {
+      addRing('#ffffff', 2.45, 0.34, 0);
+      addRing('#fef08a', 3.4, 0.46, 0.05);
+    } else {
+      addRing('#fde047', 2.05, 0.32, 0);
+    }
+
+    // 2. Radial starburst flash over defender chest
+    const sbMat = new THREE.SpriteMaterial({
+      map: this.starburstTex,
+      color: isCrit ? '#fef08a' : '#f8fafc',
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+    });
+    const sb = new THREE.Sprite(sbMat);
+    sb.position.set(x, y + 0.14, z);
+    sb.scale.set(0.4, 0.4, 1);
+    sb.renderOrder = 48;
+    this.fxGroup.add(sb);
+    this.starbursts.push({
+      sprite: sb,
+      mat: sbMat,
+      elapsed: 0,
+      duration: isCrit ? 0.34 : 0.22,
+      maxScale: isCrit ? 2.85 : 1.75,
+    });
+
+    // 3. Hit-spark burst shards (extra gold shatter sparks on CRIT!)
+    if (isCrit) {
+      this.spawnBurst(x, y + 0.12, z, '#fef08a', 18, 1.35);
+      this.spawnBurst(x, y + 0.12, z, '#f59e0b', 12, 1.15);
+      this.spawnBurst(x, y + 0.16, z, '#ffffff', 8, 1.45);
+    } else {
+      this.spawnBurst(x, y + 0.1, z, '#fb7185', 8, 0.95);
+      this.spawnBurst(x, y + 0.1, z, '#f8fafc', 8, 1.05);
+    }
+
+    // 4. Defender recoil + white/red emissive flash pulse
+    if (defenderId && this.visuals.has(defenderId)) {
+      this.recoilAnims.set(defenderId, {
+        unitId: defenderId,
+        dirX,
+        dirZ,
+        elapsed: 0,
+        duration: isCrit ? 0.42 : 0.3,
+        isCrit,
+      });
+    }
+
+    // 5. Micro camera shake
+    this.onImpactShake?.(isCrit ? 0.3 : 0.13, isCrit ? 0.24 : 0.14);
   }
 
   public triggerHitPopup(x: number, y: number, text: string, color = '#f3f6fb'): void {
     const { wx, wz } = tileToWorld(x, y, this.cols, this.rows);
-    const startY = this.getElevation(x, y) + 1.48;
+
+    // Smart horizontal/vertical jitter stacking so simultaneous AoE damage/heal popups never stack unreadably
+    const nearbyActive = this.popups.filter(
+      (p) => Math.hypot(p.tileX - x, p.tileY - y) <= 0.85 && p.elapsed < 0.72
+    ).length;
+    const slotOffsets: Array<[number, number]> = [
+      [0, 0],
+      [0.36, 0.4],
+      [-0.36, 0.44],
+      [0.24, 0.84],
+      [-0.28, 0.88],
+      [0, 1.24],
+    ];
+    const [ox, oy] = slotOffsets[nearbyActive % slotOffsets.length];
+    const jitterX = (Math.random() - 0.5) * 0.14;
+    const startY = this.getElevation(x, y) + 1.5 + oy;
+
+    const upper = text.toUpperCase();
+    const isCrit = upper.includes('CRIT');
+    const isMiss = upper.includes('MISS');
+    const isHeal = text.trim().startsWith('+');
 
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 80;
+    c.width = 320;
+    c.height = 96;
     const ctx = c.getContext('2d');
     if (ctx) {
-      ctx.font = 'italic 800 44px "Chakra Petch", system-ui, sans-serif';
+      let fontSize = isCrit ? 48 : 42;
+      ctx.font = `italic 800 ${fontSize}px "Chakra Petch", system-ui, sans-serif`;
+      let tw = ctx.measureText(text).width;
+      while (tw > 276 && fontSize > 22) {
+        fontSize -= 2;
+        ctx.font = `italic 800 ${fontSize}px "Chakra Petch", system-ui, sans-serif`;
+        tw = ctx.measureText(text).width;
+      }
+
+      // Crisp translucent dark pill backing so popups stay ultra-readable on Day & Night tiles
+      const pillW = Math.min(312, tw + 40);
+      const pillH = isCrit ? 62 : 52;
+      const pillX = (320 - pillW) * 0.5;
+      const pillY = (96 - pillH) * 0.5;
+      ctx.fillStyle = isCrit
+        ? 'rgba(30, 18, 5, 0.82)'
+        : isHeal
+        ? 'rgba(5, 28, 22, 0.78)'
+        : isMiss
+        ? 'rgba(15, 23, 42, 0.78)'
+        : 'rgba(5, 8, 15, 0.74)';
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 14);
+      ctx.fill();
+      if (isCrit || isHeal) {
+        ctx.strokeStyle = isCrit ? 'rgba(254, 240, 138, 0.85)' : 'rgba(42, 245, 184, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 8;
-      ctx.strokeStyle = 'rgba(5, 8, 15, 0.95)';
-      ctx.strokeText(text, 128, 40);
-      ctx.fillStyle = color;
-      ctx.fillText(text, 128, 40);
+      ctx.strokeStyle = 'rgba(5, 8, 15, 0.96)';
+      ctx.strokeText(text, 160, 49);
+      ctx.fillStyle = isCrit ? '#fef08a' : isHeal && color === '#f3f6fb' ? '#2af5b8' : color;
+      ctx.fillText(text, 160, 49);
     }
+
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
     const sprite = new THREE.Sprite(mat);
-    sprite.position.set(wx, startY, wz);
-    sprite.scale.set(1.75, 0.55, 1);
-    sprite.renderOrder = 60;
+    const scaleMult = isCrit ? 1.3 : isMiss ? 0.96 : 1.05;
+    sprite.position.set(wx + ox + jitterX, startY, wz);
+    sprite.scale.set(2.05 * scaleMult, 0.62 * scaleMult, 1);
+    sprite.renderOrder = 60 + Math.min(20, nearbyActive);
     this.fxGroup.add(sprite);
 
     this.popups.push({
       sprite,
       mat,
       tex,
+      tileX: x,
+      tileY: y,
+      baseX: wx + ox + jitterX,
       startY,
+      baseZ: wz,
+      driftX: isMiss ? 0.32 : ox * 0.22,
+      scaleMult,
       elapsed: 0,
-      duration: this.reducedMotion ? 0.45 : 1.05,
+      duration: this.reducedMotion ? 0.5 : isCrit ? 1.28 : 1.1,
     });
   }
 
-  private spawnBurst(x: number, y: number, z: number, colorHex: string, count: number): void {
+  private spawnBurst(
+    x: number,
+    y: number,
+    z: number,
+    colorHex: string,
+    count: number,
+    speedScale = 1.0
+  ): void {
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.96,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
       const mesh = new THREE.Mesh(this.burstGeo, mat);
       mesh.position.set(x, y, z);
-      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
-      const spd = 1.1 + Math.random() * 2.1;
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spd = (1.3 + Math.random() * 2.5) * speedScale;
+      const vx = Math.cos(ang) * spd;
+      const vy = (1.6 + Math.random() * 2.7) * speedScale;
+      const vz = Math.sin(ang) * spd;
+      mesh.lookAt(x + vx, y + vy, z + vz);
       this.fxGroup.add(mesh);
       this.particles.push({
         mesh,
-        vx: Math.cos(ang) * spd,
-        vy: 1.6 + Math.random() * 2.4,
-        vz: Math.sin(ang) * spd,
+        vx,
+        vy,
+        vz,
+        gravity: 7.4,
         elapsed: 0,
-        duration: 0.42 + Math.random() * 0.25,
+        duration: 0.38 + Math.random() * 0.24,
+        baseScale: 0.8 + Math.random() * 0.55,
+        shrink: true,
       });
     }
+  }
+
+  private spawnTrailDot(pos: THREE.Vector3, isCrit: boolean): void {
+    const mat = new THREE.MeshBasicMaterial({
+      color: isCrit ? '#fef08a' : '#f97316',
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(this.trailGeo, mat);
+    mesh.position.set(
+      pos.x + (Math.random() - 0.5) * 0.06,
+      pos.y + (Math.random() - 0.5) * 0.06,
+      pos.z + (Math.random() - 0.5) * 0.06
+    );
+    const baseScale = isCrit ? 1.25 : 0.92;
+    mesh.scale.setScalar(baseScale);
+    this.fxGroup.add(mesh);
+    this.particles.push({
+      mesh,
+      vx: (Math.random() - 0.5) * 0.22,
+      vy: 0.25 + Math.random() * 0.25,
+      vz: (Math.random() - 0.5) * 0.22,
+      gravity: 0.4,
+      elapsed: 0,
+      duration: 0.28,
+      baseScale,
+      shrink: true,
+    });
   }
 
   public update(dt: number, elapsed: number, cameraYaw: number, cameraPitch = 0.56): void {
@@ -1051,7 +1339,7 @@ export class StandeeManager {
       }
     }
 
-    // Attack lunge animations
+    // Attacker anticipation windup + directional lunge animations
     for (const [id, anim] of Array.from(this.lungeAnims.entries())) {
       const vis = this.visuals.get(id);
       if (!vis) {
@@ -1060,10 +1348,27 @@ export class StandeeManager {
       }
       anim.elapsed += clampedDt;
       const u = Math.min(1, anim.elapsed / anim.duration);
-      const thrust = Math.sin(u * Math.PI) * 0.44;
+      let thrust = 0;
+      let hop = 0;
+      if (u < 0.24) {
+        // Anticipation pullback
+        const p = u / 0.24;
+        thrust = -Math.sin(p * Math.PI * 0.5) * 0.2;
+      } else if (u < 0.54) {
+        // Explosive strike lunge / missile kick
+        const p = (u - 0.24) / 0.3;
+        const maxThrust = anim.isMissile ? 0.28 : 0.62;
+        thrust = THREE.MathUtils.lerp(-0.2, maxThrust, Math.sin(p * Math.PI * 0.5));
+        hop = Math.sin(p * Math.PI) * (anim.isMissile ? 0.12 : 0.22);
+      } else {
+        // Crisp damped settle
+        const p = (u - 0.54) / 0.46;
+        const maxThrust = anim.isMissile ? 0.28 : 0.62;
+        thrust = maxThrust * Math.pow(1 - p, 2);
+      }
       vis.root.position.set(
         vis.worldX + anim.dirX * thrust,
-        vis.worldY + Math.sin(u * Math.PI) * 0.12,
+        vis.worldY + hop,
         vis.worldZ + anim.dirZ * thrust
       );
       if (u >= 1) {
@@ -1072,35 +1377,122 @@ export class StandeeManager {
       }
     }
 
-    // Parabolic missile / siege projectiles
+    // Defender hit recoil + white/red emissive flash pulse
+    for (const [id, anim] of Array.from(this.recoilAnims.entries())) {
+      const vis = this.visuals.get(id);
+      if (!vis) {
+        this.recoilAnims.delete(id);
+        continue;
+      }
+      anim.elapsed += clampedDt;
+      const u = Math.min(1, anim.elapsed / anim.duration);
+      const decay = Math.pow(1 - u, 1.8);
+      const knock = Math.sin(Math.min(1, u * 1.4) * Math.PI) * (anim.isCrit ? 0.32 : 0.2);
+      const shake = Math.sin(u * Math.PI * 9) * (anim.isCrit ? 0.14 : 0.08) * decay;
+      vis.root.position.set(
+        vis.worldX + anim.dirX * knock - anim.dirZ * shake,
+        vis.worldY,
+        vis.worldZ + anim.dirZ * knock + anim.dirX * shake
+      );
+
+      // Flash tint: bright gold/white -> coral crimson -> restore
+      const flashColor =
+        u < 0.22 ? (anim.isCrit ? 0xfef08a : 0xffffff) : u < 0.62 ? 0xff4d6a : vis.actedDimmed ? 0xbfc7d4 : 0xffffff;
+      for (const m of vis.modelMeshes) {
+        const mat = m.material as THREE.MeshBasicMaterial;
+        mat.color.setHex(flashColor);
+      }
+
+      if (u >= 1) {
+        this.recoilAnims.delete(id);
+        vis.root.position.set(vis.worldX, vis.worldY, vis.worldZ);
+        const restore = vis.actedDimmed ? 0xbfc7d4 : 0xffffff;
+        for (const m of vis.modelMeshes) {
+          const mat = m.material as THREE.MeshBasicMaterial;
+          mat.color.setHex(restore);
+        }
+      }
+    }
+
+    // Parabolic missile / siege projectiles with fading trail particles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       p.elapsed += clampedDt;
       const u = Math.min(1, p.elapsed / p.duration);
-      p.mesh.position.lerpVectors(p.start, p.end, u);
-      p.mesh.position.y += Math.sin(u * Math.PI) * p.arcHeight;
+      p.prevPos.copy(p.group.position);
+      p.group.position.lerpVectors(p.start, p.end, u);
+      p.group.position.y += Math.sin(u * Math.PI) * p.arcHeight;
+      if (p.group.position.distanceToSquared(p.prevPos) > 0.0001) {
+        p.group.lookAt(
+          p.group.position.x + (p.group.position.x - p.prevPos.x),
+          p.group.position.y + (p.group.position.y - p.prevPos.y),
+          p.group.position.z + (p.group.position.z - p.prevPos.z)
+        );
+      }
+      p.trailAccum += clampedDt;
+      if (p.trailAccum >= 0.022 && u < 0.98) {
+        p.trailAccum = 0;
+        this.spawnTrailDot(p.group.position, p.isCrit);
+      }
       if (u >= 1) {
-        this.fxGroup.remove(p.mesh);
-        p.mesh.geometry.dispose();
-        (p.mesh.material as THREE.Material).dispose();
+        this.fxGroup.remove(p.group);
+        p.coreMat.dispose();
+        p.haloMat.dispose();
         p.onImpact?.();
         this.projectiles.splice(i, 1);
       }
     }
 
-    // Particle bursts
+    // Expanding impact flash rings
+    for (let i = this.impactRings.length - 1; i >= 0; i--) {
+      const r = this.impactRings[i];
+      if (r.delay > 0) {
+        r.delay -= clampedDt;
+        if (r.delay <= 0) r.mesh.visible = true;
+        continue;
+      }
+      r.elapsed += clampedDt;
+      const u = Math.min(1, r.elapsed / r.duration);
+      const easeOut = 1 - Math.pow(1 - u, 3);
+      r.mesh.scale.setScalar(0.35 + easeOut * r.maxScale);
+      r.mat.opacity = Math.max(0, (1 - u) * 0.9);
+      if (u >= 1) {
+        this.fxGroup.remove(r.mesh);
+        r.mat.dispose();
+        this.impactRings.splice(i, 1);
+      }
+    }
+
+    // Starburst impact flashes
+    for (let i = this.starbursts.length - 1; i >= 0; i--) {
+      const sb = this.starbursts[i];
+      sb.elapsed += clampedDt;
+      const u = Math.min(1, sb.elapsed / sb.duration);
+      const sc = 0.45 + Math.sin(u * Math.PI * 0.7) * sb.maxScale;
+      sb.sprite.scale.set(sc, sc, 1);
+      sb.mat.rotation = u * 1.4;
+      sb.mat.opacity = Math.max(0, 1 - Math.pow(u, 1.4));
+      if (u >= 1) {
+        this.fxGroup.remove(sb.sprite);
+        sb.mat.dispose();
+        this.starbursts.splice(i, 1);
+      }
+    }
+
+    // Particle bursts & projectile trails
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
       pt.elapsed += clampedDt;
-      const u = pt.elapsed / pt.duration;
-      pt.vy -= 7.2 * clampedDt;
+      const u = Math.min(1, pt.elapsed / pt.duration);
+      pt.vy -= pt.gravity * clampedDt;
       pt.mesh.position.x += pt.vx * clampedDt;
       pt.mesh.position.y += pt.vy * clampedDt;
       pt.mesh.position.z += pt.vz * clampedDt;
-      pt.mesh.rotation.x += 5 * clampedDt;
-      pt.mesh.rotation.z += 4 * clampedDt;
+      if (pt.shrink) {
+        pt.mesh.scale.setScalar(Math.max(0.05, pt.baseScale * (1 - u * 0.78)));
+      }
       const m = pt.mesh.material as THREE.MeshBasicMaterial;
-      m.opacity = Math.max(0, 1 - u);
+      m.opacity = Math.max(0, (1 - u) * 0.95);
       if (u >= 1) {
         this.fxGroup.remove(pt.mesh);
         m.dispose();
@@ -1108,15 +1500,16 @@ export class StandeeManager {
       }
     }
 
-    // Floating damage / status popups
+    // Floating damage / crit / miss / heal / status popups
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
       pop.elapsed += clampedDt;
       const u = Math.min(1, pop.elapsed / pop.duration);
-      const scalePop = u < 0.16 ? 1.35 - (u / 0.16) * 0.35 : 1.0;
-      pop.sprite.scale.set(1.75 * scalePop, 0.55 * scalePop, 1);
-      pop.sprite.position.y = pop.startY + u * 0.95;
-      pop.mat.opacity = u > 0.65 ? Math.max(0, 1 - (u - 0.65) / 0.35) : 1;
+      const scalePop = u < 0.14 ? 1.42 - (u / 0.14) * 0.42 : 1.0;
+      pop.sprite.scale.set(2.05 * pop.scaleMult * scalePop, 0.62 * pop.scaleMult * scalePop, 1);
+      pop.sprite.position.x = pop.baseX + pop.driftX * u;
+      pop.sprite.position.y = pop.startY + (1 - Math.pow(1 - u, 2)) * 1.05;
+      pop.mat.opacity = u > 0.66 ? Math.max(0, 1 - (u - 0.66) / 0.34) : 1;
       if (u >= 1) {
         this.fxGroup.remove(pop.sprite);
         pop.mat.dispose();
@@ -1124,6 +1517,39 @@ export class StandeeManager {
         this.popups.splice(i, 1);
       }
     }
+  }
+
+  private makeStarburstTex(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, 128, 128);
+      const rg = ctx.createRadialGradient(64, 64, 2, 64, 64, 58);
+      rg.addColorStop(0, 'rgba(255,255,255,1)');
+      rg.addColorStop(0.28, 'rgba(254,240,138,0.82)');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, 128, 128);
+
+      ctx.save();
+      ctx.translate(64, 64);
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      for (let i = 0; i < 8; i++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(i % 2 === 0 ? 60 : 38, 0);
+        ctx.lineTo(0, 6);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
   }
 
   private makeRadialTex(innerColor: string, outerColor: string): THREE.CanvasTexture {
@@ -1243,6 +1669,7 @@ export class StandeeManager {
     this.visuals.delete(id);
     this.moveAnims.delete(id);
     this.lungeAnims.delete(id);
+    this.recoilAnims.delete(id);
   }
 
   private clearAllUnits(): void {
@@ -1254,11 +1681,21 @@ export class StandeeManager {
   public dispose(): void {
     this.clearAllUnits();
     for (const p of this.projectiles) {
-      this.fxGroup.remove(p.mesh);
-      p.mesh.geometry.dispose();
-      (p.mesh.material as THREE.Material).dispose();
+      this.fxGroup.remove(p.group);
+      p.coreMat.dispose();
+      p.haloMat.dispose();
     }
     this.projectiles = [];
+    for (const r of this.impactRings) {
+      this.fxGroup.remove(r.mesh);
+      r.mat.dispose();
+    }
+    this.impactRings = [];
+    for (const sb of this.starbursts) {
+      this.fxGroup.remove(sb.sprite);
+      sb.mat.dispose();
+    }
+    this.starbursts = [];
     for (const pt of this.particles) {
       this.fxGroup.remove(pt.mesh);
       (pt.mesh.material as THREE.Material).dispose();
@@ -1281,10 +1718,16 @@ export class StandeeManager {
     this.lockTex.dispose();
     this.twoDriveTex.dispose();
     this.hiddenCutoutTex.dispose();
+    this.starburstTex.dispose();
     this.discShadowGeo.dispose();
     this.sigShadowGeo.dispose();
     this.bloomGeo.dispose();
     this.sigBloomGeo.dispose();
     this.burstGeo.dispose();
+    this.trailGeo.dispose();
+    this.impactRingGeo.dispose();
+    this.projCoreGeo.dispose();
+    this.projHaloGeo.dispose();
+    this.projConeGeo.dispose();
   }
 }

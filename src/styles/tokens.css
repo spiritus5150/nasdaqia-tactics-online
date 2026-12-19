@@ -272,6 +272,20 @@
   --bg-glass: var(--bg-glass-strong);
 }
 
+.low-fx #hud-flanks,
+.low-fx .forecast-card,
+.low-fx .privacy-curtain,
+.low-fx .mode-card,
+.low-fx .coach-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.low-fx .mode-card::before,
+.low-fx .mode-card::after {
+  display: none !important;
+}
+
 @supports not (backdrop-filter: blur(4px)) {
   :root {
     --blur-glass-desktop: none;
@@ -309,7 +323,10 @@
     transition-duration: 120ms !important;
     scroll-behavior: auto !important;
   }
-  .ticker-track {
+  .ticker-track,
+  .eq-bar,
+  .pulse-dot,
+  .mode-card::before {
     animation: none !important;
   }
 }
@@ -323,6 +340,9 @@
   scroll-behavior: auto !important;
 }
 
-[data-reduced-motion='true'] .ticker-track {
+[data-reduced-motion='true'] .ticker-track,
+[data-reduced-motion='true'] .eq-bar,
+[data-reduced-motion='true'] .pulse-dot,
+[data-reduced-motion='true'] .mode-card::before {
   animation: none !important;
 }

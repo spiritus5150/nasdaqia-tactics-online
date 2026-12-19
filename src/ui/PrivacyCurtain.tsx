@@ -14,18 +14,21 @@ export const PrivacyCurtain: React.FC = () => {
 
   return (
     <div className="privacy-curtain" role="dialog" aria-modal="true" aria-label="Pass the device">
-      <span className={`pill ${isP1 ? 'pill-p1' : 'pill-p2'}`} style={{ fontSize: '0.85rem', padding: '4px 12px' }}>
-        {isP1 ? '▲ PLAYER 1' : '▼ PLAYER 2'} TURN
-      </span>
-      <h2 className="font-display" style={{ margin: 0, fontSize: 'var(--type-h1)' }}>
-        PASS DEVICE TO {isP1 ? 'PLAYER 1' : 'PLAYER 2'}
-      </h2>
-      <p className="text-secondary" style={{ maxWidth: 400, margin: 0 }}>
-        Board vision and concealed Forecast of War positions are hidden until you tap ready.
-      </p>
-      <button type="button" className="btn btn-cta btn-lg" onClick={dismissPrivacyCurtain}>
-        Reveal {isP1 ? 'P1' : 'P2'} Board ▶
-      </button>
+      <div className={`privacy-curtain-card ${isP1 ? 'is-p1' : 'is-p2'}`}>
+        <span className={`pill ${isP1 ? 'pill-p1' : 'pill-p2'}`} style={{ fontSize: '0.85rem', padding: '4px 12px' }}>
+          <span className="pulse-dot" aria-hidden="true" />
+          <span>{isP1 ? '▲ PLAYER 1' : '▼ PLAYER 2'} TURN READY</span>
+        </span>
+        <h2 className="font-display" style={{ margin: 0, fontSize: 'var(--type-h1)' }}>
+          PASS DEVICE TO {isP1 ? 'PLAYER 1' : 'PLAYER 2'}
+        </h2>
+        <p className="text-secondary" style={{ maxWidth: 380, margin: 0, lineHeight: 1.45 }}>
+          Board vision and concealed Forecast of War positions are hidden until you tap ready.
+        </p>
+        <button type="button" className="btn btn-cta btn-lg btn-touch" onClick={dismissPrivacyCurtain}>
+          Reveal {isP1 ? 'P1' : 'P2'} Board ▶
+        </button>
+      </div>
     </div>
   );
 };

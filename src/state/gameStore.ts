@@ -23,7 +23,12 @@ import {
   findPlayerGoddess,
   forecastCombat,
   getAttackableTargets,
+  getFlankForUnitPos,
   getLegalMoves,
+  getSkillDefLookupInfo,
+  isLockdownImmune,
+  isNonEliteCheck,
+  isUnitActiveOnBoard,
   isUnitVisibleToPlayer,
   loadCanonicalData,
   loadMap,
@@ -53,6 +58,7 @@ import type {
 import type { CameraPreset, DayNightMode, MapThemesFile } from '../render/types';
 import type {
   BattleClashData,
+  BattleWeaponClass,
   EventBannerData,
   HyperscaleCutInData,
   VignetteSpeed,
@@ -65,7 +71,7 @@ import type { AIDifficulty } from './aiBridge';
 import { getPresetFor } from './presets';
 import { saveReplayToHistory } from './replayStore';
 import { TUTORIAL_STEPS } from './tutorialSteps';
-import { FACTION_META, resolveSpritePath } from '../ui/uiIcons';
+import { FACTION_META } from '../ui/uiIcons';
 
 export type AppScreen =
   | 'title'
@@ -103,7 +109,7 @@ export interface TargetingSkillState {
   actorId: string;
   skillId: string;
   skillName: string;
-  targetType: 'none' | 'unit_ally' | 'unit_enemy' | 'unit_any' | 'flank' | 'tile';
+  targetType: 'none' | 'unit_ally' | 'unit_enemy' | 'unit_any' | 'flank' | 'tile' | 'swap_two';
   hypeCost: number;
   selectedTargets?: string[];
 }
@@ -284,9 +290,10 @@ export interface GameStoreValue {
   reachableMoves: ReturnType<typeof getLegalMoves>;
   attackableTargetIds: Set<string>;
   attackableTiles: GridPos[];
+  skillTargetTiles: { allyTiles: GridPos[]; enemyTiles: GridPos[] };
   deployZones: GridPos[];
   activeForecast: CombatForecast | null;
-  boardEvent: BoardVisualEvent | null;
+  boardEvents: BoardVisualEvent[];
 
   // Actions
   dispatchAction: (action: Action) => { ok: boolean; error?: string };
@@ -342,33 +349,37 @@ export const useGameStore = (): GameStoreValue => {
   return ctx;
 };
 
+const FLANK_NAMES: readonly string[] = ['WEST', 'CENTER', 'EAST'];
+
+function rawSpritePath(
+  spriteIndex: SpriteIndex | null,
+  defId: string,
+  variant: 'idle' | 'attack' | 'reaction' | 'hyperscaleIdle' | 'hyperscaleAttack' | 'hyperscaleCutin'
+): string | undefined {
+  const entry = spriteIndex?.sprites[defId];
+  if (!entry) return undefined;
+  return entry[variant] ?? entry.idle ?? undefined;
+}
+
 function inferSkillTargetType(skillId: string): TargetingSkillState['targetType'] {
   switch (skillId) {
-    case 'APP-SKL-2': // Product Launch (1 wounded ally)
-    case 'APP-EXC-1-ACT': // ApplaCare+
-    case 'APP-EXC-2-ACT': // Premium Only
-    case 'MIC-EXC-1-ACT': // TwoDrive
-    case 'ALP-EXC-1-ACT': // Don't Be Evil
-    case 'MET-EXC-1-ACT': // Metaverse Pivot
-    case 'NIV-EXC-1-ACT': // Stock Buyback (1 ally)
+    case 'APP-SKL-2': // Product Launch (1 wounded/active ally)
       return 'unit_ally';
     case 'MIC-SKL-2': // Acquisition Binge (<=50% enemy squad)
     case 'ALP-SKL-3': // Page Two Banishment (1 enemy squad)
-    case 'ALP-EXC-2-ACT': // Antitrust Lawsuit
-    case 'MET-EXC-2-ACT': // Shadowban
+    case 'NIV-SKL-1': // CUDA Lock (1 enemy unit)
+    case 'MET-EXC-2-ACT': // Shadowban (1 non-Elite enemy)
       return 'unit_enemy';
     case 'APP-SKL-3': // One More Thing (target flank)
     case 'MIC-SKL-3': // Hostile Takeover (target flank)
     case 'ALP-SKL-2': // Moonshot (+2 CP target flank)
     case 'MET-SKL-2': // Doomscroll (target flank)
     case 'MET-SKL-3': // Metaverse Meltdown (target flank)
-    case 'NIV-SKL-2': // Gold Rush (target flank)
-    case 'NIV-SKL-3': // Blackwell Overdrive (target flank)
-    case 'MIC-EXC-2-ACT': // HypePass+ (no target needed or player)
-      return skillId === 'MIC-EXC-2-ACT' ? 'none' : 'flank';
-    case 'MET-SIG-ACT': // Personal Assistants (spawn adjacent tile)
-      return 'tile';
+      return 'flank';
+    case 'NIV-EXC-2-ACT': // Parallel Compute (2-step swap across flanks)
+      return 'swap_two';
     default:
+      // All other Goddess, Exec, and Signature actives take no manual target
       return 'none';
   }
 }
@@ -435,10 +446,97 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [privacyCurtainOpen, setPrivacyCurtainOpen] = useState(false);
   const [aiThinking, setAiThinking] = useState(false);
 
-  const [activeClash, setActiveClash] = useState<BattleClashData | null>(null);
-  const [activeCutIn, setActiveCutIn] = useState<HyperscaleCutInData | null>(null);
-  const [activeBanner, setActiveBanner] = useState<EventBannerData | null>(null);
-  const [boardEvent, setBoardEvent] = useState<BoardVisualEvent | null>(null);
+  const theaterSeqRef = useRef(1);
+  const [clashQueue, setClashQueue] = useState<BattleClashData[]>([]);
+  const [cutInQueue, setCutInQueue] = useState<HyperscaleCutInData[]>([]);
+  const [bannerQueue, setBannerQueue] = useState<EventBannerData[]>([]);
+  const [aiPostOverlayCooldown, setAiPostOverlayCooldown] = useState(false);
+  const prevOverlayBusyRef = useRef(false);
+  const dismissedClashIdsRef = useRef<Set<string>>(new Set());
+  const dismissedCutInIdsRef = useRef<Set<string>>(new Set());
+  const dismissedBannerIdsRef = useRef<Set<string>>(new Set());
+
+  // Priority gate: Cut-In > Battle Clash > Event Banner (so lethal clash finishes before VICTORY/DEFEAT!)
+  const activeCutIn = cutInQueue[0] ?? null;
+  const activeClash = activeCutIn ? null : (clashQueue[0] ?? null);
+  const activeBanner = activeCutIn || activeClash ? null : (bannerQueue[0] ?? null);
+
+  const activeClashRef = useRef<BattleClashData | null>(null);
+  activeClashRef.current = activeClash;
+  const activeCutInRef = useRef<HyperscaleCutInData | null>(null);
+  activeCutInRef.current = activeCutIn;
+  const activeBannerRef = useRef<EventBannerData | null>(null);
+  activeBannerRef.current = activeBanner;
+
+  const enqueueClash = useCallback((item: BattleClashData) => {
+    const id = item.id ?? `clash_${theaterSeqRef.current++}`;
+    setClashQueue((prev) => [...prev, { ...item, id }]);
+  }, []);
+
+  const enqueueCutIn = useCallback((item: HyperscaleCutInData) => {
+    const id = item.id ?? `cutin_${theaterSeqRef.current++}`;
+    setCutInQueue((prev) => [...prev, { ...item, id }]);
+  }, []);
+
+  const enqueueBanner = useCallback((item: EventBannerData) => {
+    const id = item.id ?? `banner_${theaterSeqRef.current++}`;
+    setBannerQueue((prev) => {
+      if (item.kind === 'VICTORY' || item.kind === 'DEFEAT') {
+        return [{ ...item, id }];
+      }
+      if (
+        item.kind === 'TURN_START' &&
+        item.turnNumber !== undefined &&
+        prev.some((b) => b.kind === 'TURN_START' && b.turnNumber === item.turnNumber)
+      ) {
+        return prev;
+      }
+      // Keep backlog bounded during rapid actions while preserving endgame cards
+      return [...prev.slice(-7), { ...item, id }];
+    });
+  }, []);
+
+  const clearTheaterQueues = useCallback(() => {
+    setClashQueue([]);
+    setCutInQueue([]);
+    setBannerQueue([]);
+    setAiPostOverlayCooldown(false);
+    prevOverlayBusyRef.current = false;
+    dismissedClashIdsRef.current.clear();
+    dismissedCutInIdsRef.current.clear();
+    dismissedBannerIdsRef.current.clear();
+  }, []);
+
+  const markDismissedId = (ref: React.MutableRefObject<Set<string>>, id: string): boolean => {
+    if (!id) return true;
+    if (ref.current.has(id)) return false;
+    ref.current.add(id);
+    if (ref.current.size > 64) {
+      const oldest = ref.current.values().next().value;
+      if (oldest) ref.current.delete(oldest);
+    }
+    return true;
+  };
+
+  const dismissClash = useCallback(() => {
+    const cur = activeClashRef.current;
+    if (!cur || !markDismissedId(dismissedClashIdsRef, cur.id ?? '')) return;
+    setClashQueue((prev) => (prev[0]?.id === cur.id ? prev.slice(1) : prev));
+  }, []);
+
+  const dismissCutIn = useCallback(() => {
+    const cur = activeCutInRef.current;
+    if (!cur || !markDismissedId(dismissedCutInIdsRef, cur.id ?? '')) return;
+    setCutInQueue((prev) => (prev[0]?.id === cur.id ? prev.slice(1) : prev));
+  }, []);
+
+  const dismissBanner = useCallback(() => {
+    const cur = activeBannerRef.current;
+    if (!cur || !markDismissedId(dismissedBannerIdsRef, cur.id ?? '')) return;
+    setBannerQueue((prev) => (prev[0]?.id === cur.id ? prev.slice(1) : prev));
+  }, []);
+
+  const [boardEvents, setBoardEvents] = useState<BoardVisualEvent[]>([]);
   const boardEventSeqRef = useRef(1);
 
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
@@ -631,7 +729,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const emitBoardEvent = useCallback((evt: Omit<BoardVisualEvent, 'seq'>) => {
-    setBoardEvent({ ...evt, seq: boardEventSeqRef.current++ });
+    const seq = boardEventSeqRef.current++;
+    setBoardEvents((prev) => [...prev.slice(-31), { ...evt, seq }]);
   }, []);
 
   // --- Process Battle Events for Theater Overlays & Audio ---
@@ -647,14 +746,25 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             ? false
             : nextState.rules.fogOfWarActive;
 
-      // 1. Handle combat vignette
+      const unitPos = (unitId?: string): GridPos | null => {
+        if (!unitId) return null;
+        const u = nextState.units[unitId] ?? prevState.units[unitId];
+        return u ? { x: u.x, y: u.y } : null;
+      };
+
+      const isSkip = prefs.vignetteSpeed === 'skip';
+      let clashQueuedTargetId: string | null = null;
+
+      // 1. Handle combat vignette (FIX: core emits 'ATTACK' on HIT, 'DAMAGE' on true dmg, 'ATTACK_MISS' on MISS)
       if (action.type === 'ATTACK') {
         const atkUnit = prevState.units[action.attackerId];
         const defUnit = prevState.units[action.targetId];
-        const dmgEvt = events.find((e) => e.type === 'DAMAGE' || e.type === 'ATTACK_MISS');
+        const dmgEvt = events.find(
+          (e) => e.type === 'ATTACK' || e.type === 'DAMAGE' || e.type === 'ATTACK_MISS'
+        );
         if (atkUnit && defUnit && dmgEvt) {
-          const isHit = dmgEvt.type === 'DAMAGE';
-          const isCrit = Boolean(dmgEvt.isCrit);
+          const isHit = dmgEvt.type !== 'ATTACK_MISS';
+          const isCrit = isHit && Boolean(dmgEvt.isCrit);
           const damage = isHit ? (dmgEvt.value ?? 0) : 0;
           const nextDef = nextState.units[action.targetId];
           const hpAfter = nextDef ? Math.max(0, nextDef.hp) : 0;
@@ -662,12 +772,30 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const tileDef = data.tileDefsByType[tileType];
           const fc = forecastCombat(prevState, atkUnit.instanceId, defUnit.instanceId);
 
+          const armorPiercing =
+            atkUnit.traits.some((t) => /^(ap|armor[- ]?pierc)/i.test(t)) ||
+            fc.modifiers.some((m) => /armor-piercing/i.test(m));
+          const shieldMitigated =
+            isHit && fc.modifiers.some((m) => /shield|azure firewall|ceramic shieldwall/i.test(m));
+          const weaponClass: BattleWeaponClass = fc.isSiege
+            ? 'siege'
+            : armorPiercing
+              ? 'armor_piercing'
+              : fc.isRanged
+                ? 'ranged'
+                : 'melee';
+          const isMissile =
+            fc.isSiege ||
+            fc.isRanged ||
+            atkUnit.unitClass === 'Long Distance' ||
+            atkUnit.unitClass === 'Siege';
+
           emitBoardEvent({
             kind: 'attack',
             from: { x: atkUnit.x, y: atkUnit.y },
             to: { x: defUnit.x, y: defUnit.y },
             isCrit,
-            isMissile: atkUnit.unitClass === 'Long Distance' || atkUnit.unitClass === 'Siege',
+            isMissile,
           });
 
           emitBoardEvent({
@@ -677,8 +805,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             color: isHit ? (isCrit ? '#fde047' : '#ff4d6a') : '#9eb0c9',
           });
 
-          if (prefs.vignetteSpeed !== 'skip' && matchMode !== 'hotseat') {
-            setActiveClash({
+          if (!isSkip) {
+            clashQueuedTargetId = action.targetId;
+            enqueueClash({
               attacker: {
                 id: atkUnit.instanceId,
                 defId: atkUnit.defId,
@@ -686,8 +815,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 owner: atkUnit.owner,
                 faction: atkUnit.faction,
                 unitClass: atkUnit.unitClass,
-                idleSprite: resolveSpritePath(spriteIndex, atkUnit.defId, atkUnit.isHyperscale ? 'hyperscaleIdle' : 'idle') ?? '',
-                attackSprite: resolveSpritePath(spriteIndex, atkUnit.defId, atkUnit.isHyperscale ? 'hyperscaleAttack' : 'attack'),
+                idleSprite:
+                  rawSpritePath(spriteIndex, atkUnit.defId, atkUnit.isHyperscale ? 'hyperscaleIdle' : 'idle') ?? '',
+                attackSprite:
+                  rawSpritePath(spriteIndex, atkUnit.defId, atkUnit.isHyperscale ? 'hyperscaleAttack' : 'attack') ?? null,
                 isHyperscale: atkUnit.isHyperscale,
                 hpBefore: atkUnit.hp,
                 hpAfter: atkUnit.hp,
@@ -706,8 +837,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 owner: defUnit.owner,
                 faction: defUnit.faction,
                 unitClass: defUnit.unitClass,
-                idleSprite: resolveSpritePath(spriteIndex, defUnit.defId, defUnit.isHyperscale ? 'hyperscaleIdle' : 'idle') ?? '',
-                reactionSprite: resolveSpritePath(spriteIndex, defUnit.defId, 'reaction'),
+                idleSprite:
+                  rawSpritePath(spriteIndex, defUnit.defId, defUnit.isHyperscale ? 'hyperscaleIdle' : 'idle') ?? '',
+                reactionSprite: rawSpritePath(spriteIndex, defUnit.defId, 'reaction') ?? null,
                 isHyperscale: defUnit.isHyperscale,
                 hpBefore: defUnit.hp,
                 hpAfter,
@@ -725,7 +857,16 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               isHit,
               isCrit,
               isTrueDamage: Boolean(dmgEvt.isTrueDamage),
-              isLethal: hpAfter <= 0,
+              isLethal: isHit && hpAfter <= 0,
+              weaponClass,
+              attackLabel:
+                weaponClass === 'siege'
+                  ? 'SIEGE'
+                  : weaponClass === 'armor_piercing'
+                    ? 'AP'
+                    : weaponClass === 'ranged'
+                      ? 'RANGED'
+                      : 'MELEE',
               distance: fc.distance,
               terrainType: tileType,
               terrainName: tileDef?.in_world_name ?? tileType,
@@ -733,13 +874,20 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               mapId: nextState.mapId,
               mapBackdrop: theme ? (isNight ? theme.nightBackdrop : theme.dayBackdrop) : undefined,
               isNight,
+              shieldMitigated,
+              armorPiercing,
               closingBellActive: nextState.closingBellActive,
               modifiers: fc.modifiers,
             });
           } else {
-            audioEngine.playSfx(
-              isHit ? (isCrit ? 'sfx_hit_crit' : 'sfx_atk_melee') : 'sfx_hit_miss'
-            );
+            if (weaponClass === 'siege') audioEngine.playSfx('sfx_atk_siege');
+            else if (weaponClass === 'ranged') audioEngine.playSfx('sfx_atk_ranged');
+            else audioEngine.playSfx('sfx_atk_melee');
+
+            if (!isHit) audioEngine.playSfx('sfx_hit_miss');
+            else if (isCrit) audioEngine.playSfx('sfx_hit_crit');
+            else if (shieldMitigated) audioEngine.playSfx('sfx_shield_block');
+            if (isHit && hpAfter <= 0) audioEngine.playSfx('sfx_unit_defeat');
           }
         }
       }
@@ -774,8 +922,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         } else if (evt.type === 'FOW_REVEAL') {
           audioEngine.playSfx('sfx_fow_reveal');
         } else if (evt.type === 'MONOPOLY_TICK') {
-          audioEngine.playSfx('sfx_monopoly_tick');
-          setActiveBanner({
+          if (isSkip) audioEngine.playSfx('sfx_monopoly_tick');
+          enqueueBanner({
             kind: 'MONOPOLY_COUNTDOWN',
             title: `MARKET MONOPOLY · TURN ${evt.value ?? 1} / 3`,
             subtitle: evt.message,
@@ -783,16 +931,16 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             monopolyStep: Math.max(1, Math.min(3, Math.round(evt.value ?? 1))) as 1 | 2 | 3,
           });
         } else if (evt.type === 'MONOPOLY_RESET') {
-          setActiveBanner({
+          enqueueBanner({
             kind: 'MONOPOLY_BROKEN',
             title: 'MONOPOLY BROKEN',
             subtitle: evt.message,
           });
         } else if (evt.type === 'HYPERSCALE_TRANSFORM') {
           const g = nextState.units[evt.actorId ?? ''];
-          if (g && prefs.vignetteSpeed !== 'skip') {
+          if (g && !isSkip) {
             const meta = FACTION_META[g.faction];
-            setActiveCutIn({
+            enqueueCutIn({
               mode: 'hyperscale',
               faction: g.faction,
               ticker: meta.ticker,
@@ -803,8 +951,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               subtitle: '0 CP FREE ACTION · ACTIVATION-TURN GRACE',
               formName: meta.hyperForm,
               statBadges: ['+2 ATK', '+2 DEF', '+1 MOV', '-1H SKILLS'],
-              humanSprite: spriteIndex?.sprites[g.defId]?.idle ?? undefined,
-              hyperSprite: spriteIndex?.sprites[g.defId]?.hyperscaleIdle ?? undefined,
+              humanSprite: rawSpritePath(spriteIndex, g.defId, 'idle') ?? null,
+              hyperSprite: rawSpritePath(spriteIndex, g.defId, 'hyperscaleIdle') ?? null,
             });
           } else {
             audioEngine.playSfx('sfx_hyperscale_transform');
@@ -814,10 +962,14 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           pushToast(evt.message, 'warn');
         } else if (evt.type === 'SKILL_CAST' && evt.skillId) {
           const isUlt = evt.skillId.endsWith('-SKL-3');
-          const actor = evt.actorId ? nextState.units[evt.actorId] : null;
-          if (isUlt && actor && prefs.vignetteSpeed !== 'skip') {
+          const isExec = evt.skillId.endsWith('-EXC-1-ACT') || evt.skillId.endsWith('-EXC-2-ACT');
+          const isSig = evt.skillId.endsWith('-SIG-ACT');
+          const actor = evt.actorId ? (nextState.units[evt.actorId] ?? prevState.units[evt.actorId]) : null;
+          const info = getSkillDefLookupInfo(evt.skillId);
+
+          if (isUlt && actor && !isSkip) {
             const meta = FACTION_META[actor.faction];
-            setActiveCutIn({
+            enqueueCutIn({
               mode: 'ultimate',
               faction: actor.faction,
               ticker: meta.ticker,
@@ -827,67 +979,266 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               title: meta.ultimate.toUpperCase(),
               subtitle: evt.message,
               skillId: evt.skillId,
-              cutinSprite: spriteIndex?.sprites[actor.defId]?.hyperscaleCutin ?? undefined,
-              hyperSprite: spriteIndex?.sprites[actor.defId]?.hyperscaleIdle ?? undefined,
+              hypeCost: info?.cost,
+              cutinSprite: rawSpritePath(spriteIndex, actor.defId, 'hyperscaleCutin') ?? null,
+              hyperSprite: rawSpritePath(spriteIndex, actor.defId, 'hyperscaleIdle') ?? null,
             });
-          } else if (evt.skillId.endsWith('-EXC-1-ACT') || evt.skillId.endsWith('-EXC-2-ACT') || evt.skillId.endsWith('-SIG-ACT')) {
-            audioEngine.playSfx('sfx_skill_buff_heal');
-            if (actor) {
-              pushToast(`${actor.name}: ${evt.message}`, 'bull');
+          } else if ((isExec || isSig) && actor && !isSkip) {
+            const meta = FACTION_META[actor.faction];
+            enqueueCutIn({
+              mode: isSig ? 'signature' : 'executive',
+              faction: actor.faction,
+              ticker: meta.ticker,
+              owner: actor.owner,
+              actorName: actor.name,
+              actorDefId: actor.defId,
+              title: (info?.name ?? evt.skillId).toUpperCase(),
+              subtitle: evt.message,
+              effectBadge: evt.message,
+              skillId: evt.skillId,
+              hypeCost: info?.cost,
+              attackSprite: rawSpritePath(spriteIndex, actor.defId, 'attack') ?? null,
+            });
+          } else if (isUlt) {
+            audioEngine.playSfx('sfx_cutin_ultimate');
+            if (actor) pushToast(`${actor.name}: ${evt.message}`, 'bull');
+          } else if (evt.skillId === 'NIV-SKL-1' || evt.skillId === 'MET-SKL-2') {
+            audioEngine.playSfx('sfx_skill_debuff_freeze');
+            if (evt.skillId === 'NIV-SKL-1') {
+              const p = evt.pos ?? unitPos(evt.targetId);
+              if (p) emitBoardEvent({ kind: 'popup', to: p, text: 'FROZEN', color: '#7dd3fc' });
             }
+            pushToast(evt.message, 'warn');
+          } else if (evt.skillId === 'MET-EXC-2-ACT' || evt.skillId === 'ALP-EXC-2-ACT' || evt.skillId === 'ALP-EXC-1-ACT') {
+            audioEngine.playSfx('sfx_skill_debuff_freeze');
+            if (actor) pushToast(`${actor.name}: ${evt.message}`, 'warn');
           } else {
             audioEngine.playSfx('sfx_skill_buff_heal');
+            if (actor && !evt.skillId.endsWith('-SKL-2')) {
+              pushToast(`${actor.name}: ${evt.message}`, 'bull');
+            }
           }
+        } else if (evt.type === 'DAMAGE') {
+          if (action.type === 'ATTACK' && evt.targetId === action.targetId) continue;
+          const p = evt.pos ?? unitPos(evt.targetId);
+          const dmgVal = evt.value ?? 0;
+          if (p) {
+            emitBoardEvent({
+              kind: 'popup',
+              to: p,
+              text: evt.isTrueDamage ? `-${dmgVal} TRUE` : `-${dmgVal}`,
+              color: evt.isTrueDamage ? '#fde047' : '#ff4d6a',
+            });
+          }
+          audioEngine.playSfx('sfx_atk_siege', { volume: 0.78 });
+          if (/ai bust/i.test(evt.message)) {
+            enqueueBanner({
+              kind: 'AI_BUST',
+              title: 'AI BUST',
+              subtitle: evt.message,
+              owner: evt.player,
+            });
+          }
+        } else if (evt.type === 'HAZARD_TRIGGER') {
+          const p = evt.pos ?? unitPos(evt.targetId);
+          const val = evt.value ?? 0;
+          const isSlow = val < 0 || /slow/i.test(evt.message);
+          if (p) {
+            emitBoardEvent({
+              kind: 'popup',
+              to: p,
+              text: isSlow ? 'SLOW -1M' : val > 0 ? `-${val}` : 'HAZARD',
+              color: isSlow ? '#eab308' : '#fb923c',
+            });
+          }
+          audioEngine.playSfx('sfx_ui_invalid', { volume: 0.65 });
+          pushToast(evt.message, 'warn');
+        } else if (evt.type === 'HEAL') {
+          const p = evt.pos ?? unitPos(evt.targetId);
+          if (p && (evt.value ?? 0) > 0) {
+            emitBoardEvent({
+              kind: 'popup',
+              to: p,
+              text: `+${evt.value}`,
+              color: '#00e5a0',
+            });
+          }
+          audioEngine.playSfx('sfx_skill_buff_heal');
+        } else if (evt.type === 'EARNINGS_CALL') {
+          audioEngine.playSfx('sfx_earnings_ping');
+          const isBeat = (evt.value ?? 1) >= 0;
+          enqueueBanner({
+            kind: isBeat ? 'GUIDANCE_BEAT' : 'GUIDANCE_MISS',
+            title: isBeat ? `GUIDANCE BEAT · R${nextState.round}` : `GUIDANCE MISS · R${nextState.round}`,
+            subtitle: evt.message,
+            owner: evt.player,
+            round: nextState.round,
+          });
+        } else if (evt.type === 'HYPE_CHANGE') {
+          if (/\(AI Boom\)/i.test(evt.message)) {
+            enqueueBanner({
+              kind: 'AI_BOOM',
+              title: 'AI BOOM',
+              subtitle: evt.message,
+              hypeDelta: evt.value,
+              owner: evt.player,
+            });
+          } else if (/\(AI Bust\)/i.test(evt.message)) {
+            enqueueBanner({
+              kind: 'AI_BUST',
+              title: 'AI BUST',
+              subtitle: evt.message,
+              owner: evt.player,
+            });
+          }
+        } else if (evt.type === 'MONETIZED_FLANK_ROTATE') {
+          const flankLabel = FLANK_NAMES[evt.flank ?? nextState.monetizedFlank] ?? 'ROTATED';
+          enqueueBanner({
+            kind: 'MONETIZED_FLANK',
+            flankLabel,
+            title: `MONETIZED FLANK → ${flankLabel}`,
+            subtitle: evt.message,
+          });
+          if (isSkip) audioEngine.playSfx('sfx_hype_gain');
+          pushToast(evt.message, 'bull');
+        } else if (evt.type === 'UNIT_STOLEN' || evt.type === 'UNIT_HIJACKED') {
+          audioEngine.playSfx('sfx_skill_steal_hijack');
+          const p = evt.pos ?? unitPos(evt.targetId);
+          if (p) {
+            emitBoardEvent({
+              kind: 'popup',
+              to: p,
+              text: evt.type === 'UNIT_STOLEN' ? 'ACQUIRED!' : 'HIJACKED!',
+              color: '#38bdf8',
+            });
+          }
+          pushToast(evt.message, 'warn');
+        } else if (evt.type === 'UNIT_SHADOWBANNED') {
+          audioEngine.playSfx('sfx_skill_debuff_freeze');
+          const p = evt.pos ?? unitPos(evt.targetId);
+          if (p) {
+            emitBoardEvent({ kind: 'popup', to: p, text: 'SHADOWBAN', color: '#a855f7' });
+          }
+          pushToast(evt.message, 'warn');
+        } else if (evt.type === 'UNIT_SHADOWBAN_RETURN') {
+          const p = evt.pos ?? unitPos(evt.targetId);
+          if (p) {
+            emitBoardEvent({ kind: 'popup', to: p, text: 'BACK', color: '#a855f7' });
+          }
+          pushToast(evt.message, 'info');
+        } else if (evt.type === 'UNITS_SWAPPED') {
+          audioEngine.playSfx('sfx_skill_debuff_freeze');
+          const pA = unitPos(evt.targetId);
+          const secId =
+            typeof evt.payload?.secondaryUnitId === 'string'
+              ? evt.payload.secondaryUnitId
+              : undefined;
+          const pB = unitPos(secId);
+          if (pA) emitBoardEvent({ kind: 'popup', to: pA, text: 'SWAP!', color: '#76b900' });
+          if (pB) emitBoardEvent({ kind: 'popup', to: pB, text: 'SWAP!', color: '#76b900' });
+          pushToast(evt.message, 'bull');
+        } else if (evt.type === 'UNIT_HIJACK_RETURN') {
+          pushToast(evt.message, 'info');
+        } else if (evt.type === 'TOKEN_SPAWNED') {
+          audioEngine.playSfx('sfx_unit_place');
+          if (evt.pos) {
+            emitBoardEvent({ kind: 'popup', to: evt.pos, text: 'SPAWN', color: '#00d4ff' });
+          }
+        } else if (evt.type === 'CP_CHANGE') {
+          audioEngine.playSfx('sfx_hype_gain');
+          pushToast(evt.message, 'bull');
+        } else if (evt.type === 'UNIT_DEFEAT') {
+          if (clashQueuedTargetId && evt.targetId === clashQueuedTargetId) continue;
+          audioEngine.playSfx('sfx_unit_defeat');
+          const p = evt.pos ?? unitPos(evt.targetId);
+          if (p) emitBoardEvent({ kind: 'popup', to: p, text: 'KO!', color: '#ff4d6a' });
         } else if (evt.type === 'CLOSING_BELL_START') {
-          audioEngine.playSfx('sfx_closing_bell_ring');
+          if (isSkip) audioEngine.playSfx('sfx_closing_bell_ring');
           void audioEngine.playMapMusic(nextState.mapId, nextState.rules.fogOfWarActive, true);
-          setActiveBanner({
+          enqueueBanner({
             kind: 'CLOSING_BELL',
             title: 'CLOSING BELL · 4 ROUNDS LEFT',
             subtitle: '+1 ATK · +4% CRIT · ALL HEALING DISABLED',
+            roundsLeft: Math.max(1, nextState.roundCap - nextState.round + 1),
           });
         } else if (evt.type === 'SUNSET') {
           audioEngine.playSfx('sfx_sunset_sacrifice');
+          const p = evt.pos ?? unitPos(evt.targetId);
+          if (p) emitBoardEvent({ kind: 'popup', to: p, text: '+1H SUNSET', color: '#fbbf24' });
         } else if (evt.type === 'PROPILOT_PROMPT') {
-          setActiveBanner({
+          if (isSkip) audioEngine.playSfx('sfx_skill_debuff_freeze');
+          enqueueBanner({
             kind: 'PROPILOT_ALERT',
-            title: 'PROPILOT DISRUPTION',
+            title: evt.skillId === 'MIC-SIG-ACT' ? 'PROPILOT 365 DISRUPTION' : 'PROPILOT DISRUPTION',
             subtitle: evt.message,
             owner: evt.player,
           });
         } else if (evt.type === 'TURN_START' && nextState.phase === 'PLAYING') {
-          audioEngine.playSfx(
-            evt.player === viewerPlayer ? 'sfx_turn_start' : 'sfx_enemy_turn_start'
-          );
           if (evt.turn > 1 && !nextState.winner) {
-            setActiveBanner({
+            if (isSkip) {
+              audioEngine.playSfx(
+                evt.player === viewerPlayer ? 'sfx_turn_start' : 'sfx_enemy_turn_start'
+              );
+            }
+            enqueueBanner({
               kind: 'TURN_START',
               title: `${evt.player === 'p1' ? '▲ P1' : '▼ P2'} TURN · ROUND ${String(nextState.round).padStart(2, '0')}`,
-              subtitle: `Active Command`,
+              subtitle: 'Active Command',
               owner: evt.player,
+              round: nextState.round,
+              turnNumber: nextState.turnNumber,
             });
+          } else {
+            audioEngine.playSfx(
+              evt.player === viewerPlayer ? 'sfx_turn_start' : 'sfx_enemy_turn_start'
+            );
           }
         } else if (evt.type === 'MATCH_END' && nextState.winner) {
-          const viewerWon = nextState.winner.winner === viewerPlayer;
-          void audioEngine.playMusic(viewerWon ? 'mus_victory_fanfare' : 'mus_defeat_sting', {
+          const winnerId = nextState.winner.winner;
+          const viewerWon = winnerId === viewerPlayer;
+          const winGoddess = findPlayerGoddess(nextState, winnerId);
+          const p1Ex = nextState.exchangePoints.filter((ep) => ep.owner === 'p1').length;
+          const p2Ex = nextState.exchangePoints.filter((ep) => ep.owner === 'p2').length;
+          void audioEngine.playMusic(viewerWon || matchMode === 'hotseat' ? 'mus_victory_fanfare' : 'mus_defeat_sting', {
             loop: false,
             fadeMs: 300,
           });
-          setActiveBanner({
+          enqueueBanner({
             kind: viewerWon || matchMode === 'hotseat' ? 'VICTORY' : 'DEFEAT',
             title:
               matchMode === 'hotseat'
-                ? `${nextState.winner.winner === 'p1' ? '▲ PLAYER 1' : '▼ PLAYER 2'} VICTORY`
+                ? `${winnerId === 'p1' ? '▲ PLAYER 1' : '▼ PLAYER 2'} VICTORY`
                 : viewerWon
                   ? 'VICTORY — HOSTILE TAKEOVER'
                   : 'DEFEAT — DELISTED',
             subtitle: `${nextState.winner.reason.replace(/_/g, ' ')} · ${nextState.winner.detail}`,
-            owner: nextState.winner.winner,
+            winReason: nextState.winner.reason,
+            faction: winGoddess?.faction,
+            owner: winnerId,
+            stats: [
+              { label: 'ROUNDS', value: `${nextState.round}` },
+              { label: 'EXCHANGES', value: `${p1Ex}-${p2Ex}` },
+              { label: 'P1 DMG', value: `${nextState.players.p1.totalDamageDealt}` },
+              { label: 'P2 DMG', value: `${nextState.players.p2.totalDamageDealt}` },
+            ],
           });
         }
       }
     },
-    [data, mapThemes, matchMode, prefs.dayNightMode, prefs.vignetteSpeed, pushToast, spriteIndex, viewerPlayer]
+    [
+      data,
+      emitBoardEvent,
+      enqueueBanner,
+      enqueueClash,
+      enqueueCutIn,
+      mapThemes,
+      matchMode,
+      prefs.dayNightMode,
+      prefs.vignetteSpeed,
+      pushToast,
+      spriteIndex,
+      viewerPlayer,
+    ]
   );
 
   // --- Central Action Dispatcher ---
@@ -964,8 +1315,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       if (prev.phase === 'DEPLOY' && res.state.phase === 'PLAYING') {
         setPendingDeployUnitId(null);
-        audioEngine.playSfx('sfx_opening_bell_ring');
-        setActiveBanner({
+        if (prefs.vignetteSpeed === 'skip') {
+          audioEngine.playSfx('sfx_opening_bell_ring');
+        }
+        enqueueBanner({
           kind: 'OPENING_BELL',
           title: 'OPENING BELL',
           subtitle: res.state.rules.fogOfWarActive
@@ -991,7 +1344,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       processEvents(prev, res.state, res.events, action);
       return { ok: true };
     },
-    [data, matchMode, processEvents, pushToast, viewerPlayer]
+    [data, enqueueBanner, matchMode, prefs.vignetteSpeed, processEvents, pushToast, viewerPlayer]
   );
 
   // --- Start Match Helper ---
@@ -1077,9 +1430,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setActiveDrawer(null);
       setSetupModalOpen(false);
       setOnlineModalOpen(false);
-      setActiveClash(null);
-      setActiveCutIn(null);
-      setActiveBanner(null);
+      clearTheaterQueues();
+      setBoardEvents([]);
       setPrivacyCurtainOpen(false);
       setTutorialStep(cfg.mode === 'tutorial' ? 0 : null);
       setScreen('draft');
@@ -1088,7 +1440,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         pushToast(`${activeChallenge.title} — ${activeChallenge.modifierFlavor}`, 'bull');
       }
     },
-    [data, ensureMapLoaded, marketFeed, prefs.vixRegimeOverride, pushToast, setupConfig]
+    [clearTheaterQueues, data, ensureMapLoaded, marketFeed, prefs.vixRegimeOverride, pushToast, setupConfig]
   );
 
   const startQuickSkirmish = useCallback(async () => {
@@ -1123,6 +1475,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
     const parsed = parseMapGrid(mapDef, { enableV11Terrain: true, enableVixHazards: false });
     replayActionsRef.current = [];
+    clearTheaterQueues();
+    setBoardEvents([]);
     setMatchMode('tutorial');
     setSetupConfigState((prev) => ({ ...prev, mode: 'tutorial', tier: 'small', mapId: 'small_silicon_strip' }));
     setGameState(initial);
@@ -1159,12 +1513,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     gameStateRef.current = st;
     void audioEngine.playMapMusic('small_silicon_strip', false, false);
     audioEngine.playSfx('sfx_tutorial_step');
-    setActiveBanner({
+    enqueueBanner({
       kind: 'OPENING_BELL',
       title: 'TUTORIAL MATCH — SILICON STRIP',
       subtitle: 'SMALL $24 · OPEN MARKET · FOLLOW THE COACH CARD',
     });
-  }, [data, ensureMapLoaded, marketFeed]);
+  }, [clearTheaterQueues, data, enqueueBanner, ensureMapLoaded, marketFeed]);
 
   const leaveMatchToTitle = useCallback(() => {
     setScreen('title');
@@ -1174,21 +1528,21 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setSelectedUnitId(null);
     setTargetingSkill(null);
     setActiveDrawer(null);
-    setActiveClash(null);
-    setActiveCutIn(null);
-    setActiveBanner(null);
+    clearTheaterQueues();
+    setBoardEvents([]);
     setTutorialStep(null);
     setPrivacyCurtainOpen(false);
     dailyChallengeRef.current = null;
     void audioEngine.playMusic('mus_title_lobby', { fadeMs: 500 });
-  }, []);
+  }, [clearTheaterQueues]);
 
   // --- Draft & Deploy Flow Wrappers ---
   const submitBlindGoddessPick = useCallback(
     (goddessId: string, draftPlayer: PlayerId = 'p1') => {
       if (!data || !gameStateRef.current) return;
       audioEngine.playSfx('sfx_ui_draft_pick');
-      dispatchAction({ type: 'PICK_GODDESS', player: draftPlayer, goddessId });
+      const res = dispatchAction({ type: 'PICK_GODDESS', player: draftPlayer, goddessId });
+      if (!res.ok) return;
 
       // In vs-AI modes, let AI (or Daily Challenge) pick immediately after P1
       if (matchMode !== 'hotseat' && matchMode !== 'online' && draftPlayer === 'p1') {
@@ -1205,8 +1559,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             );
           dispatchAction({ type: 'PICK_GODDESS', player: 'p2', goddessId: aiGoddess });
         }
-      } else if (matchMode === 'hotseat' && draftPlayer === 'p1') {
-        setHotseatDraftPlayer('p2');
+      } else if (matchMode === 'hotseat') {
+        setHotseatDraftPlayer(draftPlayer === 'p1' ? 'p2' : 'p1');
       }
     },
     [data, dispatchAction, matchMode, setupConfig.difficulty]
@@ -1255,8 +1609,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           }
           dispatchAction({ type: 'CONFIRM_DEPLOY', player: 'p2' });
         }
-      } else if (matchMode === 'hotseat' && draftPlayer === 'p1') {
-        setHotseatDraftPlayer('p2');
+      } else if (matchMode === 'hotseat') {
+        setHotseatDraftPlayer(draftPlayer === 'p1' ? 'p2' : 'p1');
       }
     },
     [data, dispatchAction, matchMode, setupConfig.difficulty]
@@ -1288,9 +1642,21 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const res = dispatchAction({ type: 'CONFIRM_DEPLOY', player: p });
     if (!res.ok) return;
     audioEngine.playSfx('sfx_deploy_lock');
-    if (matchMode === 'hotseat' && gameStateRef.current.phase === 'DEPLOY') {
-      setViewerPlayer(p === 'p1' ? 'p2' : 'p1');
-      setPrivacyCurtainOpen(true);
+    if (matchMode === 'hotseat') {
+      const nextSt = gameStateRef.current;
+      if (nextSt.phase === 'DEPLOY') {
+        const nextPlayer: PlayerId = p === 'p1' ? 'p2' : 'p1';
+        const firstUnit = Object.values(nextSt.units).find((u) => u.owner === nextPlayer);
+        setViewerPlayer(nextPlayer);
+        setSelectedUnitId(null);
+        setPendingDeployUnitId(firstUnit?.instanceId ?? null);
+        setPrivacyCurtainOpen(true);
+      } else if (nextSt.phase === 'PLAYING') {
+        setViewerPlayer(nextSt.activePlayer);
+        setSelectedUnitId(null);
+        setPendingDeployUnitId(null);
+        setPrivacyCurtainOpen(true);
+      }
     }
   }, [dispatchAction, matchMode, viewerPlayer]);
 
@@ -1349,6 +1715,77 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     return out;
   }, [attackableTargets, gameState]);
+
+  const skillTargetTiles = useMemo<{ allyTiles: GridPos[]; enemyTiles: GridPos[] }>(() => {
+    if (!gameState || !targetingSkill || gameState.phase !== 'PLAYING') {
+      return { allyTiles: [], enemyTiles: [] };
+    }
+    const allyTiles: GridPos[] = [];
+    const enemyTiles: GridPos[] = [];
+    const pushFootprint = (arr: GridPos[], u: UnitInstance) => {
+      arr.push({ x: u.x, y: u.y });
+      if (u.footprint === '2x2') {
+        arr.push({ x: u.x + 1, y: u.y }, { x: u.x, y: u.y + 1 }, { x: u.x + 1, y: u.y + 1 });
+      }
+    };
+    const isVisible = (u: UnitInstance): boolean =>
+      u.owner === viewerPlayer ||
+      !gameState.rules.fogOfWarActive ||
+      isUnitVisibleToPlayer(gameState, viewerPlayer, u);
+
+    const actor = gameState.units[targetingSkill.actorId];
+    if (!actor || !isUnitActiveOnBoard(actor)) return { allyTiles, enemyTiles };
+    const actorFlank = getFlankForUnitPos(gameState, { x: actor.x, y: actor.y });
+
+    for (const u of Object.values(gameState.units)) {
+      if (!isUnitActiveOnBoard(u) || !isVisible(u)) continue;
+
+      if (targetingSkill.targetType === 'unit_ally') {
+        if (u.owner === actor.owner) pushFootprint(allyTiles, u);
+      } else if (targetingSkill.targetType === 'unit_enemy') {
+        if (u.owner === actor.owner) continue;
+        if (targetingSkill.skillId === 'MIC-SKL-2') {
+          if (
+            u.isUnstealable ||
+            u.roleCategory === 'goddess' ||
+            u.roleCategory === 'executive' ||
+            u.roleCategory === 'signature' ||
+            isLockdownImmune(u) ||
+            u.hp * 2 > u.maxHp
+          ) {
+            continue;
+          }
+        } else if (targetingSkill.skillId === 'ALP-SKL-3') {
+          if (
+            u.isUnstealable ||
+            u.roleCategory === 'goddess' ||
+            u.roleCategory === 'executive' ||
+            u.roleCategory === 'signature'
+          ) {
+            continue;
+          }
+        } else if (targetingSkill.skillId === 'NIV-SKL-1') {
+          if (isLockdownImmune(u)) continue;
+        } else if (targetingSkill.skillId === 'MET-EXC-2-ACT') {
+          if (!isNonEliteCheck(u) || isLockdownImmune(u)) continue;
+        }
+        pushFootprint(enemyTiles, u);
+      } else if (targetingSkill.targetType === 'flank') {
+        if (targetingSkill.skillId !== 'ALP-SKL-2' && u.owner !== actor.owner) {
+          pushFootprint(enemyTiles, u);
+        }
+      } else if (targetingSkill.targetType === 'swap_two') {
+        if (!isNonEliteCheck(u)) continue;
+        const uFlank = getFlankForUnitPos(gameState, { x: u.x, y: u.y });
+        const step1 = (targetingSkill.selectedTargets ?? []).length === 0;
+        if (step1 ? uFlank === actorFlank : uFlank !== actorFlank) {
+          pushFootprint(u.owner === actor.owner ? allyTiles : enemyTiles, u);
+        }
+      }
+    }
+
+    return { allyTiles, enemyTiles };
+  }, [gameState, targetingSkill, viewerPlayer]);
 
   const deployZones = useMemo<GridPos[]>(() => {
     if (!gameState || gameState.phase !== 'DEPLOY') return [];
@@ -1420,6 +1857,84 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       // Active skill targeting mode
       if (targetingSkill) {
+        if (targetingSkill.targetType === 'swap_two') {
+          const actor = st.units[targetingSkill.actorId];
+          if (!actor || !isUnitActiveOnBoard(actor)) {
+            setTargetingSkill(null);
+            return;
+          }
+          const actorFlank = getFlankForUnitPos(st, { x: actor.x, y: actor.y });
+          const clickedFlank = getFlankForUnitPos(st, pos);
+          const picked = targetingSkill.selectedTargets ?? [];
+
+          if (picked.length === 0) {
+            if (!isUnitActiveOnBoard(clicked) || !isNonEliteCheck(clicked)) {
+              audioEngine.playSfx('sfx_ui_invalid');
+              pushToast('Step 1/2: Select a non-Elite unit inside Bucky\'s flank.', 'error');
+              return;
+            }
+            if (clickedFlank !== actorFlank) {
+              audioEngine.playSfx('sfx_ui_invalid');
+              pushToast(
+                `Step 1/2: First unit must be in Bucky's flank (${FLANK_NAMES[actorFlank]}).`,
+                'error'
+              );
+              return;
+            }
+            setTargetingSkill({ ...targetingSkill, selectedTargets: [unitId] });
+            audioEngine.playSfx('sfx_unit_select');
+            pushToast(
+              `Step 2/2: ${clicked.name} selected — pick a non-Elite unit in another flank!`,
+              'bull'
+            );
+            return;
+          }
+
+          const firstId = picked[0];
+          if (unitId === firstId) {
+            setTargetingSkill({ ...targetingSkill, selectedTargets: [] });
+            audioEngine.playSfx('sfx_ui_click');
+            pushToast(`Deselected ${clicked.name} — choose 1st unit in ${FLANK_NAMES[actorFlank]}.`, 'info');
+            return;
+          }
+          if (!isUnitActiveOnBoard(clicked) || !isNonEliteCheck(clicked)) {
+            audioEngine.playSfx('sfx_ui_invalid');
+            pushToast('Step 2/2: Second target must be an active non-Elite unit.', 'error');
+            return;
+          }
+          if (clickedFlank === actorFlank) {
+            audioEngine.playSfx('sfx_ui_invalid');
+            pushToast(
+              `Step 2/2: Second unit must be in a flank OTHER than ${FLANK_NAMES[actorFlank]}.`,
+              'error'
+            );
+            return;
+          }
+          const res = dispatchAction({
+            type: 'USE_SKILL',
+            player: st.activePlayer,
+            actorId: targetingSkill.actorId,
+            skillId: targetingSkill.skillId,
+            targetUnitId: firstId,
+            secondaryUnitId: unitId,
+          });
+          if (res.ok) setTargetingSkill(null);
+          return;
+        }
+
+        if (targetingSkill.targetType === 'flank') {
+          const flank = getFlankForUnitPos(st, pos);
+          const res = dispatchAction({
+            type: 'USE_SKILL',
+            player: st.activePlayer,
+            actorId: targetingSkill.actorId,
+            skillId: targetingSkill.skillId,
+            targetFlank: flank,
+          });
+          if (res.ok) setTargetingSkill(null);
+          return;
+        }
+
         if (
           targetingSkill.targetType === 'unit_ally' ||
           targetingSkill.targetType === 'unit_enemy' ||
@@ -1461,7 +1976,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setUnitSheetState(1);
       }
     },
-    [attackableTargetIds, dispatchAction, isMobile, matchMode, selectedUnitId, targetingSkill, viewerPlayer]
+    [attackableTargetIds, dispatchAction, isMobile, matchMode, pushToast, selectedUnitId, targetingSkill, viewerPlayer]
   );
 
   const handleTileClick = useCallback(
@@ -1489,7 +2004,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       if (st.phase !== 'PLAYING') return;
 
-      // Active tile-targeted skill (e.g. Daemon Personal Assistants)
+      // Active tile-targeted skill
       if (targetingSkill && targetingSkill.targetType === 'tile') {
         const res = dispatchAction({
           type: 'USE_SKILL',
@@ -1504,8 +2019,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       // Active flank-targeted skill
       if (targetingSkill && targetingSkill.targetType === 'flank') {
-        const flank: FlankIndex =
-          pos.x <= st.flankColumns[0][1] ? 0 : pos.x <= st.flankColumns[1][1] ? 1 : 2;
+        const flank = getFlankForUnitPos(st, pos);
         const res = dispatchAction({
           type: 'USE_SKILL',
           player: st.activePlayer,
@@ -1514,6 +2028,17 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           targetFlank: flank,
         });
         if (res.ok) setTargetingSkill(null);
+        return;
+      }
+
+      // Keep unit-targeting modes active on stray empty tile clicks (Esc / Cancel exits)
+      if (
+        targetingSkill &&
+        (targetingSkill.targetType === 'unit_ally' ||
+          targetingSkill.targetType === 'unit_enemy' ||
+          targetingSkill.targetType === 'unit_any' ||
+          targetingSkill.targetType === 'swap_two')
+      ) {
         return;
       }
 
@@ -1590,9 +2115,25 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         });
         setTargetingSkill(null);
       } else {
-        setTargetingSkill({ actorId: actor.instanceId, skillId, skillName, targetType, hypeCost });
+        setTargetingSkill({
+          actorId: actor.instanceId,
+          skillId,
+          skillName,
+          targetType,
+          hypeCost,
+          selectedTargets: targetType === 'swap_two' ? [] : undefined,
+        });
         setActiveDrawer(null);
-        pushToast(`Select target for ${skillName} (${targetType.replace(/_/g, ' ')})`, 'warn');
+        if (targetType === 'swap_two') {
+          const st = gameStateRef.current;
+          const actorFlank = st ? getFlankForUnitPos(st, { x: actor.x, y: actor.y }) : 0;
+          pushToast(
+            `${skillName} (1/2): Select a non-Elite unit in ${FLANK_NAMES[actorFlank]} flank.`,
+            'warn'
+          );
+        } else {
+          pushToast(`Select target for ${skillName} (${targetType.replace(/_/g, ' ')})`, 'warn');
+        }
       }
     },
     [dispatchAction, pushToast]
@@ -1656,6 +2197,33 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     dispatchAction({ type: 'FORFEIT', player: matchMode === 'hotseat' ? st.activePlayer : viewerPlayer });
   }, [dispatchAction, matchMode, viewerPlayer]);
 
+  // --- Brief reading beat after AI clash/cut-in queues drain ---
+  const overlayBusy =
+    activeClash !== null ||
+    clashQueue.length > 0 ||
+    activeCutIn !== null ||
+    cutInQueue.length > 0;
+
+  useEffect(() => {
+    const wasBusy = prevOverlayBusyRef.current;
+    prevOverlayBusyRef.current = overlayBusy;
+    if (
+      wasBusy &&
+      !overlayBusy &&
+      screen === 'match' &&
+      gameState?.phase === 'PLAYING' &&
+      gameState.activePlayer === 'p2' &&
+      matchMode !== 'hotseat' &&
+      matchMode !== 'online'
+    ) {
+      setAiPostOverlayCooldown(true);
+      const beatMs = prefs.vignetteSpeed === 'skip' ? 100 : prefs.vignetteSpeed === 'fast' ? 240 : 380;
+      const timer = window.setTimeout(() => setAiPostOverlayCooldown(false), beatMs);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [overlayBusy, screen, gameState?.phase, gameState?.activePlayer, matchMode, prefs.vignetteSpeed]);
+
   // --- Automated AI Turn Loop (vs AI modes) ---
   useEffect(() => {
     if (
@@ -1667,8 +2235,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       matchMode === 'hotseat' ||
       matchMode === 'online' ||
       gameState.activePlayer !== 'p2' ||
-      activeClash !== null ||
-      activeCutIn !== null
+      overlayBusy ||
+      aiPostOverlayCooldown
     ) {
       return;
     }
@@ -1700,8 +2268,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     gameState,
     data,
     matchMode,
-    activeClash,
-    activeCutIn,
+    overlayBusy,
+    aiPostOverlayCooldown,
     setupConfig.difficulty,
     prefs.vignetteSpeed,
     dispatchAction,
@@ -1717,11 +2285,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       if (e.key === 'Escape') {
         if (activeClash) {
-          setActiveClash(null);
+          dismissClash();
           return;
         }
         if (activeCutIn) {
-          setActiveCutIn(null);
+          dismissCutIn();
           return;
         }
         if (helpOpen) {
@@ -1788,7 +2356,15 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           cycleNextReadyUnit();
         }
       } else if (e.key === ' ' || e.key === 'e' || e.key === 'E') {
-        if (!helpOpen && !activeDrawer && !activeClash && !activeCutIn && !privacyCurtainOpen) {
+        if (
+          !helpOpen &&
+          !activeDrawer &&
+          !overlayBusy &&
+          !aiPostOverlayCooldown &&
+          activeBanner?.kind !== 'VICTORY' &&
+          activeBanner?.kind !== 'DEFEAT' &&
+          !privacyCurtainOpen
+        ) {
           e.preventDefault();
           triggerEndTurn();
         }
@@ -1798,14 +2374,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    activeBanner,
     activeClash,
     activeCutIn,
     activeDrawer,
+    aiPostOverlayCooldown,
     cycleNextReadyUnit,
+    dismissClash,
+    dismissCutIn,
     helpOpen,
     isMobile,
     onlineModalOpen,
     openDrawer,
+    overlayBusy,
     privacyCurtainOpen,
     screen,
     selectedUnitId,
@@ -1900,9 +2481,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     reachableMoves,
     attackableTargetIds,
     attackableTiles,
+    skillTargetTiles,
     deployZones,
     activeForecast,
-    boardEvent,
+    boardEvents,
     dispatchAction,
     handleTileClick,
     handleUnitClick,
@@ -1921,11 +2503,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     triggerSunsetUnit,
     triggerForfeit,
     activeClash,
-    dismissClash: () => setActiveClash(null),
+    dismissClash,
     activeCutIn,
-    dismissCutIn: () => setActiveCutIn(null),
+    dismissCutIn,
     activeBanner,
-    dismissBanner: () => setActiveBanner(null),
+    dismissBanner,
     tutorialStep,
     advanceTutorial,
     prevTutorial,

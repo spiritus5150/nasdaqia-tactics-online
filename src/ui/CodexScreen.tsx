@@ -20,6 +20,7 @@ export const CodexScreen: React.FC = () => {
   const [classFilter, setClassFilter] = useState<'ALL' | UnitClass>('ALL');
   const [search, setSearch] = useState('');
   const [artVariant, setArtVariant] = useState<'idle' | 'attack' | 'reaction' | 'hyperscaleIdle' | 'hyperscaleAttack' | 'hyperscaleCutin'>('idle');
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const allEntities = useMemo<Array<{ def: AnyUnitDef; category: Exclude<CodexCategory, 'ALL'> }>>(() => {
     if (!data) return [];
@@ -33,6 +34,19 @@ export const CodexScreen: React.FC = () => {
   }, [data]);
 
   const [selectedId, setSelectedId] = useState<string>('APP-GOD-1');
+
+  const counters = useMemo(() => {
+    const byFaction: Record<string, number> = {};
+    const byClass: Record<string, number> = {};
+    const byCategory: Record<string, number> = {};
+    for (const { def, category } of allEntities) {
+      byFaction[def.faction] = (byFaction[def.faction] ?? 0) + 1;
+      byCategory[category] = (byCategory[category] ?? 0) + 1;
+      const cls = 'class' in def ? def.class : 'Goddess';
+      byClass[cls] = (byClass[cls] ?? 0) + 1;
+    }
+    return { byFaction, byClass, byCategory };
+  }, [allEntities]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -58,7 +72,16 @@ export const CodexScreen: React.FC = () => {
   const selDef = selected?.def;
   const selClass: UnitClass = selDef ? ('class' in selDef ? selDef.class : 'Goddess') : 'Soldier';
   const selIsGoddess = selected?.category === 'goddess';
+  const selEntry = selDef && spriteIndex ? spriteIndex.sprites[selDef.id] : undefined;
+  const selHasExactVariant = Boolean(selEntry?.[artVariant]);
   const selSpriteUrl = selDef ? resolveSpritePath(spriteIndex, selDef.id, artVariant) : null;
+  const selImgKey = selDef ? `${selDef.id}:${artVariant}` : '';
+  const selImgBroken = Boolean(selImgKey && brokenImages[selImgKey]);
+  const hasFilters = factionFilter !== 'ALL' || categoryFilter !== 'ALL' || classFilter !== 'ALL' || search.trim().length > 0;
+
+  const markBroken = (key: string) => {
+    setBrokenImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
 
   return (
     <div className="screen-overlay">
@@ -69,7 +92,7 @@ export const CodexScreen: React.FC = () => {
       />
 
       <div className="screen-header-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <h1 className="screen-title" style={{ fontSize: '1.15rem' }}>
             CODEX GALLERY
           </h1>
@@ -77,7 +100,7 @@ export const CodexScreen: React.FC = () => {
             {filtered.length} / {allEntities.length} Entities
           </span>
         </div>
-        <button type="button" className="btn btn-sm" onClick={() => setScreen('title')}>
+        <button type="button" className="btn btn-sm btn-touch" onClick={() => setScreen('title')}>
           ← Title
         </button>
       </div>
@@ -85,21 +108,48 @@ export const CodexScreen: React.FC = () => {
       <div className="codex-layout">
         {/* Left Filter Rail */}
         <aside className="scroll-y" style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingRight: 4 }}>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search 141 entities..."
-            className="input-field"
-          />
+          <div style={{ display: 'flex', gap: 4 }}>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={`Search ${allEntities.length} entities...`}
+              className="input-field"
+              aria-label="Search codex entities"
+            />
+            {hasFilters && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                title="Reset all Codex filters"
+                onClick={() => {
+                  setSearch('');
+                  setFactionFilter('ALL');
+                  setCategoryFilter('ALL');
+                  setClassFilter('ALL');
+                }}
+              >
+                Reset
+              </button>
+            )}
+          </div>
 
           <div>
             <div className="rail-section-title" style={{ marginBottom: 4 }}>Faction</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              <button type="button" className={`btn btn-sm ${factionFilter === 'ALL' ? 'btn-active' : ''}`} onClick={() => setFactionFilter('ALL')}>All</button>
+            <div className="codex-counter-row">
+              <button type="button" className={`btn btn-sm tnum ${factionFilter === 'ALL' ? 'btn-active' : ''}`} onClick={() => setFactionFilter('ALL')}>
+                All ({allEntities.length})
+              </button>
               {FACTION_LIST.map((f) => (
-                <button key={f} type="button" className={`btn btn-sm ${factionFilter === f ? 'btn-active' : ''}`} onClick={() => setFactionFilter(f)}>
-                  {f}
+                <button
+                  key={f}
+                  type="button"
+                  data-faction={FACTION_META[f].key}
+                  className={`btn btn-sm tnum ${factionFilter === f ? 'btn-active' : ''}`}
+                  style={factionFilter === f ? { borderColor: 'var(--fac-primary, var(--accent-primary))' } : undefined}
+                  onClick={() => setFactionFilter(f)}
+                >
+                  {f} ({counters.byFaction[f] ?? 0})
                 </button>
               ))}
             </div>
@@ -107,16 +157,16 @@ export const CodexScreen: React.FC = () => {
 
           <div>
             <div className="rail-section-title" style={{ marginBottom: 4 }}>Category</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            <div className="codex-counter-row">
               {([
-                ['ALL', 'All (141)'],
-                ['goddess', 'Goddesses (5)'],
-                ['signature', 'Signatures (5)'],
-                ['executive', 'Executives (10)'],
-                ['base', 'Squads (120)'],
-                ['token', 'Tokens (1)'],
+                ['ALL', `All (${allEntities.length})`],
+                ['goddess', `Goddesses (${counters.byCategory.goddess ?? 0})`],
+                ['signature', `Signatures (${counters.byCategory.signature ?? 0})`],
+                ['executive', `Executives (${counters.byCategory.executive ?? 0})`],
+                ['base', `Squads (${counters.byCategory.base ?? 0})`],
+                ['token', `Tokens (${counters.byCategory.token ?? 0})`],
               ] as Array<[CodexCategory, string]>).map(([k, lbl]) => (
-                <button key={k} type="button" className={`btn btn-sm ${categoryFilter === k ? 'btn-active' : ''}`} onClick={() => setCategoryFilter(k)}>
+                <button key={k} type="button" className={`btn btn-sm tnum ${categoryFilter === k ? 'btn-active' : ''}`} onClick={() => setCategoryFilter(k)}>
                   {lbl}
                 </button>
               ))}
@@ -131,19 +181,19 @@ export const CodexScreen: React.FC = () => {
               className="input-field"
               aria-label="Filter by unit class"
             >
-              <option value="ALL">All Classes</option>
-              <option value="Soldier">Soldier</option>
-              <option value="Tank">Tank</option>
-              <option value="Long Distance">Long Distance</option>
-              <option value="Fast Mover">Fast Mover</option>
-              <option value="Damage Dealer">Damage Dealer</option>
-              <option value="Death Fodder">Death Fodder</option>
-              <option value="Special Forces">Special Forces</option>
-              <option value="Siege">Siege</option>
-              <option value="Executive">Executive</option>
-              <option value="Signature">Signature (2×2)</option>
-              <option value="Goddess">Goddess</option>
-              <option value="Death Fodder Token">Token</option>
+              <option value="ALL">All Classes ({allEntities.length})</option>
+              <option value="Soldier">Soldier ({counters.byClass.Soldier ?? 0})</option>
+              <option value="Tank">Tank ({counters.byClass.Tank ?? 0})</option>
+              <option value="Long Distance">Long Distance ({counters.byClass['Long Distance'] ?? 0})</option>
+              <option value="Fast Mover">Fast Mover ({counters.byClass['Fast Mover'] ?? 0})</option>
+              <option value="Damage Dealer">Damage Dealer ({counters.byClass['Damage Dealer'] ?? 0})</option>
+              <option value="Death Fodder">Death Fodder ({counters.byClass['Death Fodder'] ?? 0})</option>
+              <option value="Special Forces">Special Forces ({counters.byClass['Special Forces'] ?? 0})</option>
+              <option value="Siege">Siege ({counters.byClass.Siege ?? 0})</option>
+              <option value="Executive">Executive ({counters.byClass.Executive ?? 0})</option>
+              <option value="Signature">Signature 2×2 ({counters.byClass.Signature ?? 0})</option>
+              <option value="Goddess">Goddess ({counters.byClass.Goddess ?? 0})</option>
+              <option value="Death Fodder Token">Token ({counters.byClass['Death Fodder Token'] ?? 0})</option>
             </select>
           </div>
         </aside>
@@ -154,6 +204,7 @@ export const CodexScreen: React.FC = () => {
             {filtered.map(({ def }) => {
               const cls: UnitClass = 'class' in def ? def.class : 'Goddess';
               const thumb = resolveSpritePath(spriteIndex, def.id, 'idle');
+              const thumbKey = `${def.id}:thumb`;
               const active = selectedId === def.id;
               return (
                 <button
@@ -165,10 +216,17 @@ export const CodexScreen: React.FC = () => {
                     setArtVariant('idle');
                   }}
                 >
-                  {thumb ? (
-                    <img src={thumb} alt={def.name} loading="lazy" />
+                  {thumb && !brokenImages[thumbKey] ? (
+                    <img
+                      src={thumb}
+                      alt={def.name}
+                      loading="lazy"
+                      onError={() => markBroken(thumbKey)}
+                    />
                   ) : (
-                    <UnitSwatch unitClass={cls} size="lg" />
+                    <div style={{ height: 68, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <UnitSwatch unitClass={cls} size="lg" showGlyph />
+                    </div>
                   )}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
                     <UnitSwatch unitClass={cls} size="sm" />
@@ -182,13 +240,18 @@ export const CodexScreen: React.FC = () => {
                 </button>
               );
             })}
+            {filtered.length === 0 && (
+              <div className="text-muted" style={{ gridColumn: '1 / -1', padding: 24, textAlign: 'center' }}>
+                No entities match those filters. Click <strong>Reset</strong> to show all {allEntities.length}.
+              </div>
+            )}
           </div>
         </section>
 
         {/* Right Detail Inspector */}
         {selDef && (
           <aside className="codex-detail scroll-y" data-faction={FACTION_META[selDef.faction].key}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <span className="pill pill-indigo">{selDef.id}</span>
               <span className="pill pill-hype">{selDef.faction} · {selClass}</span>
             </div>
@@ -199,14 +262,29 @@ export const CodexScreen: React.FC = () => {
                 background: 'radial-gradient(circle at 50% 70%, var(--fac-glow, rgba(129,140,248,0.2)), transparent 70%), var(--surface-inset)',
               }}
             >
-              {selSpriteUrl ? (
+              {selSpriteUrl && !selImgBroken ? (
                 <img
+                  key={selImgKey}
                   src={selSpriteUrl}
-                  alt={selDef.name}
+                  alt={`${selDef.name} ${artVariant}`}
                   style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                  onError={() => markBroken(selImgKey)}
                 />
               ) : (
-                <UnitSwatch unitClass={selClass} size="lg" />
+                <div className="codex-fallback-box">
+                  <UnitSwatch unitClass={selClass} size="lg" showGlyph />
+                  <span className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
+                    Standee artwork unavailable for {artVariant}
+                  </span>
+                </div>
+              )}
+              {!selHasExactVariant && selSpriteUrl && !selImgBroken && (
+                <span
+                  className="pill pill-flat"
+                  style={{ position: 'absolute', bottom: 8, right: 8 }}
+                >
+                  Showing Idle fallback
+                </span>
               )}
             </div>
 

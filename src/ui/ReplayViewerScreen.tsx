@@ -39,6 +39,8 @@ export const ReplayViewerScreen: React.FC = () => {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<number>(1);
   const [codeInput, setCodeInput] = useState('');
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [importFeedback, setImportFeedback] = useState<'ok' | 'err' | null>(null);
 
   useEffect(() => {
     if (!selectedReplay) return;
@@ -112,6 +114,8 @@ export const ReplayViewerScreen: React.FC = () => {
     setCodeInput(code);
     try {
       await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 1800);
       pushToast('Copied Base64url replay share code!', 'bull');
     } catch {
       pushToast('Replay code written to text input.', 'info');
@@ -121,12 +125,18 @@ export const ReplayViewerScreen: React.FC = () => {
   const handleImport = () => {
     const decoded = decodeReplayShareCode(codeInput);
     if (!decoded) {
+      setImportFeedback('err');
+      window.setTimeout(() => setImportFeedback(null), 2200);
       pushToast('Invalid replay share code or JSON.', 'error');
       return;
     }
     setSelectedReplay(decoded);
+    setImportFeedback('ok');
+    window.setTimeout(() => setImportFeedback(null), 2200);
     pushToast(`Loaded replay ${decoded.matchId} (${decoded.actions.length} actions)`, 'bull');
   };
+
+  const totalActions = selectedReplay?.actions.length ?? 0;
 
   return (
     <div className="screen-overlay">
@@ -138,7 +148,7 @@ export const ReplayViewerScreen: React.FC = () => {
       />
 
       <div className="screen-header-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <h1 className="screen-title" style={{ fontSize: '1.15rem' }}>
             REPLAY VIEWER
           </h1>
@@ -148,33 +158,50 @@ export const ReplayViewerScreen: React.FC = () => {
             </span>
           )}
         </div>
-        <button type="button" className="btn btn-sm" onClick={() => setScreen('title')}>
+        <button type="button" className="btn btn-sm btn-touch" onClick={() => setScreen('title')}>
           ← Title
         </button>
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(210px, 260px) minmax(0, 1fr)', overflow: 'hidden' }}>
+      <div className="replay-layout">
         {/* Left Match History & Import */}
-        <aside className="scroll-y" style={{ padding: 10, borderRight: '1px solid var(--border-hairline)', background: 'var(--surface-rail)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="rail-section-title">Import / Export Code</div>
+        <aside className="replay-sidebar scroll-y">
+          <div className="rail-section-title" style={{ paddingTop: 0 }}>Import / Export Code</div>
           <input
             type="text"
             value={codeInput}
-            onChange={(e) => setCodeInput(e.target.value)}
+            onChange={(e) => {
+              setCodeInput(e.target.value);
+              if (importFeedback) setImportFeedback(null);
+            }}
             placeholder="Base64url replay code..."
             className="input-field font-mono"
-            style={{ fontSize: 'var(--type-micro)', minHeight: 30 }}
+            style={{ fontSize: 'var(--type-micro)', minHeight: 32 }}
+            aria-label="Replay share code"
           />
           <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn-sm btn-primary" style={{ flex: 1 }} onClick={handleImport}>
-              Load Code
+            <button
+              type="button"
+              className={`btn btn-sm btn-touch ${importFeedback === 'ok' ? 'btn-copy-ok' : importFeedback === 'err' ? 'btn-danger' : 'btn-primary'}`}
+              style={{ flex: 1 }}
+              disabled={!codeInput.trim()}
+              title={!codeInput.trim() ? 'Paste a replay code or JSON first' : 'Load replay share code'}
+              onClick={handleImport}
+            >
+              {importFeedback === 'ok' ? '✓ Loaded' : importFeedback === 'err' ? 'Invalid' : 'Load Code'}
             </button>
-            <button type="button" className="btn btn-sm" disabled={!selectedReplay} onClick={() => void handleExport()}>
-              Export
+            <button
+              type="button"
+              className={`btn btn-sm btn-touch ${copiedCode ? 'btn-copy-ok' : ''}`}
+              disabled={!selectedReplay}
+              title={!selectedReplay ? 'Select a replay to export' : 'Copy replay share code'}
+              onClick={() => void handleExport()}
+            >
+              {copiedCode ? '✓ Copied' : 'Export'}
             </button>
           </div>
 
-          <div className="rail-section-title" style={{ marginTop: 6 }}>
+          <div className="rail-section-title" style={{ marginTop: 4 }}>
             Recent Matches ({history.length})
           </div>
           {history.length === 0 ? (
@@ -210,7 +237,7 @@ export const ReplayViewerScreen: React.FC = () => {
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost text-danger"
-                  style={{ alignSelf: 'flex-end', minHeight: 22 }}
+                  style={{ alignSelf: 'flex-end', minHeight: 24 }}
                   onClick={() => setHistory(deleteSavedReplay(r.matchId))}
                 >
                   Remove
@@ -221,7 +248,7 @@ export const ReplayViewerScreen: React.FC = () => {
         </aside>
 
         {/* Center Board Playback */}
-        <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
           <div style={{ flex: 1, minHeight: 0, position: 'relative', background: 'var(--bg-canvas)' }}>
             {selectedReplay && parsedMap ? (
               <BoardCanvas
@@ -249,61 +276,69 @@ export const ReplayViewerScreen: React.FC = () => {
           <div className="replay-scrubber-dock tnum">
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm btn-touch"
               disabled={!selectedReplay || stepIdx <= 0}
               onClick={() => {
                 setPlaying(false);
                 setStepIdx((p) => Math.max(0, p - 1));
               }}
+              aria-label="Step backward"
             >
               ◀ Step
             </button>
             <button
               type="button"
-              className="btn btn-sm btn-primary"
-              disabled={!selectedReplay || selectedReplay.actions.length === 0}
-              onClick={() => setPlaying((p) => !p)}
+              className="btn btn-sm btn-primary btn-touch"
+              disabled={!selectedReplay || totalActions === 0}
+              onClick={() => {
+                if (stepIdx >= totalActions && totalActions > 0) setStepIdx(0);
+                setPlaying((p) => !p);
+              }}
+              aria-label={playing ? 'Pause replay' : 'Play replay'}
             >
-              {playing ? '⏸ Pause' : '▶ Play'}
+              {playing ? '⏸ Pause' : stepIdx >= totalActions && totalActions > 0 ? '↺ Replay' : '▶ Play'}
             </button>
             <button
               type="button"
-              className="btn btn-sm"
-              disabled={!selectedReplay || stepIdx >= selectedReplay.actions.length}
+              className="btn btn-sm btn-touch"
+              disabled={!selectedReplay || stepIdx >= totalActions}
               onClick={() => {
                 setPlaying(false);
-                setStepIdx((p) => Math.min(selectedReplay?.actions.length ?? 0, p + 1));
+                setStepIdx((p) => Math.min(totalActions, p + 1));
               }}
+              aria-label="Step forward"
             >
               Step ▶
             </button>
             <input
               type="range"
               min={0}
-              max={selectedReplay?.actions.length ?? 0}
+              max={totalActions}
               value={stepIdx}
               onChange={(e) => {
                 setPlaying(false);
                 setStepIdx(Number(e.target.value));
               }}
+              className="slider-field"
               style={{ flex: 1, minWidth: 100 }}
               aria-label="Replay step scrubber"
             />
-            <span className="font-mono replay-scrubber-time" style={{ fontSize: 'var(--type-micro)' }}>
-              {stepIdx} / {selectedReplay?.actions.length ?? 0}
+            <span className="pill pill-flat font-mono replay-scrubber-time">
+              {stepIdx} / {totalActions}
             </span>
-            <select
-              value={speed}
-              onChange={(e) => setSpeed(Number(e.target.value))}
-              className="input-field font-mono"
-              style={{ width: 72, minHeight: 28, padding: '2px 6px' }}
-              aria-label="Playback speed"
-            >
-              <option value={0.5}>0.5×</option>
-              <option value={1}>1×</option>
-              <option value={2}>2×</option>
-              <option value={4}>4×</option>
-            </select>
+            <div style={{ display: 'inline-flex', gap: 3 }} aria-label="Playback speed">
+              {[0.5, 1, 2, 4].map((sp) => (
+                <button
+                  key={sp}
+                  type="button"
+                  className={`btn btn-sm ${speed === sp ? 'btn-active' : ''}`}
+                  style={{ padding: '0 6px', minHeight: 28 }}
+                  onClick={() => setSpeed(sp)}
+                >
+                  {sp}×
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>

@@ -7,12 +7,13 @@
  * - Mutually exclusive drawers with `×` close
  */
 
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   HYPERSCALE_COST,
   computeVisibilityView,
   findPlayerGoddess,
   getEffectiveGoddessSkillCost,
+  getFlankForUnitPos,
   getUnitSignatureOrExecSkillId,
   getSkillDefLookupInfo,
   isUnitActiveOnBoard,
@@ -92,9 +93,10 @@ export const MatchHUD: React.FC = () => {
     setUnitDockCollapsed,
     reachableMoves,
     attackableTiles,
+    skillTargetTiles,
     deployZones,
     activeForecast,
-    boardEvent,
+    boardEvents,
     handleTileClick,
     handleUnitClick,
     autoDeployCurrentPlayer,
@@ -114,28 +116,55 @@ export const MatchHUD: React.FC = () => {
   } = useGameStore();
 
   const boardRef = useRef<BoardCanvasHandle | null>(null);
+  const lastProcessedBoardSeqRef = useRef<number>(0);
 
-  // Trigger imperative canvas animations from store events
+  // Per-unit selection state for Micro's interactive ProPilot prompt
+  const [proPilotSelectedIds, setProPilotSelectedIds] = useState<string[]>([]);
+  const activeProPilotPrompt = gameState ? gameState.players[gameState.activePlayer].proPilotPromptPending : null;
+  const activeProPilotKey = activeProPilotPrompt && gameState
+    ? `${gameState.activePlayer}:${activeProPilotPrompt.sourceSkillId}:${activeProPilotPrompt.unitInstanceIds.join(',')}`
+    : null;
+
   useEffect(() => {
-    if (!boardEvent || !boardRef.current) return;
-    if (boardEvent.kind === 'move' && boardEvent.unitId && boardEvent.path) {
-      boardRef.current.triggerMoveAnim(boardEvent.unitId, boardEvent.path);
-    } else if (boardEvent.kind === 'attack' && boardEvent.from && boardEvent.to) {
-      boardRef.current.triggerAttackAnim(
-        boardEvent.from,
-        boardEvent.to,
-        boardEvent.isCrit,
-        boardEvent.isMissile
-      );
-    } else if (boardEvent.kind === 'popup' && boardEvent.to && boardEvent.text) {
-      boardRef.current.triggerHitPopup(
-        boardEvent.to.x,
-        boardEvent.to.y,
-        boardEvent.text,
-        boardEvent.color
-      );
+    if (!activeProPilotPrompt || !gameState) {
+      setProPilotSelectedIds([]);
+      return;
     }
-  }, [boardEvent]);
+    const ps = gameState.players[gameState.activePlayer];
+    const maxAffordable =
+      activeProPilotPrompt.perUnitCost > 0
+        ? Math.floor(ps.hype / activeProPilotPrompt.perUnitCost)
+        : activeProPilotPrompt.unitInstanceIds.length;
+    setProPilotSelectedIds(activeProPilotPrompt.unitInstanceIds.slice(0, Math.max(0, maxAffordable)));
+    // Reset only when a new prompt arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProPilotKey]);
+
+  // Replay every newly arrived board visual event in strict monotonic seq order
+  useEffect(() => {
+    if (!boardRef.current || boardEvents.length === 0) return;
+    for (const evt of boardEvents) {
+      if (evt.seq <= lastProcessedBoardSeqRef.current) continue;
+      lastProcessedBoardSeqRef.current = evt.seq;
+      if (evt.kind === 'move' && evt.unitId && evt.path) {
+        boardRef.current.triggerMoveAnim(evt.unitId, evt.path);
+      } else if (evt.kind === 'attack' && evt.from && evt.to) {
+        boardRef.current.triggerAttackAnim(
+          evt.from,
+          evt.to,
+          evt.isCrit,
+          evt.isMissile
+        );
+      } else if (evt.kind === 'popup' && evt.to && evt.text) {
+        boardRef.current.triggerHitPopup(
+          evt.to.x,
+          evt.to.y,
+          evt.text,
+          evt.color
+        );
+      }
+    }
+  }, [boardEvents]);
 
   const mapTheme = useMemo(() => {
     if (!mapThemes || !gameState) return null;
@@ -218,13 +247,22 @@ export const MatchHUD: React.FC = () => {
       enableV11Terrain={gameState.rules.enableV11Terrain}
       selectedUnitId={selectedUnitId}
       hoveredTile={hoveredTile}
-      reachableTiles={reachableMoves.map((m) => ({
-        x: m.x,
-        y: m.y,
-        crossesFlank: m.crossesFlank,
-        cost: m.cost,
-      }))}
-      attackableTiles={attackableTiles}
+      reachableTiles={
+        targetingSkill
+          ? skillTargetTiles.allyTiles.map((p) => ({
+              x: p.x,
+              y: p.y,
+              crossesFlank: false,
+              cost: 0,
+            }))
+          : reachableMoves.map((m) => ({
+              x: m.x,
+              y: m.y,
+              crossesFlank: m.crossesFlank,
+              cost: m.cost,
+            }))
+      }
+      attackableTiles={targetingSkill ? skillTargetTiles.enemyTiles : attackableTiles}
       deployZones={deployZones}
       pendingDeployUnit={
         pendingDeployUnit
@@ -564,61 +602,161 @@ export const MatchHUD: React.FC = () => {
       )}
 
       {/* Active Skill Targeting Prompt */}
-      {targetingSkill && (
-        <div className="targeting-banner">
-          <span>
-            TARGETING: {targetingSkill.skillName} ({targetingSkill.targetType.replace(/_/g, ' ')})
-          </span>
-          {targetingSkill.targetType === 'flank' && (
-            <>
-              <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(0 as FlankIndex)}>
-                West
+      {targetingSkill && (() => {
+        const isSwapTwo = targetingSkill.targetType === 'swap_two';
+        const picked = targetingSkill.selectedTargets ?? [];
+        const firstUnit = picked[0] ? gameState.units[picked[0]] : null;
+        const actor = gameState.units[targetingSkill.actorId];
+        const actorFlankName = actor
+          ? (['WEST', 'CENTER', 'EAST'][getFlankForUnitPos(gameState, { x: actor.x, y: actor.y })] ?? '')
+          : '';
+        return (
+          <div className="targeting-banner" style={{ flexWrap: 'wrap' }}>
+            <span>
+              {isSwapTwo
+                ? firstUnit
+                  ? `${targetingSkill.skillName} (2/2): ${firstUnit.name} locked → pick non-Elite in another flank`
+                  : `${targetingSkill.skillName} (1/2): pick non-Elite in ${actorFlankName} flank`
+                : `TARGETING: ${targetingSkill.skillName} (${targetingSkill.targetType.replace(/_/g, ' ')})`}
+            </span>
+            {isSwapTwo && firstUnit && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setTargetingSkill({ ...targetingSkill, selectedTargets: [] })}
+              >
+                Change 1st
               </button>
-              <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(1 as FlankIndex)}>
-                Center
-              </button>
-              <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(2 as FlankIndex)}>
-                East
-              </button>
-            </>
-          )}
-          <button type="button" className="btn btn-sm" onClick={() => setTargetingSkill(null)}>
-            Cancel (Esc)
-          </button>
-        </div>
-      )}
+            )}
+            {targetingSkill.targetType === 'flank' && (
+              <>
+                <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(0 as FlankIndex)}>
+                  West
+                </button>
+                <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(1 as FlankIndex)}>
+                  Center
+                </button>
+                <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(2 as FlankIndex)}>
+                  East
+                </button>
+              </>
+            )}
+            <button type="button" className="btn btn-sm" onClick={() => setTargetingSkill(null)}>
+              Cancel (Esc)
+            </button>
+          </div>
+        );
+      })()}
 
-      {/* ProPilot Interactive Prompt */}
-      {isMyTurn && activePs.proPilotPromptPending && (
-        <div className="propilot-modal-bar" role="alertdialog" aria-label="ProPilot alert">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong className="font-display" style={{ color: '#93c5fd' }}>
-              PROPILOT DISRUPTION
-            </strong>
-            <span className="pill pill-hype tnum">Hype: {activePs.hype}</span>
-          </div>
-          <div className="text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
-            Pay {activePs.proPilotPromptPending.perUnitCost}H per unit to dismiss movement lock, or lock affected units this turn.
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              disabled={activePs.hype < activePs.proPilotPromptPending.perUnitCost * activePs.proPilotPromptPending.unitInstanceIds.length}
-              onClick={() => resolveProPilotChoice(activePs.proPilotPromptPending!.unitInstanceIds)}
+      {/* ProPilot Interactive Prompt (per-unit checkboxes + Bulk Buyout for ProPilot 365) */}
+      {isMyTurn && activePs.proPilotPromptPending && (() => {
+        const prompt = activePs.proPilotPromptPending;
+        const selectedCost = proPilotSelectedIds.length * prompt.perUnitCost;
+        const canPaySelected = proPilotSelectedIds.length > 0 && activePs.hype >= selectedCost;
+        const canBulkBuyout =
+          prompt.bulkBuyoutCost !== null && activePs.hype >= prompt.bulkBuyoutCost;
+        const toggleUnit = (uid: string) => {
+          setProPilotSelectedIds((prev) => {
+            if (prev.includes(uid)) return prev.filter((id) => id !== uid);
+            const nextCost = (prev.length + 1) * prompt.perUnitCost;
+            if (nextCost > activePs.hype) return prev;
+            return [...prev, uid];
+          });
+        };
+        return (
+          <div className="propilot-modal-bar" role="alertdialog" aria-label="ProPilot alert">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <strong className="font-display" style={{ color: '#93c5fd' }}>
+                {prompt.sourceSkillId === 'MIC-SIG-ACT' ? 'PROPILOT 365 DISRUPTION' : 'PROPILOT DISRUPTION'}
+              </strong>
+              <span className="pill pill-hype tnum">Hype: {activePs.hype}</span>
+            </div>
+            <div className="text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
+              Check units to pay {prompt.perUnitCost}H each to unlock movement
+              {prompt.siphonToOpponent ? ' (siphoned to Micro)' : ''}. Unchecked units stay locked this turn
+              {prompt.bulkBuyoutCost !== null ? `, or drain ${prompt.bulkBuyoutCost}H bulk buyout.` : '.'}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                maxHeight: 136,
+                overflowY: 'auto',
+                paddingRight: 2,
+              }}
             >
-              Pay All ({activePs.proPilotPromptPending.unitInstanceIds.length * activePs.proPilotPromptPending.perUnitCost}H)
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-danger"
-              onClick={() => resolveProPilotChoice([])}
-            >
-              Accept Lock (0H)
-            </button>
+              {prompt.unitInstanceIds.map((uid) => {
+                const u = gameState.units[uid];
+                if (!u) return null;
+                const checked = proPilotSelectedIds.includes(uid);
+                const disabledCheck =
+                  !checked && (proPilotSelectedIds.length + 1) * prompt.perUnitCost > activePs.hype;
+                const flankTag = ['W', 'C', 'E'][getFlankForUnitPos(gameState, { x: u.x, y: u.y })] ?? '?';
+                return (
+                  <label
+                    key={uid}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 7,
+                      padding: '4px 7px',
+                      borderRadius: 'var(--radius-xs)',
+                      background: checked ? 'rgba(56, 189, 248, 0.16)' : 'rgba(5, 8, 15, 0.45)',
+                      border: `1px solid ${checked ? '#38bdf8' : 'rgba(148, 163, 184, 0.25)'}`,
+                      fontSize: 'var(--type-micro)',
+                      cursor: disabledCheck ? 'not-allowed' : 'pointer',
+                      opacity: disabledCheck ? 0.55 : 1,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={disabledCheck}
+                      onChange={() => toggleUnit(uid)}
+                    />
+                    <UnitSwatch unitClass={u.unitClass} size="sm" />
+                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {u.name}
+                    </span>
+                    <span className="font-mono tnum text-muted">
+                      {flankTag} · {u.hp}/{u.maxHp}
+                    </span>
+                    <span className="pill pill-hype tnum">{prompt.perUnitCost}H</span>
+                  </label>
+                );
+              })}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={!canPaySelected}
+                onClick={() => resolveProPilotChoice(proPilotSelectedIds, false)}
+              >
+                Pay Selected ({selectedCost}H)
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                onClick={() => resolveProPilotChoice([], false)}
+              >
+                Skip All (Stay Locked)
+              </button>
+              {prompt.bulkBuyoutCost !== null && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-hype"
+                  disabled={!canBulkBuyout}
+                  onClick={() => resolveProPilotChoice([], true)}
+                >
+                  Bulk Buyout ({prompt.bulkBuyoutCost}H)
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 
@@ -629,14 +767,16 @@ export const MatchHUD: React.FC = () => {
       const skId = getUnitSignatureOrExecSkillId(u);
       const info = skId ? getSkillDefLookupInfo(skId) : null;
       if (skId && info) {
+        const bellLocked = info.disabledCB && gameState.closingBellActive;
+        const isTargeting = targetingSkill?.skillId === skId;
         return (
           <button
             type="button"
-            className="btn btn-sm btn-hype btn-touch"
-            disabled={activePs.hype < info.cost}
+            className={`btn btn-sm ${isTargeting ? 'btn-primary' : 'btn-hype'} btn-touch`}
+            disabled={bellLocked || activePs.hype < info.cost}
             onClick={() => triggerSkillButton(u, skId, info.name, info.cost)}
           >
-            {info.name} ({info.cost}H)
+            {bellLocked ? `${info.name} (BELL LOCK)` : `${info.name} (${info.cost}H)`}
           </button>
         );
       }
@@ -695,7 +835,8 @@ export const MatchHUD: React.FC = () => {
             </span>
             <span className="text-hype">H:{commandPs.hype}/12</span>
           </div>
-          {gameState.phase === 'DEPLOY' && boardTopOverlays}
+          {(gameState.phase === 'DEPLOY' || targetingSkill !== null || (isMyTurn && activePs.proPilotPromptPending !== null)) &&
+            boardTopOverlays}
         </main>
 
         <aside className="mobile-landscape-rail" aria-label="Command Rail">

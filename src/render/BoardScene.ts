@@ -15,6 +15,7 @@ import { assetUrl } from '../core/dataLoader';
 import type { GridPos, VixRegime } from '../core/types';
 import { CameraController } from './CameraController';
 import { FogOverlay } from './FogOverlay';
+import { PropsBuilder } from './PropsBuilder';
 import { StandeeManager } from './StandeeManager';
 import { TerrainBuilder, tileToWorld } from './TerrainBuilder';
 import {
@@ -36,6 +37,7 @@ export class BoardScene {
 
   private readonly cameraController: CameraController;
   private readonly terrainBuilder: TerrainBuilder;
+  private readonly propsBuilder: PropsBuilder;
   private readonly standeeManager: StandeeManager;
   private readonly fogOverlay: FogOverlay;
   private readonly weatherShaders: WeatherShaders;
@@ -259,6 +261,7 @@ export class BoardScene {
       },
     });
     this.terrainBuilder = new TerrainBuilder(maxAniso);
+    this.propsBuilder = new PropsBuilder(maxAniso);
     this.standeeManager = new StandeeManager(
       maxAniso,
       (x, y) => this.terrainBuilder.getTileElevation(x, y),
@@ -268,6 +271,7 @@ export class BoardScene {
     this.weatherShaders = new WeatherShaders();
 
     this.scene.add(
+      this.propsBuilder.group,
       this.terrainBuilder.group,
       this.standeeManager.group,
       this.fogOverlay.group,
@@ -326,6 +330,9 @@ export class BoardScene {
 
     this.cameraController.setReducedMotion(next.reducedMotion);
     this.terrainBuilder.setReducedMotion(next.reducedMotion);
+    this.terrainBuilder.setLowFx(next.lowFx);
+    this.propsBuilder.setReducedMotion(next.reducedMotion);
+    this.propsBuilder.setLowFx(next.lowFx);
     this.standeeManager.setReducedMotion(next.reducedMotion);
     this.fogOverlay.setReducedMotion(next.reducedMotion);
     this.weatherShaders.setReducedMotion(next.reducedMotion);
@@ -338,6 +345,16 @@ export class BoardScene {
 
     this.applyLightingAndTheme(next.mapTheme, this.isNight, vixRegime);
     this.rebuildHorizonIfNeeded(cols, rows);
+
+    const resolvedMapId =
+      next.mapTheme?.mapId ?? next.map?.def.map_id ?? next.gameState?.mapId ?? 'small_silicon_strip';
+    this.propsBuilder.rebuildIfNeeded({
+      mapId: resolvedMapId,
+      cols,
+      rows,
+      isNight: this.isNight,
+      lowFx: next.lowFx,
+    });
 
     this.terrainBuilder.rebuildIfNeeded({
       map: next.map,
@@ -612,6 +629,7 @@ export class BoardScene {
       this.horizonMesh.visible = horizonAlpha > 0.01;
     }
 
+    this.propsBuilder.update(dt, this.elapsed);
     this.terrainBuilder.update(this.elapsed);
     this.standeeManager.update(dt, this.elapsed, yaw, pitch);
     this.fogOverlay.update(dt, this.elapsed);
@@ -658,6 +676,7 @@ export class BoardScene {
     this.canvas.removeEventListener('webglcontextlost', this.contextLostHandler);
 
     this.cameraController.dispose();
+    this.propsBuilder.dispose();
     this.terrainBuilder.dispose();
     this.standeeManager.dispose();
     this.fogOverlay.dispose();

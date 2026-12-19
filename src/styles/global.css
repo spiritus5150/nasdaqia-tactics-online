@@ -369,22 +369,26 @@ button:disabled {
   color: var(--accent-primary-hover);
 }
 
+kbd,
 .keycap {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 19px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 3px;
-  background: var(--surface-inset);
+  min-width: 22px;
+  min-height: 20px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1b2538 0%, var(--surface-inset) 100%);
   border: 1px solid var(--border-strong);
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+  border-bottom-width: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.45);
   color: var(--accent-signal);
   font-family: var(--font-mono);
   font-size: var(--type-micro);
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.1;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* --- Solid Rimless Standee Swatch (ZERO outer outline stroke on disc!) --- */
@@ -643,4 +647,63 @@ button:disabled {
   100% {
     transform: translate3d(0, 100%, 0);
   }
+}
+
+@keyframes forecastPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes eqBounce {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes beaconPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+}
+
+@keyframes borderAccentGlow {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.pulse-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: beaconPulse 1.5s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.btn-copy-ok {
+  border-color: var(--bull-primary) !important;
+  background: var(--bull-tint) !important;
+  color: var(--bull-text) !important;
 }

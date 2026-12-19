@@ -32,6 +32,8 @@ export const OnlineLobbyModal: React.FC = () => {
       : 'PeerJS module connecting in v1 online lobby.'
   );
 
+  const [copiedLink, setCopiedLink] = useState(false);
+
   // Lifecycle tied strictly to modal visibility so setting onlineRoomCode never drops the host peer
   useEffect(() => {
     if (!onlineModalOpen) return;
@@ -87,6 +89,8 @@ export const OnlineLobbyModal: React.FC = () => {
     if (!shareUrl) return;
     try {
       await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
       pushToast(`Copied invite link for room ${onlineRoomCode}`, 'bull');
     } catch {
       pushToast(`Room code: ${onlineRoomCode}`, 'info');
@@ -101,6 +105,8 @@ export const OnlineLobbyModal: React.FC = () => {
         : status === 'stub' || status === 'connecting' || status === 'waiting_peer'
           ? 'pill-warn'
           : 'pill-flat';
+
+  const isWaiting = status === 'connecting' || status === 'waiting_peer';
 
   return (
     <div
@@ -125,7 +131,7 @@ export const OnlineLobbyModal: React.FC = () => {
           <button
             type="button"
             className="drawer-close-btn"
-            style={{ minWidth: 36, minHeight: 36 }}
+            style={{ minWidth: 44, minHeight: 44 }}
             onClick={() => setOnlineModalOpen(false)}
             aria-label="Close online lobby"
           >
@@ -139,6 +145,7 @@ export const OnlineLobbyModal: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
               gap: 8,
               padding: '8px 10px',
               borderRadius: 'var(--radius-sm)',
@@ -149,35 +156,30 @@ export const OnlineLobbyModal: React.FC = () => {
             <span className="font-mono text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
               {statusDetail}
             </span>
-            <span className={`pill ${badgeCls}`}>{status.toUpperCase()}</span>
+            <span className={`pill ${badgeCls}`}>
+              {isWaiting && <span className="pulse-dot" aria-hidden="true" />}
+              <span>{status.toUpperCase()}</span>
+            </span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="rail-section-title">Host Private Match</div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button type="button" className="btn btn-primary" onClick={() => void handleCreateRoom()}>
+            <div className="online-room-row">
+              <button type="button" className="btn btn-primary btn-touch" onClick={() => void handleCreateRoom()}>
                 Generate Room Code
               </button>
               {onlineRoomCode && (
-                <div
-                  className="font-mono tnum"
-                  style={{
-                    fontSize: '1.25rem',
-                    fontWeight: 700,
-                    letterSpacing: '0.24em',
-                    padding: '4px 12px',
-                    borderRadius: 'var(--radius-xs)',
-                    background: 'var(--surface-inset)',
-                    border: '1px solid var(--hype-core)',
-                    color: 'var(--hype-peak)',
-                  }}
-                >
+                <div className="online-room-code-box tnum">
                   {onlineRoomCode}
                 </div>
               )}
               {shareUrl && (
-                <button type="button" className="btn btn-sm" onClick={() => void handleCopyLink()}>
-                  Copy ?room=
+                <button
+                  type="button"
+                  className={`btn btn-sm btn-touch ${copiedLink ? 'btn-copy-ok' : ''}`}
+                  onClick={() => void handleCopyLink()}
+                >
+                  {copiedLink ? '✓ Copied Link' : 'Copy Invite Link'}
                 </button>
               )}
             </div>
@@ -185,7 +187,7 @@ export const OnlineLobbyModal: React.FC = () => {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="rail-section-title">Join Existing Room</div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="online-room-row">
               <input
                 type="text"
                 maxLength={4}
@@ -193,10 +195,20 @@ export const OnlineLobbyModal: React.FC = () => {
                 onChange={(e) => setJoinInput(normalizeRoomCode(e.target.value))}
                 placeholder="WXYZ"
                 className="input-field font-mono"
-                style={{ letterSpacing: '0.2em', textTransform: 'uppercase', maxWidth: 140 }}
+                style={{ letterSpacing: '0.2em', textTransform: 'uppercase', maxWidth: 140, minHeight: 40 }}
                 aria-label="4-character room code"
               />
-              <button type="button" className="btn btn-primary" onClick={() => void handleJoinRoom()}>
+              <button
+                type="button"
+                className="btn btn-primary btn-touch"
+                disabled={!isValidRoomCode(normalizeRoomCode(joinInput))}
+                title={
+                  !isValidRoomCode(normalizeRoomCode(joinInput))
+                    ? 'Enter a 4-character room code (excludes 0, O, 1, I, L)'
+                    : 'Join room'
+                }
+                onClick={() => void handleJoinRoom()}
+              >
                 Join Room
               </button>
             </div>
@@ -217,13 +229,13 @@ export const OnlineLobbyModal: React.FC = () => {
           </div>
         </div>
 
-        <div className="modal-footer">
-          <button type="button" className="btn" onClick={() => setOnlineModalOpen(false)}>
+        <div className="modal-footer" style={{ flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-touch" onClick={() => setOnlineModalOpen(false)}>
             Close
           </button>
           <button
             type="button"
-            className="btn btn-hype"
+            className="btn btn-hype btn-touch"
             onClick={() => void startMatch({ mode: 'hotseat', tier: 'medium_ranked', mapId: 'medium_ipo_trading_floor' })}
           >
             Local Practice Match

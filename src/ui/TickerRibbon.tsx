@@ -70,17 +70,19 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
   ) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.min(window.innerWidth - 332, Math.max(8, rect.left));
-    const y = placement === 'bottom' ? Math.max(8, rect.top - 108) : rect.bottom + 6;
+    const rawY = placement === 'bottom' ? rect.top - 124 : rect.bottom + 6;
+    const y = Math.min(window.innerHeight - 140, Math.max(8, rawY));
     setPopover((prev) => (prev && prev.sym === sym ? null : { sym, x, y, lines }));
   };
 
   const renderTrackItems = (dupKey: string) => (
-    <>
+    <div className="ticker-group" aria-hidden={dupKey === 'b' ? true : undefined}>
       {items.map(({ key, snap, display }) => (
         <button
           key={`${dupKey}-${key}`}
           type="button"
           className="ticker-item tnum"
+          tabIndex={dupKey === 'b' ? -1 : undefined}
           onClick={(e) =>
             openTickerInfo(e, snap.symbol, [
               `Close: $${snap.close.toFixed(2)} (Prev $${snap.prev_close.toFixed(2)})`,
@@ -102,6 +104,7 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
         key={`${dupKey}-vix`}
         type="button"
         className="ticker-item tnum"
+        tabIndex={dupKey === 'b' ? -1 : undefined}
         onClick={(e) =>
           openTickerInfo(e, '^VIX', [
             `^VIX Close: ${marketState.vix.close.toFixed(2)} (${formatSignedPct(marketState.vix.change_pct)})`,
@@ -115,7 +118,7 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
         <span>{marketState.vix.close.toFixed(2)}</span>
         <span className={`pill ${vixInfo.cls}`}>{vixInfo.label}</span>
       </button>
-    </>
+    </div>
   );
 
   return (
@@ -131,6 +134,7 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
       </div>
       <div className="ticker-marquee-window">
         <div className="ticker-fade-left" aria-hidden="true" />
+        <div className="ticker-fade-right" aria-hidden="true" />
         <div className={`ticker-track ticker-track--${marketState.vix.regime}`}>
           {renderTrackItems('a')}
           {renderTrackItems('b')}

@@ -101,6 +101,13 @@ function getModTone(label: string): 'gold' | 'danger' | 'cyan' | 'neutral' {
   return 'neutral';
 }
 
+function resolveBattleAsset(rel: string): string {
+  if (/^(?:https?:|data:|blob:)/i.test(rel)) return rel;
+  const base = (import.meta.env?.BASE_URL ?? '/');
+  if (base !== '/' && rel.startsWith(base)) return rel;
+  return assetUrl(rel);
+}
+
 function getSpriteForPhase(
   unit: BattleClashUnitData,
   role: 'attacker' | 'defender',
@@ -118,7 +125,7 @@ function getSpriteForPhase(
   if (unit.idleSprite) candidates.push(unit.idleSprite);
 
   for (const rel of candidates) {
-    const resolved = assetUrl(rel);
+    const resolved = resolveBattleAsset(rel);
     if (!failed.has(resolved)) return resolved;
   }
   return null;
@@ -196,6 +203,22 @@ export function BattleClashModal({
       return;
     }
 
+    // Preload attack/reaction/idle sprites & backdrop so phase swaps are flicker-free
+    if (typeof Image !== 'undefined') {
+      const preloadList = [
+        current.attacker.idleSprite,
+        current.attacker.attackSprite,
+        current.defender.idleSprite,
+        current.defender.reactionSprite,
+        current.mapBackdrop,
+      ];
+      for (const rel of preloadList) {
+        if (!rel) continue;
+        const img = new Image();
+        img.src = resolveBattleAsset(rel);
+      }
+    }
+
     const scale = isReduced ? 0.3 : speed === 'fast' ? 0.55 : 1;
     const t = (ms: number) => Math.max(20, Math.round(ms * scale));
 
@@ -213,10 +236,10 @@ export function BattleClashModal({
 
     const windupAt = t(120);
     const impactAt = t(320);
-    const drainAt = t(current.isCrit && current.isHit ? 460 : 440);
-    const holdAt = t(current.isCrit && current.isHit ? 820 : 760);
-    const exitAt = t(current.isCrit && current.isHit ? 1200 : 1000);
-    const endAt = isReduced ? 360 : t(current.isCrit && current.isHit ? 1350 : 1100);
+    const drainAt = t(current.isCrit && current.isHit ? 500 : 440);
+    const holdAt = t(current.isCrit && current.isHit ? 860 : 760);
+    const exitAt = t(current.isCrit && current.isHit ? 1240 : 1000);
+    const endAt = isReduced ? 360 : t(current.isCrit && current.isHit ? 1380 : 1100);
 
     setPhase('enter');
     safePlaySfx('sfx_ui_click', 0.45);
@@ -271,6 +294,12 @@ export function BattleClashModal({
     });
 
     schedule(holdAt, () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      setDisplayedHp(current.defender.hpAfter);
+      setBarHp(current.defender.hpAfter);
       setPhase('hold');
       if (current.isLethal && current.isHit) {
         safePlaySfx('sfx_unit_defeat');
@@ -307,7 +336,7 @@ export function BattleClashModal({
   const backdropRel =
     data.mapBackdrop ??
     (data.mapId ? `assets/maps/${data.mapId}_${data.isNight ? 'night' : 'day'}.webp` : null);
-  const backdropUrl = backdropRel ? assetUrl(backdropRel) : null;
+  const backdropUrl = backdropRel ? resolveBattleAsset(backdropRel) : null;
 
   const attackerSrc = getSpriteForPhase(data.attacker, 'attacker', phase, data.isHit, failedUrls);
   const defenderSrc = getSpriteForPhase(data.defender, 'defender', phase, data.isHit, failedUrls);
@@ -420,7 +449,7 @@ export function BattleClashModal({
           <div className="bt-clash-side bt-clash-side--attacker" style={atkSideStyle}>
             <div className="bt-squad-pips" aria-label={`${atkModels} of ${data.attacker.baseModels} models`}>
               {Array.from({ length: Math.max(1, data.attacker.baseModels) }).map((_, i) => {
-                const thumbUrl = data.attacker.idleSprite ? assetUrl(data.attacker.idleSprite) : null;
+                const thumbUrl = data.attacker.idleSprite ? resolveBattleAsset(data.attacker.idleSprite) : null;
                 return (
                   <span
                     key={i}
@@ -471,7 +500,7 @@ export function BattleClashModal({
                     : i < defModelsBefore && showDamagePopup
                       ? 'dropped'
                       : 'dead';
-                const thumbUrl = data.defender.idleSprite ? assetUrl(data.defender.idleSprite) : null;
+                const thumbUrl = data.defender.idleSprite ? resolveBattleAsset(data.defender.idleSprite) : null;
                 return (
                   <span key={i} className="bt-squad-pip" data-state={state}>
                     {thumbUrl && !failedUrls.has(thumbUrl) && (
@@ -494,6 +523,9 @@ export function BattleClashModal({
             </div>
             <div className="bt-clash-sprite-stage">
               <div className="bt-clash-floor-disc" aria-hidden="true" />
+              {data.isHit && phase === 'impact' && !isReduced && (
+                <div className="bt-defender-hit-flash" aria-hidden="true" />
+              )}
               {defenderSrc ? (
                 <img
                   className="bt-clash-sprite-img"
@@ -581,9 +613,18 @@ export function BattleClashModal({
           </div>
         )}
 
-        {/* Crit 2-frame flash & iconic banner */}
-        {data.isCrit && data.isHit && phase === 'impact' && (
-          <div className="bt-crit-flash" aria-hidden="true" />
+        {/* Crit 2-frame flash, diagonal shatter & iconic banner */}
+        {data.isCrit && data.isHit && phase === 'impact' && !isReduced && (
+          <>
+            <div className="bt-crit-flash" aria-hidden="true" />
+            <svg className="bt-crit-shatter" viewBox="0 0 860 390" preserveAspectRatio="none" aria-hidden="true">
+              <polygon points="0,120 460,185 120,0" fill="rgba(254, 240, 138, 0.28)" />
+              <line x1="620" y1="185" x2="110" y2="28" stroke="#fef08a" strokeWidth="4" opacity="0.9" />
+              <line x1="620" y1="185" x2="860" y2="48" stroke="#ffffff" strokeWidth="3.5" opacity="0.85" />
+              <line x1="620" y1="185" x2="840" y2="338" stroke="#f59e0b" strokeWidth="3" opacity="0.8" />
+              <line x1="620" y1="185" x2="220" y2="368" stroke="#fef08a" strokeWidth="3.5" opacity="0.85" />
+            </svg>
+          </>
         )}
         {data.isCrit && data.isHit && (phase === 'impact' || phase === 'drain' || phase === 'hold') && (
           <div className="bt-crit-callout">
@@ -611,6 +652,7 @@ export function BattleClashModal({
           </div>
         )}
 
+        {showLethalStamp && !isReduced && <div className="bt-lethal-flash" aria-hidden="true" />}
         {showLethalStamp && <div className="bt-lethal-stamp">LETHAL · KO</div>}
 
         {/* Bottom HP Drain Bars */}

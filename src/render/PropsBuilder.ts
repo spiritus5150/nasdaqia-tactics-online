@@ -1,0 +1,2123 @@
+/**
+ * Nasdaqia Tactics Online v1.1 — 2.5D Living Perimeter Diorama Props Builder
+ *
+ * Frames the floating 3D tabletop slab with rich, animated, stylized 2.5D
+ * perimeter props & iconic landmark silhouettes tailored to ALL 9 canonical
+ * boards. Enforces strict standee sightline & contrast guardrails:
+ * - South rim props stay low (`y <= 0.68`) so front-row standees never clip.
+ * - Structural bases/facades stay desaturated cool/warm neutral slate/stone/
+ *   marble so all 11 locked rimless standee colors retain maximum chroma pop.
+ * - Saturated accents stay contained to crisp small diegetic details (tickers,
+ *   LEDs, cleanroom glass bays, bronze/gold monuments, wireframe arches).
+ * - Full `reducedMotion` & `lowFx` tier support with zero-leak `dispose()`.
+ */
+
+import * as THREE from 'three';
+
+type Disposable = { dispose: () => void };
+
+interface TrackMover {
+  obj: THREE.Object3D;
+  path: Array<{ x: number; z: number }>;
+  progress: number;
+  speed: number;
+  y: number;
+}
+
+interface LinearShuttle {
+  obj: THREE.Object3D;
+  axis: 'x' | 'z';
+  min: number;
+  max: number;
+  baseY: number;
+  phase: number;
+  speed: number;
+}
+
+interface SwayItem {
+  obj: THREE.Object3D;
+  phase: number;
+  amp: number;
+  speed: number;
+}
+
+interface BlinkLed {
+  mat: THREE.MeshBasicMaterial;
+  phase: number;
+  speed: number;
+  baseColor: THREE.Color;
+  dimColor: THREE.Color;
+  duty: number;
+}
+
+interface ScrollTexture {
+  tex: THREE.CanvasTexture;
+  speedX: number;
+  speedY?: number;
+}
+
+interface BobRotator {
+  obj: THREE.Object3D;
+  baseY: number;
+  bobAmp: number;
+  bobSpeed: number;
+  rotSpeedY: number;
+  rotSpeedX: number;
+  phase: number;
+}
+
+interface DriftMote {
+  mesh: THREE.Mesh;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  phase: number;
+  speed: number;
+  radius: number;
+  riseHeight: number;
+}
+
+interface SteamPlume {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  phase: number;
+  speed: number;
+  riseHeight: number;
+  baseScale: number;
+}
+
+interface PulseMat {
+  mat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial;
+  phase: number;
+  speed: number;
+  min: number;
+  max: number;
+  isEmissive: boolean;
+}
+
+export class PropsBuilder {
+  public readonly group = new THREE.Group();
+  private readonly maxAnisotropy: number;
+
+  private builtKey = '';
+  private reducedMotion = false;
+  private lowFx = false;
+
+  private resources: Disposable[] = [];
+  private fxOnlyObjects: THREE.Object3D[] = [];
+  private movers: TrackMover[] = [];
+  private shuttles: LinearShuttle[] = [];
+  private sways: SwayItem[] = [];
+  private leds: BlinkLed[] = [];
+  private scrollTexes: ScrollTexture[] = [];
+  private bobRotators: BobRotator[] = [];
+  private motes: DriftMote[] = [];
+  private steamPlumes: SteamPlume[] = [];
+  private pulseMats: PulseMat[] = [];
+  private shaderMats: THREE.ShaderMaterial[] = [];
+  private swingBellPivot: THREE.Object3D | null = null;
+  private ringPulses: Array<{ mesh: THREE.Mesh; baseY: number; span: number; phase: number; speed: number }> = [];
+
+  constructor(maxAnisotropy = 4) {
+    this.maxAnisotropy = Math.min(Math.max(1, maxAnisotropy), 8);
+  }
+
+  public setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
+  }
+
+  public setLowFx(lowFx: boolean): void {
+    if (this.lowFx === lowFx) return;
+    this.lowFx = lowFx;
+    for (const obj of this.fxOnlyObjects) {
+      obj.visible = !lowFx;
+    }
+  }
+
+  public rebuildIfNeeded(params: {
+    mapId: string;
+    cols: number;
+    rows: number;
+    isNight: boolean;
+    lowFx: boolean;
+  }): void {
+    const { mapId, cols, rows, isNight, lowFx } = params;
+    this.lowFx = lowFx;
+    const key = `${mapId}|${cols}x${rows}|${isNight ? 'N' : 'D'}|${lowFx ? 'LFX' : 'SFX'}`;
+    if (key === this.builtKey) return;
+    this.builtKey = key;
+
+    this.clear();
+
+    const halfW = cols / 2;
+    const halfD = rows / 2;
+
+    switch (mapId) {
+      case 'small_silicon_strip':
+        this.buildSiliconStrip(halfW, halfD, isNight);
+        break;
+      case 'small_data_center_bridges':
+        this.buildDataCenterBridges(halfW, halfD, isNight);
+        break;
+      case 'small_garage_startup':
+        this.buildGarageStartup(halfW, halfD, isNight);
+        break;
+      case 'medium_ipo_trading_floor':
+        this.buildIpoTradingFloor(halfW, halfD, isNight);
+        break;
+      case 'medium_antitrust_canyon':
+        this.buildAntitrustCanyon(halfW, halfD, isNight);
+        break;
+      case 'medium_cloud_campus':
+        this.buildCloudCampus(halfW, halfD, isNight);
+        break;
+      case 'large_wall_street_corridor':
+        this.buildWallStreetCorridor(halfW, halfD, isNight);
+        break;
+      case 'large_fab_foundry':
+        this.buildFabFoundry(halfW, halfD, isNight);
+        break;
+      case 'large_metaverse_plaza':
+        this.buildMetaversePlaza(halfW, halfD, isNight);
+        break;
+      default:
+        this.buildSiliconStrip(halfW, halfD, isNight);
+        break;
+    }
+
+    for (const obj of this.fxOnlyObjects) {
+      obj.visible = !this.lowFx;
+    }
+  }
+
+  public update(dt: number, elapsed: number): void {
+    const clampedDt = Math.min(Math.max(dt, 0), 0.1);
+    const anim = !this.reducedMotion;
+    const t = anim ? elapsed : 0;
+
+    for (const sm of this.shaderMats) {
+      sm.uniforms.uTime.value = t;
+    }
+
+    if (anim) {
+      for (const st of this.scrollTexes) {
+        st.tex.offset.x = (st.tex.offset.x + st.speedX * clampedDt) % 1;
+        if (st.speedY) st.tex.offset.y = (st.tex.offset.y + st.speedY * clampedDt) % 1;
+      }
+
+      for (const mv of this.movers) {
+        if (mv.path.length < 2) continue;
+        mv.progress = (mv.progress + mv.speed * clampedDt) % 1;
+        const n = mv.path.length;
+        const scaled = mv.progress * n;
+        const idx = Math.floor(scaled) % n;
+        const next = (idx + 1) % n;
+        const f = scaled - Math.floor(scaled);
+        const a = mv.path[idx];
+        const b = mv.path[next];
+        const px = a.x + (b.x - a.x) * f;
+        const pz = a.z + (b.z - a.z) * f;
+        mv.obj.position.set(px, mv.y, pz);
+        mv.obj.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+      }
+
+      for (const sh of this.shuttles) {
+        const wave = 0.5 + 0.5 * Math.sin(elapsed * sh.speed + sh.phase);
+        const val = sh.min + (sh.max - sh.min) * wave;
+        if (sh.axis === 'x') {
+          sh.obj.position.set(val, sh.baseY, sh.obj.position.z);
+        } else {
+          sh.obj.position.set(sh.obj.position.x, sh.baseY, val);
+        }
+      }
+
+      for (const sw of this.sways) {
+        sw.obj.rotation.z = Math.sin(elapsed * sw.speed + sw.phase) * sw.amp;
+        sw.obj.rotation.x = Math.cos(elapsed * sw.speed * 0.78 + sw.phase) * (sw.amp * 0.55);
+      }
+
+      for (const led of this.leds) {
+        const on = Math.sin(elapsed * led.speed + led.phase) > 1 - led.duty * 2;
+        led.mat.color.copy(on ? led.baseColor : led.dimColor);
+      }
+
+      for (const br of this.bobRotators) {
+        br.obj.position.y = br.baseY + Math.sin(elapsed * br.bobSpeed + br.phase) * br.bobAmp;
+        br.obj.rotation.y = elapsed * br.rotSpeedY + br.phase;
+        if (br.rotSpeedX !== 0) {
+          br.obj.rotation.x = elapsed * br.rotSpeedX + br.phase * 0.7;
+        }
+      }
+
+      if (this.swingBellPivot) {
+        this.swingBellPivot.rotation.z = Math.sin(elapsed * 1.65) * 0.16;
+      }
+
+      if (!this.lowFx) {
+        for (const m of this.motes) {
+          const ang = elapsed * m.speed + m.phase;
+          const cyc = (elapsed * m.speed * 0.35 + m.phase * 0.17) % 1;
+          m.mesh.position.set(
+            m.baseX + Math.cos(ang) * m.radius,
+            m.baseY + cyc * m.riseHeight,
+            m.baseZ + Math.sin(ang * 0.85) * m.radius
+          );
+          m.mesh.rotation.x = ang * 1.4;
+          m.mesh.rotation.z = ang * 0.9;
+        }
+
+        for (const sp of this.steamPlumes) {
+          const cyc = (elapsed * sp.speed + sp.phase) % 1;
+          sp.mesh.position.set(
+            sp.baseX + Math.sin(elapsed * 0.9 + sp.phase * 6) * 0.16,
+            sp.baseY + cyc * sp.riseHeight,
+            sp.baseZ + Math.cos(elapsed * 0.7 + sp.phase * 4) * 0.12
+          );
+          sp.mesh.scale.setScalar(sp.baseScale * (0.65 + cyc * 1.45));
+          sp.mat.opacity = Math.sin(cyc * Math.PI) * 0.24;
+        }
+      }
+
+      for (const pm of this.pulseMats) {
+        const w = 0.5 + 0.5 * Math.sin(elapsed * pm.speed + pm.phase);
+        const v = pm.min + (pm.max - pm.min) * w;
+        if (pm.isEmissive && pm.mat instanceof THREE.MeshStandardMaterial) {
+          pm.mat.emissiveIntensity = v;
+        } else {
+          pm.mat.opacity = v;
+        }
+      }
+
+      for (const rp of this.ringPulses) {
+        const cyc = (elapsed * rp.speed + rp.phase) % 1;
+        rp.mesh.position.y = rp.baseY + cyc * rp.span;
+        const mat = rp.mesh.material as THREE.MeshBasicMaterial;
+        mat.opacity = Math.sin(cyc * Math.PI) * 0.55;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Shared Helpers
+  // ---------------------------------------------------------------------------
+
+  private track<T extends Disposable>(res: T): T {
+    this.resources.push(res);
+    return res;
+  }
+
+  private addFxOnly<T extends THREE.Object3D>(obj: T): T {
+    this.fxOnlyObjects.push(obj);
+    obj.visible = !this.lowFx;
+    return obj;
+  }
+
+  private makeStdMat(
+    color: string,
+    opts?: {
+      roughness?: number;
+      metalness?: number;
+      emissive?: string;
+      emissiveIntensity?: number;
+      transparent?: boolean;
+      opacity?: number;
+      flatShading?: boolean;
+      side?: THREE.Side;
+      map?: THREE.Texture;
+    }
+  ): THREE.MeshStandardMaterial {
+    return this.track(
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: opts?.roughness ?? 0.68,
+        metalness: opts?.metalness ?? 0.16,
+        emissive: opts?.emissive ? new THREE.Color(opts.emissive) : undefined,
+        emissiveIntensity: opts?.emissiveIntensity ?? 0,
+        transparent: opts?.transparent ?? false,
+        opacity: opts?.opacity ?? 1,
+        flatShading: opts?.flatShading ?? false,
+        side: opts?.side ?? THREE.FrontSide,
+        map: opts?.map,
+      })
+    );
+  }
+
+  private makeBasicMat(
+    color: string,
+    opts?: {
+      transparent?: boolean;
+      opacity?: number;
+      map?: THREE.Texture;
+      depthWrite?: boolean;
+      blending?: THREE.Blending;
+      side?: THREE.Side;
+    }
+  ): THREE.MeshBasicMaterial {
+    return this.track(
+      new THREE.MeshBasicMaterial({
+        color,
+        transparent: opts?.transparent ?? false,
+        opacity: opts?.opacity ?? 1,
+        map: opts?.map,
+        depthWrite: opts?.depthWrite ?? true,
+        blending: opts?.blending ?? THREE.NormalBlending,
+        side: opts?.side ?? THREE.FrontSide,
+      })
+    );
+  }
+
+  private makeCanvasTex(
+    w: number,
+    h: number,
+    draw: (ctx: CanvasRenderingContext2D, cw: number, ch: number) => void,
+    repeatX = 1,
+    repeatY = 1
+  ): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    if (ctx) draw(ctx, w, h);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = this.maxAnisotropy;
+    if (repeatX !== 1 || repeatY !== 1) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+    }
+    tex.needsUpdate = true;
+    return this.track(tex);
+  }
+
+  /** Desaturated stepped terrace apron wrapping cleanly outside the slab collar */
+  private addPerimeterApron(
+    halfW: number,
+    halfD: number,
+    marginSide: number,
+    marginNorth: number,
+    marginSouth: number,
+    topColor: string,
+    skirtColor: string,
+    yTop = -0.075,
+    thickness = 0.42
+  ): void {
+    const outerW = halfW * 2 + marginSide * 2;
+    const outerD = halfD * 2 + marginNorth + marginSouth;
+    const centerZ = (marginSouth - marginNorth) * 0.5;
+    const innerW = halfW * 2 + 0.68;
+    const innerD = halfD * 2 + 0.68;
+
+    const topMat = this.makeStdMat(topColor, { roughness: 0.8, metalness: 0.14 });
+    const skirtMat = this.makeStdMat(skirtColor, { roughness: 0.88, metalness: 0.1 });
+
+    // North strip
+    const nDepth = marginNorth - 0.34;
+    if (nDepth > 0.05) {
+      const nGeo = this.track(new THREE.BoxGeometry(outerW, thickness, nDepth));
+      const nMesh = new THREE.Mesh(nGeo, topMat);
+      nMesh.position.set(0, yTop - thickness * 0.5, -halfD - 0.34 - nDepth * 0.5);
+      nMesh.receiveShadow = true;
+      this.group.add(nMesh);
+    }
+    // South strip
+    const sDepth = marginSouth - 0.34;
+    if (sDepth > 0.05) {
+      const sGeo = this.track(new THREE.BoxGeometry(outerW, thickness, sDepth));
+      const sMesh = new THREE.Mesh(sGeo, topMat);
+      sMesh.position.set(0, yTop - thickness * 0.5, halfD + 0.34 + sDepth * 0.5);
+      sMesh.receiveShadow = true;
+      this.group.add(sMesh);
+    }
+    // West & East strips
+    const sWidth = marginSide - 0.34;
+    if (sWidth > 0.05) {
+      const weGeo = this.track(new THREE.BoxGeometry(sWidth, thickness, innerD + 0.04));
+      const wMesh = new THREE.Mesh(weGeo, topMat);
+      wMesh.position.set(-halfW - 0.34 - sWidth * 0.5, yTop - thickness * 0.5, 0);
+      wMesh.receiveShadow = true;
+      const eMesh = new THREE.Mesh(weGeo, topMat);
+      eMesh.position.set(halfW + 0.34 + sWidth * 0.5, yTop - thickness * 0.5, 0);
+      eMesh.receiveShadow = true;
+      this.group.add(wMesh, eMesh);
+    }
+    // Subtle lower grounding bezel skirt connecting whole apron together
+    const subGeo = this.track(new THREE.BoxGeometry(outerW + 0.32, 0.22, outerD + 0.32));
+    const sub = new THREE.Mesh(subGeo, skirtMat);
+    sub.position.set(0, yTop - thickness - 0.09, centerZ);
+    this.group.add(sub);
+
+    // Subtle crisp inner lip frame separating playable slab collar from outer apron
+    const lipGeo = this.track(new THREE.BoxGeometry(innerW + 0.1, 0.028, innerD + 0.1));
+    const lipMat = this.makeStdMat(skirtColor, { roughness: 0.5, metalness: 0.4 });
+    const lip = new THREE.Mesh(lipGeo, lipMat);
+    lip.position.set(0, yTop - 0.01, 0);
+    this.group.add(lip);
+  }
+
+  private addStreetlamp(x: number, y: number, z: number, isNight: boolean, poleH = 0.72, doubleGlobe = false): void {
+    const grp = new THREE.Group();
+    grp.position.set(x, y, z);
+
+    const ironMat = this.makeStdMat('#263042', { roughness: 0.42, metalness: 0.68 });
+    const poleGeo = this.track(new THREE.CylinderGeometry(0.028, 0.042, poleH, 8));
+    const pole = new THREE.Mesh(poleGeo, ironMat);
+    pole.position.y = poleH * 0.5;
+    grp.add(pole);
+
+    const bulbMat = this.makeBasicMat(isNight ? '#fde68a' : '#e2e8f0');
+    const glowMat = this.makeBasicMat('#fbbf24', {
+      transparent: true,
+      opacity: isNight ? 0.22 : 0.04,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const bulbGeo = this.track(new THREE.SphereGeometry(0.068, 8, 8));
+    const glowGeo = this.track(new THREE.SphereGeometry(0.18, 8, 8));
+
+    if (doubleGlobe) {
+      const armGeo = this.track(new THREE.BoxGeometry(0.28, 0.026, 0.026));
+      const arm = new THREE.Mesh(armGeo, ironMat);
+      arm.position.y = poleH;
+      grp.add(arm);
+      for (const sx of [-0.12, 0.12]) {
+        const b = new THREE.Mesh(bulbGeo, bulbMat);
+        b.position.set(sx, poleH + 0.05, 0);
+        grp.add(b);
+        if (isNight) {
+          const g = new THREE.Mesh(glowGeo, glowMat);
+          g.position.set(sx, poleH + 0.05, 0);
+          this.addFxOnly(g);
+          grp.add(g);
+        }
+      }
+    } else {
+      const b = new THREE.Mesh(bulbGeo, bulbMat);
+      b.position.y = poleH + 0.05;
+      grp.add(b);
+      if (isNight) {
+        const g = new THREE.Mesh(glowGeo, glowMat);
+        g.position.y = poleH + 0.05;
+        this.addFxOnly(g);
+        grp.add(g);
+      }
+    }
+
+    this.group.add(grp);
+  }
+
+  private addCypressTree(x: number, y: number, z: number, height: number, isNight: boolean, phase: number): void {
+    const grp = new THREE.Group();
+    grp.position.set(x, y, z);
+
+    const planterGeo = this.track(new THREE.BoxGeometry(0.42, 0.14, 0.42));
+    const planterMat = this.makeStdMat(isNight ? '#334155' : '#94a3b8', { roughness: 0.85 });
+    const planter = new THREE.Mesh(planterGeo, planterMat);
+    planter.position.y = 0.07;
+    grp.add(planter);
+
+    const swayPivot = new THREE.Group();
+    swayPivot.position.y = 0.14;
+    const trunkGeo = this.track(new THREE.CylinderGeometry(0.032, 0.048, height * 0.25, 6));
+    const trunkMat = this.makeStdMat('#524032', { roughness: 0.94 });
+    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+    trunk.position.y = height * 0.125;
+    swayPivot.add(trunk);
+
+    const leafMat = this.makeStdMat(isNight ? '#214d3d' : '#356651', { roughness: 0.88, flatShading: true });
+    const leafDarkMat = this.makeStdMat(isNight ? '#193b30' : '#285241', { roughness: 0.9, flatShading: true });
+    for (let i = 0; i < 3; i++) {
+      const r = 0.19 - i * 0.042;
+      const ch = height * (0.44 - i * 0.07);
+      const coneGeo = this.track(new THREE.ConeGeometry(r, ch, 7));
+      const cone = new THREE.Mesh(coneGeo, i % 2 === 0 ? leafMat : leafDarkMat);
+      cone.position.y = height * 0.22 + i * (height * 0.23) + ch * 0.35;
+      cone.rotation.y = i * 0.65;
+      swayPivot.add(cone);
+    }
+
+    grp.add(swayPivot);
+    this.group.add(grp);
+    this.sways.push({ obj: swayPivot, phase, amp: 0.038, speed: 1.45 });
+  }
+
+  private addPalmTree(x: number, y: number, z: number, height: number, isNight: boolean, phase: number): void {
+    const grp = new THREE.Group();
+    grp.position.set(x, y, z);
+
+    const swayPivot = new THREE.Group();
+    const trunkMat = this.makeStdMat('#6b5340', { roughness: 0.9 });
+    const segCount = 4;
+    let curY = 0;
+    let curX = 0;
+    for (let i = 0; i < segCount; i++) {
+      const sh = height / segCount;
+      const rTop = 0.042 - i * 0.005;
+      const rBot = 0.058 - i * 0.006;
+      const segGeo = this.track(new THREE.CylinderGeometry(rTop, rBot, sh + 0.03, 6));
+      const seg = new THREE.Mesh(segGeo, trunkMat);
+      seg.position.set(curX, curY + sh * 0.5, 0);
+      seg.rotation.z = -0.06 * i;
+      swayPivot.add(seg);
+      curX += 0.03 * i;
+      curY += sh;
+    }
+
+    const frondMat = this.makeStdMat(isNight ? '#2a5f49' : '#3d7a5e', {
+      roughness: 0.85,
+      flatShading: true,
+      side: THREE.DoubleSide,
+    });
+    const frondGeo = this.track(new THREE.ConeGeometry(0.11, 0.56, 4));
+    frondGeo.scale(1, 1, 0.25);
+    frondGeo.translate(0, 0.26, 0);
+    for (let f = 0; f < 6; f++) {
+      const fr = new THREE.Mesh(frondGeo, frondMat);
+      fr.position.set(curX, curY - 0.02, 0);
+      fr.rotation.order = 'YXZ';
+      fr.rotation.y = (f / 6) * Math.PI * 2 + phase * 0.3;
+      fr.rotation.x = 1.08;
+      swayPivot.add(fr);
+    }
+
+    grp.add(swayPivot);
+    this.group.add(grp);
+    this.sways.push({ obj: swayPivot, phase, amp: 0.052, speed: 1.15 });
+  }
+
+  private makeTickerTex(items: string[], accentBg = '#0b1222'): THREE.CanvasTexture {
+    const tex = this.makeCanvasTex(
+      1024,
+      96,
+      (ctx, w, h) => {
+        ctx.fillStyle = accentBg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(245,158,11,0.35)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 4);
+        ctx.lineTo(w, 4);
+        ctx.moveTo(0, h - 4);
+        ctx.lineTo(w, h - 4);
+        ctx.stroke();
+
+        ctx.font = '700 38px "JetBrains Mono", monospace';
+        ctx.textBaseline = 'middle';
+        let cursor = 24;
+        for (const item of items) {
+          const isUp = item.includes('+');
+          const isDown = item.includes('-');
+          ctx.fillStyle = isUp ? '#00e5a0' : isDown ? '#ff5277' : '#e2e8f0';
+          ctx.fillText(item, cursor, h / 2 + 2);
+          cursor += ctx.measureText(item).width + 44;
+          if (cursor > w - 40) break;
+        }
+      },
+      1,
+      1
+    );
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    return tex;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. small_silicon_strip — El Camino ticker billboards, shuttle buses, palms, lamps
+  // ---------------------------------------------------------------------------
+  private buildSiliconStrip(halfW: number, halfD: number, isNight: boolean): void {
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.15,
+      2.15,
+      1.65,
+      isNight ? '#1d2738' : '#7b8594',
+      isNight ? '#0e1524' : '#4a5568'
+    );
+
+    // Subtle El Camino asphalt curb loop around slab
+    const laneMat = this.makeBasicMat('#e2e8f0', { transparent: true, opacity: isNight ? 0.25 : 0.38 });
+    const laneGeoH = this.track(new THREE.PlaneGeometry(0.55, 0.06));
+    laneGeoH.rotateX(-Math.PI / 2);
+    const laneGeoV = this.track(new THREE.PlaneGeometry(0.06, 0.55));
+    laneGeoV.rotateX(-Math.PI / 2);
+    const loopX = halfW + 1.18;
+    const loopNorth = -halfD - 1.18;
+    const loopSouth = halfD + 1.02;
+    for (let x = -halfW; x <= halfW; x += 1.6) {
+      const n = new THREE.Mesh(laneGeoH, laneMat);
+      n.position.set(x, -0.068, loopNorth);
+      const s = new THREE.Mesh(laneGeoH, laneMat);
+      s.position.set(x, -0.068, loopSouth);
+      this.group.add(n, s);
+    }
+    for (let z = -halfD; z <= halfD; z += 1.6) {
+      const w = new THREE.Mesh(laneGeoV, laneMat);
+      w.position.set(-loopX, -0.068, z);
+      const e = new THREE.Mesh(laneGeoV, laneMat);
+      e.position.set(loopX, -0.068, z);
+      this.group.add(w, e);
+    }
+
+    // Glowing mini Silicon Valley ticker billboards (North + sides, clear of South)
+    const tickerTex = this.makeTickerTex([
+      'AAPL +1.10%',
+      'NVDA +3.67%',
+      'GOOGL +0.84%',
+      'MSFT -0.26%',
+      'META +1.92%',
+    ]);
+    this.scrollTexes.push({ tex: tickerTex, speedX: 0.075 });
+    const boardMat = this.makeBasicMat('#ffffff', { map: tickerTex });
+    const frameMat = this.makeStdMat('#263244', { roughness: 0.45, metalness: 0.65 });
+
+    const buildBillboard = (bx: number, bz: number, rotY: number, bw = 2.6, bh = 0.72, postH = 1.05) => {
+      const grp = new THREE.Group();
+      grp.position.set(bx, -0.075, bz);
+      grp.rotation.y = rotY;
+      const postGeo = this.track(new THREE.CylinderGeometry(0.06, 0.08, postH, 8));
+      for (const sx of [-bw * 0.34, bw * 0.34]) {
+        const post = new THREE.Mesh(postGeo, frameMat);
+        post.position.set(sx, postH * 0.5, 0);
+        grp.add(post);
+      }
+      const housingGeo = this.track(new THREE.BoxGeometry(bw + 0.16, bh + 0.16, 0.14));
+      const housing = new THREE.Mesh(housingGeo, frameMat);
+      housing.position.y = postH + bh * 0.5;
+      grp.add(housing);
+      const screenGeo = this.track(new THREE.PlaneGeometry(bw, bh));
+      const screen = new THREE.Mesh(screenGeo, boardMat);
+      screen.position.set(0, postH + bh * 0.5, 0.075);
+      grp.add(screen);
+      this.group.add(grp);
+    };
+    buildBillboard(-halfW * 0.48, -halfD - 1.68, 0.14, 2.8, 0.76, 1.15);
+    buildBillboard(halfW * 0.48, -halfD - 1.68, -0.14, 2.8, 0.76, 1.15);
+    buildBillboard(-halfW - 1.68, -halfD * 0.3, Math.PI / 2, 2.3, 0.64, 0.9);
+    buildBillboard(halfW + 1.68, -halfD * 0.3, -Math.PI / 2, 2.3, 0.64, 0.9);
+
+    // 3 miniature cruising shuttle buses along outer road loop (low y <= 0.36!)
+    const loopPath = [
+      { x: -loopX, z: loopSouth },
+      { x: -loopX, z: loopNorth },
+      { x: loopX, z: loopNorth },
+      { x: loopX, z: loopSouth },
+    ];
+    const busBodyMat = this.makeStdMat('#dce3ec', { roughness: 0.35, metalness: 0.28 });
+    const busGlassMat = this.makeStdMat('#1e293b', { roughness: 0.18, metalness: 0.65 });
+    const busStripeMat = this.makeStdMat('#14b8a6', { roughness: 0.5 });
+    const wheelMat = this.makeStdMat('#111827', { roughness: 0.85 });
+    const headMat = this.makeBasicMat('#fef08a');
+    const tailMat = this.makeBasicMat('#ff5277');
+
+    for (let i = 0; i < 3; i++) {
+      const bus = new THREE.Group();
+      const body = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.32, 0.22, 0.78)), busBodyMat);
+      body.position.y = 0.16;
+      const win = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.33, 0.08, 0.64)), busGlassMat);
+      win.position.y = 0.21;
+      const stripe = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.335, 0.036, 0.76)), busStripeMat);
+      stripe.position.y = 0.12;
+      const ac = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.18, 0.045, 0.28)), busBodyMat);
+      ac.position.y = 0.29;
+      bus.add(body, win, stripe, ac);
+
+      const whGeo = this.track(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 8));
+      whGeo.rotateZ(Math.PI / 2);
+      for (const [wx, wz] of [[-0.15, -0.22], [0.15, -0.22], [-0.15, 0.22], [0.15, 0.22]]) {
+        const w = new THREE.Mesh(whGeo, wheelMat);
+        w.position.set(wx, 0.055, wz);
+        bus.add(w);
+      }
+      const lightGeo = this.track(new THREE.BoxGeometry(0.06, 0.04, 0.02));
+      for (const lx of [-0.09, 0.09]) {
+        const hl = new THREE.Mesh(lightGeo, headMat);
+        hl.position.set(lx, 0.11, 0.395);
+        const tl = new THREE.Mesh(lightGeo, tailMat);
+        tl.position.set(lx, 0.11, -0.395);
+        bus.add(hl, tl);
+      }
+      this.group.add(bus);
+      this.movers.push({ obj: bus, path: loopPath, progress: i / 3, speed: 0.036, y: -0.07 });
+    }
+
+    // Swaying palm & cypress trees framing outer corners
+    this.addPalmTree(-halfW - 1.65, -0.07, -halfD - 1.55, 1.55, isNight, 0.2);
+    this.addPalmTree(halfW + 1.65, -0.07, -halfD - 1.55, 1.65, isNight, 1.4);
+    this.addCypressTree(-halfW - 1.65, -0.07, halfD * 0.45, 1.15, isNight, 0.8);
+    this.addCypressTree(halfW + 1.65, -0.07, halfD * 0.45, 1.12, isNight, 2.2);
+    this.addCypressTree(0, -0.07, -halfD - 1.65, 1.25, isNight, 1.1);
+    this.addCypressTree(-halfW - 1.65, -0.07, -halfD * 0.72, 1.05, isNight, 3.0);
+    this.addCypressTree(halfW + 1.65, -0.07, -halfD * 0.72, 1.08, isNight, 2.6);
+
+    // Warm night streetlamps (low on South corners)
+    this.addStreetlamp(-halfW * 0.75, -0.07, -halfD - 0.74, isNight, 0.78);
+    this.addStreetlamp(halfW * 0.75, -0.07, -halfD - 0.74, isNight, 0.78);
+    this.addStreetlamp(-halfW - 0.74, -0.07, -halfD * 0.55, isNight, 0.74);
+    this.addStreetlamp(halfW + 0.74, -0.07, -halfD * 0.55, isNight, 0.74);
+    this.addStreetlamp(-halfW - 0.74, -0.07, 0.8, isNight, 0.72);
+    this.addStreetlamp(halfW + 0.74, -0.07, 0.8, isNight, 0.72);
+    this.addStreetlamp(-halfW * 0.85, -0.07, halfD + 1.38, isNight, 0.46);
+    this.addStreetlamp(halfW * 0.85, -0.07, halfD + 1.38, isNight, 0.46);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. small_data_center_bridges — liquid-cooled server towers, conduit arches, cable trays
+  // ---------------------------------------------------------------------------
+  private buildDataCenterBridges(halfW: number, halfD: number, isNight: boolean): void {
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.2,
+      2.2,
+      1.3,
+      isNight ? '#152132' : '#6f7c8d',
+      isNight ? '#0c1421' : '#3d4a5c'
+    );
+
+    const chassisMat = this.makeStdMat(isNight ? '#1f2a3d' : '#394659', { roughness: 0.48, metalness: 0.58 });
+    const trimMat = this.makeStdMat('#475569', { roughness: 0.35, metalness: 0.72 });
+    const ledPalette = ['#38bdf8', '#00e5a0', '#fbbf24'];
+
+    const addRackTower = (rx: number, rz: number, h: number, rotY: number, seed: number) => {
+      const grp = new THREE.Group();
+      grp.position.set(rx, -0.075, rz);
+      grp.rotation.y = rotY;
+      const bodyGeo = this.track(new THREE.BoxGeometry(0.62, h, 0.46));
+      const body = new THREE.Mesh(bodyGeo, chassisMat);
+      body.position.y = h * 0.5;
+      grp.add(body);
+      const capGeo = this.track(new THREE.BoxGeometry(0.66, 0.06, 0.5));
+      const cap = new THREE.Mesh(capGeo, trimMat);
+      cap.position.y = h + 0.02;
+      grp.add(cap);
+
+      // Blinking LED strips on front face
+      const stripGeo = this.track(new THREE.BoxGeometry(0.46, 0.036, 0.022));
+      const rows = Math.max(2, Math.floor(h / 0.32));
+      for (let r = 0; r < rows; r++) {
+        const colHex = ledPalette[(seed + r) % ledPalette.length];
+        const lMat = this.makeBasicMat(colHex);
+        const strip = new THREE.Mesh(stripGeo, lMat);
+        strip.position.set(0, 0.22 + r * 0.28, 0.236);
+        grp.add(strip);
+        this.leds.push({
+          mat: lMat,
+          phase: seed * 1.13 + r * 0.9,
+          speed: 2.2 + ((seed + r) % 4) * 0.85,
+          baseColor: new THREE.Color(colHex),
+          dimColor: new THREE.Color('#1e293b'),
+          duty: 0.58,
+        });
+      }
+      this.group.add(grp);
+    };
+
+    // North server aisle row (tall hero silhouettes behind R00)
+    let seed = 1;
+    for (let x = -halfW + 0.9; x <= halfW - 0.9; x += 2.2) {
+      addRackTower(x, -halfD - 1.35, 1.55 + ((seed % 2) * 0.32), 0, seed++);
+    }
+    // Flanking West & East towers (taper lower toward South)
+    for (let z = -halfD + 1.2; z <= halfD - 2.6; z += 2.6) {
+      const h = z > 0 ? 0.96 : 1.32;
+      addRackTower(-halfW - 1.35, z, h, Math.PI / 2, seed++);
+      addRackTower(halfW + 1.35, z, h, -Math.PI / 2, seed++);
+    }
+
+    // Overhead blue chilled-coolant conduit arches flanking West & East edges (parallel to edge!)
+    const pipeMat = this.makeStdMat('#0284c7', {
+      roughness: 0.28,
+      metalness: 0.45,
+      emissive: '#0ea5e9',
+      emissiveIntensity: isNight ? 0.45 : 0.2,
+      transparent: true,
+      opacity: 0.82,
+    });
+    const ringMat = this.makeBasicMat('#7dd3fc', { transparent: true, opacity: 0.85 });
+    const ringGeo = this.track(new THREE.TorusGeometry(0.14, 0.024, 6, 12));
+
+    const buildCoolantArch = (ax: number, zStart: number, zEnd: number, height: number, phase: number) => {
+      const midZ = (zStart + zEnd) * 0.5;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(ax, -0.07, zStart),
+        new THREE.Vector3(ax, height * 0.92, zStart + 0.35),
+        new THREE.Vector3(ax, height, midZ),
+        new THREE.Vector3(ax, height * 0.92, zEnd - 0.35),
+        new THREE.Vector3(ax, -0.07, zEnd),
+      ]);
+      const tGeo = this.track(new THREE.TubeGeometry(curve, 20, 0.1, 8, false));
+      const tube = new THREE.Mesh(tGeo, pipeMat);
+      this.group.add(tube);
+
+      const pulse = new THREE.Mesh(ringGeo, ringMat);
+      pulse.position.set(ax, height, midZ);
+      this.group.add(pulse);
+      this.shuttles.push({
+        obj: pulse,
+        axis: 'z',
+        min: zStart + 0.6,
+        max: zEnd - 0.6,
+        baseY: height,
+        phase,
+        speed: 0.95,
+      });
+    };
+    buildCoolantArch(-halfW - 0.88, -halfD + 0.8, halfD - 2.0, 2.05, 0);
+    buildCoolantArch(halfW + 0.88, -halfD + 0.8, halfD - 2.0, 2.05, Math.PI);
+
+    // Pulsing cable trays running along North & South low rims
+    const trayGeoH = this.track(new THREE.BoxGeometry(halfW * 2 + 2.4, 0.12, 0.34));
+    const trayMat = this.makeStdMat('#334155', { roughness: 0.55, metalness: 0.65 });
+    const cableTex = this.makeCanvasTex(
+      512,
+      32,
+      (ctx, w, h) => {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(0, 5, w * 0.6, 6);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(w * 0.25, 14, w * 0.5, 5);
+        ctx.fillStyle = '#818cf8';
+        ctx.fillRect(0, 22, w * 0.72, 5);
+      },
+      3,
+      1
+    );
+    this.scrollTexes.push({ tex: cableTex, speedX: 0.22 });
+    const bundleMat = this.makeBasicMat('#ffffff', { map: cableTex });
+    const bundleGeoH = this.track(new THREE.PlaneGeometry(halfW * 2 + 2.3, 0.26));
+    bundleGeoH.rotateX(-Math.PI / 2);
+
+    for (const tz of [-halfD - 0.72, halfD + 0.72]) {
+      const tray = new THREE.Mesh(trayGeoH, trayMat);
+      tray.position.set(0, -0.02, tz);
+      const bundle = new THREE.Mesh(bundleGeoH, bundleMat);
+      bundle.position.set(0, 0.045, tz);
+      this.group.add(tray, bundle);
+    }
+
+    // Subtle rising cooling mist wisps along side heat exchangers (FX only)
+    const steamGeo = this.track(new THREE.SphereGeometry(0.18, 7, 7));
+    for (let i = 0; i < 6; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const pz = -halfD + 2.2 + Math.floor(i / 2) * 3.8;
+      const sMat = this.makeBasicMat(isNight ? '#7dd3fc' : '#e0f2fe', {
+        transparent: true,
+        opacity: 0.2,
+        depthWrite: false,
+      });
+      const puff = new THREE.Mesh(steamGeo, sMat);
+      this.addFxOnly(puff);
+      this.group.add(puff);
+      this.steamPlumes.push({
+        mesh: puff,
+        mat: sMat,
+        baseX: side * (halfW + 1.6),
+        baseY: 0.25,
+        baseZ: pz,
+        phase: i * 0.37,
+        speed: 0.32,
+        riseHeight: 1.5,
+        baseScale: 0.85,
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. small_garage_startup — pizza boxes, hockey-stick whiteboards, desk monitors, spools
+  // ---------------------------------------------------------------------------
+  private buildGarageStartup(halfW: number, halfD: number, isNight: boolean): void {
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.1,
+      2.05,
+      1.35,
+      isNight ? '#212636' : '#8c867a',
+      isNight ? '#121622' : '#575249'
+    );
+
+    // Pizza box stack helper
+    const pizzaTopTex = this.makeCanvasTex(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#c49b6c';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(14, 14, w - 28, h - 28);
+      ctx.fillStyle = '#991b1b';
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, h / 2 - 14);
+      ctx.lineTo(w / 2 + 12, h / 2 + 12);
+      ctx.lineTo(w / 2 - 12, h / 2 + 12);
+      ctx.closePath();
+      ctx.fill();
+    });
+    const boxSideMat = this.makeStdMat('#b0895c', { roughness: 0.92 });
+    const boxTopMat = this.makeStdMat('#ffffff', { map: pizzaTopTex, roughness: 0.9 });
+    const pGeo = this.track(new THREE.BoxGeometry(0.42, 0.068, 0.42));
+    const addPizzaStack = (px: number, pz: number, count: number, seed: number) => {
+      for (let i = 0; i < count; i++) {
+        const b = new THREE.Mesh(pGeo, [
+          boxSideMat,
+          boxSideMat,
+          boxTopMat,
+          boxSideMat,
+          boxSideMat,
+          boxSideMat,
+        ]);
+        b.position.set(
+          px + Math.sin(seed + i * 1.4) * 0.025,
+          -0.04 + i * 0.07,
+          pz + Math.cos(seed + i * 1.1) * 0.025
+        );
+        b.rotation.y = (seed + i * 0.35) % Math.PI;
+        this.group.add(b);
+      }
+    };
+    addPizzaStack(-halfW - 1.08, -halfD + 1.2, 5, 0.4);
+    addPizzaStack(-halfW - 1.48, -halfD + 1.68, 3, 1.8);
+    addPizzaStack(halfW + 1.15, halfD * 0.25, 4, 2.3);
+    addPizzaStack(halfW * 0.58, halfD + 0.88, 2, 0.9); // low on South!
+
+    // Glowing hockey-stick chart whiteboards
+    const wbTex = this.makeCanvasTex(512, 256, (ctx, w, h) => {
+      ctx.fillStyle = isNight ? '#1e293b' : '#f1f5f9';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = isNight ? '#334155' : '#cbd5e1';
+      ctx.lineWidth = 3;
+      for (let i = 64; i < w; i += 64) {
+        ctx.beginPath();
+        ctx.moveTo(i, 20);
+        ctx.lineTo(i, h - 24);
+        ctx.stroke();
+      }
+      // Hockey-stick ARR line!
+      ctx.strokeStyle = '#00e5a0';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(36, h - 42);
+      ctx.quadraticCurveTo(w * 0.58, h - 50, w - 42, 34);
+      ctx.stroke();
+      ctx.fillStyle = isNight ? '#fde68a' : '#0f172a';
+      ctx.font = '700 32px "Chakra Petch", sans-serif';
+      ctx.fillText('MRR: $1B?!', 36, 48);
+      // Sticky notes
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(w - 135, h - 98, 44, 44);
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(w - 82, h - 92, 44, 44);
+    });
+    const wbScreenMat = this.makeBasicMat('#ffffff', { map: wbTex });
+    const aluMat = this.makeStdMat('#94a3b8', { roughness: 0.35, metalness: 0.7 });
+    const addWhiteboard = (bx: number, bz: number, rotY: number) => {
+      const grp = new THREE.Group();
+      grp.position.set(bx, -0.075, bz);
+      grp.rotation.y = rotY;
+      const legGeo = this.track(new THREE.BoxGeometry(0.06, 1.38, 0.06));
+      for (const sx of [-0.95, 0.95]) {
+        const leg = new THREE.Mesh(legGeo, aluMat);
+        leg.position.set(sx, 0.69, 0);
+        const foot = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.08, 0.06, 0.42)), aluMat);
+        foot.position.set(sx, 0.03, 0);
+        grp.add(leg, foot);
+      }
+      const frame = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.02, 1.06, 0.08)), aluMat);
+      frame.position.y = 1.04;
+      const panel = new THREE.Mesh(this.track(new THREE.PlaneGeometry(1.88, 0.94)), wbScreenMat);
+      panel.position.set(0, 1.04, 0.045);
+      grp.add(frame, panel);
+      this.group.add(grp);
+    };
+    addWhiteboard(-halfW * 0.46, -halfD - 1.32, 0.12);
+    addWhiteboard(halfW * 0.46, -halfD - 1.32, -0.12);
+    addWhiteboard(halfW + 1.32, -halfD * 0.32, -Math.PI / 2);
+
+    // Hackathon workbench desks with glowing dual monitors
+    const woodMat = this.makeStdMat('#7c5c3e', { roughness: 0.85 });
+    const monBodyMat = this.makeStdMat('#1e293b', { roughness: 0.4, metalness: 0.45 });
+    const codeTex = this.makeCanvasTex(256, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#090f1d';
+      ctx.fillRect(0, 0, w, h);
+      const cols = ['#38bdf8', '#00e5a0', '#fbbf24', '#c084fc'];
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.fillRect(14 + (i % 3) * 14, 14 + i * 13, 60 + ((i * 37) % 120), 6);
+      }
+    });
+    const screenMat = this.makeBasicMat('#ffffff', { map: codeTex });
+    const addDesk = (dx: number, dz: number, rotY: number) => {
+      const g = new THREE.Group();
+      g.position.set(dx, -0.075, dz);
+      g.rotation.y = rotY;
+      const top = new THREE.Mesh(this.track(new THREE.BoxGeometry(1.5, 0.08, 0.72)), woodMat);
+      top.position.y = 0.48;
+      g.add(top);
+      const legGeo = this.track(new THREE.BoxGeometry(0.06, 0.48, 0.06));
+      for (const [lx, lz] of [[-0.66, -0.28], [0.66, -0.28], [-0.66, 0.28], [0.66, 0.28]]) {
+        const leg = new THREE.Mesh(legGeo, monBodyMat);
+        leg.position.set(lx, 0.24, lz);
+        g.add(leg);
+      }
+      for (const mx of [-0.34, 0.34]) {
+        const mFrame = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.56, 0.34, 0.04)), monBodyMat);
+        mFrame.position.set(mx, 0.74, -0.14);
+        mFrame.rotation.y = mx < 0 ? 0.14 : -0.14;
+        const mScr = new THREE.Mesh(this.track(new THREE.PlaneGeometry(0.5, 0.28)), screenMat);
+        mScr.position.set(0, 0, 0.025);
+        mFrame.add(mScr);
+        const stand = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.08, 0.16, 0.06)), monBodyMat);
+        stand.position.set(mx, 0.56, -0.16);
+        g.add(mFrame, stand);
+      }
+      this.group.add(g);
+    };
+    addDesk(-halfW - 1.32, 0.85, Math.PI / 2);
+    addDesk(-halfW - 1.32, -halfD * 0.22, Math.PI / 2);
+    addDesk(0, -halfD - 1.25, 0);
+
+    // Cable spools & coiled extension cords along the edge
+    const spoolWoodMat = this.makeStdMat('#926d47', { roughness: 0.9 });
+    const coilOrangeMat = this.makeStdMat('#c2410c', { roughness: 0.68 });
+    const addSpool = (sx: number, sz: number, r = 0.28) => {
+      const g = new THREE.Group();
+      g.position.set(sx, -0.075, sz);
+      const flangeGeo = this.track(new THREE.CylinderGeometry(r, r, 0.04, 14));
+      const f1 = new THREE.Mesh(flangeGeo, spoolWoodMat);
+      f1.position.y = 0.02;
+      const f2 = new THREE.Mesh(flangeGeo, spoolWoodMat);
+      f2.position.y = 0.32;
+      const core = new THREE.Mesh(
+        this.track(new THREE.CylinderGeometry(r * 0.72, r * 0.72, 0.28, 14)),
+        coilOrangeMat
+      );
+      core.position.y = 0.17;
+      g.add(f1, f2, core);
+      this.group.add(g);
+    };
+    addSpool(halfW + 1.18, halfD - 1.2, 0.28);
+    addSpool(halfW + 1.56, halfD - 0.52, 0.22);
+    addSpool(-halfW * 0.72, halfD + 0.92, 0.22);
+
+    // Snaking perimeter extension cord tube
+    const cordCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-halfW - 0.72, -0.03, halfD * 0.7),
+      new THREE.Vector3(-halfW * 0.4, -0.03, halfD + 0.86),
+      new THREE.Vector3(halfW * 0.25, -0.03, halfD + 0.78),
+      new THREE.Vector3(halfW + 0.74, -0.03, halfD * 0.55),
+    ]);
+    const cord = new THREE.Mesh(
+      this.track(new THREE.TubeGeometry(cordCurve, 24, 0.035, 6, false)),
+      coilOrangeMat
+    );
+    this.group.add(cord);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. medium_ipo_trading_floor — curved ticker ribbons, golden Opening Bell gantry, brass stanchions
+  // ---------------------------------------------------------------------------
+  private buildIpoTradingFloor(halfW: number, halfD: number, isNight: boolean): void {
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.25,
+      2.65,
+      1.35,
+      isNight ? '#1b2233' : '#807e78',
+      isNight ? '#0e1320' : '#4a4843'
+    );
+
+    const brassMat = this.makeStdMat('#d4a02c', { roughness: 0.26, metalness: 0.84 });
+    const marbleMat = this.makeStdMat(isNight ? '#333b4d' : '#c7c5be', { roughness: 0.42, metalness: 0.14 });
+
+    // Ornate gently-swinging golden OPENING BELL GANTRY overhanging North rim (STRICTLY outside R00!)
+    const bellZ = -halfD - 1.28;
+    const gantry = new THREE.Group();
+    gantry.position.set(0, -0.075, bellZ);
+
+    const colH = 3.25;
+    const colGeo = this.track(new THREE.CylinderGeometry(0.24, 0.3, colH, 12));
+    const baseGeo = this.track(new THREE.BoxGeometry(0.82, 0.32, 0.82));
+    for (const sx of [-2.45, 2.45]) {
+      const col = new THREE.Mesh(colGeo, marbleMat);
+      col.position.set(sx, colH * 0.5 + 0.16, 0);
+      const base = new THREE.Mesh(baseGeo, marbleMat);
+      base.position.set(sx, 0.16, 0);
+      const cap = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.76, 0.22, 0.76)), brassMat);
+      cap.position.set(sx, colH + 0.22, 0);
+      gantry.add(base, col, cap);
+    }
+
+    // Gilded crossbeam pediment arch
+    const beam = new THREE.Mesh(this.track(new THREE.BoxGeometry(5.9, 0.36, 0.62)), brassMat);
+    beam.position.set(0, colH + 0.46, 0);
+    gantry.add(beam);
+
+    const bannerTex = this.makeCanvasTex(512, 96, (ctx, w, h) => {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '800 40px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('OPENING BELL', w / 2, h / 2 + 2);
+    });
+    const banner = new THREE.Mesh(
+      this.track(new THREE.PlaneGeometry(3.8, 0.56)),
+      this.makeBasicMat('#ffffff', { map: bannerTex })
+    );
+    banner.position.set(0, colH + 0.92, 0.12);
+    const bannerFrame = new THREE.Mesh(this.track(new THREE.BoxGeometry(4.0, 0.68, 0.18)), brassMat);
+    bannerFrame.position.set(0, colH + 0.92, 0);
+    gantry.add(bannerFrame, banner);
+
+    // Sculpted lathed golden Opening Bell hanging from pivot!
+    const bellPivot = new THREE.Group();
+    bellPivot.position.set(0, colH + 0.28, 0.08);
+    const bellProfile = [
+      new THREE.Vector2(0.01, 0),
+      new THREE.Vector2(0.22, -0.05),
+      new THREE.Vector2(0.32, -0.25),
+      new THREE.Vector2(0.42, -0.68),
+      new THREE.Vector2(0.62, -1.04),
+      new THREE.Vector2(0.68, -1.12),
+      new THREE.Vector2(0.56, -1.12),
+    ];
+    const bellGeo = this.track(new THREE.LatheGeometry(bellProfile, 24));
+    const goldBellMat = this.makeStdMat('#f59e0b', {
+      roughness: 0.2,
+      metalness: 0.88,
+      emissive: '#b45309',
+      emissiveIntensity: 0.28,
+    });
+    const bellMesh = new THREE.Mesh(bellGeo, goldBellMat);
+    const clapper = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.14, 10, 10)), brassMat);
+    clapper.position.y = -1.14;
+    const bellHalo = new THREE.Mesh(
+      this.track(new THREE.RingGeometry(0.62, 0.82, 24)),
+      this.makeBasicMat('#fef08a', { transparent: true, opacity: 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    bellHalo.position.set(0, -0.78, 0.05);
+    this.addFxOnly(bellHalo);
+    bellPivot.add(bellMesh, clapper, bellHalo);
+    gantry.add(bellPivot);
+    this.swingBellPivot = bellPivot;
+    this.group.add(gantry);
+
+    // Curved perimeter stock ticker ribbons wrapping North, West, and East galleries
+    const tickerTex = this.makeTickerTex([
+      'IPO LIVE ▲',
+      'AAPL +1.10%',
+      'MSFT -0.26%',
+      'NVDA +3.67%',
+      'GOOGL +0.84%',
+      'META +1.92%',
+      '^VIX 16.4',
+    ]);
+    this.scrollTexes.push({ tex: tickerTex, speedX: 0.068 });
+    const ribbonMat = this.makeBasicMat('#ffffff', { map: tickerTex, side: THREE.DoubleSide });
+    const ribbonH = 0.62;
+    const ribbonGeoN = this.track(new THREE.PlaneGeometry(halfW * 0.68, ribbonH));
+    for (const sx of [-1, 1]) {
+      const rib = new THREE.Mesh(ribbonGeoN, ribbonMat);
+      rib.position.set(sx * (halfW * 0.62), 1.48, -halfD - 1.38);
+      rib.rotation.y = sx * -0.14;
+      this.group.add(rib);
+    }
+    const sideCurveLen = halfD * 1.65;
+    const sideRibGeo = this.track(new THREE.PlaneGeometry(sideCurveLen, ribbonH));
+    const westRib = new THREE.Mesh(sideRibGeo, ribbonMat);
+    westRib.position.set(-halfW - 1.42, 1.15, -halfD * 0.1);
+    westRib.rotation.y = Math.PI / 2;
+    const eastRib = new THREE.Mesh(sideRibGeo, ribbonMat);
+    eastRib.position.set(halfW + 1.42, 1.15, -halfD * 0.1);
+    eastRib.rotation.y = -Math.PI / 2;
+    this.group.add(westRib, eastRib);
+
+    // Brass trading-pit stanchions & velvet rope rails along low outer rim
+    const postGeo = this.track(new THREE.CylinderGeometry(0.036, 0.048, 0.42, 8));
+    const ropeMat = this.makeStdMat('#7f1d1d', { roughness: 0.85 });
+    const addStanchionRow = (x1: number, z1: number, x2: number, z2: number, segs: number) => {
+      for (let i = 0; i <= segs; i++) {
+        const f = i / segs;
+        const px = x1 + (x2 - x1) * f;
+        const pz = z1 + (z2 - z1) * f;
+        const post = new THREE.Mesh(postGeo, brassMat);
+        post.position.set(px, 0.14, pz);
+        this.group.add(post);
+        if (i < segs) {
+          const nx = x1 + (x2 - x1) * ((i + 1) / segs);
+          const nz = z1 + (z2 - z1) * ((i + 1) / segs);
+          const ropeCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(px, 0.3, pz),
+            new THREE.Vector3((px + nx) * 0.5, 0.22, (pz + nz) * 0.5),
+            new THREE.Vector3(nx, 0.3, nz),
+          ]);
+          const rope = new THREE.Mesh(
+            this.track(new THREE.TubeGeometry(ropeCurve, 8, 0.022, 6, false)),
+            ropeMat
+          );
+          this.group.add(rope);
+        }
+      }
+    };
+    addStanchionRow(-halfW + 1.5, halfD + 0.86, halfW - 1.5, halfD + 0.86, 6);
+    addStanchionRow(-halfW - 0.86, -halfD + 2, -halfW - 0.86, halfD - 1.5, 5);
+    addStanchionRow(halfW + 0.86, -halfD + 2, halfW + 0.86, halfD - 1.5, 5);
+
+    // Compact trading kiosks at outer corners
+    const scrMat = this.makeBasicMat('#00e5a0');
+    const kioskBase = this.track(new THREE.BoxGeometry(0.95, 0.62, 0.56));
+    const kioskTop = this.track(new THREE.BoxGeometry(0.86, 0.32, 0.08));
+    for (const [kx, kz, ry] of [
+      [-halfW - 1.38, -halfD - 0.85, Math.PI * 0.25],
+      [halfW + 1.38, -halfD - 0.85, -Math.PI * 0.25],
+    ]) {
+      const k = new THREE.Group();
+      k.position.set(kx, -0.075, kz);
+      k.rotation.y = ry;
+      const b = new THREE.Mesh(kioskBase, marbleMat);
+      b.position.y = 0.31;
+      const s = new THREE.Mesh(kioskTop, scrMat);
+      s.position.set(0, 0.72, 0.06);
+      s.rotation.x = -0.3;
+      k.add(b, s);
+      this.group.add(k);
+    }
+
+    // Subtle floating gold/white ticker confetti motes (FX only)
+    const moteGeo = this.track(new THREE.BoxGeometry(0.08, 0.016, 0.14));
+    for (let i = 0; i < 18; i++) {
+      const col = i % 3 === 0 ? '#fde68a' : i % 3 === 1 ? '#00e5a0' : '#f1f5f9';
+      const mesh = new THREE.Mesh(moteGeo, this.makeBasicMat(col, { transparent: true, opacity: 0.7 }));
+      this.addFxOnly(mesh);
+      this.group.add(mesh);
+      this.motes.push({
+        mesh,
+        baseX: (Math.sin(i * 4.1) * 0.9) * (halfW + 1.2),
+        baseY: 0.8,
+        baseZ: -halfD - 1.2 + (i % 5) * 2.2,
+        phase: i * 0.73,
+        speed: 0.45 + (i % 4) * 0.14,
+        radius: 0.45,
+        riseHeight: 2.2,
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. medium_antitrust_canyon — fluted marble columns, holo-gavels, subpoena vaults, spotlights
+  // ---------------------------------------------------------------------------
+  private buildAntitrustCanyon(halfW: number, halfD: number, isNight: boolean): void {
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.3,
+      2.3,
+      1.35,
+      isNight ? '#1b2030' : '#8d929c',
+      isNight ? '#0e121c' : '#525761'
+    );
+
+    const marbleMat = this.makeStdMat(isNight ? '#6d7788' : '#cbd0d8', { roughness: 0.56, metalness: 0.08 });
+    const trimMat = this.makeStdMat(isNight ? '#495264' : '#9ca3af', { roughness: 0.5, metalness: 0.15 });
+    const addColumn = (cx: number, cz: number, h: number) => {
+      const g = new THREE.Group();
+      g.position.set(cx, -0.075, cz);
+      const plinth = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.76, 0.24, 0.76)), trimMat);
+      plinth.position.y = 0.12;
+      const shaft = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.24, 0.28, h, 10)), marbleMat);
+      shaft.position.y = 0.24 + h * 0.5;
+      const cap = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.72, 0.18, 0.72)), trimMat);
+      cap.position.y = 0.24 + h + 0.09;
+      g.add(plinth, shaft, cap);
+      this.group.add(g);
+
+      // Soft night spotlight uplight cone
+      if (isNight) {
+        const coneGeo = this.track(new THREE.ConeGeometry(0.55, h * 0.9, 10, 1, true));
+        const coneMat = this.makeBasicMat('#fde68a', {
+          transparent: true,
+          opacity: 0.07,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const cone = new THREE.Mesh(coneGeo, coneMat);
+        cone.position.y = 0.28 + h * 0.45;
+        cone.rotation.x = Math.PI;
+        this.addFxOnly(cone);
+        g.add(cone);
+      }
+    };
+
+    // North neoclassical colonnade + cornice beam
+    for (let x = -halfW + 0.5; x <= halfW - 0.5; x += 2.6) {
+      addColumn(x, -halfD - 1.38, 2.35);
+    }
+    const cornice = new THREE.Mesh(
+      this.track(new THREE.BoxGeometry(halfW * 2 + 1.2, 0.34, 0.92)),
+      trimMat
+    );
+    cornice.position.set(0, 2.68, -halfD - 1.38);
+    this.group.add(cornice);
+
+    // Side canyon colonnades tapering lower toward South
+    for (let z = -halfD + 1.4; z <= halfD - 2.2; z += 3.1) {
+      const h = z > 1.5 ? 1.05 : z > -2 ? 1.65 : 2.1;
+      addColumn(-halfW - 1.35, z, h);
+      addColumn(halfW + 1.35, z, h);
+    }
+
+    // Floating slowly-bobbing golden HOLOGRAPHIC GAVELS
+    const holoGold = this.makeStdMat('#f59e0b', {
+      emissive: '#fbbf24',
+      emissiveIntensity: 0.65,
+      transparent: true,
+      opacity: 0.84,
+      roughness: 0.2,
+      metalness: 0.72,
+    });
+    const holoWireMat = this.makeBasicMat('#fde68a', { transparent: true, opacity: 0.42, depthWrite: false });
+    const addHoloGavel = (gx: number, gy: number, gz: number, phase: number, scale = 1.0) => {
+      const g = new THREE.Group();
+      g.position.set(gx, gy, gz);
+      g.scale.setScalar(scale);
+      const mallet = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.24, 0.24, 0.72, 12)), holoGold);
+      mallet.rotation.z = Math.PI / 2;
+      const bandGeo = this.track(new THREE.TorusGeometry(0.245, 0.03, 6, 14));
+      for (const sx of [-0.26, 0.26]) {
+        const band = new THREE.Mesh(bandGeo, holoWireMat);
+        band.position.x = sx;
+        band.rotation.y = Math.PI / 2;
+        g.add(band);
+      }
+      const handle = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.055, 0.072, 1.05, 8)), holoGold);
+      handle.position.y = -0.56;
+      const ring = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.55, 0.025, 6, 20)), holoWireMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = -0.82;
+      g.add(mallet, handle, ring);
+      g.rotation.z = 0.28;
+      this.group.add(g);
+      this.bobRotators.push({
+        obj: g,
+        baseY: gy,
+        bobAmp: 0.22,
+        bobSpeed: 1.5,
+        rotSpeedY: 0.55,
+        rotSpeedX: 0,
+        phase,
+      });
+    };
+    addHoloGavel(-halfW - 1.38, 2.35, -halfD - 1.05, 0.2, 0.95);
+    addHoloGavel(halfW + 1.38, 2.35, -halfD - 1.05, 1.9, 0.95);
+    addHoloGavel(0, 3.8, -halfD - 1.38, 3.1, 1.05);
+
+    // Subpoena vault stacks along outer terraces
+    const boxTex = this.makeCanvasTex(128, 64, (ctx, w, h) => {
+      ctx.fillStyle = '#d6cfc2';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(10, 12, w - 20, 18);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 16px "JetBrains Mono", monospace';
+      ctx.fillText('SUBPOENA', 22, 48);
+    });
+    const boxMat = this.makeStdMat('#ffffff', { map: boxTex, roughness: 0.88 });
+    const boxGeo = this.track(new THREE.BoxGeometry(0.52, 0.26, 0.38));
+    for (const [vx, vz, count] of [
+      [-halfW - 1.1, halfD - 1.1, 3],
+      [halfW + 1.1, halfD - 1.1, 3],
+      [-halfW - 1.05, -0.5, 4],
+      [halfW + 1.05, 1.4, 2],
+    ]) {
+      for (let i = 0; i < count; i++) {
+        const b = new THREE.Mesh(boxGeo, boxMat);
+        b.position.set(vx + Math.sin(i * 2.1) * 0.04, 0.055 + i * 0.265, vz);
+        b.rotation.y = (i % 2 === 0 ? 0.14 : -0.1) + vx * 0.05;
+        this.group.add(b);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. medium_cloud_campus — frosted-glass atrium arcs, reflecting pools, campus bikes, cypresses
+  // ---------------------------------------------------------------------------
+  private buildCloudCampus(halfW: number, halfD: number, isNight: boolean): void {
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.35,
+      2.35,
+      1.45,
+      isNight ? '#1b2638' : '#a8b3c0',
+      isNight ? '#0e1726' : '#64748b',
+      -0.12
+    );
+
+    // Shimmering infinity reflecting pools wrapping all 4 sides around slab edge!
+    const poolMat = this.track(
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uBaseColor: { value: new THREE.Color(isNight ? '#122f4a' : '#5889a8') },
+          uShimmerColor: { value: new THREE.Color(isNight ? '#38bdf8' : '#e0f2fe') },
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vWp;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWp = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec3 uBaseColor;
+          uniform vec3 uShimmerColor;
+          varying vec3 vWp;
+          void main() {
+            float w = sin(vWp.x * 3.8 + uTime * 1.1) * cos(vWp.z * 3.6 - uTime * 0.9);
+            float w2 = sin((vWp.x - vWp.z) * 5.2 + uTime * 1.4);
+            float s = smoothstep(0.35, 0.95, w * 0.6 + w2 * 0.4);
+            vec3 col = mix(uBaseColor, uShimmerColor, s * 0.35);
+            gl_FragColor = vec4(col, 0.92);
+          }
+        `,
+        transparent: true,
+      })
+    );
+    this.shaderMats.push(poolMat);
+    const makePoolStrip = (pw: number, pd: number, px: number, pz: number) => {
+      const g = this.track(new THREE.PlaneGeometry(pw, pd));
+      g.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, poolMat);
+      m.position.set(px, -0.105, pz);
+      this.group.add(m);
+    };
+    makePoolStrip(halfW * 2 + 2.5, 0.92, 0, -halfD - 0.88);
+    makePoolStrip(halfW * 2 + 2.5, 0.72, 0, halfD + 0.78);
+    makePoolStrip(0.92, halfD * 2 + 0.85, -halfW - 0.88, 0);
+    makePoolStrip(0.92, halfD * 2 + 0.85, halfW + 0.88, 0);
+
+    // Curved frosted-glass atrium arcs framing North skyline
+    const glassMat = this.makeStdMat(isNight ? '#476b8a' : '#dbeafe', {
+      roughness: 0.16,
+      metalness: 0.32,
+      transparent: true,
+      opacity: isNight ? 0.42 : 0.6,
+      side: THREE.DoubleSide,
+    });
+    const mullionMat = this.makeStdMat(isNight ? '#64748b' : '#cbd5e1', { roughness: 0.28, metalness: 0.68 });
+    const glowBandMat = this.makeBasicMat(isNight ? '#bae6fd' : '#f8fafc', { transparent: true, opacity: isNight ? 0.42 : 0.55 });
+
+    const buildAtriumArc = (radius: number, cx: number, cz: number, startAng: number, arcLen: number, h: number) => {
+      const arcGeo = this.track(new THREE.CylinderGeometry(radius, radius, h, 24, 1, true, startAng, arcLen));
+      const glass = new THREE.Mesh(arcGeo, glassMat);
+      glass.position.set(cx, h * 0.5 - 0.1, cz);
+      this.group.add(glass);
+
+      const bandGeo = this.track(new THREE.CylinderGeometry(radius + 0.02, radius + 0.02, 0.08, 24, 1, true, startAng, arcLen));
+      for (const frac of [0.35, 0.7, 0.98]) {
+        const band = new THREE.Mesh(bandGeo, frac === 0.98 ? mullionMat : glowBandMat);
+        band.position.set(cx, h * frac - 0.1, cz);
+        this.group.add(band);
+      }
+      const postGeo = this.track(new THREE.BoxGeometry(0.08, h + 0.08, 0.08));
+      for (let i = 0; i <= 6; i++) {
+        const ang = startAng + (i / 6) * arcLen;
+        const p = new THREE.Mesh(postGeo, mullionMat);
+        p.position.set(cx + Math.sin(ang) * radius, h * 0.5 - 0.08, cz + Math.cos(ang) * radius);
+        this.group.add(p);
+      }
+    };
+    buildAtriumArc(4.8, 0, -halfD - 5.1, -Math.PI * 0.36, Math.PI * 0.72, 2.55);
+    buildAtriumArc(2.6, -halfW - 3.0, -halfD - 1.2, Math.PI * 0.22, Math.PI * 0.5, 1.9);
+    buildAtriumArc(2.6, halfW + 3.0, -halfD - 1.2, -Math.PI * 0.72, Math.PI * 0.5, 1.9);
+
+    // Swaying cypress courtyards on outer boardwalk
+    for (let i = -1; i <= 1; i += 2) {
+      this.addCypressTree(i * (halfW + 1.65), -0.11, -halfD + 2.2, 1.35, isNight, 0.5 + i);
+      this.addCypressTree(i * (halfW + 1.65), -0.11, 0.2, 1.22, isNight, 1.8 + i);
+      this.addCypressTree(i * (halfW + 1.65), -0.11, halfD - 2.6, 1.05, isNight, 2.9 + i);
+      this.addCypressTree(i * (halfW * 0.68), -0.11, -halfD - 1.72, 1.48, isNight, 1.1 + i);
+    }
+
+    // Miniature campus bikes parked along East/West chrome racks
+    const bikeColors = ['#2dd4bf', '#f59e0b', '#818cf8', '#fb7185'];
+    const wheelGeo = this.track(new THREE.TorusGeometry(0.11, 0.018, 6, 12));
+    const tireMat = this.makeStdMat('#1f2937', { roughness: 0.8 });
+    const addBike = (bx: number, bz: number, rotY: number, colorHex: string) => {
+      const b = new THREE.Group();
+      b.position.set(bx, 0.02, bz);
+      b.rotation.y = rotY;
+      const w1 = new THREE.Mesh(wheelGeo, tireMat);
+      w1.position.set(-0.14, 0, 0);
+      const w2 = new THREE.Mesh(wheelGeo, tireMat);
+      w2.position.set(0.14, 0, 0);
+      const frame = new THREE.Mesh(
+        this.track(new THREE.BoxGeometry(0.28, 0.036, 0.03)),
+        this.makeStdMat(colorHex, { roughness: 0.4, metalness: 0.5 })
+      );
+      frame.position.set(0, 0.11, 0);
+      const post = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.028, 0.18, 0.028)), mullionMat);
+      post.position.set(0.11, 0.11, 0);
+      const bar = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.028, 0.028, 0.16)), mullionMat);
+      bar.position.set(0.11, 0.2, 0);
+      b.add(w1, w2, frame, post, bar);
+      this.group.add(b);
+    };
+    for (let i = 0; i < 4; i++) {
+      addBike(halfW + 1.72, -1.6 + i * 0.58, 0.12, bikeColors[i]);
+      addBike(-halfW - 1.72, 2.2 + i * 0.58, -0.1, bikeColors[(i + 2) % 4]);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. large_wall_street_corridor — granite bank colonnades, bronze Charging Bull, town cars, lamps
+  // ---------------------------------------------------------------------------
+  private buildWallStreetCorridor(halfW: number, halfD: number, isNight: boolean): void {
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.55,
+      2.85,
+      1.65,
+      isNight ? '#1c2230' : '#85888e',
+      isNight ? '#0e121b' : '#4a4d54'
+    );
+
+    const graniteMat = this.makeStdMat(isNight ? '#3d4557' : '#9ca1aa', { roughness: 0.72, metalness: 0.1 });
+    const trimMat = this.makeStdMat(isNight ? '#586278' : '#b8bec7', { roughness: 0.55, metalness: 0.18 });
+    const windowMat = this.makeBasicMat(isNight ? '#fde68a' : '#334155', { transparent: true, opacity: isNight ? 0.45 : 0.7 });
+
+    const addBankFacade = (fx: number, fz: number, w: number, h: number, rotY: number) => {
+      const g = new THREE.Group();
+      g.position.set(fx, -0.075, fz);
+      g.rotation.y = rotY;
+      const body = new THREE.Mesh(this.track(new THREE.BoxGeometry(w, h, 1.15)), graniteMat);
+      body.position.y = h * 0.5;
+      const cornice = new THREE.Mesh(this.track(new THREE.BoxGeometry(w + 0.24, 0.22, 1.32)), trimMat);
+      cornice.position.y = h + 0.08;
+      g.add(body, cornice);
+      const colGeo = this.track(new THREE.CylinderGeometry(0.14, 0.16, h * 0.86, 8));
+      const winGeo = this.track(new THREE.PlaneGeometry(0.32, 0.48));
+      const colCount = Math.max(3, Math.floor(w / 1.1));
+      for (let i = 0; i < colCount; i++) {
+        const cx = -w * 0.42 + (i / (colCount - 1)) * (w * 0.84);
+        const col = new THREE.Mesh(colGeo, trimMat);
+        col.position.set(cx, h * 0.43, 0.62);
+        g.add(col);
+        if (i < colCount - 1) {
+          const wx = cx + (w * 0.84) / ((colCount - 1) * 2);
+          const win = new THREE.Mesh(winGeo, windowMat);
+          win.position.set(wx, h * 0.58, 0.585);
+          g.add(win);
+        }
+      }
+      this.group.add(g);
+    };
+
+    // North flanking granite bank facades leaving center plaza open for the Charging Bull!
+    addBankFacade(-halfW * 0.58, -halfD - 1.82, 5.4, 2.75, 0);
+    addBankFacade(halfW * 0.58, -halfD - 1.82, 5.4, 2.75, 0);
+    addBankFacade(-halfW - 1.72, -halfD * 0.42, 4.8, 2.2, Math.PI / 2);
+    addBankFacade(halfW + 1.72, -halfD * 0.42, 4.8, 2.2, -Math.PI / 2);
+
+    // Sculpted bronze CHARGING BULL monument on North-center plaza pedestal!
+    const bullPlaza = new THREE.Group();
+    bullPlaza.position.set(0, -0.075, -halfD - 1.55);
+    const ped1 = new THREE.Mesh(this.track(new THREE.BoxGeometry(3.2, 0.24, 1.8)), trimMat);
+    ped1.position.y = 0.12;
+    const ped2 = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.5, 0.28, 1.25)), graniteMat);
+    ped2.position.y = 0.38;
+    bullPlaza.add(ped1, ped2);
+
+    const bronzeMat = this.makeStdMat('#9c6631', {
+      roughness: 0.26,
+      metalness: 0.86,
+      emissive: '#593214',
+      emissiveIntensity: isNight ? 0.22 : 0.08,
+    });
+    const bull = new THREE.Group();
+    bull.position.set(0, 0.52, 0);
+    // Muscular body & lowered shoulders
+    const torso = new THREE.Mesh(this.track(new THREE.CapsuleGeometry(0.32, 0.72, 6, 12)), bronzeMat);
+    torso.rotation.z = Math.PI / 2;
+    torso.position.set(0.05, 0.58, 0);
+    const hump = new THREE.Mesh(this.track(new THREE.DodecahedronGeometry(0.36, 0)), bronzeMat);
+    hump.position.set(0.42, 0.68, 0);
+    hump.scale.set(1.1, 0.96, 0.88);
+    const head = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.46, 0.34, 0.32)), bronzeMat);
+    head.position.set(0.82, 0.5, 0.06);
+    head.rotation.z = -0.36;
+    head.rotation.y = 0.22;
+    // Sweeping horns
+    const hornGeo = this.track(new THREE.ConeGeometry(0.055, 0.44, 6));
+    for (const sz of [-1, 1]) {
+      const horn = new THREE.Mesh(hornGeo, bronzeMat);
+      horn.position.set(0.95, 0.72, 0.06 + sz * 0.2);
+      horn.rotation.x = sz * 0.52;
+      horn.rotation.z = -0.45;
+      bull.add(horn);
+    }
+    // Legs
+    const legGeo = this.track(new THREE.CylinderGeometry(0.085, 0.062, 0.56, 8));
+    for (const [lx, lz, rz] of [[-0.36, -0.18, 0.22], [-0.32, 0.18, -0.12], [0.46, -0.2, -0.24], [0.42, 0.2, 0.16]]) {
+      const leg = new THREE.Mesh(legGeo, bronzeMat);
+      leg.position.set(lx, 0.28, lz);
+      leg.rotation.z = rz;
+      bull.add(leg);
+    }
+    // Sweeping tail
+    const tail = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.032, 0.018, 0.52, 6)), bronzeMat);
+    tail.position.set(-0.62, 0.64, 0.08);
+    tail.rotation.z = 0.62;
+    bull.add(torso, hump, head, tail);
+    bull.scale.setScalar(1.38);
+    bullPlaza.add(bull);
+    if (isNight) {
+      const spot = new THREE.Mesh(
+        this.track(new THREE.ConeGeometry(1.6, 2.2, 12, 1, true)),
+        this.makeBasicMat('#fde68a', { transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+      );
+      spot.position.set(0, 1.5, 0);
+      this.addFxOnly(spot);
+      bullPlaza.add(spot);
+    }
+    this.group.add(bullPlaza);
+
+    // Classic double-globe streetlamps
+    for (const sx of [-halfW + 1.5, -halfW * 0.35, halfW * 0.35, halfW - 1.5]) {
+      this.addStreetlamp(sx, -0.075, -halfD - 0.78, isNight, 0.92, true);
+      this.addStreetlamp(sx, -0.075, halfD + 1.32, isNight, 0.44, false);
+    }
+
+    // Yellow town cars / NYC cabs cruising subtly along outer curb lanes!
+    const cabMat = this.makeStdMat('#ca9a2e', { roughness: 0.38, metalness: 0.26 });
+    const glassMat = this.makeStdMat('#1e293b', { roughness: 0.16, metalness: 0.62 });
+    const wheelMat = this.makeStdMat('#111827', { roughness: 0.85 });
+    const taxiLightMat = this.makeBasicMat('#fef08a');
+    const cabLoop = [
+      { x: -halfW - 0.92, z: halfD + 0.95 },
+      { x: -halfW - 0.92, z: -halfD - 0.95 },
+      { x: halfW + 0.92, z: -halfD - 0.95 },
+      { x: halfW + 0.92, z: halfD + 0.95 },
+    ];
+    for (let i = 0; i < 4; i++) {
+      const car = new THREE.Group();
+      const chassis = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.32, 0.14, 0.64)), cabMat);
+      chassis.position.y = 0.11;
+      const cabin = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.28, 0.12, 0.34)), glassMat);
+      cabin.position.set(0, 0.22, -0.02);
+      const sign = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.12, 0.045, 0.06)), taxiLightMat);
+      sign.position.set(0, 0.3, 0);
+      car.add(chassis, cabin, sign);
+      const whGeo = this.track(new THREE.CylinderGeometry(0.052, 0.052, 0.045, 8));
+      whGeo.rotateZ(Math.PI / 2);
+      for (const [wx, wz] of [[-0.15, -0.18], [0.15, -0.18], [-0.15, 0.18], [0.15, 0.18]]) {
+        const w = new THREE.Mesh(whGeo, wheelMat);
+        w.position.set(wx, 0.052, wz);
+        car.add(w);
+      }
+      this.group.add(car);
+      this.movers.push({ obj: car, path: cabLoop, progress: i / 4, speed: 0.028, y: -0.072 });
+    }
+
+    // Fluttering ticker-tape motes (FX only)
+    const tapeGeo = this.track(new THREE.BoxGeometry(0.09, 0.012, 0.18));
+    for (let i = 0; i < 20; i++) {
+      const mesh = new THREE.Mesh(
+        tapeGeo,
+        this.makeBasicMat(i % 2 === 0 ? '#f1f5f9' : '#fde68a', { transparent: true, opacity: 0.62 })
+      );
+      this.addFxOnly(mesh);
+      this.group.add(mesh);
+      this.motes.push({
+        mesh,
+        baseX: Math.sin(i * 2.9) * (halfW + 0.8),
+        baseY: 1.0,
+        baseZ: Math.cos(i * 3.7) * (halfD * 0.75) - 1.4,
+        phase: i * 0.61,
+        speed: 0.38 + (i % 4) * 0.12,
+        radius: 0.65,
+        riseHeight: 2.6,
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. large_fab_foundry — amber EUV lithography towers, wafer monorails, basalt molten seams, steam
+  // ---------------------------------------------------------------------------
+  private buildFabFoundry(halfW: number, halfD: number, isNight: boolean): void {
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.6,
+      2.6,
+      1.45,
+      isNight ? '#1b1d22' : '#6b6d70',
+      isNight ? '#0e0f12' : '#3d3e42'
+    );
+
+    // Amber EUV lithography towers along North & upper flanks
+    const steelMat = this.makeStdMat(isNight ? '#2b313c' : '#58606d', { roughness: 0.45, metalness: 0.68 });
+    const amberGlassMat = this.makeStdMat('#f59e0b', {
+      emissive: '#d97706',
+      emissiveIntensity: isNight ? 0.78 : 0.42,
+      roughness: 0.2,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.86,
+    });
+    this.pulseMats.push({
+      mat: amberGlassMat,
+      phase: 0,
+      speed: 1.4,
+      min: isNight ? 0.55 : 0.28,
+      max: isNight ? 0.95 : 0.52,
+      isEmissive: true,
+    });
+
+    const addEuvTower = (tx: number, tz: number, h: number) => {
+      const g = new THREE.Group();
+      g.position.set(tx, -0.075, tz);
+      const hull = new THREE.Mesh(this.track(new THREE.BoxGeometry(1.45, h, 1.25)), steelMat);
+      hull.position.y = h * 0.5;
+      const bay = new THREE.Mesh(this.track(new THREE.BoxGeometry(1.22, h * 0.56, 1.3)), amberGlassMat);
+      bay.position.y = h * 0.46;
+      const cap = new THREE.Mesh(this.track(new THREE.BoxGeometry(1.62, 0.22, 1.42)), steelMat);
+      cap.position.y = h + 0.08;
+      const stack = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.18, 0.22, 0.85, 8)), steelMat);
+      stack.position.set(0.4, h + 0.52, -0.2);
+      g.add(hull, bay, cap, stack);
+      this.group.add(g);
+    };
+    for (let x = -halfW + 1.8; x <= halfW - 1.8; x += 5.2) {
+      addEuvTower(x, -halfD - 1.65, 2.35 + (Math.abs(x) < 3 ? 0.55 : 0));
+    }
+    addEuvTower(-halfW - 1.65, -halfD * 0.48, 2.15);
+    addEuvTower(halfW + 1.65, -halfD * 0.48, 2.15);
+
+    // Gliding overhead miniature wafer-transport monorail pods along side rims!
+    const railMat = this.makeStdMat('#64748b', { roughness: 0.32, metalness: 0.78 });
+    const podMat = this.makeStdMat('#e2e8f0', { roughness: 0.25, metalness: 0.45 });
+    const podGlowMat = this.makeBasicMat('#fbbf24');
+    const railY = 2.65;
+    for (const side of [-1, 1]) {
+      const rx = side * (halfW + 1.15);
+      const beam = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.18, 0.16, halfD * 2 - 1.6)), railMat);
+      beam.position.set(rx, railY, -0.6);
+      this.group.add(beam);
+      // Support pylons
+      for (const pz of [-halfD + 0.8, 0, halfD - 2.6]) {
+        const pylon = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.18, railY + 0.1, 0.18)), steelMat);
+        pylon.position.set(rx, railY * 0.5 - 0.05, pz);
+        this.group.add(pylon);
+      }
+      // 2 gliding FOUP wafer pods per rail
+      for (let p = 0; p < 2; p++) {
+        const pod = new THREE.Group();
+        const body = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.56, 0.36, 0.82)), podMat);
+        body.position.y = -0.32;
+        const hanger = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.12, 0.24, 0.24)), railMat);
+        hanger.position.y = -0.06;
+        const beacon = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.58, 0.06, 0.32)), podGlowMat);
+        beacon.position.y = -0.34;
+        pod.add(body, hanger, beacon);
+        pod.position.set(rx, railY, 0);
+        this.group.add(pod);
+        this.shuttles.push({
+          obj: pod,
+          axis: 'z',
+          min: -halfD + 1.4,
+          max: halfD - 3.2,
+          baseY: railY,
+          phase: (side === 1 ? Math.PI : 0) + p * Math.PI * 0.85,
+          speed: 0.42 + p * 0.14,
+        });
+      }
+    }
+
+    // Volcanic basalt outcrops w/ molten lava glow seams
+    const basaltMat = this.makeStdMat('#23252b', { roughness: 0.94, flatShading: true });
+    const magmaMat = this.makeBasicMat('#ea580c', { transparent: true, opacity: 0.85 });
+    this.pulseMats.push({ mat: magmaMat, phase: 0.8, speed: 2.1, min: 0.5, max: 1.0, isEmissive: false });
+    const rockGeo = this.track(new THREE.DodecahedronGeometry(0.68, 0));
+    const seamGeo = this.track(new THREE.BoxGeometry(1.4, 0.03, 0.14));
+    for (const [bx, bz, sc] of [
+      [-halfW - 1.65, halfD - 1.4, 1.05],
+      [halfW + 1.65, halfD - 1.4, 1.05],
+      [-halfW - 1.7, 2.2, 0.85],
+      [halfW + 1.7, 2.2, 0.85],
+      [0, -halfD - 1.75, 1.15],
+    ]) {
+      const rock = new THREE.Mesh(rockGeo, basaltMat);
+      rock.position.set(bx, 0.12, bz);
+      rock.scale.set(sc * 1.3, sc * 0.72, sc * 1.1);
+      rock.rotation.set(bx * 0.2, bz * 0.3, 0.15);
+      const seam = new THREE.Mesh(seamGeo, magmaMat);
+      seam.position.set(bx * 0.98, -0.055, bz);
+      seam.rotation.y = bx < 0 ? 0.5 : -0.5;
+      this.group.add(rock, seam);
+    }
+
+    // Rising steam plumes from cooling stacks & volcanic basalt vents (FX only)
+    const steamGeo = this.track(new THREE.SphereGeometry(0.28, 7, 7));
+    const vents: Array<[number, number, number]> = [
+      [-halfW + 2.2, 2.7, -halfD - 1.85],
+      [halfW - 2.2, 2.7, -halfD - 1.85],
+      [-halfW - 1.65, 0.38, halfD - 1.4],
+      [halfW + 1.65, 0.38, halfD - 1.4],
+      [0, 0.45, -halfD - 1.75],
+    ];
+    vents.forEach(([vx, vy, vz], vi) => {
+      for (let p = 0; p < 2; p++) {
+        const sMat = this.makeBasicMat(isNight ? '#fdba74' : '#e2e8f0', {
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+        });
+        const puff = new THREE.Mesh(steamGeo, sMat);
+        this.addFxOnly(puff);
+        this.group.add(puff);
+        this.steamPlumes.push({
+          mesh: puff,
+          mat: sMat,
+          baseX: vx,
+          baseY: vy,
+          baseZ: vz,
+          phase: vi * 0.29 + p * 0.5,
+          speed: 0.28 + (vi % 2) * 0.08,
+          riseHeight: 2.1,
+          baseScale: 0.9,
+        });
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 9. large_metaverse_plaza — cyan wireframe infinity arches, VR cubes, monoliths, grid pylons
+  // ---------------------------------------------------------------------------
+  private buildMetaversePlaza(halfW: number, halfD: number, isNight: boolean): void {
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.65,
+      2.75,
+      1.55,
+      isNight ? '#111a33' : '#5f6f87',
+      isNight ? '#080e1f' : '#354359',
+      -0.08
+    );
+
+    // Subtle perspective horizon grid shader plate wrapping outer apron
+    const gridMat = this.track(
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uLineColor: { value: new THREE.Color(isNight ? '#00d4ff' : '#bae6fd') },
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vWp;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWp = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec3 uLineColor;
+          varying vec3 vWp;
+          void main() {
+            vec2 g = abs(fract(vWp.xz * 1.0 - 0.5) - 0.5) / 0.04;
+            float line = 1.0 - min(min(g.x, g.y), 1.0);
+            float pulse = 0.6 + 0.4 * sin(vWp.z * 0.4 - uTime * 1.8);
+            gl_FragColor = vec4(uLineColor, line * 0.36 * pulse);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    this.shaderMats.push(gridMat);
+    const makeGrid = (gw: number, gd: number, gx: number, gz: number) => {
+      const geo = this.track(new THREE.PlaneGeometry(gw, gd));
+      geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, gridMat);
+      m.position.set(gx, -0.068, gz);
+      this.group.add(m);
+    };
+    makeGrid(halfW * 2 + 5.2, 2.35, 0, -halfD - 1.55);
+    makeGrid(halfW * 2 + 5.2, 1.15, 0, halfD + 0.94);
+    makeGrid(2.25, halfD * 2 + 0.8, -halfW - 1.48, 0);
+    makeGrid(2.25, halfD * 2 + 0.8, halfW + 1.48, 0);
+
+    // Glowing cyan wireframe INFINITY ARCHES framing North skyline
+    const wireMat = this.track(
+      new THREE.LineBasicMaterial({ color: '#00d4ff', transparent: true, opacity: isNight ? 0.86 : 0.62 })
+    );
+    const tubeWireMat = this.makeBasicMat('#00d4ff', {
+      transparent: true,
+      opacity: isNight ? 0.68 : 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const addInfinityArch = (ax: number, ay: number, az: number, scale: number, rotY = 0) => {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 48; i++) {
+        const t = (i / 48) * Math.PI * 2;
+        const denom = 1 + Math.sin(t) * Math.sin(t);
+        const lx = (Math.cos(t) / denom) * 3.6;
+        const ly = ((Math.sin(t) * Math.cos(t)) / denom) * 2.4;
+        pts.push(new THREE.Vector3(lx, ly, 0));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts, true);
+      const archGeo = this.track(new THREE.TubeGeometry(curve, 52, 0.085, 6, true));
+      const mesh = new THREE.Mesh(archGeo, tubeWireMat);
+      mesh.position.set(ax, ay, az);
+      mesh.scale.setScalar(scale);
+      mesh.rotation.y = rotY;
+      this.group.add(mesh);
+
+      const edges = new THREE.LineSegments(this.track(new THREE.EdgesGeometry(archGeo, 25)), wireMat);
+      edges.position.copy(mesh.position);
+      edges.scale.copy(mesh.scale);
+      edges.rotation.copy(mesh.rotation);
+      this.group.add(edges);
+    };
+    addInfinityArch(0, 3.05, -halfD - 1.95, 1.35, 0);
+    addInfinityArch(-halfW - 1.78, 1.95, -halfD * 0.45, 0.72, Math.PI / 2);
+    addInfinityArch(halfW + 1.78, 1.95, -halfD * 0.45, 0.72, -Math.PI / 2);
+
+    // Slowly rotating translucent VR cubes & untextured wireframe monoliths
+    const vrGlassMat = this.makeStdMat('#38bdf8', {
+      transparent: true,
+      opacity: isNight ? 0.22 : 0.28,
+      roughness: 0.1,
+      metalness: 0.5,
+      emissive: '#0284c7',
+      emissiveIntensity: 0.35,
+    });
+    const monoMat = this.makeStdMat(isNight ? '#1c2640' : '#475569', { roughness: 0.38, metalness: 0.62 });
+    const vrCubeGeo = this.track(new THREE.BoxGeometry(0.92, 0.92, 0.92));
+    const vrEdgesGeo = this.track(new THREE.EdgesGeometry(vrCubeGeo));
+    const monoGeo = this.track(new THREE.BoxGeometry(0.74, 2.2, 0.74));
+    const monoEdgesGeo = this.track(new THREE.EdgesGeometry(monoGeo));
+
+    const cubeCoords: Array<[number, number, number, number]> = [
+      [-halfW - 1.58, 1.95, -halfD - 1.35, 0.1],
+      [halfW + 1.58, 1.95, -halfD - 1.35, 1.4],
+      [-halfW - 1.58, 1.42, halfD * 0.48, 2.6],
+      [halfW + 1.58, 1.42, halfD * 0.48, 3.8],
+    ];
+    for (const [cx, cy, cz, ph] of cubeCoords) {
+      const grp = new THREE.Group();
+      grp.position.set(cx, cy, cz);
+      const box = new THREE.Mesh(vrCubeGeo, vrGlassMat);
+      const edges = new THREE.LineSegments(vrEdgesGeo, wireMat);
+      grp.add(box, edges);
+      this.group.add(grp);
+      this.bobRotators.push({
+        obj: grp,
+        baseY: cy,
+        bobAmp: 0.26,
+        bobSpeed: 1.25,
+        rotSpeedY: 0.48,
+        rotSpeedX: 0.32,
+        phase: ph,
+      });
+    }
+
+    for (const [mx, mz] of [
+      [-halfW * 0.56, -halfD - 1.75],
+      [halfW * 0.56, -halfD - 1.75],
+    ]) {
+      const mono = new THREE.Mesh(monoGeo, monoMat);
+      mono.position.set(mx, 1.02, mz);
+      const edges = new THREE.LineSegments(monoEdgesGeo, wireMat);
+      edges.position.copy(mono.position);
+      this.group.add(mono, edges);
+    }
+
+    // Horizon grid pylons with rising cyan scan rings
+    const pylonGeo = this.track(new THREE.CylinderGeometry(0.09, 0.14, 2.8, 6));
+    const ringGeo = this.track(new THREE.TorusGeometry(0.28, 0.024, 6, 16));
+    ringGeo.rotateX(Math.PI / 2);
+    const pylonCoords: Array<[number, number, number]> = [
+      [-halfW - 1.48, -halfD + 2.0, 0.2],
+      [halfW + 1.48, -halfD + 2.0, 0.7],
+      [-halfW - 1.48, 0.6, 0.4],
+      [halfW + 1.48, 0.6, 0.9],
+    ];
+    for (const [px, pz, ph] of pylonCoords) {
+      const p = new THREE.Mesh(pylonGeo, monoMat);
+      p.position.set(px, 1.32, pz);
+      this.group.add(p);
+
+      const rm = this.makeBasicMat('#22d3ee', { transparent: true, opacity: 0.5, depthWrite: false });
+      const ring = new THREE.Mesh(ringGeo, rm);
+      ring.position.set(px, 0.2, pz);
+      this.group.add(ring);
+      this.ringPulses.push({ mesh: ring, baseY: 0.18, span: 2.35, phase: ph, speed: 0.36 });
+    }
+
+    // Digital wire motes (FX only)
+    const moteGeo = this.track(new THREE.OctahedronGeometry(0.06, 0));
+    for (let i = 0; i < 18; i++) {
+      const m = new THREE.Mesh(moteGeo, this.makeBasicMat(i % 2 === 0 ? '#00d4ff' : '#a78bfa', { transparent: true, opacity: 0.62 }));
+      this.addFxOnly(m);
+      this.group.add(m);
+      this.motes.push({
+        mesh: m,
+        baseX: Math.sin(i * 3.1) * (halfW + 1.3),
+        baseY: 0.6,
+        baseZ: Math.cos(i * 2.5) * (halfD * 0.8) - 1.0,
+        phase: i * 0.55,
+        speed: 0.42 + (i % 3) * 0.15,
+        radius: 0.55,
+        riseHeight: 2.5,
+      });
+    }
+  }
+
+  private clear(): void {
+    while (this.group.children.length > 0) {
+      this.group.remove(this.group.children[0]);
+    }
+    for (const r of this.resources) {
+      r.dispose();
+    }
+    this.resources = [];
+    this.fxOnlyObjects = [];
+    this.movers = [];
+    this.shuttles = [];
+    this.sways = [];
+    this.leds = [];
+    this.scrollTexes = [];
+    this.bobRotators = [];
+    this.motes = [];
+    this.steamPlumes = [];
+    this.pulseMats = [];
+    this.shaderMats = [];
+    this.ringPulses = [];
+    this.swingBellPivot = null;
+  }
+
+  public dispose(): void {
+    this.clear();
+  }
+}
