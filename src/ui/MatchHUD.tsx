@@ -16,6 +16,7 @@ import {
   getFlankForUnitPos,
   getUnitSignatureOrExecSkillId,
   getSkillDefLookupInfo,
+  hasAlphaInMatch,
   isUnitActiveOnBoard,
 } from '../core';
 import type { FlankIndex, UnitClass, UnitInstance, VisibilityView } from '../core';
@@ -113,6 +114,7 @@ export const MatchHUD: React.FC = () => {
     aiThinking,
     matchMode,
     setSelectedUnitId,
+    pushToast,
   } = useGameStore();
 
   const boardRef = useRef<BoardCanvasHandle | null>(null);
@@ -227,6 +229,14 @@ export const MatchHUD: React.FC = () => {
   );
 
   const isMyTurn = matchMode === 'hotseat' ? true : activePlayer === viewerPlayer;
+  const isAlphaMatch = hasAlphaInMatch(gameState);
+  const oppPs = gameState.players[commandPs.id === 'p1' ? 'p2' : 'p1'];
+  const hypeReady = Boolean(
+    commandGoddess && !commandGoddess.isHyperscale && commandPs.hype >= HYPERSCALE_COST
+  );
+  const canHyperscaleNow = Boolean(
+    isMyTurn && gameState.phase === 'PLAYING' && hypeReady
+  );
   const canUndo = Boolean(gameState.pendingUndo && !gameState.pendingUndo.locked && isMyTurn);
   const undoTooltip = gameState.pendingUndo?.locked
     ? `LOCKED: ${gameState.pendingUndo.lockReason ?? 'Reveal / capture occurred'}`
@@ -338,8 +348,17 @@ export const MatchHUD: React.FC = () => {
             {/* 12-Segment Hype Gauge */}
             <div className="hype-gauge-box">
               <div className="hype-label-row hype-value tnum">
-                <span className="text-hype">HYPE</span>
-                <span className="text-hype">{commandPs.hype} / 12</span>
+                <span className="text-hype">⚡ HYPE</span>
+                <span className="text-hype">
+                  {commandPs.hype} / 12{' '}
+                  <span style={{ opacity: 0.78, fontSize: '0.85em' }}>
+                    {commandGoddess.isHyperscale
+                      ? '· HYPER'
+                      : commandPs.hype >= HYPERSCALE_COST
+                        ? '· READY!'
+                        : '· 10H HYPER'}
+                  </span>
+                </span>
               </div>
               <div className="hype-pips" aria-label={`Hype ${commandPs.hype} of 12`}>
                 {Array.from({ length: 12 }).map((_, i) => (
@@ -560,16 +579,16 @@ export const MatchHUD: React.FC = () => {
   const boardTopOverlays = (
     <div className="board-top-overlays">
       <div id="hud-flanks" className="tnum">
-        <span className={`flank-seg ${gameState.monetizedFlank === 0 ? 'is-monetized' : ''}`}>
-          W: {activePs.flankCp[0]} CP {gameState.monetizedFlank === 0 && '$'}
+        <span className={`flank-seg ${isAlphaMatch && gameState.monetizedFlank === 0 ? 'is-monetized' : ''}`}>
+          W: {activePs.flankCp[0]} CP {isAlphaMatch && gameState.monetizedFlank === 0 && '$'}
         </span>
         <span className="flank-seg-sep">|</span>
-        <span className={`flank-seg ${gameState.monetizedFlank === 1 ? 'is-monetized' : ''}`}>
-          C: {activePs.flankCp[1]} CP {gameState.monetizedFlank === 1 && '$'}
+        <span className={`flank-seg ${isAlphaMatch && gameState.monetizedFlank === 1 ? 'is-monetized' : ''}`}>
+          C: {activePs.flankCp[1]} CP {isAlphaMatch && gameState.monetizedFlank === 1 && '$'}
         </span>
         <span className="flank-seg-sep">|</span>
-        <span className={`flank-seg ${gameState.monetizedFlank === 2 ? 'is-monetized' : ''}`}>
-          E: {activePs.flankCp[2]} CP {gameState.monetizedFlank === 2 && '$'}
+        <span className={`flank-seg ${isAlphaMatch && gameState.monetizedFlank === 2 ? 'is-monetized' : ''}`}>
+          E: {activePs.flankCp[2]} CP {isAlphaMatch && gameState.monetizedFlank === 2 && '$'}
         </span>
       </div>
 
@@ -833,7 +852,15 @@ export const MatchHUD: React.FC = () => {
             <span>
               W{activePs.flankCp[0]} C{activePs.flankCp[1]} E{activePs.flankCp[2]}
             </span>
-            <span className="text-hype">H:{commandPs.hype}/12</span>
+            <button
+              type="button"
+              className={`mobile-hype-pill tnum ${hypeReady ? 'is-ready' : ''}`}
+              data-testid="landscape-hype-counter"
+              onClick={() => openDrawer('goddess')}
+              title={`Hype ${commandPs.hype}/12 (Opp: ${oppPs.hype}/12)`}
+            >
+              ⚡{commandPs.hype}/12
+            </button>
           </div>
           {(gameState.phase === 'DEPLOY' || targetingSkill !== null || (isMyTurn && activePs.proPilotPromptPending !== null)) &&
             boardTopOverlays}
@@ -995,8 +1022,17 @@ export const MatchHUD: React.FC = () => {
             </span>
             <span>R{String(gameState.round).padStart(2, '0')}/{gameState.roundCap}</span>
             <span className="text-muted">
-              W{activePs.flankCp[0]} C{activePs.flankCp[1]} E{activePs.flankCp[2]}
+              W{activePs.flankCp[0]}C{activePs.flankCp[1]}E{activePs.flankCp[2]}
             </span>
+            <button
+              type="button"
+              className={`mobile-hype-pill tnum ${hypeReady ? 'is-ready' : ''}`}
+              data-testid="mobile-hype-counter"
+              onClick={() => openDrawer('goddess')}
+              title={`Hype ${commandPs.hype}/12 (Opp: ${oppPs.hype}/12)`}
+            >
+              ⚡{commandPs.hype}/12
+            </button>
             <span className="text-hype">${p1Ex}-{p2Ex}</span>
           </div>
           <div className="mobile-top-actions">
@@ -1209,19 +1245,53 @@ export const MatchHUD: React.FC = () => {
             </span>
           </div>
           <div className="hud-cp-strip tnum">
-            <span className={`hud-cp-chip ${gameState.monetizedFlank === 0 ? 'is-monetized' : ''}`}>
+            <span className={`hud-cp-chip ${isAlphaMatch && gameState.monetizedFlank === 0 ? 'is-monetized' : ''}`}>
               W:{activePs.flankCp[0]}
             </span>
-            <span className={`hud-cp-chip ${gameState.monetizedFlank === 1 ? 'is-monetized' : ''}`}>
+            <span className={`hud-cp-chip ${isAlphaMatch && gameState.monetizedFlank === 1 ? 'is-monetized' : ''}`}>
               C:{activePs.flankCp[1]}
             </span>
-            <span className={`hud-cp-chip ${gameState.monetizedFlank === 2 ? 'is-monetized' : ''}`}>
+            <span className={`hud-cp-chip ${isAlphaMatch && gameState.monetizedFlank === 2 ? 'is-monetized' : ''}`}>
               E:{activePs.flankCp[2]}
             </span>
           </div>
           <div className="hud-exchange-pill tnum" title="Exchange Points held">
             <span>$ {p1Ex}-{p2Ex}</span>
           </div>
+          <button
+            type="button"
+            className={`hud-hype-pill tnum ${hypeReady ? 'is-ready' : ''} ${commandGoddess?.isHyperscale ? 'is-hyper' : ''}`}
+            data-testid="hud-hype-counter"
+            title={`Your Hype: ${commandPs.hype}/12 · Opponent Hype: ${oppPs.hype}/12`}
+            onClick={() => {
+              if (canHyperscaleNow) {
+                triggerHyperscale();
+              } else {
+                pushToast(
+                  commandGoddess?.isHyperscale
+                    ? `Hyperscale Active · Hype ${commandPs.hype}/12 (reverts at 0H)`
+                    : `Hype ${commandPs.hype}/12 — reach 10H to trigger Hyperscale Form`,
+                  'info'
+                );
+              }
+            }}
+          >
+            <span>⚡ HYPE {commandPs.hype}/12</span>
+            <span className="hud-hype-bar" aria-hidden="true">
+              <span
+                className="hud-hype-bar-fill"
+                style={{ width: `${Math.min(100, (commandPs.hype / 12) * 100)}%` }}
+              />
+            </span>
+            {commandGoddess?.isHyperscale ? (
+              <span className="hud-hype-badge">HYPER</span>
+            ) : hypeReady ? (
+              <span className="hud-hype-badge">READY</span>
+            ) : null}
+          </button>
+          <span className="hud-opp-hype tnum" title={`Opponent Hype: ${oppPs.hype}/12`}>
+            OPP ⚡{oppPs.hype}
+          </span>
           {aiThinking && <span className="pill pill-indigo">AI…</span>}
         </div>
 

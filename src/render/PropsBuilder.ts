@@ -188,6 +188,8 @@ export class PropsBuilder {
         break;
     }
 
+    this.addHeroShowcase(mapId, halfW, halfD, isNight);
+
     for (const obj of this.fxOnlyObjects) {
       obj.visible = !this.lowFx;
     }
@@ -354,6 +356,7 @@ export class PropsBuilder {
       depthWrite?: boolean;
       blending?: THREE.Blending;
       side?: THREE.Side;
+      toneMapped?: boolean;
     }
   ): THREE.MeshBasicMaterial {
     return this.track(
@@ -365,8 +368,59 @@ export class PropsBuilder {
         depthWrite: opts?.depthWrite ?? true,
         blending: opts?.blending ?? THREE.NormalBlending,
         side: opts?.side ?? THREE.FrontSide,
+        toneMapped: opts?.toneMapped ?? true,
       })
     );
+  }
+
+  /** Bloom-ready emissive basic material for neon trims, illuminated windows, and beacons */
+  private makeGlowMat(
+    color: string,
+    opacity = 0.95,
+    opts?: { additive?: boolean; side?: THREE.Side }
+  ): THREE.MeshBasicMaterial {
+    return this.makeBasicMat(color, {
+      transparent: opacity < 1 || Boolean(opts?.additive),
+      opacity,
+      depthWrite: !opts?.additive && opacity >= 0.99,
+      blending: opts?.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      side: opts?.side ?? THREE.FrontSide,
+      toneMapped: false,
+    });
+  }
+
+  private contactShadowTex: THREE.CanvasTexture | null = null;
+
+  /** Soft dark grounding ellipse beneath hero 2.5D props so silhouettes pop cleanly off the apron */
+  private addContactShadow(
+    x: number,
+    y: number,
+    z: number,
+    rx: number,
+    rz: number,
+    opacity = 0.42
+  ): void {
+    if (!this.contactShadowTex) {
+      this.contactShadowTex = this.makeCanvasTex(64, 64, (ctx, w, h) => {
+        const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.08, w / 2, h / 2, w * 0.5);
+        g.addColorStop(0, 'rgba(2, 6, 14, 0.88)');
+        g.addColorStop(0.58, 'rgba(2, 6, 14, 0.45)');
+        g.addColorStop(1, 'rgba(2, 6, 14, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
+    }
+    const geo = this.track(new THREE.PlaneGeometry(rx * 2, rz * 2));
+    geo.rotateX(-Math.PI / 2);
+    const mat = this.makeBasicMat('#000000', {
+      map: this.contactShadowTex,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y + 0.008, z);
+    this.group.add(m);
   }
 
   private makeCanvasTex(
@@ -393,7 +447,7 @@ export class PropsBuilder {
     return this.track(tex);
   }
 
-  /** Desaturated stepped terrace apron wrapping cleanly outside the slab collar */
+  /** Stepped architectural terrace apron wrapping outside the slab collar with glowing biome rim */
   private addPerimeterApron(
     halfW: number,
     halfD: number,
@@ -403,7 +457,8 @@ export class PropsBuilder {
     topColor: string,
     skirtColor: string,
     yTop = -0.075,
-    thickness = 0.42
+    thickness = 0.42,
+    rimAccentHex?: string
   ): void {
     const outerW = halfW * 2 + marginSide * 2;
     const outerD = halfD * 2 + marginNorth + marginSouth;
@@ -411,8 +466,8 @@ export class PropsBuilder {
     const innerW = halfW * 2 + 0.68;
     const innerD = halfD * 2 + 0.68;
 
-    const topMat = this.makeStdMat(topColor, { roughness: 0.8, metalness: 0.14 });
-    const skirtMat = this.makeStdMat(skirtColor, { roughness: 0.88, metalness: 0.1 });
+    const topMat = this.makeStdMat(topColor, { roughness: 0.74, metalness: 0.18 });
+    const skirtMat = this.makeStdMat(skirtColor, { roughness: 0.84, metalness: 0.14 });
 
     // North strip
     const nDepth = marginNorth - 0.34;
@@ -444,63 +499,75 @@ export class PropsBuilder {
       eMesh.receiveShadow = true;
       this.group.add(wMesh, eMesh);
     }
-    // Subtle lower grounding bezel skirt connecting whole apron together
-    const subGeo = this.track(new THREE.BoxGeometry(outerW + 0.32, 0.22, outerD + 0.32));
+    // Lower grounding bezel skirt connecting whole apron together
+    const subGeo = this.track(new THREE.BoxGeometry(outerW + 0.36, 0.24, outerD + 0.36));
     const sub = new THREE.Mesh(subGeo, skirtMat);
     sub.position.set(0, yTop - thickness - 0.09, centerZ);
     this.group.add(sub);
 
-    // Subtle crisp inner lip frame separating playable slab collar from outer apron
-    const lipGeo = this.track(new THREE.BoxGeometry(innerW + 0.1, 0.028, innerD + 0.1));
-    const lipMat = this.makeStdMat(skirtColor, { roughness: 0.5, metalness: 0.4 });
+    // Crisp inner lip frame separating playable slab collar from outer apron
+    const lipGeo = this.track(new THREE.BoxGeometry(innerW + 0.1, 0.032, innerD + 0.1));
+    const lipMat = this.makeStdMat(skirtColor, { roughness: 0.45, metalness: 0.45 });
     const lip = new THREE.Mesh(lipGeo, lipMat);
     lip.position.set(0, yTop - 0.01, 0);
     this.group.add(lip);
+
+    // Glowing outer diorama rim rail for strong figure-ground pop off the backdrop
+    if (rimAccentHex) {
+      const rimMat = this.makeGlowMat(rimAccentHex, 0.78);
+      const railHGeo = this.track(new THREE.BoxGeometry(outerW + 0.08, 0.035, 0.065));
+      const railVGeo = this.track(new THREE.BoxGeometry(0.065, 0.035, outerD + 0.08));
+      const rN = new THREE.Mesh(railHGeo, rimMat);
+      rN.position.set(0, yTop + 0.016, -halfD - marginNorth);
+      const rS = new THREE.Mesh(railHGeo, rimMat);
+      rS.position.set(0, yTop + 0.016, halfD + marginSouth);
+      const rW = new THREE.Mesh(railVGeo, rimMat);
+      rW.position.set(-halfW - marginSide, yTop + 0.016, centerZ);
+      const rE = new THREE.Mesh(railVGeo, rimMat);
+      rE.position.set(halfW + marginSide, yTop + 0.016, centerZ);
+      this.group.add(rN, rS, rW, rE);
+    }
   }
 
   private addStreetlamp(x: number, y: number, z: number, isNight: boolean, poleH = 0.72, doubleGlobe = false): void {
+    this.addContactShadow(x, y, z, 0.22, 0.22, 0.34);
     const grp = new THREE.Group();
     grp.position.set(x, y, z);
 
-    const ironMat = this.makeStdMat('#263042', { roughness: 0.42, metalness: 0.68 });
-    const poleGeo = this.track(new THREE.CylinderGeometry(0.028, 0.042, poleH, 8));
+    const ironMat = this.makeStdMat('#263042', { roughness: 0.38, metalness: 0.72 });
+    const poleGeo = this.track(new THREE.CylinderGeometry(0.032, 0.048, poleH, 8));
     const pole = new THREE.Mesh(poleGeo, ironMat);
     pole.position.y = poleH * 0.5;
     grp.add(pole);
 
-    const bulbMat = this.makeBasicMat(isNight ? '#fde68a' : '#e2e8f0');
-    const glowMat = this.makeBasicMat('#fbbf24', {
-      transparent: true,
-      opacity: isNight ? 0.22 : 0.04,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const bulbGeo = this.track(new THREE.SphereGeometry(0.068, 8, 8));
-    const glowGeo = this.track(new THREE.SphereGeometry(0.18, 8, 8));
+    const bulbMat = isNight ? this.makeGlowMat('#fef08a', 1) : this.makeBasicMat('#f8fafc');
+    const glowMat = this.makeGlowMat('#fbbf24', isNight ? 0.32 : 0.06, { additive: true });
+    const bulbGeo = this.track(new THREE.SphereGeometry(0.078, 8, 8));
+    const glowGeo = this.track(new THREE.SphereGeometry(0.22, 8, 8));
 
     if (doubleGlobe) {
-      const armGeo = this.track(new THREE.BoxGeometry(0.28, 0.026, 0.026));
+      const armGeo = this.track(new THREE.BoxGeometry(0.32, 0.03, 0.03));
       const arm = new THREE.Mesh(armGeo, ironMat);
       arm.position.y = poleH;
       grp.add(arm);
-      for (const sx of [-0.12, 0.12]) {
+      for (const sx of [-0.14, 0.14]) {
         const b = new THREE.Mesh(bulbGeo, bulbMat);
-        b.position.set(sx, poleH + 0.05, 0);
+        b.position.set(sx, poleH + 0.055, 0);
         grp.add(b);
         if (isNight) {
           const g = new THREE.Mesh(glowGeo, glowMat);
-          g.position.set(sx, poleH + 0.05, 0);
+          g.position.set(sx, poleH + 0.055, 0);
           this.addFxOnly(g);
           grp.add(g);
         }
       }
     } else {
       const b = new THREE.Mesh(bulbGeo, bulbMat);
-      b.position.y = poleH + 0.05;
+      b.position.y = poleH + 0.055;
       grp.add(b);
       if (isNight) {
         const g = new THREE.Mesh(glowGeo, glowMat);
-        g.position.y = poleH + 0.05;
+        g.position.y = poleH + 0.055;
         this.addFxOnly(g);
         grp.add(g);
       }
@@ -510,70 +577,74 @@ export class PropsBuilder {
   }
 
   private addCypressTree(x: number, y: number, z: number, height: number, isNight: boolean, phase: number): void {
+    this.addContactShadow(x, y, z, 0.44, 0.44, 0.42);
     const grp = new THREE.Group();
     grp.position.set(x, y, z);
 
-    const planterGeo = this.track(new THREE.BoxGeometry(0.42, 0.14, 0.42));
-    const planterMat = this.makeStdMat(isNight ? '#334155' : '#94a3b8', { roughness: 0.85 });
+    const planterGeo = this.track(new THREE.BoxGeometry(0.48, 0.16, 0.48));
+    const planterMat = this.makeStdMat(isNight ? '#334155' : '#cbd5e1', { roughness: 0.78 });
     const planter = new THREE.Mesh(planterGeo, planterMat);
-    planter.position.y = 0.07;
+    planter.position.y = 0.08;
     grp.add(planter);
 
     const swayPivot = new THREE.Group();
-    swayPivot.position.y = 0.14;
-    const trunkGeo = this.track(new THREE.CylinderGeometry(0.032, 0.048, height * 0.25, 6));
-    const trunkMat = this.makeStdMat('#524032', { roughness: 0.94 });
+    swayPivot.position.y = 0.16;
+    const h = height * 1.18;
+    const trunkGeo = this.track(new THREE.CylinderGeometry(0.038, 0.056, h * 0.25, 6));
+    const trunkMat = this.makeStdMat('#5c4636', { roughness: 0.92 });
     const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-    trunk.position.y = height * 0.125;
+    trunk.position.y = h * 0.125;
     swayPivot.add(trunk);
 
-    const leafMat = this.makeStdMat(isNight ? '#214d3d' : '#356651', { roughness: 0.88, flatShading: true });
-    const leafDarkMat = this.makeStdMat(isNight ? '#193b30' : '#285241', { roughness: 0.9, flatShading: true });
+    const leafMat = this.makeStdMat(isNight ? '#276b50' : '#3d8764', { roughness: 0.82, flatShading: true });
+    const leafDarkMat = this.makeStdMat(isNight ? '#1d523d' : '#2d6e50', { roughness: 0.86, flatShading: true });
     for (let i = 0; i < 3; i++) {
-      const r = 0.19 - i * 0.042;
-      const ch = height * (0.44 - i * 0.07);
+      const r = 0.24 - i * 0.05;
+      const ch = h * (0.45 - i * 0.07);
       const coneGeo = this.track(new THREE.ConeGeometry(r, ch, 7));
       const cone = new THREE.Mesh(coneGeo, i % 2 === 0 ? leafMat : leafDarkMat);
-      cone.position.y = height * 0.22 + i * (height * 0.23) + ch * 0.35;
+      cone.position.y = h * 0.22 + i * (h * 0.23) + ch * 0.35;
       cone.rotation.y = i * 0.65;
       swayPivot.add(cone);
     }
 
     grp.add(swayPivot);
     this.group.add(grp);
-    this.sways.push({ obj: swayPivot, phase, amp: 0.038, speed: 1.45 });
+    this.sways.push({ obj: swayPivot, phase, amp: 0.042, speed: 1.45 });
   }
 
   private addPalmTree(x: number, y: number, z: number, height: number, isNight: boolean, phase: number): void {
+    this.addContactShadow(x, y, z, 0.48, 0.48, 0.42);
     const grp = new THREE.Group();
     grp.position.set(x, y, z);
 
     const swayPivot = new THREE.Group();
-    const trunkMat = this.makeStdMat('#6b5340', { roughness: 0.9 });
+    const h = height * 1.2;
+    const trunkMat = this.makeStdMat('#7c5e47', { roughness: 0.88 });
     const segCount = 4;
     let curY = 0;
     let curX = 0;
     for (let i = 0; i < segCount; i++) {
-      const sh = height / segCount;
-      const rTop = 0.042 - i * 0.005;
-      const rBot = 0.058 - i * 0.006;
+      const sh = h / segCount;
+      const rTop = 0.05 - i * 0.006;
+      const rBot = 0.068 - i * 0.007;
       const segGeo = this.track(new THREE.CylinderGeometry(rTop, rBot, sh + 0.03, 6));
       const seg = new THREE.Mesh(segGeo, trunkMat);
       seg.position.set(curX, curY + sh * 0.5, 0);
       seg.rotation.z = -0.06 * i;
       swayPivot.add(seg);
-      curX += 0.03 * i;
+      curX += 0.032 * i;
       curY += sh;
     }
 
-    const frondMat = this.makeStdMat(isNight ? '#2a5f49' : '#3d7a5e', {
-      roughness: 0.85,
+    const frondMat = this.makeStdMat(isNight ? '#2f7a5a' : '#45966f', {
+      roughness: 0.8,
       flatShading: true,
       side: THREE.DoubleSide,
     });
-    const frondGeo = this.track(new THREE.ConeGeometry(0.11, 0.56, 4));
+    const frondGeo = this.track(new THREE.ConeGeometry(0.14, 0.72, 4));
     frondGeo.scale(1, 1, 0.25);
-    frondGeo.translate(0, 0.26, 0);
+    frondGeo.translate(0, 0.34, 0);
     for (let f = 0; f < 6; f++) {
       const fr = new THREE.Mesh(frondGeo, frondMat);
       fr.position.set(curX, curY - 0.02, 0);
@@ -585,7 +656,7 @@ export class PropsBuilder {
 
     grp.add(swayPivot);
     this.group.add(grp);
-    this.sways.push({ obj: swayPivot, phase, amp: 0.052, speed: 1.15 });
+    this.sways.push({ obj: swayPivot, phase, amp: 0.055, speed: 1.15 });
   }
 
   private makeTickerTex(items: string[], accentBg = '#0b1222'): THREE.CanvasTexture {
@@ -2094,6 +2165,299 @@ export class PropsBuilder {
     }
   }
 
+  /**
+   * v1.2 Hero 2.5D Showcase Layer — elevates all 9 boards with bold, grounded,
+   * bloom-ready perimeter landmarks along North/East/West (keeping South rim
+   * strictly y <= 0.68 so front-row unit standees are never blocked).
+   */
+  private addHeroShowcase(mapId: string, halfW: number, halfD: number, isNight: boolean): void {
+    const yBase = -0.075;
+
+    // Helper: glowing outer diorama frame rim around apron
+    const addRimGlow = (color: string, sideM: number, northM: number, southM: number) => {
+      const outerW = halfW * 2 + sideM * 2;
+      const outerD = halfD * 2 + northM + southM;
+      const centerZ = (southM - northM) * 0.5;
+      const rimMat = this.makeGlowMat(color, isNight ? 0.9 : 0.62);
+      const hGeo = this.track(new THREE.BoxGeometry(outerW + 0.06, 0.04, 0.075));
+      const vGeo = this.track(new THREE.BoxGeometry(0.075, 0.04, outerD + 0.06));
+      const n = new THREE.Mesh(hGeo, rimMat);
+      n.position.set(0, yBase + 0.02, -halfD - northM);
+      const s = new THREE.Mesh(hGeo, rimMat);
+      s.position.set(0, yBase + 0.02, halfD + southM);
+      const w = new THREE.Mesh(vGeo, rimMat);
+      w.position.set(-halfW - sideM, yBase + 0.02, centerZ);
+      const e = new THREE.Mesh(vGeo, rimMat);
+      e.position.set(halfW + sideM, yBase + 0.02, centerZ);
+      this.group.add(n, s, w, e);
+    };
+
+    // Helper: illuminated architectural glass/steel tower with bloom-ready window bands
+    const addHeroTower = (
+      x: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      bodyHex: string,
+      winHex: string,
+      trimHex: string
+    ) => {
+      this.addContactShadow(x, yBase, z, w * 0.85, d * 0.85, 0.48);
+      const grp = new THREE.Group();
+      grp.position.set(x, yBase, z);
+      const bodyMat = this.makeStdMat(bodyHex, { roughness: 0.42, metalness: 0.48 });
+      const body = new THREE.Mesh(this.track(new THREE.BoxGeometry(w, h, d)), bodyMat);
+      body.position.y = h * 0.5;
+      grp.add(body);
+
+      const trimMat = this.makeGlowMat(trimHex, isNight ? 0.96 : 0.72);
+      const crown = new THREE.Mesh(this.track(new THREE.BoxGeometry(w + 0.08, 0.06, d + 0.08)), trimMat);
+      crown.position.y = h + 0.03;
+      grp.add(crown);
+
+      const winMat = this.makeGlowMat(winHex, isNight ? 0.92 : 0.48);
+      const floors = Math.max(2, Math.floor(h / 0.36));
+      const winGeo = this.track(new THREE.BoxGeometry(w * 0.78, 0.1, d + 0.024));
+      for (let f = 0; f < floors; f++) {
+        const band = new THREE.Mesh(winGeo, winMat);
+        band.position.y = 0.28 + f * 0.34;
+        grp.add(band);
+      }
+      this.group.add(grp);
+    };
+
+    switch (mapId) {
+      case 'small_silicon_strip': {
+        addRimGlow('#2dd4bf', 2.15, 2.15, 1.65);
+        // Sleek illuminated Silicon Valley glass tech pavilions on North corners
+        addHeroTower(-halfW - 0.55, -halfD - 1.55, 1.85, 2.05, 1.05, isNight ? '#1e2f47' : '#64748b', '#5eead4', '#2dd4bf');
+        addHeroTower(halfW + 0.55, -halfD - 1.55, 1.85, 2.25, 1.05, isNight ? '#1e2f47' : '#64748b', '#7dd3fc', '#38bdf8');
+        // Glowing neon ticker frame halos behind North billboards
+        const haloMat = this.makeGlowMat('#2dd4bf', isNight ? 0.85 : 0.55);
+        const haloGeo = this.track(new THREE.BoxGeometry(3.05, 0.08, 0.18));
+        for (const bx of [-halfW * 0.48, halfW * 0.48]) {
+          this.addContactShadow(bx, yBase, -halfD - 1.68, 1.6, 0.65, 0.44);
+          const barTop = new THREE.Mesh(haloGeo, haloMat);
+          barTop.position.set(bx, 1.94, -halfD - 1.68);
+          this.group.add(barTop);
+        }
+        break;
+      }
+
+      case 'small_data_center_bridges': {
+        addRimGlow('#38bdf8', 2.2, 2.2, 1.3);
+        // Towering cryo-cooling monolith pylons flanking North-West & North-East
+        addHeroTower(-halfW - 1.15, -halfD - 1.4, 1.35, 2.65, 1.25, isNight ? '#162842' : '#415a78', '#38bdf8', '#67e8f9');
+        addHeroTower(halfW + 1.15, -halfD - 1.4, 1.35, 2.65, 1.25, isNight ? '#162842' : '#415a78', '#38bdf8', '#67e8f9');
+        // Glowing liquid-coolant core beacon rings rising on North-Center
+        const coreMat = this.makeGlowMat('#38bdf8', isNight ? 0.92 : 0.65);
+        const coreGeo = this.track(new THREE.TorusGeometry(0.42, 0.045, 8, 20));
+        coreGeo.rotateX(Math.PI / 2);
+        for (const cx of [-halfW * 0.45, 0, halfW * 0.45]) {
+          this.addContactShadow(cx, yBase, -halfD - 1.35, 0.65, 0.65, 0.42);
+          const ring = new THREE.Mesh(coreGeo, coreMat);
+          ring.position.set(cx, 1.85, -halfD - 1.35);
+          this.group.add(ring);
+          this.ringPulses.push({ mesh: ring, baseY: 0.35, span: 1.75, phase: cx * 0.25 + 0.5, speed: 0.45 });
+        }
+        break;
+      }
+
+      case 'small_garage_startup': {
+        addRimGlow('#fbbf24', 2.2, 2.2, 1.4);
+        // Glowing warm startup neon gantry sign above North garage ("SERIES A")
+        this.addContactShadow(0, yBase, -halfD - 1.55, 2.2, 0.75, 0.45);
+        const signTex = this.makeCanvasTex(512, 128, (ctx, w, h) => {
+          ctx.fillStyle = '#1c1512';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(8, 8, w - 16, h - 16);
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '700 58px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('SERIES A · LAUNCH', w / 2, h / 2 + 2);
+        });
+        const gantry = new THREE.Group();
+        gantry.position.set(0, yBase, -halfD - 1.65);
+        const postMat = this.makeStdMat('#44382f', { roughness: 0.55, metalness: 0.5 });
+        const pGeo = this.track(new THREE.CylinderGeometry(0.07, 0.085, 1.95, 8));
+        for (const px of [-1.85, 1.85]) {
+          const p = new THREE.Mesh(pGeo, postMat);
+          p.position.set(px, 0.975, 0);
+          gantry.add(p);
+        }
+        const board = new THREE.Mesh(
+          this.track(new THREE.BoxGeometry(3.95, 0.92, 0.16)),
+          this.makeBasicMat('#ffffff', { map: signTex, toneMapped: false })
+        );
+        board.position.set(0, 1.95, 0);
+        gantry.add(board);
+        this.group.add(gantry);
+
+        // Warm lit workshop loft bays on NW / NE corners
+        addHeroTower(-halfW - 1.1, -halfD - 1.25, 1.45, 1.75, 1.15, isNight ? '#382d25' : '#786657', '#fde68a', '#f59e0b');
+        addHeroTower(halfW + 1.1, -halfD - 1.25, 1.45, 1.75, 1.15, isNight ? '#382d25' : '#786657', '#fde68a', '#f59e0b');
+        break;
+      }
+
+      case 'medium_ipo_trading_floor': {
+        addRimGlow('#fde047', 2.4, 2.6, 1.4);
+        // Monumental gilded Opening Bell halo arch & glowing ticker towers
+        this.addContactShadow(0, yBase, -halfD - 1.55, 2.3, 1.1, 0.5);
+        const archGeo = this.track(new THREE.TorusGeometry(1.75, 0.11, 10, 28, Math.PI));
+        const archMat = this.makeGlowMat('#fde047', isNight ? 0.96 : 0.78);
+        const arch = new THREE.Mesh(archGeo, archMat);
+        arch.position.set(0, 1.05, -halfD - 1.65);
+        this.group.add(arch);
+
+        // Grand flanking marble + gold trading gallery towers
+        addHeroTower(-halfW - 1.2, -halfD - 1.4, 1.65, 2.75, 1.35, isNight ? '#2c2840' : '#756c63', '#fef08a', '#f59e0b');
+        addHeroTower(halfW + 1.2, -halfD - 1.4, 1.65, 2.75, 1.35, isNight ? '#2c2840' : '#756c63', '#fef08a', '#f59e0b');
+        break;
+      }
+
+      case 'medium_antitrust_canyon': {
+        addRimGlow('#f59e0b', 2.4, 2.5, 1.35);
+        // Monumental glowing golden holographic Scales of Justice floating above North courthouse
+        this.addContactShadow(0, yBase, -halfD - 1.65, 2.1, 0.95, 0.48);
+        const holoGold = this.makeGlowMat('#fbbf24', isNight ? 0.92 : 0.72);
+        const scalesGrp = new THREE.Group();
+        scalesGrp.position.set(0, 2.35, -halfD - 1.65);
+        const beam = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.4, 0.08, 0.08)), holoGold);
+        const mast = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.06, 0.1, 1.35, 8)), holoGold);
+        mast.position.y = -0.52;
+        const panGeo = this.track(new THREE.TorusGeometry(0.36, 0.045, 8, 16));
+        panGeo.rotateX(Math.PI / 2);
+        const panL = new THREE.Mesh(panGeo, holoGold);
+        panL.position.set(-1.12, -0.45, 0);
+        const panR = new THREE.Mesh(panGeo, holoGold);
+        panR.position.set(1.12, -0.45, 0);
+        scalesGrp.add(beam, mast, panL, panR);
+        this.group.add(scalesGrp);
+        this.bobRotators.push({
+          obj: scalesGrp,
+          baseY: 2.35,
+          bobAmp: 0.14,
+          bobSpeed: 1.5,
+          rotSpeedY: 0.45,
+          rotSpeedX: 0,
+          phase: 0.3,
+        });
+
+        // Towering granite/limestone courthouse corner pilasters
+        addHeroTower(-halfW - 1.25, -halfD - 1.45, 1.55, 2.8, 1.35, isNight ? '#383634' : '#857d70', '#fde68a', '#d97706');
+        addHeroTower(halfW + 1.25, -halfD - 1.45, 1.55, 2.8, 1.35, isNight ? '#383634' : '#857d70', '#fde68a', '#d97706');
+        break;
+      }
+
+      case 'medium_cloud_campus': {
+        addRimGlow('#34d399', 2.4, 2.5, 1.45);
+        // Gleaming architectural glass-atrium geodesic domes on North horizon
+        const domeGeo = this.track(new THREE.SphereGeometry(1.45, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5));
+        const domeGlassMat = this.makeStdMat(isNight ? '#164e63' : '#a7f3d0', {
+          roughness: 0.14,
+          metalness: 0.35,
+          emissive: '#10b981',
+          emissiveIntensity: isNight ? 0.45 : 0.18,
+          transparent: true,
+          opacity: 0.72,
+        });
+        const ribMat = this.makeGlowMat('#6ee7b7', isNight ? 0.9 : 0.6);
+        const ribGeo = this.track(new THREE.TorusGeometry(1.46, 0.04, 6, 24, Math.PI));
+
+        for (const dx of [-halfW * 0.52, halfW * 0.52]) {
+          this.addContactShadow(dx, yBase, -halfD - 1.55, 1.65, 1.25, 0.44);
+          const dGrp = new THREE.Group();
+          dGrp.position.set(dx, yBase, -halfD - 1.55);
+          dGrp.add(new THREE.Mesh(domeGeo, domeGlassMat));
+          for (let r = 0; r < 3; r++) {
+            const rib = new THREE.Mesh(ribGeo, ribMat);
+            rib.rotation.y = (r / 3) * Math.PI;
+            dGrp.add(rib);
+          }
+          this.group.add(dGrp);
+        }
+        break;
+      }
+
+      case 'large_wall_street_corridor': {
+        addRimGlow('#fbbf24', 2.6, 2.8, 1.5);
+        // Towering Art-Deco Manhattan skyscrapers along North, East & West with bloom-ready warm office windows
+        addHeroTower(-halfW - 1.35, -halfD - 1.5, 2.0, 4.1, 1.6, isNight ? '#1f2636' : '#525b6e', '#fef08a', '#fbbf24');
+        addHeroTower(halfW + 1.35, -halfD - 1.5, 2.0, 4.3, 1.6, isNight ? '#1f2636' : '#525b6e', '#fef08a', '#fbbf24');
+        addHeroTower(-halfW * 0.58, -halfD - 1.85, 2.2, 3.45, 1.4, isNight ? '#262f42' : '#5e6678', '#fde68a', '#f59e0b');
+        addHeroTower(halfW * 0.58, -halfD - 1.85, 2.2, 3.45, 1.4, isNight ? '#262f42' : '#5e6678', '#fde68a', '#f59e0b');
+        // Backlit golden halo ring framing the North-Center Charging Bull monument
+        this.addContactShadow(0, yBase, -halfD - 1.5, 1.8, 1.2, 0.52);
+        const bullHalo = new THREE.Mesh(
+          this.track(new THREE.TorusGeometry(1.15, 0.06, 8, 28)),
+          this.makeGlowMat('#fbbf24', isNight ? 0.92 : 0.65)
+        );
+        bullHalo.position.set(0, 1.25, -halfD - 1.75);
+        this.group.add(bullHalo);
+        break;
+      }
+
+      case 'large_fab_foundry': {
+        addRimGlow('#f97316', 2.6, 2.8, 1.5);
+        // Massive EUV lithography reactor towers with glowing amber/violet laser cores
+        addHeroTower(-halfW - 1.35, -halfD - 1.5, 2.0, 3.85, 1.65, isNight ? '#2b1d18' : '#594136', '#fb923c', '#f97316');
+        addHeroTower(halfW + 1.35, -halfD - 1.5, 2.0, 3.85, 1.65, isNight ? '#2b1d18' : '#594136', '#fb923c', '#f97316');
+        // Glowing vertical EUV violet-orange laser conduits along North horizon
+        const laserMat = this.makeGlowMat('#fb923c', isNight ? 0.95 : 0.72);
+        const laserGeo = this.track(new THREE.CylinderGeometry(0.16, 0.24, 3.2, 10));
+        for (const lx of [-halfW * 0.45, 0, halfW * 0.45]) {
+          this.addContactShadow(lx, yBase, -halfD - 1.75, 0.95, 0.95, 0.5);
+          const col = new THREE.Mesh(laserGeo, laserMat);
+          col.position.set(lx, 1.55, -halfD - 1.75);
+          this.group.add(col);
+        }
+        break;
+      }
+
+      case 'large_metaverse_plaza': {
+        addRimGlow('#e879f9', 2.6, 2.8, 1.5);
+        // Soaring double neon Magenta & Cyan Infinity Arches framing the North & side skyline
+        const archOuter = this.track(new THREE.TorusGeometry(3.4, 0.12, 10, 36, Math.PI));
+        const archInner = this.track(new THREE.TorusGeometry(2.55, 0.09, 10, 32, Math.PI));
+        const magMat = this.makeGlowMat('#e879f9', isNight ? 0.98 : 0.8);
+        const cyaMat = this.makeGlowMat('#38bdf8', isNight ? 0.98 : 0.8);
+
+        this.addContactShadow(0, yBase, -halfD - 1.85, 3.8, 1.1, 0.48);
+        const m1 = new THREE.Mesh(archOuter, magMat);
+        m1.position.set(0, yBase + 0.1, -halfD - 1.9);
+        const m2 = new THREE.Mesh(archInner, cyaMat);
+        m2.position.set(0, yBase + 0.1, -halfD - 1.65);
+        this.group.add(m1, m2);
+
+        // Floating rotating neon crystal octahedrons on NW / NE corners
+        const crysGeo = this.track(new THREE.OctahedronGeometry(0.68, 0));
+        for (const [cx, col] of [[-halfW - 1.3, '#38bdf8'], [halfW + 1.3, '#e879f9']] as const) {
+          this.addContactShadow(cx, yBase, -halfD - 1.45, 0.95, 0.95, 0.45);
+          const cr = new THREE.Mesh(crysGeo, this.makeGlowMat(col, isNight ? 0.92 : 0.72));
+          cr.position.set(cx, 2.35, -halfD - 1.45);
+          this.group.add(cr);
+          this.bobRotators.push({
+            obj: cr,
+            baseY: 2.35,
+            bobAmp: 0.22,
+            bobSpeed: 1.6,
+            rotSpeedY: 0.85,
+            rotSpeedX: 0.35,
+            phase: cx > 0 ? 1.5 : 0.2,
+          });
+        }
+        break;
+      }
+
+      default:
+        break;
+    }
+  }
+
   private clear(): void {
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
@@ -2102,6 +2466,7 @@ export class PropsBuilder {
       r.dispose();
     }
     this.resources = [];
+    this.contactShadowTex = null;
     this.fxOnlyObjects = [];
     this.movers = [];
     this.shuttles = [];

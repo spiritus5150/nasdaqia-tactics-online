@@ -12,6 +12,7 @@ import {
   getEffectiveGoddessSkillCost,
   getLegalMoves,
   getSquadModelInfo,
+  hasAlphaInMatch,
   instantiateDraftedUnit,
   loadCanonicalData,
   loadMap,
@@ -1050,6 +1051,80 @@ describe('Edge-case rules & TC-* verification matrix', () => {
       expect(replayA.stateHash).toBe(replayB.stateHash);
       // Verify rational squad model info helper sanity
       expect(getSquadModelInfo({ hp: 8, maxHp: 12, baseModels: 3 }).models).toBe(2);
+    });
+
+    it('TC-MON-01: Monetized Flank is inactive and never rotates in Micro vs Micro, but activates & rotates in Alpha vs Micro', () => {
+      const market = buildNeutralMarketState(new Date('2026-12-18T16:00:00Z'), {
+        fogOfWarActive: false,
+        marketSession: 'open',
+      });
+      const makeMatch = (p1God: string, p2God: string, p1Units: string[], p2Units: string[]) => {
+        let st = createInitialState({
+          data,
+          mapDef: mediumMap,
+          matchSeed: 424242,
+          marketState: market,
+          matchId: `mon_test_${p1God}_${p2God}`,
+          rules: {
+            tier: 'medium_ranked',
+            mapId: mediumMap.map_id,
+            fogOfWarActive: false,
+            neutralMarketMode: true,
+            enableV11Terrain: true,
+            enableVixHazards: false,
+          },
+        });
+        const setup: Action[] = [
+          { type: 'PICK_GODDESS', player: 'p1', goddessId: p1God },
+          { type: 'PICK_GODDESS', player: 'p2', goddessId: p2God },
+          { type: 'SUBMIT_DRAFT', player: 'p1', unitIds: p1Units },
+          { type: 'SUBMIT_DRAFT', player: 'p2', unitIds: p2Units },
+          { type: 'CONFIRM_DEPLOY', player: 'p1' },
+          { type: 'CONFIRM_DEPLOY', player: 'p2' },
+        ];
+        for (const a of setup) {
+          const r = applyAction(st, a, data);
+          expect(r.ok).toBe(true);
+          if (r.ok) st = r.state;
+        }
+        return st;
+      };
+
+      // 1. Micro vs Micro — no Monetized Flank announcement or rotation
+      let microMatch = makeMatch(
+        'MIC-GOD-1',
+        'MIC-GOD-1',
+        ['MIC-SOL-1', 'MIC-SOL-1', 'MIC-RNG-1'],
+        ['MIC-SOL-1', 'MIC-SOL-1', 'MIC-RNG-1']
+      );
+      expect(hasAlphaInMatch(microMatch)).toBe(false);
+      const microTurn1 = microMatch.events.find((e) => e.type === 'TURN_START');
+      expect(microTurn1?.message).not.toMatch(/Monetized Flank/i);
+      for (let t = 0; t < 16 && microMatch.phase === 'PLAYING'; t++) {
+        const r = applyAction(microMatch, { type: 'END_TURN' }, data);
+        expect(r.ok).toBe(true);
+        if (r.ok) microMatch = r.state;
+      }
+      expect(microMatch.round).toBeGreaterThanOrEqual(8);
+      expect(microMatch.events.some((e) => e.type === 'MONETIZED_FLANK_ROTATE')).toBe(false);
+
+      // 2. Alpha vs Micro — Monetized Flank announced on Turn 1 and rotates on Round 7
+      let alphaMatch = makeMatch(
+        'ALP-GOD-1',
+        'MIC-GOD-1',
+        ['ALP-SOL-1', 'ALP-SOL-1', 'ALP-RNG-1'],
+        ['MIC-SOL-1', 'MIC-SOL-1', 'MIC-RNG-1']
+      );
+      expect(hasAlphaInMatch(alphaMatch)).toBe(true);
+      const alphaTurn1 = alphaMatch.events.find((e) => e.type === 'TURN_START');
+      expect(alphaTurn1?.message).toMatch(/Monetized Flank/i);
+      for (let t = 0; t < 14 && alphaMatch.phase === 'PLAYING'; t++) {
+        const r = applyAction(alphaMatch, { type: 'END_TURN' }, data);
+        expect(r.ok).toBe(true);
+        if (r.ok) alphaMatch = r.state;
+      }
+      expect(alphaMatch.round).toBeGreaterThanOrEqual(7);
+      expect(alphaMatch.events.some((e) => e.type === 'MONETIZED_FLANK_ROTATE')).toBe(true);
     });
   });
 });

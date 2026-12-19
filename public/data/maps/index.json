@@ -68,7 +68,7 @@
         6,
         5
       ],
-      "hazard_type": "hazard_cable_pit",
+      "hazard_type": "hazard_construction",
       "exchange_point_count": 5,
       "symmetry": "180_rotational",
       "sig_2x2_verified": true,
@@ -122,7 +122,7 @@
         6,
         6
       ],
-      "hazard_type": "hazard_server_vent",
+      "hazard_type": "hazard_cable_pit",
       "exchange_point_count": 5,
       "symmetry": "180_rotational",
       "sig_2x2_verified": true,

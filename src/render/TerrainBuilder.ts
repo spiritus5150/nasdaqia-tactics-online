@@ -10,7 +10,7 @@
 
 import * as THREE from 'three';
 import { assetUrl } from '../core/dataLoader';
-import { getUnitPrimaryFlank, isUnitActiveOnBoard } from '../core/movement';
+import { getUnitPrimaryFlank, hasAlphaInMatch, isUnitActiveOnBoard } from '../core/movement';
 import type {
   FlankIndex,
   GameState,
@@ -49,6 +49,308 @@ export function getTileSurfaceY(type: TileType, enableV11Terrain: boolean): numb
   if (type === 'river') return RIVER_DEPTH;
   if (type === 'bridge') return 0.02;
   return 0;
+}
+
+interface MapBiomeStyle {
+  mapId: string;
+  slabBody: string;
+  collarColor: string;
+  cornerCapColor: string;
+  basinColor: string;
+  ledAccent: string;
+  plainRoughness: number;
+  plainMetalness: number;
+  cyberGrid: boolean;
+  roadBase: string;
+  roadStripe: string;
+  groveTurf: string;
+  groveFoliageA: string;
+  groveFoliageB: string;
+  groveHolo: boolean;
+  riverDeep: string;
+  riverRipple: string;
+  riverFiber: string;
+  wallColor: string;
+  wallCapColor: string;
+  wallStripeColor: string;
+  highGroundDeck: string;
+  highGroundRail: string;
+  moltenVents: boolean;
+}
+
+function getBiomeStyle(mapId: string, isNight: boolean): MapBiomeStyle {
+  switch (mapId) {
+    case 'small_silicon_strip':
+      return {
+        mapId,
+        slabBody: isNight ? '#101b2d' : '#2c3a4f',
+        collarColor: isNight ? '#344761' : '#586b82',
+        cornerCapColor: '#14b8a6',
+        basinColor: isNight ? '#071522' : '#0c2b3d',
+        ledAccent: '#2dd4bf',
+        plainRoughness: isNight ? 0.8 : 0.72,
+        plainMetalness: 0.12,
+        cyberGrid: false,
+        roadBase: isNight ? '#2c415c' : '#8596aa',
+        roadStripe: '#38bdf8',
+        groveTurf: isNight ? '#20523c' : '#4a755e',
+        groveFoliageA: isNight ? '#2e7d5b' : '#3d8764',
+        groveFoliageB: isNight ? '#1f5b42' : '#2d6a4f',
+        groveHolo: false,
+        riverDeep: '#0e4a6d',
+        riverRipple: '#2889b5',
+        riverFiber: '#38bdf8',
+        wallColor: isNight ? '#2c394d' : '#4b586b',
+        wallCapColor: '#94a3b8',
+        wallStripeColor: '#2dd4bf',
+        highGroundDeck: isNight ? '#415673' : '#8b9cb0',
+        highGroundRail: '#94a3b8',
+        moltenVents: false,
+      };
+    case 'small_data_center_bridges':
+      return {
+        mapId,
+        slabBody: isNight ? '#0b1628' : '#223247',
+        collarColor: isNight ? '#243c5c' : '#465e7a',
+        cornerCapColor: '#38bdf8',
+        basinColor: isNight ? '#041224' : '#082542',
+        ledAccent: '#38bdf8',
+        plainRoughness: 0.62,
+        plainMetalness: 0.28,
+        cyberGrid: false,
+        roadBase: isNight ? '#223854' : '#7389a3',
+        roadStripe: '#38bdf8',
+        groveTurf: isNight ? '#1a4942' : '#3d6e66',
+        groveFoliageA: isNight ? '#287a6b' : '#358576',
+        groveFoliageB: isNight ? '#1c5a52' : '#27665c',
+        groveHolo: false,
+        riverDeep: isNight ? '#0a3f6b' : '#0b4f82',
+        riverRipple: '#38bdf8',
+        riverFiber: '#7dd3fc',
+        wallColor: isNight ? '#1f304a' : '#3b4f69',
+        wallCapColor: '#67e8f9',
+        wallStripeColor: '#38bdf8',
+        highGroundDeck: isNight ? '#334d6e' : '#778ea8',
+        highGroundRail: '#7dd3fc',
+        moltenVents: false,
+      };
+    case 'small_garage_startup':
+      return {
+        mapId,
+        slabBody: isNight ? '#1f1a17' : '#423932',
+        collarColor: isNight ? '#4a3d33' : '#756354',
+        cornerCapColor: '#f59e0b',
+        basinColor: '#1a1614',
+        ledAccent: '#fbbf24',
+        plainRoughness: 0.9,
+        plainMetalness: 0.06,
+        cyberGrid: false,
+        roadBase: isNight ? '#36322f' : '#857d75',
+        roadStripe: '#fbbf24',
+        groveTurf: isNight ? '#364d2b' : '#5e7348',
+        groveFoliageA: isNight ? '#4a7038' : '#65854b',
+        groveFoliageB: isNight ? '#37542a' : '#4d6b38',
+        groveHolo: false,
+        riverDeep: '#1d4454',
+        riverRipple: '#3a7a91',
+        riverFiber: '#fbbf24',
+        wallColor: isNight ? '#423830' : '#695c51',
+        wallCapColor: '#d97706',
+        wallStripeColor: '#fbbf24',
+        highGroundDeck: isNight ? '#54463b' : '#968473',
+        highGroundRail: '#d97706',
+        moltenVents: false,
+      };
+    case 'medium_ipo_trading_floor':
+      return {
+        mapId,
+        slabBody: isNight ? '#1c1824' : '#3d332c',
+        collarColor: isNight ? '#4f4030' : '#786248',
+        cornerCapColor: '#f59e0b',
+        basinColor: '#15121f',
+        ledAccent: '#fde047',
+        plainRoughness: 0.42,
+        plainMetalness: 0.22,
+        cyberGrid: false,
+        roadBase: isNight ? '#2c2f4a' : '#8d8799',
+        roadStripe: '#fde047',
+        groveTurf: isNight ? '#1f4f3c' : '#42705a',
+        groveFoliageA: isNight ? '#2e7558' : '#3f8265',
+        groveFoliageB: isNight ? '#1f5741' : '#2e634c',
+        groveHolo: false,
+        riverDeep: '#193b5e',
+        riverRipple: '#3b7bb8',
+        riverFiber: '#fde047',
+        wallColor: isNight ? '#302b3d' : '#574e47',
+        wallCapColor: '#f59e0b',
+        wallStripeColor: '#fde047',
+        highGroundDeck: isNight ? '#4c465c' : '#9c9284',
+        highGroundRail: '#f59e0b',
+        moltenVents: false,
+      };
+    case 'medium_antitrust_canyon':
+      return {
+        mapId,
+        slabBody: isNight ? '#181c26' : '#3d3b38',
+        collarColor: isNight ? '#44413c' : '#756f64',
+        cornerCapColor: '#d97706',
+        basinColor: '#101826',
+        ledAccent: '#f59e0b',
+        plainRoughness: 0.82,
+        plainMetalness: 0.1,
+        cyberGrid: false,
+        roadBase: isNight ? '#353945' : '#85827b',
+        roadStripe: '#f59e0b',
+        groveTurf: isNight ? '#2d4a36' : '#596e52',
+        groveFoliageA: isNight ? '#426b49' : '#637d57',
+        groveFoliageB: isNight ? '#2f5236' : '#4c6342',
+        groveHolo: false,
+        riverDeep: isNight ? '#12334d' : '#1b4a69',
+        riverRipple: '#3b7396',
+        riverFiber: '#f59e0b',
+        wallColor: isNight ? '#47433c' : '#7a7368',
+        wallCapColor: '#d6c7a8',
+        wallStripeColor: '#f59e0b',
+        highGroundDeck: isNight ? '#59544b' : '#9e9688',
+        highGroundRail: '#d97706',
+        moltenVents: false,
+      };
+    case 'medium_cloud_campus':
+      return {
+        mapId,
+        slabBody: isNight ? '#0e2124' : '#2c4a47',
+        collarColor: isNight ? '#274d4a' : '#5d827c',
+        cornerCapColor: '#10b981',
+        basinColor: isNight ? '#062629' : '#0d4f52',
+        ledAccent: '#34d399',
+        plainRoughness: 0.65,
+        plainMetalness: 0.14,
+        cyberGrid: false,
+        roadBase: isNight ? '#25474a' : '#82a3a0',
+        roadStripe: '#67e8f9',
+        groveTurf: isNight ? '#195c3e' : '#3d825f',
+        groveFoliageA: isNight ? '#289460' : '#35a36b',
+        groveFoliageB: isNight ? '#1c6e47' : '#267d50',
+        groveHolo: false,
+        riverDeep: isNight ? '#0b5c63' : '#0f7a82',
+        riverRipple: '#2dd4bf',
+        riverFiber: '#a7f3d0',
+        wallColor: isNight ? '#27474a' : '#5f7d7a',
+        wallCapColor: '#a7f3d0',
+        wallStripeColor: '#34d399',
+        highGroundDeck: isNight ? '#396163' : '#87a8a3',
+        highGroundRail: '#34d399',
+        moltenVents: false,
+      };
+    case 'large_wall_street_corridor':
+      return {
+        mapId,
+        slabBody: isNight ? '#121621' : '#2f3440',
+        collarColor: isNight ? '#363e4f' : '#5b6270',
+        cornerCapColor: '#eab308',
+        basinColor: '#0c1220',
+        ledAccent: '#fbbf24',
+        plainRoughness: 0.52,
+        plainMetalness: 0.24,
+        cyberGrid: false,
+        roadBase: isNight ? '#262d3d' : '#737985',
+        roadStripe: '#facc15',
+        groveTurf: isNight ? '#224a38' : '#4a6e59',
+        groveFoliageA: isNight ? '#326e52' : '#42805f',
+        groveFoliageB: isNight ? '#24523d' : '#316348',
+        groveHolo: false,
+        riverDeep: '#103952',
+        riverRipple: '#2c6f94',
+        riverFiber: '#facc15',
+        wallColor: isNight ? '#2d3340' : '#535a69',
+        wallCapColor: '#eab308',
+        wallStripeColor: '#fbbf24',
+        highGroundDeck: isNight ? '#444c5e' : '#868d9c',
+        highGroundRail: '#eab308',
+        moltenVents: false,
+      };
+    case 'large_fab_foundry':
+      return {
+        mapId,
+        slabBody: isNight ? '#1c120f' : '#3b2b24',
+        collarColor: isNight ? '#4a3126' : '#6e4e3e',
+        cornerCapColor: '#f97316',
+        basinColor: isNight ? '#2e0d05' : '#471508',
+        ledAccent: '#fb923c',
+        plainRoughness: 0.72,
+        plainMetalness: 0.34,
+        cyberGrid: false,
+        roadBase: isNight ? '#382a24' : '#7d6b61',
+        roadStripe: '#fb923c',
+        groveTurf: isNight ? '#383d28' : '#5d6346',
+        groveFoliageA: isNight ? '#506138' : '#6b7a4b',
+        groveFoliageB: isNight ? '#3a4728' : '#525e39',
+        groveHolo: false,
+        riverDeep: isNight ? '#7c1d0a' : '#9a2a0e',
+        riverRipple: '#f97316',
+        riverFiber: '#fde047',
+        wallColor: isNight ? '#382822' : '#5c463c',
+        wallCapColor: '#fb923c',
+        wallStripeColor: '#f97316',
+        highGroundDeck: isNight ? '#4f3a31' : '#8c7264',
+        highGroundRail: '#fb923c',
+        moltenVents: true,
+      };
+    case 'large_metaverse_plaza':
+      return {
+        mapId,
+        slabBody: isNight ? '#110d24' : '#2c254a',
+        collarColor: isNight ? '#31245e' : '#534385',
+        cornerCapColor: '#e879f9',
+        basinColor: '#0c0821',
+        ledAccent: '#e879f9',
+        plainRoughness: 0.45,
+        plainMetalness: 0.32,
+        cyberGrid: true,
+        roadBase: isNight ? '#241b4a' : '#6a5d99',
+        roadStripe: '#f0abfc',
+        groveTurf: isNight ? '#251e54' : '#4a3f82',
+        groveFoliageA: '#38bdf8',
+        groveFoliageB: '#c084fc',
+        groveHolo: true,
+        riverDeep: '#1d1654',
+        riverRipple: '#a855f7',
+        riverFiber: '#38bdf8',
+        wallColor: isNight ? '#231b45' : '#453973',
+        wallCapColor: '#38bdf8',
+        wallStripeColor: '#e879f9',
+        highGroundDeck: isNight ? '#362a66' : '#7365a8',
+        highGroundRail: '#e879f9',
+        moltenVents: false,
+      };
+    default:
+      return {
+        mapId,
+        slabBody: '#0f172a',
+        collarColor: isNight ? '#334155' : '#475569',
+        cornerCapColor: isNight ? '#475569' : '#64748b',
+        basinColor: isNight ? '#07131e' : '#0a2538',
+        ledAccent: '#38bdf8',
+        plainRoughness: isNight ? 0.84 : 0.78,
+        plainMetalness: 0.08,
+        cyberGrid: false,
+        roadBase: isNight ? '#314763' : '#8e9bab',
+        roadStripe: '#38bdf8',
+        groveTurf: isNight ? '#214d3a' : '#4a6b5c',
+        groveFoliageA: isNight ? '#2f7255' : '#3a7a5c',
+        groveFoliageB: isNight ? '#21543f' : '#2d6349',
+        groveHolo: false,
+        riverDeep: isNight ? '#114d70' : '#0e4a6d',
+        riverRipple: isNight ? '#2889b5' : '#2d7ea3',
+        riverFiber: '#38bdf8',
+        wallColor: isNight ? '#2d3748' : '#434c5c',
+        wallCapColor: isNight ? '#7c8ba1' : '#94a3b8',
+        wallStripeColor: '#38bdf8',
+        highGroundDeck: isNight ? '#44546d' : '#8592a4',
+        highGroundRail: isNight ? '#94a3b8' : '#64748b',
+        moltenVents: false,
+      };
+  }
 }
 
 interface ExchangePointVisual {
@@ -239,10 +541,11 @@ export class TerrainBuilder {
     this.rows = rows;
     this.enableV11 = enableV11Terrain;
 
+    const biome = getBiomeStyle(mapId, isNight);
     this.clearTerrain();
     this.buildEffectiveGrid(map, gameState, enableV11Terrain, vixHazards, vixRegime);
-    this.buildSlab(cols, rows, isNight);
-    this.buildTerrainTiles(map, mapTheme, gameState, isNight, enableV11Terrain, vixRegime);
+    this.buildSlab(cols, rows, isNight, biome);
+    this.buildTerrainTiles(map, mapTheme, gameState, isNight, enableV11Terrain, vixRegime, biome);
     this.buildFlankBorders(map, gameState);
     if (showCoords) {
       this.buildCoordTicks(cols, rows, isNight);
@@ -375,7 +678,7 @@ export class TerrainBuilder {
     return tex;
   }
 
-  private buildSlab(cols: number, rows: number, isNight: boolean): void {
+  private buildSlab(cols: number, rows: number, isNight: boolean, biome: MapBiomeStyle): void {
     const pad = 0.36;
     const w = cols + pad * 2;
     const d = rows + pad * 2;
@@ -383,8 +686,8 @@ export class TerrainBuilder {
     // Grounded soft ambient drop shadow underneath the floating diorama slab
     const shadowTex = this.createCanvasTexture(256, 256, (ctx, cw, ch) => {
       const grad = ctx.createRadialGradient(cw / 2, ch / 2, cw * 0.12, cw / 2, ch / 2, cw * 0.5);
-      grad.addColorStop(0, 'rgba(3, 6, 12, 0.62)');
-      grad.addColorStop(0.7, 'rgba(3, 6, 12, 0.34)');
+      grad.addColorStop(0, 'rgba(3, 6, 12, 0.68)');
+      grad.addColorStop(0.7, 'rgba(3, 6, 12, 0.36)');
       grad.addColorStop(1, 'rgba(3, 6, 12, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, cw, ch);
@@ -401,12 +704,12 @@ export class TerrainBuilder {
     this.slabGroup.add(shadowMesh);
     this.sharedResources.push(shadowGeo, shadowMat);
 
-    // Extruded dark slate slab skirt (#0f172a)
+    // Extruded biome-themed slab skirt
     const bodyGeo = new THREE.BoxGeometry(w, 0.58, d);
     const bodyMat = new THREE.MeshStandardMaterial({
-      color: '#0f172a',
-      roughness: 0.72,
-      metalness: 0.25,
+      color: biome.slabBody,
+      roughness: 0.68,
+      metalness: 0.28,
     });
     const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
     bodyMesh.position.y = -0.34;
@@ -414,25 +717,25 @@ export class TerrainBuilder {
     this.slabGroup.add(bodyMesh);
     this.sharedResources.push(bodyGeo, bodyMat);
 
-    // Recessed floor pan below cooling moats so rivers feel truly carved into the slab
+    // Recessed floor pan below cooling/molten moats so rivers feel truly carved into the slab
     const basinGeo = new THREE.BoxGeometry(cols + 0.04, 0.08, rows + 0.04);
     const basinMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#07131e' : '#0a2538',
-      roughness: 0.9,
-      metalness: 0.1,
+      color: biome.basinColor,
+      roughness: 0.85,
+      metalness: 0.12,
     });
     const basinMesh = new THREE.Mesh(basinGeo, basinMat);
     basinMesh.position.y = RIVER_DEPTH - 0.05;
     this.slabGroup.add(basinMesh);
     this.sharedResources.push(basinGeo, basinMat);
 
-    // Crisp beveled outer collar (#334155 — ~7px-equivalent architectural edge)
+    // Crisp beveled outer collar per biome
     const collarHeight = 0.095;
     const collarThick = 0.34;
     const collarMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#334155' : '#475569',
-      roughness: 0.45,
-      metalness: 0.42,
+      color: biome.collarColor,
+      roughness: 0.42,
+      metalness: 0.45,
     });
     this.sharedResources.push(collarMat);
 
@@ -449,12 +752,35 @@ export class TerrainBuilder {
     makeRail(collarThick, rows + 0.04, -cols / 2 - collarThick / 2 - 0.01, 0);
     makeRail(collarThick, rows + 0.04, cols / 2 + collarThick / 2 + 0.01, 0);
 
-    // Subtle brushed-steel corner bracket accents (non-team, neutral slate-gold hint)
-    const capGeo = new THREE.BoxGeometry(0.46, 0.115, 0.46);
+    // Glowing biome perimeter LED inlay strip recessed along outer collar rim (bloom-ready!)
+    const ledMat = new THREE.MeshBasicMaterial({
+      color: biome.ledAccent,
+      transparent: true,
+      opacity: isNight ? 0.92 : 0.65,
+      toneMapped: false,
+    });
+    this.sharedResources.push(ledMat);
+    const ledGeoH = new THREE.BoxGeometry(cols + 0.62, 0.02, 0.042);
+    const ledGeoV = new THREE.BoxGeometry(0.042, 0.02, rows + 0.62);
+    this.sharedResources.push(ledGeoH, ledGeoV);
+    const ledN = new THREE.Mesh(ledGeoH, ledMat);
+    ledN.position.set(0, 0.026, -rows / 2 - 0.33);
+    const ledS = new THREE.Mesh(ledGeoH, ledMat);
+    ledS.position.set(0, 0.026, rows / 2 + 0.33);
+    const ledW = new THREE.Mesh(ledGeoV, ledMat);
+    ledW.position.set(-cols / 2 - 0.33, 0.026, 0);
+    const ledE = new THREE.Mesh(ledGeoV, ledMat);
+    ledE.position.set(cols / 2 + 0.33, 0.026, 0);
+    this.slabGroup.add(ledN, ledS, ledW, ledE);
+
+    // Biome-accented brushed corner bracket caps
+    const capGeo = new THREE.BoxGeometry(0.46, 0.118, 0.46);
     const capMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#475569' : '#64748b',
-      roughness: 0.32,
-      metalness: 0.65,
+      color: biome.cornerCapColor,
+      roughness: 0.3,
+      metalness: 0.68,
+      emissive: new THREE.Color(biome.ledAccent),
+      emissiveIntensity: isNight ? 0.28 : 0.1,
     });
     this.sharedResources.push(capGeo, capMat);
     const cx = cols / 2 + 0.18;
@@ -466,7 +792,7 @@ export class TerrainBuilder {
       [cx, cz],
     ]) {
       const cap = new THREE.Mesh(capGeo, capMat);
-      cap.position.set(sx, -0.022, sz);
+      cap.position.set(sx, -0.02, sz);
       this.slabGroup.add(cap);
     }
 
@@ -475,17 +801,19 @@ export class TerrainBuilder {
     const p2Mat = new THREE.MeshBasicMaterial({
       color: RENDER_TEAM_COLORS.p2,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.62,
+      toneMapped: false,
     });
     const p1Mat = new THREE.MeshBasicMaterial({
       color: RENDER_TEAM_COLORS.p1,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.62,
+      toneMapped: false,
     });
     const northStrip = new THREE.Mesh(stripGeo, p2Mat);
-    northStrip.position.set(0, 0.028, -rows / 2 - 0.18);
+    northStrip.position.set(0, 0.03, -rows / 2 - 0.16);
     const southStrip = new THREE.Mesh(stripGeo, p1Mat);
-    southStrip.position.set(0, 0.028, rows / 2 + 0.18);
+    southStrip.position.set(0, 0.03, rows / 2 + 0.16);
     this.slabGroup.add(northStrip, southStrip);
     this.sharedResources.push(stripGeo, p2Mat, p1Mat);
   }
@@ -496,7 +824,8 @@ export class TerrainBuilder {
     gameState: GameState | null,
     isNight: boolean,
     enableV11: boolean,
-    vixRegime: VixRegime
+    vixRegime: VixRegime,
+    biome: MapBiomeStyle
   ): void {
     const surfaceTexPath =
       mapTheme?.surfaceTexture ?? (isNight ? 'assets/maps/tex_plain_dark.webp' : 'assets/maps/tex_plain_light.webp');
@@ -573,7 +902,7 @@ export class TerrainBuilder {
       }
     }
 
-    // 1. Plain Checkerboard (InstancedMesh with low-contrast matte tile seams)
+    // 1. Plain Checkerboard (InstancedMesh with biome-tuned roughness/metalness)
     const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
     this.sharedResources.push(tileGeo);
     const makePlainInst = (list: GridPos[], hex: string) => {
@@ -581,8 +910,8 @@ export class TerrainBuilder {
       const mat = new THREE.MeshStandardMaterial({
         color: hex,
         map: plainTex,
-        roughness: isNight ? 0.84 : 0.78,
-        metalness: 0.08,
+        roughness: biome.plainRoughness,
+        metalness: biome.plainMetalness,
       });
       const inst = new THREE.InstancedMesh(tileGeo, mat, list.length);
       inst.receiveShadow = true;
@@ -600,14 +929,40 @@ export class TerrainBuilder {
     makePlainInst(plainA, colorA);
     makePlainInst(plainB, colorB);
 
-    // 2. Road tiles (muted asphalt + subtle cyan fiber-optic center dashes)
-    if (roads.length > 0) {
-      this.buildRoadTiles(roads, roadTexBase, isNight);
+    // Subtle synthwave neon grid overlay for Metaverse Plaza
+    if (biome.cyberGrid) {
+      const gridPoints: number[] = [];
+      const halfW = this.cols / 2;
+      const halfD = this.rows / 2;
+      for (let x = 0; x <= this.cols; x += 2) {
+        const wx = x - halfW;
+        gridPoints.push(wx, 0.004, -halfD, wx, 0.004, halfD);
+      }
+      for (let y = 0; y <= this.rows; y += 2) {
+        const wz = y - halfD;
+        gridPoints.push(-halfW, 0.004, wz, halfW, 0.004, wz);
+      }
+      const gGeo = new THREE.BufferGeometry();
+      gGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3));
+      const gMat = new THREE.LineBasicMaterial({
+        color: isNight ? '#a855f7' : '#7c3aed',
+        transparent: true,
+        opacity: isNight ? 0.34 : 0.18,
+        depthWrite: false,
+      });
+      const lines = new THREE.LineSegments(gGeo, gMat);
+      this.terrainGroup.add(lines);
+      this.sharedResources.push(gGeo, gMat);
     }
 
-    // 3. Grove tiles (muted sage-moss + low-poly manicured planter bushes)
+    // 2. Road tiles (biome-themed asphalt + lane markings)
+    if (roads.length > 0) {
+      this.buildRoadTiles(roads, roadTexBase, isNight, biome);
+    }
+
+    // 3. Grove tiles (biome-themed foliage / holographic crystal planters on Metaverse)
     if (groves.length > 0) {
-      this.buildGroveTiles(groves, isNight);
+      this.buildGroveTiles(groves, isNight, biome);
     }
 
     // 4. Rubble tiles (charcoal concrete + tilted server racks/barriers + subtle amber LED)
@@ -615,9 +970,9 @@ export class TerrainBuilder {
       this.buildRubbleTiles(rubbles, isNight);
     }
 
-    // 5. River tiles (recessed animated GLSL Cooling Moat shader)
+    // 5. River tiles (recessed animated GLSL Moat — cryo, turquoise, or molten lava!)
     if (rivers.length > 0) {
-      this.buildRiverTiles(rivers, isNight);
+      this.buildRiverTiles(rivers, isNight, biome);
     }
 
     // 6. Bridge tiles (industrial steel grating + low guardrails + ochre outer strips)
@@ -628,26 +983,31 @@ export class TerrainBuilder {
     // 7. Exchange Points (1×1 octagonal inlays & cohesive 2×2 Center grand trading pit)
     this.buildExchangePoints(map, gameState, isNight);
 
-    // 8. Wall monoliths (v1.1+ clipped low cap so adjacent standees remain unoccluded)
+    // 8. Wall monoliths (v1.1+ clipped low cap + biome architectural facade & LED band)
     if (walls.length > 0) {
-      this.buildWallTiles(walls, isNight, enableV11);
+      this.buildWallTiles(walls, isNight, enableV11, biome);
     }
 
-    // 9. High Ground (+0.32 mezzanine, glass balustrade, beveled stair ramps)
+    // 9. High Ground (+0.32 mezzanine, glass balustrade, beveled stair ramps, biome LEDs)
     if (highGrounds.length > 0 && enableV11) {
-      this.buildHighGroundTiles(highGrounds, isNight);
+      this.buildHighGroundTiles(highGrounds, isNight, biome);
     }
 
     // 10. Hazards
     if (cablePits.length > 0) this.buildCablePits(cablePits, isNight);
-    if (serverVents.length > 0) this.buildServerVents(serverVents, vixRegime);
+    if (serverVents.length > 0) this.buildServerVents(serverVents, vixRegime, biome);
     if (litigations.length > 0) this.buildLitigationTiles(litigations);
     if (constructions.length > 0) this.buildConstructionTiles(constructions, isNight);
     if (rifts.length > 0) this.buildVolatilityRifts(rifts, true);
     if (dormantSockets.length > 0) this.buildVolatilityRifts(dormantSockets, false);
   }
 
-  private buildRoadTiles(roads: GridPos[], roadTexBase: THREE.Texture, isNight: boolean): void {
+  private buildRoadTiles(
+    roads: GridPos[],
+    roadTexBase: THREE.Texture,
+    isNight: boolean,
+    biome: MapBiomeStyle
+  ): void {
     const roadSet = new Set(roads.map((r) => `${r.x},${r.y}`));
     const isRoadOrBridge = (x: number, y: number): boolean => {
       const t = this.effectiveTypes[y]?.[x];
@@ -656,10 +1016,10 @@ export class TerrainBuilder {
 
     const baseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.008, 0.16, TILE_SIZE - 0.008);
     const baseMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#314763' : '#8e9bab',
+      color: biome.roadBase,
       map: roadTexBase,
-      roughness: 0.72,
-      metalness: 0.16,
+      roughness: 0.68,
+      metalness: 0.18,
     });
     const inst = new THREE.InstancedMesh(baseGeo, baseMat, roads.length);
     inst.receiveShadow = true;
@@ -669,10 +1029,11 @@ export class TerrainBuilder {
     const dashGeoV = new THREE.PlaneGeometry(0.052, 0.24);
     dashGeoV.rotateX(-Math.PI / 2);
     const dashMat = new THREE.MeshBasicMaterial({
-      color: '#38bdf8',
+      color: biome.roadStripe,
       transparent: true,
-      opacity: isNight ? 0.44 : 0.28,
+      opacity: isNight ? 0.62 : 0.42,
       depthWrite: false,
+      toneMapped: false,
     });
     this.sharedResources.push(baseGeo, baseMat, dashGeoH, dashGeoV, dashMat);
 
@@ -707,40 +1068,53 @@ export class TerrainBuilder {
     this.terrainGroup.add(inst);
   }
 
-  private buildGroveTiles(groves: GridPos[], isNight: boolean): void {
+  private buildGroveTiles(groves: GridPos[], isNight: boolean, biome: MapBiomeStyle): void {
     const baseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
     const turfMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#214d3a' : '#4a6b5c',
-      roughness: 0.9,
-      metalness: 0.02,
+      color: biome.groveTurf,
+      roughness: biome.groveHolo ? 0.45 : 0.9,
+      metalness: biome.groveHolo ? 0.35 : 0.02,
     });
     const inst = new THREE.InstancedMesh(baseGeo, turfMat, groves.length);
     inst.receiveShadow = true;
 
     const curbGeo = new THREE.BoxGeometry(0.94, 0.038, 0.94);
     const curbMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#3a4a4d' : '#85918f',
-      roughness: 0.85,
+      color: biome.groveHolo ? '#31245e' : isNight ? '#3a4a4d' : '#85918f',
+      roughness: 0.78,
     });
     const potGeo = new THREE.BoxGeometry(0.24, 0.08, 0.24);
     const potMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#475569' : '#94a3b8',
-      roughness: 0.78,
+      color: biome.groveHolo ? '#3b2d6e' : isNight ? '#475569' : '#94a3b8',
+      roughness: 0.65,
     });
     const trunkGeo = new THREE.CylinderGeometry(0.022, 0.034, 0.16, 6);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: '#524032', roughness: 0.95 });
+    const trunkMat = new THREE.MeshStandardMaterial({
+      color: biome.groveHolo ? '#6366f1' : '#524032',
+      roughness: 0.9,
+    });
     const cypressConeA = new THREE.ConeGeometry(0.115, 0.22, 6);
     const cypressConeB = new THREE.ConeGeometry(0.085, 0.19, 6);
     const cypressConeC = new THREE.ConeGeometry(0.055, 0.14, 6);
     const bonsaiPadGeo = new THREE.DodecahedronGeometry(0.11, 0);
     const foliageA = new THREE.MeshStandardMaterial({
-      color: isNight ? '#2f7255' : '#3a7a5c',
-      roughness: 0.86,
+      color: biome.groveFoliageA,
+      roughness: biome.groveHolo ? 0.28 : 0.84,
+      metalness: biome.groveHolo ? 0.35 : 0.04,
+      emissive: biome.groveHolo ? new THREE.Color(biome.groveFoliageA) : undefined,
+      emissiveIntensity: biome.groveHolo ? (isNight ? 0.85 : 0.45) : 0,
+      transparent: biome.groveHolo,
+      opacity: biome.groveHolo ? 0.88 : 1,
       flatShading: true,
     });
     const foliageB = new THREE.MeshStandardMaterial({
-      color: isNight ? '#21543f' : '#2d6349',
-      roughness: 0.9,
+      color: biome.groveFoliageB,
+      roughness: biome.groveHolo ? 0.3 : 0.88,
+      metalness: biome.groveHolo ? 0.3 : 0.04,
+      emissive: biome.groveHolo ? new THREE.Color(biome.groveFoliageB) : undefined,
+      emissiveIntensity: biome.groveHolo ? (isNight ? 0.75 : 0.4) : 0,
+      transparent: biome.groveHolo,
+      opacity: biome.groveHolo ? 0.85 : 1,
       flatShading: true,
     });
 
@@ -955,16 +1329,16 @@ export class TerrainBuilder {
     this.terrainGroup.add(inst);
   }
 
-  private buildRiverTiles(rivers: GridPos[], isNight: boolean): void {
+  private buildRiverTiles(rivers: GridPos[], isNight: boolean, biome: MapBiomeStyle): void {
     const waterGeo = new THREE.PlaneGeometry(TILE_SIZE + 0.01, TILE_SIZE + 0.01, 1, 1);
     waterGeo.rotateX(-Math.PI / 2);
 
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
-        uDeepColor: { value: new THREE.Color(isNight ? '#114d70' : '#0e4a6d') },
-        uRippleColor: { value: new THREE.Color(isNight ? '#2889b5' : '#2d7ea3') },
-        uFiberColor: { value: new THREE.Color('#38bdf8') },
+        uDeepColor: { value: new THREE.Color(biome.riverDeep) },
+        uRippleColor: { value: new THREE.Color(biome.riverRipple) },
+        uFiberColor: { value: new THREE.Color(biome.riverFiber) },
       },
       vertexShader: /* glsl */ `
         varying vec3 vWorldPos;
@@ -1385,25 +1759,31 @@ export class TerrainBuilder {
     }
   }
 
-  private buildWallTiles(walls: GridPos[], isNight: boolean, enableV11: boolean): void {
-    const height = enableV11 ? 0.48 : 0.28; // Clipped low cap so adjacent standees stay clear!
+  private buildWallTiles(
+    walls: GridPos[],
+    isNight: boolean,
+    enableV11: boolean,
+    biome: MapBiomeStyle
+  ): void {
+    const height = enableV11 ? 0.52 : 0.28; // Clipped low cap so adjacent standees stay clear!
     const monolithGeo = new THREE.BoxGeometry(0.92, height, 0.92);
     const monolithMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#2d3748' : '#434c5c',
-      roughness: 0.68,
-      metalness: 0.35,
+      color: biome.wallColor,
+      roughness: 0.58,
+      metalness: 0.38,
     });
     const capGeo = new THREE.BoxGeometry(0.96, 0.055, 0.96);
     const capMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#7c8ba1' : '#94a3b8',
-      roughness: 0.35,
+      color: biome.wallCapColor,
+      roughness: 0.32,
       metalness: 0.72,
     });
-    const stripeGeo = new THREE.BoxGeometry(0.94, 0.03, 0.94);
+    const stripeGeo = new THREE.BoxGeometry(0.945, 0.036, 0.945);
     const stripeMat = new THREE.MeshBasicMaterial({
-      color: '#38bdf8',
+      color: biome.wallStripeColor,
       transparent: true,
-      opacity: 0.24,
+      opacity: isNight ? 0.85 : 0.52,
+      toneMapped: false,
     });
 
     this.sharedResources.push(monolithGeo, monolithMat, capGeo, capMat, stripeGeo, stripeMat);
@@ -1422,35 +1802,36 @@ export class TerrainBuilder {
     }
   }
 
-  private buildHighGroundTiles(tiles: GridPos[], isNight: boolean): void {
+  private buildHighGroundTiles(tiles: GridPos[], isNight: boolean, biome: MapBiomeStyle): void {
     const deckGeo = new THREE.BoxGeometry(TILE_SIZE - 0.012, HIGH_GROUND_HEIGHT + 0.16, TILE_SIZE - 0.012);
     const deckMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#44546d' : '#8592a4',
-      roughness: 0.58,
-      metalness: 0.25,
+      color: biome.highGroundDeck,
+      roughness: 0.54,
+      metalness: 0.28,
     });
     const topLipGeo = new THREE.BoxGeometry(TILE_SIZE - 0.02, 0.032, TILE_SIZE - 0.02);
     const topLipMat = new THREE.MeshStandardMaterial({
       color: isNight ? '#7c8da6' : '#b2becd',
-      roughness: 0.42,
-      metalness: 0.48,
+      roughness: 0.4,
+      metalness: 0.5,
     });
     const glassMat = new THREE.MeshStandardMaterial({
-      color: '#bae6fd',
+      color: biome.ledAccent,
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.26,
       roughness: 0.15,
       metalness: 0.22,
     });
     const railMetalMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#94a3b8' : '#64748b',
-      roughness: 0.3,
-      metalness: 0.72,
+      color: biome.highGroundRail,
+      roughness: 0.28,
+      metalness: 0.74,
     });
     const edgeLedMat = new THREE.MeshBasicMaterial({
-      color: isNight ? '#67e8f9' : '#e0f2fe',
+      color: biome.ledAccent,
       transparent: true,
-      opacity: isNight ? 0.52 : 0.36,
+      opacity: isNight ? 0.85 : 0.55,
+      toneMapped: false,
     });
     const railX = new THREE.BoxGeometry(TILE_SIZE - 0.1, 0.11, 0.032);
     const railZ = new THREE.BoxGeometry(0.032, 0.11, TILE_SIZE - 0.1);
@@ -1462,13 +1843,16 @@ export class TerrainBuilder {
     const stepGeo = new THREE.BoxGeometry(0.46, 0.075, 0.11);
     const stepLedGeo = new THREE.BoxGeometry(0.42, 0.014, 0.018);
     const stepMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#50617a' : '#96a2b2',
-      roughness: 0.62,
+      color: biome.highGroundDeck,
+      roughness: 0.6,
       metalness: 0.28,
     });
     const bollardGeo = new THREE.CylinderGeometry(0.034, 0.04, 0.16, 8);
-    const bollardCapGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.024, 8);
-    const bollardCapMat = new THREE.MeshBasicMaterial({ color: isNight ? '#7dd3fc' : '#fde68a' });
+    const bollardCapGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.026, 8);
+    const bollardCapMat = new THREE.MeshBasicMaterial({
+      color: biome.ledAccent,
+      toneMapped: false,
+    });
 
     this.sharedResources.push(
       deckGeo,
@@ -1621,14 +2005,18 @@ export class TerrainBuilder {
     });
   }
 
-  private buildServerVents(tiles: GridPos[], vixRegime: VixRegime): void {
-    const elevated = vixRegime === 'elevated' || vixRegime === 'panic';
+  private buildServerVents(
+    tiles: GridPos[],
+    vixRegime: VixRegime,
+    biome: MapBiomeStyle
+  ): void {
+    const elevated = vixRegime === 'elevated' || vixRegime === 'panic' || biome.moltenVents;
     const tex = this.createCanvasTexture(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#292524';
+      ctx.fillStyle = biome.moltenVents ? '#241510' : '#292524';
       ctx.fillRect(0, 0, w, h);
       for (let y = 16; y < h - 10; y += 16) {
-        ctx.fillStyle = elevated ? '#c2410c' : '#7c2d12';
-        ctx.globalAlpha = elevated ? 0.6 : 0.36;
+        ctx.fillStyle = biome.moltenVents ? '#f97316' : elevated ? '#c2410c' : '#7c2d12';
+        ctx.globalAlpha = biome.moltenVents ? 0.85 : elevated ? 0.6 : 0.36;
         ctx.fillRect(14, y, w - 28, 6);
         ctx.globalAlpha = 1;
         ctx.fillStyle = '#1c1917';
@@ -1636,7 +2024,13 @@ export class TerrainBuilder {
       }
     });
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, metalness: 0.45 });
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.6,
+      metalness: 0.45,
+      emissive: biome.moltenVents ? new THREE.Color('#ea580c') : undefined,
+      emissiveIntensity: biome.moltenVents ? 0.55 : 0,
+    });
     const wispGeo = new THREE.SphereGeometry(0.13, 8, 8);
     this.sharedResources.push(geo, mat, wispGeo);
 
@@ -1649,9 +2043,9 @@ export class TerrainBuilder {
       // 3 layered staggered thermal steam puffs per vent tile (extra 2 hidden under lowFx)
       for (let k = 0; k < 3; k++) {
         const wispMat = new THREE.MeshBasicMaterial({
-          color: elevated ? '#fdba74' : '#e2e8f0',
+          color: biome.moltenVents ? '#fb923c' : elevated ? '#fdba74' : '#e2e8f0',
           transparent: true,
-          opacity: 0.24,
+          opacity: biome.moltenVents ? 0.32 : 0.24,
           depthWrite: false,
         });
         const wisp = new THREE.Mesh(wispGeo, wispMat);
@@ -1798,19 +2192,30 @@ export class TerrainBuilder {
       roughness: 0.55,
       metalness: 0.4,
     });
-    const ringGeo = new THREE.RingGeometry(0.32, 0.4, 6);
+    const ringGeo = new THREE.RingGeometry(0.32, 0.41, 6);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: active ? '#f59e0b' : '#475569',
+      color: active ? '#f59e0b' : '#a855f7',
       transparent: true,
-      opacity: active ? 0.65 : 0.22,
+      opacity: active ? 0.78 : 0.48,
       side: THREE.DoubleSide,
       depthWrite: false,
+      toneMapped: false,
     });
     const barGeo = new THREE.BoxGeometry(0.052, 0.16, 0.052);
     const wickGeo = new THREE.BoxGeometry(0.016, 0.28, 0.016);
-    const greenMat = new THREE.MeshBasicMaterial({ color: '#00e5a0', transparent: true, opacity: 0.78 });
-    const redMat = new THREE.MeshBasicMaterial({ color: '#ff5277', transparent: true, opacity: 0.78 });
+    const greenMat = new THREE.MeshBasicMaterial({
+      color: '#00e5a0',
+      transparent: true,
+      opacity: 0.86,
+      toneMapped: false,
+    });
+    const redMat = new THREE.MeshBasicMaterial({
+      color: '#ff5277',
+      transparent: true,
+      opacity: 0.86,
+      toneMapped: false,
+    });
     this.sharedResources.push(geo, mat, ringGeo, ringMat, barGeo, wickGeo, greenMat, redMat);
 
     tiles.forEach((p, idx) => {
@@ -1823,9 +2228,7 @@ export class TerrainBuilder {
       const ring = new THREE.Mesh(ringGeo, ringMat);
       ring.position.set(wx, 0.016, wz);
       this.terrainGroup.add(ring);
-      if (active) {
-        this.riftRings.push(ring);
-      }
+      this.riftRings.push(ring);
 
       if (active) {
         for (let b = 0; b < 5; b++) {
@@ -1979,12 +2382,14 @@ export class TerrainBuilder {
         buckyFlanks[getUnitPrimaryFlank(u, gameState.flankColumns)] = true;
       }
     }
+    const alphaInMatch = hasAlphaInMatch(gameState);
     const monetized = gameState.monetizedFlank;
 
     for (const strip of this.flankStrips) {
       const hasCudaLock = buckyFlanks[strip.leftFlank] || buckyFlanks[strip.rightFlank];
       const touchesMonetized =
-        monetized === strip.leftFlank || monetized === strip.rightFlank;
+        alphaInMatch &&
+        (monetized === strip.leftFlank || monetized === strip.rightFlank);
       if (hasCudaLock) {
         strip.mat.color.set('#38bdf8');
         strip.mat.opacity = 0.88;

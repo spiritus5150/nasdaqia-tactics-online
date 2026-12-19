@@ -373,10 +373,14 @@ function getTilePositionBonus(
         bonus += 1.8; // +1 vision radius!
       }
     } else if (isHazard(tt)) {
-      if (tt === 'hazard_volatility_rift' && difficulty === 'quant_pro') {
-        bonus -= 2.5; // +10% crit tradeoff, still costs 2 HP
+      if (tt === 'hazard_construction') {
+        bonus += 2.2; // +1 DEF / -5% ranged hit, zero HP drain
+      } else if (tt === 'hazard_litigation') {
+        bonus -= difficulty === 'quant_pro' ? 3.5 : 1.5; // -1 MOV next turn, zero HP drain
+      } else if (tt === 'hazard_volatility_rift') {
+        bonus -= difficulty === 'quant_pro' ? 2.5 : 4.0; // +10% crit + +1H tradeoff, -2 HP
       } else {
-        bonus -= difficulty === 'quant_pro' ? 9.5 : 4.5;
+        bonus -= difficulty === 'quant_pro' ? 9.5 : 4.5; // cable pit / server vent (-2 HP)
       }
     }
   }
@@ -514,6 +518,16 @@ function scoreAttackForecast(
     const hpPct = target.hp / Math.max(1, target.maxHp);
     if (hpPct < 0.7 && target.roleCategory !== 'token') {
       score += (1 - hpPct) * 14;
+    }
+
+    // 2b. Goddess-defender priority: eliminate enemies closing in on our Goddess!
+    const myGoddess = findPlayerGoddess(viewState, player);
+    if (
+      myGoddess &&
+      isUnitActiveOnBoard(myGoddess) &&
+      minUnitDistance(target, myGoddess) <= target.rangeMax + 3
+    ) {
+      score += fc.isLethal ? 22 : 14;
     }
 
     // 3. Faction passive kill synergies
@@ -1677,11 +1691,15 @@ function pickBestActionUnsafe(
         else if (nearestEnemy >= 2 && nearestEnemy <= unit.rangeMax) score += 3.5;
         else score += (curDist - nextDist) * 2.4;
       } else {
-        score += (curDist - nextDist) * 2.5;
+        score += (curDist - nextDist) * (difficulty === 'quant_pro' ? 3.1 : 2.5);
       }
 
       // Terrain, Cover, High Ground, Hazards, Exchange Points, Alpha Bot & Mossi awareness
-      score += deltaPosBonus;
+      if (difficulty === 'quant_pro' && nextDist < curDist && posBonus >= 0) {
+        score += Math.max(-1.0, deltaPosBonus);
+      } else {
+        score += deltaPosBonus;
+      }
 
       // Penalize paying the +3 MOV flank-crossing toll unnecessarily
       if (m.crossesFlank && !hasFriendlyDefInFlank(realState, player, 'ALP-SIG-1', getUnitPrimaryFlank(unit, realState.flankColumns))) {

@@ -25,10 +25,10 @@
       "ambientDay": "#eef2f6",
       "ambientNight": "#0f172a",
       "musicKey": "mus_map_silicon_strip",
-      "dayPlainA": "#bfc5cf",
-      "dayPlainB": "#b4bcc7",
-      "nightPlainA": "#141e30",
-      "nightPlainB": "#0f1726",
+      "dayPlainA": "#c5cfd9",
+      "dayPlainB": "#b4c1ce",
+      "nightPlainA": "#17263a",
+      "nightPlainB": "#111e2f",
       "surfaceTexture": "assets/maps/tex_road.webp",
       "perimeterProps": [
         "el_camino_boulevard",
@@ -36,7 +36,8 @@
         "tech_park_lots",
         "billboards"
       ],
-      "weatherAccent": "sun_motes"
+      "weatherAccent": "sun_motes",
+      "accentColor": "#14b8a6"
     },
     "small_data_center_bridges": {
       "mapId": "small_data_center_bridges",
@@ -54,17 +55,18 @@
       "ambientDay": "#e8eff5",
       "ambientNight": "#0d1629",
       "musicKey": "mus_map_data_center_bridges",
-      "dayPlainA": "#b9c2ce",
-      "dayPlainB": "#aeb8c6",
-      "nightPlainA": "#121c2e",
-      "nightPlainB": "#0d1524",
+      "dayPlainA": "#b2c7d9",
+      "dayPlainB": "#a3bacf",
+      "nightPlainA": "#11243b",
+      "nightPlainB": "#0c1b2e",
       "surfaceTexture": "assets/maps/tex_foundry.webp",
       "perimeterProps": [
         "liquid_cooled_server_aisles",
         "cable_trays",
         "chilled_water_pipes"
       ],
-      "weatherAccent": "cooling_mist"
+      "weatherAccent": "cooling_mist",
+      "accentColor": "#0ea5e9"
     },
     "small_garage_startup": {
       "mapId": "small_garage_startup",
@@ -82,10 +84,10 @@
       "ambientDay": "#f3eee4",
       "ambientNight": "#111728",
       "musicKey": "mus_map_garage_startup",
-      "dayPlainA": "#cbc6bd",
-      "dayPlainB": "#c0bab0",
-      "nightPlainA": "#151b2a",
-      "nightPlainB": "#101522",
+      "dayPlainA": "#d4cab9",
+      "dayPlainB": "#c6baa6",
+      "nightPlainA": "#241f1c",
+      "nightPlainB": "#1b1715",
       "surfaceTexture": "assets/maps/tex_plain_dark.webp",
       "perimeterProps": [
         "pizza_boxes",
@@ -93,7 +95,8 @@
         "extension_cords",
         "cul_de_sac"
       ],
-      "weatherAccent": "dust_motes"
+      "weatherAccent": "dust_motes",
+      "accentColor": "#f59e0b"
     },
     "medium_ipo_trading_floor": {
       "mapId": "medium_ipo_trading_floor",
@@ -111,17 +114,18 @@
       "ambientDay": "#f2efe9",
       "ambientNight": "#0f172a",
       "musicKey": "mus_map_ipo_trading_floor",
-      "dayPlainA": "#cbc8c1",
-      "dayPlainB": "#c0bdb5",
-      "nightPlainA": "#141d2e",
-      "nightPlainB": "#0f1625",
+      "dayPlainA": "#dbd5c7",
+      "dayPlainB": "#cdc5b5",
+      "nightPlainA": "#202238",
+      "nightPlainB": "#17192b",
       "surfaceTexture": "assets/maps/tex_marble.webp",
       "perimeterProps": [
         "curved_led_tickers",
         "spectator_galleries",
         "golden_opening_bell"
       ],
-      "weatherAccent": "ticker_confetti"
+      "weatherAccent": "ticker_confetti",
+      "accentColor": "#fbbf24"
     },
     "medium_antitrust_canyon": {
       "mapId": "medium_antitrust_canyon",
@@ -139,17 +143,18 @@
       "ambientDay": "#e8eaee",
       "ambientNight": "#0e1526",
       "musicKey": "mus_map_antitrust_canyon",
-      "dayPlainA": "#c6c6c8",
-      "dayPlainB": "#bbbcc0",
-      "nightPlainA": "#141b2b",
-      "nightPlainB": "#0f1522",
+      "dayPlainA": "#cfc9bd",
+      "dayPlainB": "#bfb8aa",
+      "nightPlainA": "#1e2330",
+      "nightPlainB": "#161a24",
       "surfaceTexture": "assets/maps/tex_marble.webp",
       "perimeterProps": [
         "neoclassical_columns",
         "holographic_gavels",
         "subpoena_stacks"
       ],
-      "weatherAccent": "canyon_mist"
+      "weatherAccent": "canyon_mist",
+      "accentColor": "#d97706"
     },
     "medium_cloud_campus": {
       "mapId": "medium_cloud_campus",
@@ -167,10 +172,10 @@
       "ambientDay": "#edf2f5",
       "ambientNight": "#0f182c",
       "musicKey": "mus_map_cloud_campus",
-      "dayPlainA": "#bcc4cd",
-      "dayPlainB": "#b1bac5",
-      "nightPlainA": "#131d2f",
-      "nightPlainB": "#0e1626",
+      "dayPlainA": "#c6dbd2",
+      "dayPlainB": "#b5cec4",
+      "nightPlainA": "#13292a",
+      "nightPlainB": "#0e2021",
       "surfaceTexture": "assets/maps/tex_plain_light.webp",
       "perimeterProps": [
         "reflecting_pools",
@@ -178,7 +183,8 @@
         "cypress_courtyards",
         "glass_curtain_walls"
       ],
-      "weatherAccent": "cloud_drift"
+      "weatherAccent": "cloud_drift",
+      "accentColor": "#10b981"
     },
     "large_wall_street_corridor": {
       "mapId": "large_wall_street_corridor",
@@ -196,10 +202,10 @@
       "ambientDay": "#eef0f4",
       "ambientNight": "#0d1424",
       "musicKey": "mus_map_wall_street_corridor",
-      "dayPlainA": "#c8c6c1",
-      "dayPlainB": "#bdbbb6",
-      "nightPlainA": "#141d2d",
-      "nightPlainB": "#0f1624",
+      "dayPlainA": "#c4c5c9",
+      "dayPlainB": "#b4b6bc",
+      "nightPlainA": "#181e2c",
+      "nightPlainB": "#121722",
       "surfaceTexture": "assets/maps/tex_marble.webp",
       "perimeterProps": [
         "granite_bank_facades",
@@ -207,7 +213,8 @@
         "ticker_tape",
         "town_cars"
       ],
-      "weatherAccent": "canyon_rain_streaks"
+      "weatherAccent": "canyon_rain_streaks",
+      "accentColor": "#eab308"
     },
     "large_fab_foundry": {
       "mapId": "large_fab_foundry",
@@ -225,10 +232,10 @@
       "ambientDay": "#ece9e1",
       "ambientNight": "#0c131d",
       "musicKey": "mus_map_fab_foundry",
-      "dayPlainA": "#c5c6c1",
-      "dayPlainB": "#babbb5",
-      "nightPlainA": "#141c28",
-      "nightPlainB": "#0f1520",
+      "dayPlainA": "#c9beb5",
+      "dayPlainB": "#b9ada3",
+      "nightPlainA": "#261b18",
+      "nightPlainB": "#1c1412",
       "surfaceTexture": "assets/maps/tex_foundry.webp",
       "perimeterProps": [
         "euv_lithography_chambers",
@@ -236,7 +243,8 @@
         "wafer_monorails",
         "volcanic_vents"
       ],
-      "weatherAccent": "volcanic_steam"
+      "weatherAccent": "volcanic_steam",
+      "accentColor": "#f97316"
     },
     "large_metaverse_plaza": {
       "mapId": "large_metaverse_plaza",
@@ -254,10 +262,10 @@
       "ambientDay": "#ebf3f7",
       "ambientNight": "#0b1326",
       "musicKey": "mus_map_metaverse_plaza",
-      "dayPlainA": "#b9c3ce",
-      "dayPlainB": "#aeb9c5",
-      "nightPlainA": "#121b30",
-      "nightPlainB": "#0d1527",
+      "dayPlainA": "#c6bfd8",
+      "dayPlainB": "#b5adcc",
+      "nightPlainA": "#1b1636",
+      "nightPlainB": "#130f29",
       "surfaceTexture": "assets/maps/tex_plain_dark.webp",
       "perimeterProps": [
         "wireframe_grids",
@@ -265,7 +273,8 @@
         "avatar_statues",
         "infinity_arches"
       ],
-      "weatherAccent": "glitch_wire_motes"
+      "weatherAccent": "glitch_wire_motes",
+      "accentColor": "#e879f9"
     }
   }
 }

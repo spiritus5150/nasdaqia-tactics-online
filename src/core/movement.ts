@@ -40,6 +40,13 @@ export interface CanonicalTerrainStats {
 
 export const FLANK_CROSSING_MOV_TOLL = 3;
 
+export function hasAlphaInMatch(
+  state: Pick<GameState, 'players'> | null | undefined
+): boolean {
+  if (!state) return false;
+  return state.players.p1.faction === 'Alpha' || state.players.p2.faction === 'Alpha';
+}
+
 export const CANON_TERRAIN_STATS: Readonly<Record<TileType, CanonicalTerrainStats>> = {
   plain: {
     movCost: 1,

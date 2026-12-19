@@ -26,6 +26,7 @@ import {
   getFlankForUnitPos,
   getLegalMoves,
   getSkillDefLookupInfo,
+  hasAlphaInMatch,
   isLockdownImmune,
   isNonEliteCheck,
   isUnitActiveOnBoard,
@@ -1092,7 +1093,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               owner: evt.player,
             });
           }
-        } else if (evt.type === 'MONETIZED_FLANK_ROTATE') {
+        } else if (evt.type === 'MONETIZED_FLANK_ROTATE' && hasAlphaInMatch(nextState)) {
           const flankLabel = FLANK_NAMES[evt.flank ?? nextState.monetizedFlank] ?? 'ROTATED';
           enqueueBanner({
             kind: 'MONETIZED_FLANK',

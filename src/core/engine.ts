@@ -22,6 +22,7 @@ import {
   getOpponent,
   getUnitPrimaryFlank,
   getUnitTiles,
+  hasAlphaInMatch,
   hasTrait,
   hasUnitOnTile,
   isUnitActiveOnBoard,
@@ -1037,19 +1038,30 @@ export function applyAction(
           }
         }
 
-        // Seeded random initial Monetized Flank
+        // Seeded random initial Monetized Flank (only active when Alpha is in the match)
         let rng: RngCursor = { state: draft.rngState, seq: draft.rngSeq };
         const mPick = nextInt(rng, 0, 2);
         rng = mPick.cursor;
-        draft.monetizedFlank = mPick.value as FlankIndex;
-        draft.monetizedFlankLastRotatedRound = 1;
+        if (hasAlphaInMatch(draft)) {
+          draft.monetizedFlank = mPick.value as FlankIndex;
+          draft.monetizedFlankLastRotatedRound = 1;
 
-        emitEvent(draft, batch, {
-          type: 'TURN_START',
-          player: 'p1',
-          flank: draft.monetizedFlank,
-          message: `Turn 1 begins (P1). Monetized Flank: ${draft.monetizedFlank}.`,
-        });
+          emitEvent(draft, batch, {
+            type: 'TURN_START',
+            player: 'p1',
+            flank: draft.monetizedFlank,
+            message: `Turn 1 begins (P1). Monetized Flank: ${draft.monetizedFlank}.`,
+          });
+        } else {
+          draft.monetizedFlank = 1;
+          draft.monetizedFlankLastRotatedRound = 1;
+
+          emitEvent(draft, batch, {
+            type: 'TURN_START',
+            player: 'p1',
+            message: 'Turn 1 begins (P1).',
+          });
+        }
 
         // Compute Turn 1 P1 CP with -1 CP penalty (min 1 per active flank)
         for (const f of [0, 1, 2] as FlankIndex[]) {

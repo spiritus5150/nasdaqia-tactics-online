@@ -19,6 +19,7 @@ import {
   getFlankForX,
   getOpponent,
   getUnitPrimaryFlank,
+  hasAlphaInMatch,
   isEliteOrLeader,
   isNonEliteTargetable,
   isUnitActiveOnBoard,
@@ -1908,8 +1909,9 @@ export function triggerTurnStartSystems(
     });
   }
 
-  // Alpha — Monetized Flank rotation every 6 rounds (Round 7, 13, 19...)
+  // Alpha — Monetized Flank rotation every 6 rounds (Round 7, 13, 19...) — only when Alpha is in match
   if (
+    hasAlphaInMatch(draft) &&
     playerId === 'p1' &&
     draft.round > 1 &&
     draft.round - draft.monetizedFlankLastRotatedRound >= 6

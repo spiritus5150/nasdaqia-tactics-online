@@ -96,6 +96,7 @@ export interface MapThemeEntry {
   surfaceTexture: string;
   perimeterProps: string[];
   weatherAccent: string;
+  accentColor?: string;
 }
 
 /** Matches `public/data/map_themes.json` root structure */

@@ -15,6 +15,7 @@ import { assetUrl } from '../core/dataLoader';
 import type { GridPos, VixRegime } from '../core/types';
 import { CameraController } from './CameraController';
 import { FogOverlay } from './FogOverlay';
+import { PostProcessor, type PostFxBiomePreset } from './PostProcessor';
 import { PropsBuilder } from './PropsBuilder';
 import { StandeeManager } from './StandeeManager';
 import { TerrainBuilder, tileToWorld } from './TerrainBuilder';
@@ -26,6 +27,293 @@ import {
   type ScreenPoint,
 } from './types';
 import { WeatherShaders } from './WeatherShaders';
+
+interface MapAtmosphereProfile {
+  keyDay: string;
+  keyNight: string;
+  rimDay: string;
+  rimNight: string;
+  hemiSkyDay: string;
+  hemiSkyNight: string;
+  accentColor: string;
+  accentIntensityDay: number;
+  accentIntensityNight: number;
+  postFx: PostFxBiomePreset;
+}
+
+const DEFAULT_ATMOSPHERE: MapAtmosphereProfile = {
+  keyDay: '#fff9ec',
+  keyNight: '#eef4ff',
+  rimDay: '#bae6fd',
+  rimNight: '#67e8f9',
+  hemiSkyDay: '#f8fafc',
+  hemiSkyNight: '#b8d0f2',
+  accentColor: '#38bdf8',
+  accentIntensityDay: 0.45,
+  accentIntensityNight: 1.15,
+  postFx: {
+    bloomStrengthDay: 0.22,
+    bloomStrengthNight: 0.4,
+    bloomRadius: 0.55,
+    bloomThresholdDay: 0.86,
+    bloomThresholdNight: 0.72,
+    tintDay: '#fffdf8',
+    tintNight: '#dbeafe',
+    tintStrength: 0.06,
+    saturation: 1.1,
+    contrast: 1.04,
+    vignette: 0.2,
+    shaftColorDay: '#fef3c7',
+    shaftColorNight: '#7dd3fc',
+    shaftStrength: 0.045,
+  },
+};
+
+const MAP_ATMOSPHERE_PROFILES: Readonly<Record<string, MapAtmosphereProfile>> = {
+  small_silicon_strip: {
+    keyDay: '#fff7e6',
+    keyNight: '#dbeafe',
+    rimDay: '#99f6e4',
+    rimNight: '#2dd4bf',
+    hemiSkyDay: '#f0f9ff',
+    hemiSkyNight: '#a5c8e8',
+    accentColor: '#14b8a6',
+    accentIntensityDay: 0.55,
+    accentIntensityNight: 1.35,
+    postFx: {
+      bloomStrengthDay: 0.22,
+      bloomStrengthNight: 0.42,
+      bloomRadius: 0.54,
+      bloomThresholdDay: 0.85,
+      bloomThresholdNight: 0.7,
+      tintDay: '#fff8ec',
+      tintNight: '#cfe8ff',
+      tintStrength: 0.07,
+      saturation: 1.12,
+      contrast: 1.05,
+      vignette: 0.19,
+      shaftColorDay: '#fde68a',
+      shaftColorNight: '#5eead4',
+      shaftStrength: 0.055,
+    },
+  },
+  small_data_center_bridges: {
+    keyDay: '#e8f4ff',
+    keyNight: '#c7e3ff',
+    rimDay: '#7dd3fc',
+    rimNight: '#38bdf8',
+    hemiSkyDay: '#e0f2fe',
+    hemiSkyNight: '#8fb8e6',
+    accentColor: '#0ea5e9',
+    accentIntensityDay: 0.7,
+    accentIntensityNight: 1.65,
+    postFx: {
+      bloomStrengthDay: 0.28,
+      bloomStrengthNight: 0.5,
+      bloomRadius: 0.6,
+      bloomThresholdDay: 0.8,
+      bloomThresholdNight: 0.64,
+      tintDay: '#e6f3ff',
+      tintNight: '#bfe3ff',
+      tintStrength: 0.09,
+      saturation: 1.14,
+      contrast: 1.06,
+      vignette: 0.23,
+      shaftColorDay: '#bae6fd',
+      shaftColorNight: '#38bdf8',
+      shaftStrength: 0.05,
+    },
+  },
+  small_garage_startup: {
+    keyDay: '#fff0d4',
+    keyNight: '#ffedd5',
+    rimDay: '#fcd34d',
+    rimNight: '#fb923c',
+    hemiSkyDay: '#fef7e6',
+    hemiSkyNight: '#cbb49c',
+    accentColor: '#f59e0b',
+    accentIntensityDay: 0.6,
+    accentIntensityNight: 1.55,
+    postFx: {
+      bloomStrengthDay: 0.24,
+      bloomStrengthNight: 0.45,
+      bloomRadius: 0.56,
+      bloomThresholdDay: 0.84,
+      bloomThresholdNight: 0.68,
+      tintDay: '#fff3dc',
+      tintNight: '#fde2c4',
+      tintStrength: 0.1,
+      saturation: 1.11,
+      contrast: 1.05,
+      vignette: 0.22,
+      shaftColorDay: '#fde68a',
+      shaftColorNight: '#fbbf24',
+      shaftStrength: 0.06,
+    },
+  },
+  medium_ipo_trading_floor: {
+    keyDay: '#fff8e8',
+    keyNight: '#fef3c7',
+    rimDay: '#fde68a',
+    rimNight: '#fbbf24',
+    hemiSkyDay: '#faf6ee',
+    hemiSkyNight: '#c4c9e2',
+    accentColor: '#f59e0b',
+    accentIntensityDay: 0.65,
+    accentIntensityNight: 1.5,
+    postFx: {
+      bloomStrengthDay: 0.26,
+      bloomStrengthNight: 0.46,
+      bloomRadius: 0.58,
+      bloomThresholdDay: 0.82,
+      bloomThresholdNight: 0.68,
+      tintDay: '#fff7e4',
+      tintNight: '#e8e4ff',
+      tintStrength: 0.08,
+      saturation: 1.13,
+      contrast: 1.06,
+      vignette: 0.21,
+      shaftColorDay: '#fef08a',
+      shaftColorNight: '#fbbf24',
+      shaftStrength: 0.055,
+    },
+  },
+  medium_antitrust_canyon: {
+    keyDay: '#f7f3eb',
+    keyNight: '#d6def0',
+    rimDay: '#d6c7a8',
+    rimNight: '#f59e0b',
+    hemiSkyDay: '#efeae0',
+    hemiSkyNight: '#9fb0cc',
+    accentColor: '#d97706',
+    accentIntensityDay: 0.55,
+    accentIntensityNight: 1.3,
+    postFx: {
+      bloomStrengthDay: 0.2,
+      bloomStrengthNight: 0.38,
+      bloomRadius: 0.52,
+      bloomThresholdDay: 0.86,
+      bloomThresholdNight: 0.72,
+      tintDay: '#f8f2e6',
+      tintNight: '#d4ddf2',
+      tintStrength: 0.08,
+      saturation: 1.06,
+      contrast: 1.07,
+      vignette: 0.25,
+      shaftColorDay: '#f5e6c8',
+      shaftColorNight: '#fcd34d',
+      shaftStrength: 0.048,
+    },
+  },
+  medium_cloud_campus: {
+    keyDay: '#f6fbff',
+    keyNight: '#d6f0ff',
+    rimDay: '#a7f3d0',
+    rimNight: '#34d399',
+    hemiSkyDay: '#ecfeff',
+    hemiSkyNight: '#99d5e4',
+    accentColor: '#10b981',
+    accentIntensityDay: 0.55,
+    accentIntensityNight: 1.35,
+    postFx: {
+      bloomStrengthDay: 0.23,
+      bloomStrengthNight: 0.42,
+      bloomRadius: 0.56,
+      bloomThresholdDay: 0.85,
+      bloomThresholdNight: 0.7,
+      tintDay: '#f0fdf8',
+      tintNight: '#ccf2f4',
+      tintStrength: 0.07,
+      saturation: 1.14,
+      contrast: 1.04,
+      vignette: 0.17,
+      shaftColorDay: '#d1fae5',
+      shaftColorNight: '#5eead4',
+      shaftStrength: 0.055,
+    },
+  },
+  large_wall_street_corridor: {
+    keyDay: '#fff6e5',
+    keyNight: '#dbe4f5',
+    rimDay: '#fcd34d',
+    rimNight: '#f59e0b',
+    hemiSkyDay: '#eef1f6',
+    hemiSkyNight: '#8fa4c4',
+    accentColor: '#f59e0b',
+    accentIntensityDay: 0.65,
+    accentIntensityNight: 1.55,
+    postFx: {
+      bloomStrengthDay: 0.24,
+      bloomStrengthNight: 0.46,
+      bloomRadius: 0.56,
+      bloomThresholdDay: 0.84,
+      bloomThresholdNight: 0.68,
+      tintDay: '#faf4e8',
+      tintNight: '#d0dcf5',
+      tintStrength: 0.08,
+      saturation: 1.09,
+      contrast: 1.08,
+      vignette: 0.25,
+      shaftColorDay: '#fde68a',
+      shaftColorNight: '#fbbf24',
+      shaftStrength: 0.05,
+    },
+  },
+  large_fab_foundry: {
+    keyDay: '#ffecd9',
+    keyNight: '#ffd6b0',
+    rimDay: '#fb923c',
+    rimNight: '#f97316',
+    hemiSkyDay: '#f5ece4',
+    hemiSkyNight: '#9e8878',
+    accentColor: '#f97316',
+    accentIntensityDay: 0.85,
+    accentIntensityNight: 2.0,
+    postFx: {
+      bloomStrengthDay: 0.3,
+      bloomStrengthNight: 0.56,
+      bloomRadius: 0.64,
+      bloomThresholdDay: 0.78,
+      bloomThresholdNight: 0.6,
+      tintDay: '#ffeedd',
+      tintNight: '#ffd4b8',
+      tintStrength: 0.11,
+      saturation: 1.16,
+      contrast: 1.08,
+      vignette: 0.24,
+      shaftColorDay: '#fdba74',
+      shaftColorNight: '#fb923c',
+      shaftStrength: 0.06,
+    },
+  },
+  large_metaverse_plaza: {
+    keyDay: '#f0e7ff',
+    keyNight: '#e0d4ff',
+    rimDay: '#f0abfc',
+    rimNight: '#e879f9',
+    hemiSkyDay: '#e8f4ff',
+    hemiSkyNight: '#9a8ee8',
+    accentColor: '#d946ef',
+    accentIntensityDay: 0.8,
+    accentIntensityNight: 1.95,
+    postFx: {
+      bloomStrengthDay: 0.32,
+      bloomStrengthNight: 0.6,
+      bloomRadius: 0.66,
+      bloomThresholdDay: 0.76,
+      bloomThresholdNight: 0.56,
+      tintDay: '#f2eaff',
+      tintNight: '#dfd2ff',
+      tintStrength: 0.12,
+      saturation: 1.18,
+      contrast: 1.07,
+      vignette: 0.22,
+      shaftColorDay: '#e879f9',
+      shaftColorNight: '#38bdf8',
+      shaftStrength: 0.065,
+    },
+  },
+};
 
 export class BoardScene {
   private readonly container: HTMLElement;
@@ -60,10 +348,12 @@ export class BoardScene {
   private horizonCols = 0;
   private horizonRows = 0;
 
-  // Lights
+  // Lights & Post-Processing
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly keyLight: THREE.DirectionalLight;
   private readonly rimLight: THREE.DirectionalLight;
+  private readonly accentLight: THREE.PointLight;
+  private postProcessor: PostProcessor | null = null;
   private readonly flashOverlayMat: THREE.ShaderMaterial;
   private readonly flashMesh: THREE.Mesh;
 
@@ -241,13 +531,15 @@ export class BoardScene {
     });
     this.scene.add(this.horizonGroup);
 
-    // 3. Lights (tuned cleanly for Open Market day & Forecast of War night)
+    // 3. Lights (tuned per map biome for Open Market day & Forecast of War night)
     this.hemiLight = new THREE.HemisphereLight('#dce7f5', '#1e293b', 1.15);
     this.keyLight = new THREE.DirectionalLight('#fff9f0', 1.25);
     this.keyLight.position.set(10, 22, 14);
     this.rimLight = new THREE.DirectionalLight('#67e8f9', 0.45);
     this.rimLight.position.set(-14, 9, -16);
-    this.scene.add(this.hemiLight, this.keyLight, this.rimLight);
+    this.accentLight = new THREE.PointLight('#38bdf8', 0.85, 34, 1.4);
+    this.accentLight.position.set(0, 6.2, -9.5);
+    this.scene.add(this.hemiLight, this.keyLight, this.rimLight, this.accentLight);
 
     // 4. Modules
     this.cameraController = new CameraController(this.canvas, {
@@ -284,6 +576,22 @@ export class BoardScene {
     this.viewportH = Math.max(1, rect.height || window.innerHeight);
     this.renderer.setSize(this.viewportW, this.viewportH, false);
     this.cameraController.resize(this.viewportW, this.viewportH);
+
+    // 5. Real-time WebGL Post-Processing (Bloom + Atmosphere Grade + Vignette + OutputPass)
+    try {
+      this.postProcessor = new PostProcessor(
+        this.renderer,
+        this.bgScene,
+        this.bgCamera,
+        this.scene,
+        this.cameraController.camera,
+        this.viewportW,
+        this.viewportH
+      );
+    } catch {
+      this.postProcessor = null;
+    }
+
     this.applyState(initialState, true);
 
     this.resizeObserver = new ResizeObserver((entries) => {
@@ -294,9 +602,11 @@ export class BoardScene {
       if (w === this.viewportW && h === this.viewportH) return;
       this.viewportW = w;
       this.viewportH = h;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.renderer.setPixelRatio(dpr);
       this.renderer.setSize(w, h, false);
       this.cameraController.resize(w, h);
+      this.postProcessor?.resize(w, h, dpr);
       this.bgMat.uniforms.uViewportAspect.value = w / h;
     });
     this.resizeObserver.observe(this.container);
@@ -343,11 +653,10 @@ export class BoardScene {
       this.cameraController.setPreset(next.cameraPreset, snapCamera);
     }
 
-    this.applyLightingAndTheme(next.mapTheme, this.isNight, vixRegime);
-    this.rebuildHorizonIfNeeded(cols, rows);
-
     const resolvedMapId =
       next.mapTheme?.mapId ?? next.map?.def.map_id ?? next.gameState?.mapId ?? 'small_silicon_strip';
+    this.applyLightingAndTheme(next.mapTheme, resolvedMapId, rows, this.isNight, vixRegime);
+    this.rebuildHorizonIfNeeded(cols, rows);
     this.propsBuilder.rebuildIfNeeded({
       mapId: resolvedMapId,
       cols,
@@ -408,9 +717,12 @@ export class BoardScene {
 
   private applyLightingAndTheme(
     theme: MapThemeEntry | null,
+    mapId: string,
+    rows: number,
     isNight: boolean,
     vixRegime: VixRegime
   ): void {
+    const profile = MAP_ATMOSPHERE_PROFILES[mapId] ?? DEFAULT_ATMOSPHERE;
     const horizonHex = isNight
       ? theme?.horizonColorNight ?? theme?.horizonColor ?? '#1a2846'
       : theme?.horizonColorDay ?? theme?.horizonColor ?? '#b9cde0';
@@ -428,23 +740,31 @@ export class BoardScene {
 
     if (isNight) {
       this.renderer.toneMappingExposure = 1.14;
-      this.hemiLight.color.set('#b8d0f2');
+      this.hemiLight.color.set(profile.hemiSkyNight);
       this.hemiLight.groundColor.set('#334766');
       this.hemiLight.intensity = 1.55;
-      this.keyLight.color.set('#eef4ff');
-      this.keyLight.intensity = 2.05;
-      this.rimLight.color.set(vixRegime === 'panic' ? '#fb7185' : '#67e8f9');
-      this.rimLight.intensity = vixRegime === 'panic' ? 0.92 : 0.72;
+      this.keyLight.color.set(profile.keyNight);
+      this.keyLight.intensity = 2.08;
+      this.rimLight.color.set(vixRegime === 'panic' ? '#fb7185' : profile.rimNight);
+      this.rimLight.intensity = vixRegime === 'panic' ? 0.98 : 0.82;
     } else {
-      this.renderer.toneMappingExposure = 1.02;
-      this.hemiLight.color.set('#f8fafc');
+      this.renderer.toneMappingExposure = 1.03;
+      this.hemiLight.color.set(profile.hemiSkyDay);
       this.hemiLight.groundColor.set('#64748b');
-      this.hemiLight.intensity = 1.42;
-      this.keyLight.color.set('#fff9ec');
-      this.keyLight.intensity = 2.35;
-      this.rimLight.color.set(vixRegime === 'elevated' ? '#fbbf24' : '#bae6fd');
-      this.rimLight.intensity = 0.52;
+      this.hemiLight.intensity = 1.44;
+      this.keyLight.color.set(profile.keyDay);
+      this.keyLight.intensity = 2.38;
+      this.rimLight.color.set(vixRegime === 'elevated' ? '#fbbf24' : profile.rimDay);
+      this.rimLight.intensity = 0.62;
     }
+
+    this.accentLight.color.set(profile.accentColor);
+    this.accentLight.intensity = isNight
+      ? profile.accentIntensityNight
+      : profile.accentIntensityDay;
+    this.accentLight.position.set(0, 6.2, -rows * 0.5 - 2.2);
+
+    this.postProcessor?.configure(profile.postFx, isNight, vixRegime);
 
     this.flashOverlayMat.uniforms.uColor.value.set(
       vixRegime === 'panic' ? '#ff5277' : '#f59e0b'
@@ -638,15 +958,18 @@ export class BoardScene {
     const flash = this.weatherShaders.getFlashIntensity();
     this.flashOverlayMat.uniforms.uOpacity.value = flash;
 
-    // Render pass 1: seamless full-bleed backdrop
+    if (!this.state.lowFx && this.postProcessor) {
+      const ok = this.postProcessor.render(this.elapsed, flash, this.state.reducedMotion);
+      if (ok) return;
+    }
+
+    // Direct 3-pass fallback (Low-FX mode or unsupported WebGL render targets)
     this.renderer.clear(true, true, true);
     this.renderer.render(this.bgScene, this.bgCamera);
 
-    // Render pass 2: 3D diorama scene on top (depth cleared, color preserved)
     this.renderer.clearDepth();
     this.renderer.render(this.scene, this.cameraController.camera);
 
-    // Render pass 3: subtle weather flash reflection if active
     if (flash > 0.004) {
       this.renderer.render(this.flashMesh, this.bgCamera);
     }
@@ -674,6 +997,9 @@ export class BoardScene {
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
     this.canvas.removeEventListener('webglcontextlost', this.contextLostHandler);
+
+    this.postProcessor?.dispose();
+    this.postProcessor = null;
 
     this.cameraController.dispose();
     this.propsBuilder.dispose();

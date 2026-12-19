@@ -283,7 +283,7 @@ export const SettingsDrawer: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <span>Low-FX / Lighter 2.5D Props</span>
             <span className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-              Disables glass blur &amp; gloss sweeps for smoother GPU FPS
+              Disables bloom post-processing, glass blur &amp; heavy FX for smoother GPU FPS
             </span>
           </div>
           <button
