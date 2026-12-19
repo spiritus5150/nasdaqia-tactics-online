@@ -1,0 +1,831 @@
+/**
+ * Nasdaqia Tactics Online v1 — `<BoardCanvas />` React Component
+ *
+ * Mounts the Three.js `BoardScene` with full imperative `BoardCanvasHandle` ref
+ * API. If WebGL is unavailable (e.g., headless CI / disabled GPU) or the WebGL
+ * context is lost, seamlessly falls back to a crisp 2D `<canvas>` tabletop
+ * renderer so the board never crashes or white-screens.
+ */
+
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import { assetUrl } from '../core/dataLoader';
+import { isUnitActiveOnBoard } from '../core/movement';
+import type { GridPos, SpriteIndex, TileType, UnitInstance } from '../core/types';
+import { BoardScene } from './BoardScene';
+import {
+  CAMERA_PRESETS,
+  RENDER_TEAM_COLORS,
+  STANDEE_BASE_COLORS,
+  STANDEE_BEVEL_COLORS,
+  type BoardCanvasHandle,
+  type BoardCanvasProps,
+  type BoardSceneState,
+  type ScreenPoint,
+} from './types';
+
+let cachedSpriteIndexPromise: Promise<SpriteIndex | null> | null = null;
+
+function loadDefaultSpriteIndex(): Promise<SpriteIndex | null> {
+  if (!cachedSpriteIndexPromise) {
+    cachedSpriteIndexPromise = fetch(assetUrl('data/sprite_index.json'))
+      .then((res) => (res.ok ? (res.json() as Promise<SpriteIndex>) : null))
+      .catch(() => null);
+  }
+  return cachedSpriteIndexPromise;
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+interface FallbackPopup {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  startedAt: number;
+}
+
+interface FallbackGeometry {
+  originX: number;
+  originY: number;
+  tileW: number;
+  tileH: number;
+  cols: number;
+  rows: number;
+}
+
+export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(function BoardCanvas(
+  props,
+  ref
+) {
+  const {
+    map,
+    mapTheme,
+    gameState,
+    viewerPlayer,
+    cameraPreset,
+    dayNightMode = 'auto',
+    vixRegimeOverride = null,
+    enableV11Terrain,
+    selectedUnitId = null,
+    hoveredTile = null,
+    reachableTiles = [],
+    attackableTiles = [],
+    deployZones = [],
+    pendingDeployUnit = null,
+    previewPath = [],
+    visibilityView = null,
+    spriteIndex: propSpriteIndex = null,
+    showCoords = false,
+    showFlankDividers = true,
+    reducedMotion: propReducedMotion,
+    className,
+    onTileClick,
+    onTileHover,
+    onUnitClick,
+    onCameraPresetChange,
+    onReady,
+    onWebGLError,
+  } = props;
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<BoardScene | null>(null);
+  const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fallbackGeomRef = useRef<FallbackGeometry>({
+    originX: 0,
+    originY: 0,
+    tileW: 32,
+    tileH: 24,
+    cols: 12,
+    rows: 14,
+  });
+  const fallbackPopupsRef = useRef<FallbackPopup[]>([]);
+  const fallbackPointerDownRef = useRef<{ x: number; y: number } | null>(null);
+  const fallbackImageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const fallbackReadyFiredRef = useRef(false);
+  const callbacksRef = useRef({
+    onTileClick,
+    onTileHover,
+    onUnitClick,
+    onCameraPresetChange,
+    onReady,
+    onWebGLError,
+  });
+
+  callbacksRef.current = {
+    onTileClick,
+    onTileHover,
+    onUnitClick,
+    onCameraPresetChange,
+    onReady,
+    onWebGLError,
+  };
+
+  const [autoSpriteIndex, setAutoSpriteIndex] = useState<SpriteIndex | null>(null);
+  const [useFallback2D, setUseFallback2D] = useState(false);
+
+  const effectiveSpriteIndex = propSpriteIndex ?? autoSpriteIndex;
+  const effectiveReducedMotion = propReducedMotion ?? prefersReducedMotion();
+  const effectiveV11 = enableV11Terrain ?? gameState?.rules.enableV11Terrain ?? true;
+
+  // Auto-load sprite_index.json if caller did not supply it
+  useEffect(() => {
+    if (propSpriteIndex) return;
+    let alive = true;
+    loadDefaultSpriteIndex().then((idx) => {
+      if (alive && idx) setAutoSpriteIndex(idx);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [propSpriteIndex]);
+
+  const buildSceneState = useCallback(
+    (): BoardSceneState => ({
+      map,
+      mapTheme,
+      gameState,
+      viewerPlayer,
+      cameraPreset,
+      dayNightMode,
+      vixRegimeOverride,
+      enableV11Terrain: effectiveV11,
+      selectedUnitId,
+      hoveredTile,
+      reachableTiles,
+      attackableTiles,
+      deployZones,
+      pendingDeployUnit,
+      previewPath,
+      visibilityView,
+      spriteIndex: effectiveSpriteIndex,
+      showCoords,
+      showFlankDividers,
+      reducedMotion: effectiveReducedMotion,
+    }),
+    [
+      map,
+      mapTheme,
+      gameState,
+      viewerPlayer,
+      cameraPreset,
+      dayNightMode,
+      vixRegimeOverride,
+      effectiveV11,
+      selectedUnitId,
+      hoveredTile,
+      reachableTiles,
+      attackableTiles,
+      deployZones,
+      pendingDeployUnit,
+      previewPath,
+      visibilityView,
+      effectiveSpriteIndex,
+      showCoords,
+      showFlankDividers,
+      effectiveReducedMotion,
+    ]
+  );
+
+  // Mount Three.js BoardScene with graceful fallback on WebGL failure / context loss
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || useFallback2D) return;
+
+    let instance: BoardScene | null = null;
+    try {
+      instance = new BoardScene(container, buildSceneState(), {
+        onTileClick: (pos) => callbacksRef.current.onTileClick?.(pos),
+        onTileHover: (pos, screen) => callbacksRef.current.onTileHover?.(pos, screen),
+        onUnitClick: (uid, pos) => callbacksRef.current.onUnitClick?.(uid, pos),
+        onCameraPresetChange: (preset) => callbacksRef.current.onCameraPresetChange?.(preset),
+        onReady: () => callbacksRef.current.onReady?.(),
+        onWebGLError: (err) => {
+          callbacksRef.current.onWebGLError?.(err);
+          setUseFallback2D(true);
+        },
+      });
+      sceneRef.current = instance;
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      callbacksRef.current.onWebGLError?.(error);
+      setUseFallback2D(true);
+    }
+
+    return () => {
+      if (instance) {
+        instance.dispose();
+        sceneRef.current = null;
+      }
+    };
+    // Mount once per fallback mode transition; state updates sync below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useFallback2D]);
+
+  // Push reactive state updates into running WebGL scene
+  useEffect(() => {
+    if (!useFallback2D && sceneRef.current) {
+      sceneRef.current.applyState(buildSceneState(), false);
+    }
+  }, [useFallback2D, buildSceneState]);
+
+  // ---------------------------------------------------------------------------
+  // 2D `<canvas>` Headless / No-WebGL Graceful Isometric Fallback Renderer
+  // ---------------------------------------------------------------------------
+  const getCachedImage = useCallback((relPath: string): HTMLImageElement | null => {
+    if (!relPath) return null;
+    const url = assetUrl(relPath);
+    const cache = fallbackImageCacheRef.current;
+    const existing = cache.get(url);
+    if (existing) return existing.complete && existing.naturalWidth > 0 ? existing : null;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = url;
+    img.onload = () => {
+      // Trigger redraw on load via custom event on fallback canvas
+      fallbackCanvasRef.current?.dispatchEvent(new Event('assetready'));
+    };
+    cache.set(url, img);
+    return null;
+  }, []);
+
+  const drawFallback2D = useCallback(() => {
+    const canvas = fallbackCanvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
+    const rect = container.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width || 640));
+    const h = Math.max(1, Math.floor(rect.height || 480));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const cols = map?.def.cols ?? gameState?.cols ?? 12;
+    const rows = map?.def.rows ?? gameState?.rows ?? 14;
+    const isNight =
+      dayNightMode === 'night'
+        ? true
+        : dayNightMode === 'day'
+        ? false
+        : Boolean(
+            gameState?.rules.fogOfWarActive ??
+              visibilityView?.fogOfWarActive ??
+              gameState?.lockedMarketState?.fog_of_war_active ??
+              false
+          );
+
+    // Seamless full-bleed backdrop
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(
+      0,
+      isNight
+        ? mapTheme?.horizonColorNight ?? mapTheme?.horizonColor ?? '#1a2846'
+        : mapTheme?.horizonColorDay ?? mapTheme?.horizonColor ?? '#b9cde0'
+    );
+    grad.addColorStop(
+      1,
+      isNight
+        ? mapTheme?.fogColorNight ?? '#080d18'
+        : mapTheme?.fogColorDay ?? '#c6d4e0'
+    );
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    const bgPath = mapTheme ? (isNight ? mapTheme.nightBackdrop : mapTheme.dayBackdrop) : '';
+    const bgImg = getCachedImage(bgPath);
+    if (bgImg) {
+      const ia = bgImg.width / bgImg.height;
+      const va = w / h;
+      let dw = w;
+      let dh = h;
+      let dx = 0;
+      let dy = 0;
+      if (va > ia) {
+        dh = w / ia;
+        dy = (h - dh) * 0.5;
+      } else {
+        dw = h * ia;
+        dx = (w - dw) * 0.5;
+      }
+      ctx.save();
+      ctx.globalAlpha = isNight ? 0.68 : 0.86;
+      ctx.drawImage(bgImg, dx, dy, dw, dh);
+      ctx.restore();
+    }
+
+    // Compute tilted grid fit matching cameraPreset aspect compression
+    const presetCfg = CAMERA_PRESETS[cameraPreset];
+    const foreshorten =
+      cameraPreset === 'top_down' ? 1.0 : cameraPreset === 'orbit_2_5d' ? 0.82 : 0.62;
+    const pad = presetCfg.paddingFactor * 0.94;
+    const rawTileW = (w * pad) / cols;
+    const rawTileH = (h * pad) / (rows * foreshorten);
+    const tileW = Math.max(8, Math.min(rawTileW, rawTileH));
+    const tileH = tileW * foreshorten;
+    const boardW = tileW * cols;
+    const boardH = tileH * rows;
+    const originX = (w - boardW) * 0.5;
+    const originY = (h - boardH) * 0.5;
+
+    fallbackGeomRef.current = { originX, originY, tileW, tileH, cols, rows };
+
+    // Extruded beveled tabletop slab skirt (#0f172a / #334155)
+    const rim = Math.max(5, Math.min(12, tileW * 0.16));
+    const depth = Math.max(8, tileH * 0.34);
+    ctx.fillStyle = '#090e1a';
+    ctx.beginPath();
+    ctx.roundRect(originX - rim, originY - rim + depth, boardW + rim * 2, boardH + rim * 2, 10);
+    ctx.fill();
+    ctx.fillStyle = isNight ? '#334155' : '#475569';
+    ctx.beginPath();
+    ctx.roundRect(originX - rim, originY - rim, boardW + rim * 2, boardH + rim * 2, 10);
+    ctx.fill();
+
+    // Render desaturated tiles (lifted cool-slate night contrast so features stay crisp)
+    const plainA = isNight
+      ? '#2b3952'
+      : mapTheme?.dayPlainA ?? '#c8ced6';
+    const plainB = isNight
+      ? '#222f45'
+      : mapTheme?.dayPlainB ?? '#bcc4cf';
+
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        let t: TileType = gameState?.tiles?.[y]?.[x] ?? map?.tiles?.[y]?.[x]?.type ?? 'plain';
+        if (
+          !effectiveV11 &&
+          (t === 'high_ground' ||
+            t === 'hazard_cable_pit' ||
+            t === 'hazard_server_vent' ||
+            t === 'hazard_litigation' ||
+            t === 'hazard_construction' ||
+            t === 'hazard_volatility_rift')
+        ) {
+          t = 'plain';
+        }
+        const px = originX + x * tileW;
+        const py = originY + y * tileH;
+        let fill = (x + y) % 2 === 0 ? plainA : plainB;
+        if (t === 'road') fill = isNight ? '#314763' : '#8e9bab';
+        else if (t === 'grove') fill = isNight ? '#214d3a' : '#4a6b5c';
+        else if (t === 'rubble') fill = isNight ? '#3f4759' : '#717987';
+        else if (t === 'river') fill = isNight ? '#114d70' : '#0e4a6d';
+        else if (t === 'bridge') fill = isNight ? '#56677f' : '#64748b';
+        else if (t === 'wall') fill = isNight ? '#2d3748' : '#434c5c';
+        else if (t === 'high_ground') fill = isNight ? '#44546d' : '#8592a4';
+        else if (t === 'hazard_cable_pit') fill = '#323238';
+        else if (t === 'hazard_server_vent') fill = '#383230';
+        else if (t === 'hazard_litigation') fill = '#4d4841';
+        else if (t === 'hazard_construction') fill = '#474747';
+        else if (t === 'hazard_volatility_rift') fill = '#2b2542';
+
+        ctx.fillStyle = fill;
+        ctx.fillRect(px, py, tileW + 0.5, tileH + 0.5);
+
+        if (t === 'road') {
+          ctx.fillStyle = 'rgba(56,189,248,0.42)';
+          ctx.fillRect(px + tileW * 0.44, py + tileH * 0.2, tileW * 0.12, tileH * 0.6);
+        } else if (t === 'grove') {
+          ctx.fillStyle = '#2d6a4f';
+          ctx.beginPath();
+          ctx.arc(px + tileW * 0.26, py + tileH * 0.28, tileW * 0.14, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (t === 'high_ground') {
+          ctx.fillStyle = 'rgba(148,163,184,0.35)';
+          ctx.fillRect(px + 1, py + 1, tileW - 2, tileH - 2);
+        } else if (t === 'hazard_litigation') {
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = Math.max(2, tileW * 0.08);
+          ctx.beginPath();
+          ctx.moveTo(px + 2, py + 2);
+          ctx.lineTo(px + tileW - 2, py + tileH - 2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Exchange points
+    const eps =
+      gameState?.exchangePoints ??
+      map?.def.exchange_points.map((ep) => ({
+        id: ep.id,
+        tiles: ep.tiles.map(([x, y]) => ({ x, y })),
+        owner: null as 'p1' | 'p2' | null,
+      })) ??
+      [];
+    for (const ep of eps) {
+      if (ep.tiles.length === 0) continue;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const t of ep.tiles) {
+        if (t.x < minX) minX = t.x;
+        if (t.x > maxX) maxX = t.x;
+        if (t.y < minY) minY = t.y;
+        if (t.y > maxY) maxY = t.y;
+      }
+      const cx = originX + ((minX + maxX + 1) * 0.5) * tileW;
+      const cy = originY + ((minY + maxY + 1) * 0.5) * tileH;
+      const rad = (ep.tiles.length === 4 ? 0.92 : 0.44) * Math.min(tileW, tileH);
+      const col =
+        ep.owner === 'p1'
+          ? RENDER_TEAM_COLORS.p1
+          : ep.owner === 'p2'
+          ? RENDER_TEAM_COLORS.p2
+          : '#f59e0b';
+      ctx.fillStyle = '#3b2f14';
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2, rad * 0.14);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.font = `800 ${Math.max(10, Math.round(rad * 1.15))}px "Chakra Petch", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('$', cx, cy + 1);
+    }
+
+    // Diegetic flank dividers
+    const flankCols = gameState?.flankColumns ?? map?.flankColumns;
+    if (showFlankDividers && flankCols) {
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = 'rgba(245,158,11,0.7)';
+      ctx.lineWidth = 2;
+      for (const boundary of [flankCols[0][1] + 1, flankCols[1][1] + 1]) {
+        const bx = originX + boundary * tileW;
+        ctx.beginPath();
+        ctx.moveTo(bx, originY);
+        ctx.lineTo(bx, originY + boardH);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Interior overlays
+    const fillInterior = (list: readonly GridPos[], rgba: string) => {
+      ctx.fillStyle = rgba;
+      for (const t of list) {
+        const padX = tileW * 0.12;
+        const padY = tileH * 0.12;
+        ctx.fillRect(
+          originX + t.x * tileW + padX,
+          originY + t.y * tileH + padY,
+          tileW - padX * 2,
+          tileH - padY * 2
+        );
+      }
+    };
+    fillInterior(deployZones, viewerPlayer === 'p2' ? 'rgba(251,113,133,0.22)' : 'rgba(56,189,248,0.22)');
+    fillInterior(reachableTiles, 'rgba(56,189,248,0.28)');
+    fillInterior(attackableTiles, 'rgba(255,77,106,0.34)');
+
+    if (previewPath.length >= 2) {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = Math.max(2, tileW * 0.1);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      previewPath.forEach((p, idx) => {
+        const px = originX + (p.x + 0.5) * tileW;
+        const py = originY + (p.y + 0.5) * tileH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+
+    // Forecast of War fog veil (translucent slate-indigo so terrain stays legible)
+    if (visibilityView?.fogOfWarActive) {
+      ctx.fillStyle = 'rgba(16, 27, 51, 0.46)';
+      for (let y = 0; y < rows; y++) {
+        const vRow = visibilityView.visibleTiles[y];
+        for (let x = 0; x < cols; x++) {
+          if (vRow && !vRow[x]) {
+            ctx.fillRect(originX + x * tileW, originY + y * tileH, tileW + 0.5, tileH + 0.5);
+          }
+        }
+      }
+    }
+
+    // Hover bracket
+    if (hoveredTile) {
+      const px = originX + hoveredTile.x * tileW;
+      const py = originY + hoveredTile.y * tileH;
+      ctx.strokeStyle = '#f3f6fb';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + 2, py + 2, tileW - 4, tileH - 4);
+    }
+
+    // Units (Rimless solid discs + 2x2 Obsidian plinths + ▲/▼ badges)
+    if (gameState) {
+      const visibleIds = visibilityView?.fogOfWarActive
+        ? new Set(visibilityView.visibleUnitIds)
+        : null;
+      const units = Object.values(gameState.units)
+        .filter((u): u is UnitInstance => isUnitActiveOnBoard(u))
+        .filter(
+          (u) =>
+            !visibleIds ||
+            viewerPlayer === 'spectator' ||
+            u.owner === viewerPlayer ||
+            visibleIds.has(u.instanceId)
+        )
+        .sort((a, b) => a.y - b.y);
+
+      for (const u of units) {
+        const is2x2 = u.footprint === '2x2';
+        const cx = originX + (u.x + (is2x2 ? 1.0 : 0.5)) * tileW;
+        const cy = originY + (u.y + (is2x2 ? 1.0 : 0.5)) * tileH;
+        const baseColor = STANDEE_BASE_COLORS[u.unitClass] ?? '#94a3b8';
+        const bevelColor = STANDEE_BEVEL_COLORS[u.unitClass] ?? '#475569';
+        const isSel = u.instanceId === selectedUnitId;
+
+        // Soft #fde047 radial ground bloom for selection
+        if (isSel) {
+          const rg = ctx.createRadialGradient(cx, cy, tileW * 0.1, cx, cy, tileW * (is2x2 ? 1.4 : 0.72));
+          rg.addColorStop(0, 'rgba(253,224,71,0.75)');
+          rg.addColorStop(1, 'rgba(253,224,71,0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, tileW * (is2x2 ? 1.4 : 0.72), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (is2x2) {
+          const sw = tileW * 1.8;
+          const sh = tileH * 1.8;
+          ctx.fillStyle = bevelColor;
+          ctx.beginPath();
+          ctx.roundRect(cx - sw / 2, cy - sh / 2 + 4, sw, sh, 8);
+          ctx.fill();
+          ctx.fillStyle = baseColor;
+          ctx.beginPath();
+          ctx.roundRect(cx - sw / 2, cy - sh / 2, sw, sh, 8);
+          ctx.fill();
+          // Gold chamfer trim corners (per maps_terrain_spec.md §6.1)
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(cx - sw / 2 + 4, cy - sh / 2 + 4, sw - 8, sh - 8, 6);
+          ctx.stroke();
+        } else {
+          // Rimless solid-fill disc — zero outline strokes!
+          const r = tileW * (u.unitClass === 'Goddess' ? 0.44 : u.unitClass === 'Executive' ? 0.41 : 0.37);
+          const ry = r * foreshorten;
+          ctx.fillStyle = bevelColor;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + 3, r, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = baseColor;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, r, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Sprite cutout thumbnail if loaded, otherwise crisp class initial silhouette
+        const entry = effectiveSpriteIndex?.sprites?.[u.defId];
+        const spritePath = u.isHyperscale && entry?.hyperscaleIdle ? entry.hyperscaleIdle : entry?.idle;
+        const img = spritePath ? getCachedImage(spritePath) : null;
+        const isTwoDriveHidden = u.hiddenByTwoDrive && !u.revealedByPaidHype && u.owner !== viewerPlayer;
+        if (img && !isTwoDriveHidden) {
+          const sz = tileW * (is2x2 ? 1.75 : 1.06);
+          ctx.drawImage(img, cx - sz / 2, cy - sz * 0.85, sz, sz);
+        } else {
+          ctx.fillStyle = u.unitClass === 'Signature' ? '#f8fafc' : '#05080f';
+          ctx.font = `800 ${Math.max(8, Math.round(tileW * (is2x2 ? 0.42 : 0.28)))}px "Chakra Petch", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const lbl = isTwoDriveHidden ? '?' : u.unitClass.split(' ').map((s) => s[0]).join('').slice(0, 2);
+          ctx.fillText(lbl, cx, cy);
+        }
+
+        // Non-outline team indicator badge (▲ P1 Cyan / ▼ P2 Rose) + HP strip
+        const teamHex = u.owner === 'p1' ? RENDER_TEAM_COLORS.p1 : RENDER_TEAM_COLORS.p2;
+        const barW = Math.max(16, tileW * (is2x2 ? 1.4 : 0.84));
+        const barY = cy + tileH * (is2x2 ? 0.56 : 0.24);
+        ctx.fillStyle = 'rgba(9,14,26,0.9)';
+        ctx.fillRect(cx - barW / 2, barY, barW, 8);
+        ctx.fillStyle = teamHex;
+        ctx.beginPath();
+        const ax = cx - barW / 2 + 4;
+        if (u.owner === 'p1') {
+          ctx.moveTo(ax, barY + 1);
+          ctx.lineTo(ax + 3, barY + 7);
+          ctx.lineTo(ax - 3, barY + 7);
+        } else {
+          ctx.moveTo(ax - 3, barY + 1);
+          ctx.lineTo(ax + 3, barY + 1);
+          ctx.lineTo(ax, barY + 7);
+        }
+        ctx.closePath();
+        ctx.fill();
+        const hpPct = u.maxHp > 0 ? Math.max(0, Math.min(1, u.hp / u.maxHp)) : 0;
+        ctx.fillStyle = u.isHyperscale ? '#fbbf24' : teamHex;
+        const fillW = Math.max(0, barW - 11);
+        ctx.fillRect(cx - barW / 2 + 9, barY + 2, fillW * hpPct, 4);
+      }
+    }
+
+    // Popups
+    const now = performance.now();
+    fallbackPopupsRef.current = fallbackPopupsRef.current.filter((p) => now - p.startedAt < 1050);
+    for (const p of fallbackPopupsRef.current) {
+      const progress = (now - p.startedAt) / 1050;
+      const px = originX + (p.x + 0.5) * tileW;
+      const py = originY + (p.y + 0.2) * tileH - progress * 28;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - progress);
+      ctx.font = '800 15px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, px, py);
+      ctx.restore();
+    }
+  }, [
+    map,
+    mapTheme,
+    gameState,
+    viewerPlayer,
+    cameraPreset,
+    dayNightMode,
+    effectiveV11,
+    selectedUnitId,
+    hoveredTile,
+    reachableTiles,
+    attackableTiles,
+    deployZones,
+    previewPath,
+    visibilityView,
+    effectiveSpriteIndex,
+    showFlankDividers,
+    getCachedImage,
+  ]);
+
+  useEffect(() => {
+    if (!useFallback2D) return;
+    drawFallback2D();
+    if (!fallbackReadyFiredRef.current) {
+      fallbackReadyFiredRef.current = true;
+      callbacksRef.current.onReady?.();
+    }
+
+    const canvas = fallbackCanvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+    const onAssetReady = () => drawFallback2D();
+    canvas.addEventListener('assetready', onAssetReady);
+    const ro = new ResizeObserver(() => drawFallback2D());
+    ro.observe(container);
+    return () => {
+      canvas.removeEventListener('assetready', onAssetReady);
+      ro.disconnect();
+    };
+  }, [useFallback2D, drawFallback2D]);
+
+  // Imperative BoardCanvasHandle API
+  useImperativeHandle(
+    ref,
+    () => ({
+      resetCamera: () => sceneRef.current?.resetCamera(),
+      focusTile: (x: number, y: number) => sceneRef.current?.focusTile(x, y),
+      triggerAttackAnim: (from: GridPos, to: GridPos, isCrit?: boolean, isMissile?: boolean) => {
+        sceneRef.current?.triggerAttackAnim(from, to, isCrit, isMissile);
+      },
+      triggerHitPopup: (x: number, y: number, text: string, color?: string) => {
+        if (useFallback2D) {
+          fallbackPopupsRef.current.push({
+            x,
+            y,
+            text,
+            color: color ?? '#f3f6fb',
+            startedAt: performance.now(),
+          });
+          drawFallback2D();
+        } else {
+          sceneRef.current?.triggerHitPopup(x, y, text, color);
+        }
+      },
+      triggerMoveAnim: (unitId: string, path: readonly GridPos[]) => {
+        sceneRef.current?.triggerMoveAnim(unitId, path);
+      },
+      projectTileToScreen: (x: number, y: number): ScreenPoint | null => {
+        if (useFallback2D) {
+          const g = fallbackGeomRef.current;
+          return {
+            x: g.originX + (x + 0.5) * g.tileW,
+            y: g.originY + (y + 0.5) * g.tileH,
+          };
+        }
+        return sceneRef.current?.projectTileToScreen(x, y) ?? null;
+      },
+    }),
+    [useFallback2D, drawFallback2D]
+  );
+
+  // Fallback pointer handlers (with 9px tap-slop deadzone)
+  const hitFallbackTile = (clientX: number, clientY: number): GridPos | null => {
+    const canvas = fallbackCanvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const g = fallbackGeomRef.current;
+    const x = Math.floor((clientX - rect.left - g.originX) / g.tileW);
+    const y = Math.floor((clientY - rect.top - g.originY) / g.tileH);
+    if (x < 0 || y < 0 || x >= g.cols || y >= g.rows) return null;
+    return { x, y };
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      className={className}
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        overflow: 'hidden',
+        touchAction: 'none',
+        userSelect: 'none',
+        background: '#080d18',
+      }}
+      data-renderer={useFallback2D ? 'canvas2d-fallback' : 'webgl3d'}
+      aria-label="Nasdaqia Tactics 2.5D Tactical Board"
+    >
+      {useFallback2D && (
+        <canvas
+          ref={fallbackCanvasRef}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none' }}
+          onPointerDown={(e) => {
+            fallbackPointerDownRef.current = { x: e.clientX, y: e.clientY };
+          }}
+          onPointerUp={(e) => {
+            const start = fallbackPointerDownRef.current;
+            fallbackPointerDownRef.current = null;
+            if (!start) return;
+            if (Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 9) return;
+            const pos = hitFallbackTile(e.clientX, e.clientY);
+            if (!pos) return;
+            if (gameState && onUnitClick) {
+              const visibleIds = visibilityView?.fogOfWarActive
+                ? new Set(visibilityView.visibleUnitIds)
+                : null;
+              const hitUnit = Object.values(gameState.units).find(
+                (u) =>
+                  isUnitActiveOnBoard(u) &&
+                  (!visibleIds ||
+                    viewerPlayer === 'spectator' ||
+                    u.owner === viewerPlayer ||
+                    visibleIds.has(u.instanceId)) &&
+                  pos.x >= u.x &&
+                  pos.x <= u.x + (u.footprint === '2x2' ? 1 : 0) &&
+                  pos.y >= u.y &&
+                  pos.y <= u.y + (u.footprint === '2x2' ? 1 : 0)
+              );
+              if (hitUnit) {
+                onUnitClick(hitUnit.instanceId, { x: hitUnit.x, y: hitUnit.y });
+                return;
+              }
+            }
+            onTileClick?.(pos);
+          }}
+          onPointerMove={(e) => {
+            const pos = hitFallbackTile(e.clientX, e.clientY);
+            if (!pos) {
+              onTileHover?.(null, null);
+              return;
+            }
+            const g = fallbackGeomRef.current;
+            onTileHover?.(pos, {
+              x: g.originX + (pos.x + 0.5) * g.tileW,
+              y: g.originY + (pos.y + 0.5) * g.tileH,
+            });
+          }}
+          onPointerLeave={() => onTileHover?.(null, null)}
+        />
+      )}
+    </div>
+  );
+});

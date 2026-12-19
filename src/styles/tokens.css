@@ -1,0 +1,328 @@
+/* ==========================================================================
+   NASDAQIA TACTICS ONLINE — MASTER DESIGN TOKENS v1.0
+   Authoritative mirror of docs/AAA_UI_DESIGN_SYSTEM.md
+   Zero pure #000000 backgrounds; zero #1e293b UI backdrop chrome (reserved
+   for 2x2 Signature Obsidian plinth contrast separation).
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+:root {
+  /* --- Typography Families --- */
+  --font-display: 'Chakra Petch', 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* --- Type Scale (Hard floor: 11px) --- */
+  --type-hero: clamp(2rem, 5.2vw, 3.75rem);
+  --type-cutin: clamp(1.6rem, 4.2vw, 3.1rem);
+  --type-h1: clamp(1.35rem, 2.2vw, 1.85rem);
+  --type-h2: 1.125rem;
+  --type-h3: 0.875rem;
+  --type-body: 0.8125rem;
+  --type-ui: 0.75rem;
+  --type-micro: 0.6875rem;
+
+  /* --- Backgrounds & Canvas Void --- */
+  --bg-void: #05080f;
+  --bg-canvas: #080d18;
+  --bg-glass: rgba(13, 19, 33, 0.84);
+  --bg-glass-strong: rgba(13, 19, 33, 0.95);
+  --bg-backdrop-scrim: rgba(5, 8, 15, 0.74);
+  --bg-fog-veil: rgba(8, 13, 28, 0.62);
+
+  /* --- Structural Surfaces (Elevation Ladder) --- */
+  --surface-topbar: #0a101d;
+  --surface-ticker: #070b14;
+  --surface-rail: #0d1321;
+  --surface-panel: #0f172a;
+  --surface-card: #131c2e;
+  --surface-elevated: #182235;
+  --surface-hover: #1e2940;
+  --surface-inset: #090e1a;
+
+  /* --- Borders & Hairlines --- */
+  --border-hairline: #233048;
+  --border-default: #2d3f5e;
+  --border-strong: #3d5478;
+  --border-glass-top: rgba(243, 246, 251, 0.12);
+  --border-focus: #818cf8;
+  --border-danger: #ff4d6a;
+
+  /* --- Typography Colors --- */
+  --text-primary: #f3f6fb;
+  --text-secondary: #b8c6db;
+  --text-muted: #8395b0;
+  --text-disabled: #5c6e8a;
+  --text-inverse: #05080f;
+  --text-on-bright: #05080f;
+
+  /* --- Neutral Interactive Accents (Strictly Non-Team) --- */
+  --accent-primary: #818cf8;
+  --accent-primary-hover: #a5b4fc;
+  --accent-primary-deep: #4f46e5;
+  --accent-primary-tint: rgba(129, 140, 248, 0.14);
+  --accent-signal: #e2e8f0;
+  --accent-warn: #fbbf24;
+  --accent-danger: #ff4d6a;
+  --accent-select-bloom: #fde047;
+
+  /* --- Team Ownership Tokens (LOCKED from ui_browser_spec.md) --- */
+  --p1-primary: #38bdf8;
+  --p1-soft: #7dd3fc;
+  --p1-deep: #0369a1;
+  --p1-tint: rgba(56, 189, 248, 0.16);
+  --p1-glow: rgba(56, 189, 248, 0.42);
+
+  --p2-primary: #fb7185;
+  --p2-soft: #fda4af;
+  --p2-deep: #be123c;
+  --p2-tint: rgba(251, 113, 133, 0.16);
+  --p2-glow: rgba(251, 113, 133, 0.42);
+
+  /* --- Hype & Share Economy (Goddess Gold Family) --- */
+  --hype-primary: #fbbf24;
+  --hype-core: #f59e0b;
+  --hype-peak: #fef08a;
+  --hype-ember: #b45309;
+  --hype-tint: rgba(245, 158, 11, 0.16);
+  --hype-gradient: linear-gradient(90deg, #b45309 0%, #f59e0b 55%, #fef08a 100%);
+
+  /* --- Live Market Bull / Bear Tokens --- */
+  --bull-primary: #00e5a0;
+  --bull-text: #2af5b8;
+  --bull-deep: #047857;
+  --bull-tint: rgba(0, 229, 160, 0.13);
+
+  --bear-primary: #ff5277;
+  --bear-text: #ff7a8b;
+  --bear-deep: #9f1239;
+  --bear-tint: rgba(255, 82, 119, 0.14);
+
+  --market-flat: #9eb0c9;
+
+  /* --- Locked Rimless Standee Base Colors (Mirror of game_config.json) --- */
+  --unit-soldier: #22c55e;
+  --unit-soldier-bevel: #15803d;
+  --unit-long-distance: #facc15;
+  --unit-long-distance-bevel: #a16207;
+  --unit-tank: #3b82f6;
+  --unit-tank-bevel: #1d4ed8;
+  --unit-fast-mover: #14b8a6;
+  --unit-fast-mover-bevel: #0f766e;
+  --unit-damage-dealer: #ef4444;
+  --unit-damage-dealer-bevel: #b91c1c;
+  --unit-death-fodder: #94a3b8;
+  --unit-death-fodder-bevel: #475569;
+  --unit-special-forces: #a855f7;
+  --unit-special-forces-bevel: #7e22ce;
+  --unit-siege: #f97316;
+  --unit-siege-bevel: #c2410c;
+  --unit-goddess: #f59e0b;
+  --unit-goddess-bevel: #92400e;
+  --unit-signature: #1e293b;
+  --unit-signature-bevel: #090d16;
+  --unit-executive: #cbd5e1;
+  --unit-executive-bevel: #475569;
+
+  /* --- Spacing Scale (4px Base Grid) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* --- Radius & Kinetic Chamfer Geometry --- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+  --clip-cta: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  --clip-cutin: polygon(0 12%, 100% 0, 100% 88%, 0 100%);
+  --clip-badge: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+
+  /* --- Glass Blur & Shadows --- */
+  --blur-glass-desktop: blur(14px) saturate(130%);
+  --blur-glass-mobile: blur(8px) saturate(115%);
+  --shadow-panel: 0 8px 28px rgba(3, 6, 12, 0.55), inset 0 1px 0 var(--border-glass-top);
+  --shadow-popover: 0 12px 36px rgba(2, 4, 10, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --shadow-cta: 0 4px 16px rgba(79, 70, 229, 0.35);
+
+  /* --- Timing & Easing Curves --- */
+  --dur-instant: 90ms;
+  --dur-fast: 140ms;
+  --dur-ui: 180ms;
+  --dur-panel: 240ms;
+  --dur-sheet: 280ms;
+  --dur-banner: 420ms;
+
+  --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in-sharp: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-linear: linear;
+
+  /* --- Z-Index Stacking Architecture (Strict, Zero Collisions) --- */
+  --z-canvas: 0;
+  --z-board-hud: 10;
+  --z-shell: 20;
+  --z-forecast: 30;
+  --z-sheet: 40;
+  --z-drawer: 50;
+  --z-modal: 60;
+  --z-coach: 70;
+  --z-vignette: 80;
+  --z-cutin: 90;
+  --z-banner: 95;
+  --z-toast: 100;
+
+  /* --- Safe Area Defaults --- */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* ==========================================================================
+   FACTION VISUAL IDENTITY SCOPES
+   ========================================================================== */
+
+[data-faction='appla'] {
+  --fac-primary: #e5e9f0;
+  --fac-primary-text: #e5e9f0;
+  --fac-secondary: #9ea4b0;
+  --fac-accent: #67e8f9;
+  --fac-surface: #181f2c;
+  --fac-border: rgba(229, 233, 240, 0.28);
+  --fac-text-on-primary: #05080f;
+  --fac-stripe: linear-gradient(90deg, #9ea4b0 0%, #e5e9f0 55%, #67e8f9 100%);
+  --fac-gradient: linear-gradient(135deg, #1e2633 0%, #3a4252 55%, #e5e9f0 100%);
+  --fac-cutin-bg: linear-gradient(100deg, #0b1019 0%, #273041 55%, #cbd5e1 100%);
+  --fac-glow: rgba(103, 232, 249, 0.28);
+}
+
+[data-faction='micro'] {
+  --fac-primary: #4aa3ff;
+  --fac-primary-text: #4aa3ff;
+  --fac-secondary: #172554;
+  --fac-accent: #fbbf24;
+  --fac-surface: #0f1b38;
+  --fac-border: rgba(74, 163, 255, 0.34);
+  --fac-text-on-primary: #05080f;
+  --fac-stripe: linear-gradient(90deg, #172554 0%, #4aa3ff 65%, #fbbf24 100%);
+  --fac-gradient: linear-gradient(135deg, #0e193a 0%, #172554 50%, #4aa3ff 100%);
+  --fac-cutin-bg: linear-gradient(100deg, #091229 0%, #172554 50%, #1d4ed8 100%);
+  --fac-glow: rgba(74, 163, 255, 0.34);
+}
+
+[data-faction='alpha'] {
+  --fac-primary: #f8fafc;
+  --fac-primary-text: #f8fafc;
+  --fac-secondary: #202124;
+  --fac-accent: #fbbc05;
+  --fac-accent-blue: #4285f4;
+  --fac-accent-red: #ea4335;
+  --fac-accent-yellow: #fbbc05;
+  --fac-accent-green: #34a853;
+  --fac-accent-text-red: #ff7a6b;
+  --fac-surface: #181a1f;
+  --fac-border: rgba(248, 250, 252, 0.24);
+  --fac-text-on-primary: #202124;
+  --fac-stripe: linear-gradient(90deg, #4285f4 0 25%, #ea4335 25% 50%, #fbbc05 50% 75%, #34a853 75% 100%);
+  --fac-gradient: linear-gradient(135deg, #181a1f 0%, #2a2d34 65%, #4285f4 100%);
+  --fac-cutin-bg: linear-gradient(100deg, #16181c 0%, #202124 62%, #f8fafc 100%);
+  --fac-glow: rgba(248, 250, 252, 0.22);
+}
+
+[data-faction='metty'] {
+  --fac-primary: #2563eb;
+  --fac-primary-text: #60a5fa;
+  --fac-secondary: #0f172a;
+  --fac-accent: #00d4ff;
+  --fac-surface: #0e1936;
+  --fac-border: rgba(0, 212, 255, 0.34);
+  --fac-text-on-primary: #f8fafc;
+  --fac-stripe: linear-gradient(90deg, #2563eb 0%, #00d4ff 100%);
+  --fac-gradient: linear-gradient(135deg, #101d42 0%, #2563eb 58%, #00d4ff 100%);
+  --fac-cutin-bg: linear-gradient(100deg, #0b122b 0%, #1d4ed8 55%, #00d4ff 100%);
+  --fac-glow: rgba(0, 212, 255, 0.34);
+}
+
+[data-faction='nivi'] {
+  --fac-primary: #76b900;
+  --fac-primary-text: #76b900;
+  --fac-secondary: #0f1419;
+  --fac-accent: #eab308;
+  --fac-surface: #0f1916;
+  --fac-border: rgba(118, 185, 0, 0.38);
+  --fac-text-on-primary: #05080f;
+  --fac-stripe: linear-gradient(90deg, #1f3309 0%, #76b900 72%, #eab308 100%);
+  --fac-gradient: linear-gradient(135deg, #0f1419 0%, #233b0c 52%, #76b900 100%);
+  --fac-cutin-bg: linear-gradient(100deg, #0a0f12 0%, #1f3309 55%, #76b900 92%, #eab308 100%);
+  --fac-glow: rgba(118, 185, 0, 0.36);
+}
+
+/* Reduced-FX mobile GPU relief & fallback */
+.low-fx {
+  --blur-glass-desktop: none;
+  --blur-glass-mobile: none;
+  --bg-glass: var(--bg-glass-strong);
+}
+
+@supports not (backdrop-filter: blur(4px)) {
+  :root {
+    --blur-glass-desktop: none;
+    --blur-glass-mobile: none;
+    --bg-glass: var(--bg-glass-strong);
+  }
+}
+
+/* High contrast & Windows Forced Colors */
+@media (prefers-contrast: more) {
+  :root {
+    --border-hairline: #4b658f;
+    --border-default: #6f8ab5;
+    --text-muted: #b8c6db;
+  }
+}
+
+@media (forced-colors: active) {
+  .btn-cta,
+  .drawer-panel,
+  .unit-sheet,
+  .forecast-card,
+  .modal-card {
+    border: 2px solid ButtonText;
+  }
+}
+
+/* Reduced Motion (OS preference + in-app toggle) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 120ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+  .ticker-track {
+    animation: none !important;
+  }
+}
+
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] *::before,
+[data-reduced-motion='true'] *::after {
+  animation-duration: 120ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 120ms !important;
+  scroll-behavior: auto !important;
+}
+
+[data-reduced-motion='true'] .ticker-track {
+  animation: none !important;
+}

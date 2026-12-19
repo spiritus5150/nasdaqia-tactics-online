@@ -1,0 +1,1324 @@
+/**
+ * Nasdaqia Tactics Online v1 — Unified Match HUD (UX v2)
+ * - `.is-desktop`: 3-col cockpit (46px Top Bar | Left Command Rail | Center Stage w/ #hud-flanks,
+ *   #deploy-banner below it, collapsible #unit-dock | collapsible Right Intel Rail | 24px Ticker)
+ * - `.is-mobile` Portrait (390x844): 42px+sa top bar, flex board, 3-state bottom Unit Sheet, 56px+sa thumb dock
+ * - `.is-mobile` Landscape (844x390): 73% full-height board w/ non-blocking pill + 226px+sa right rail
+ * - Mutually exclusive drawers with `×` close
+ */
+
+import React, { useEffect, useMemo, useRef } from 'react';
+import {
+  HYPERSCALE_COST,
+  computeVisibilityView,
+  findPlayerGoddess,
+  getEffectiveGoddessSkillCost,
+  getUnitSignatureOrExecSkillId,
+  getSkillDefLookupInfo,
+  isUnitActiveOnBoard,
+} from '../core';
+import type { FlankIndex, UnitClass, UnitInstance, VisibilityView } from '../core';
+import { BoardCanvas } from '../render';
+import type { BoardCanvasHandle } from '../render/types';
+import { useGameStore } from '../state/gameStore';
+import { CombatForecastCard } from './CombatForecastCard';
+import { TickerRibbon } from './TickerRibbon';
+import {
+  FACTION_META,
+  IconBolt,
+  IconCamera,
+  IconGear,
+  IconLog,
+  IconPalette,
+  IconSidebar,
+  IconSoundOff,
+  IconSoundOn,
+  TeamBadge,
+  UnitSwatch,
+  normalizeUnitClassLabel,
+  resolveSpritePath,
+} from './uiIcons';
+
+const LEGEND_CLASSES: ReadonlyArray<{ cls: UnitClass; hint: string }> = [
+  { cls: 'Soldier', hint: 'Frontline' },
+  { cls: 'Long Distance', hint: 'Rng 2–3' },
+  { cls: 'Tank', hint: 'High DEF' },
+  { cls: 'Fast Mover', hint: 'Charge' },
+  { cls: 'Damage Dealer', hint: 'Burst' },
+  { cls: 'Death Fodder', hint: 'Screen' },
+  { cls: 'Special Forces', hint: 'Precise' },
+  { cls: 'Siege', hint: 'Arc LOS' },
+  { cls: 'Goddess', hint: 'Leader' },
+  { cls: 'Executive', hint: 'C-Suite' },
+  { cls: 'Signature', hint: '2×2 Titan' },
+];
+
+export const MatchHUD: React.FC = () => {
+  const {
+    data,
+    mapThemes,
+    spriteIndex,
+    marketFeed,
+    gameState,
+    parsedMap,
+    viewerPlayer,
+    cameraPreset,
+    setCameraPreset,
+    prefs,
+    cycleUiMode,
+    audioMuted,
+    toggleMute,
+    isMobile,
+    isLandscape,
+    activeDrawer,
+    openDrawer,
+    closeAllDrawers,
+    setHelpOpen,
+    rightRailOpen,
+    setRightRailOpen,
+    rightRailTab,
+    setRightRailTab,
+    selectedUnitId,
+    hoveredTile,
+    hoveredScreenPos,
+    setHoveredTile,
+    pendingDeployUnitId,
+    setPendingDeployUnitId,
+    targetingSkill,
+    setTargetingSkill,
+    unitSheetState,
+    setUnitSheetState,
+    unitDockCollapsed,
+    setUnitDockCollapsed,
+    reachableMoves,
+    attackableTiles,
+    deployZones,
+    activeForecast,
+    boardEvent,
+    handleTileClick,
+    handleUnitClick,
+    autoDeployCurrentPlayer,
+    confirmDeployment,
+    triggerEndTurn,
+    triggerUndoMove,
+    triggerHyperscale,
+    triggerSkillButton,
+    castFlankSkill,
+    resolveProPilotChoice,
+    triggerRevealTwoDrive,
+    triggerSunsetUnit,
+    leaveMatchToTitle,
+    aiThinking,
+    matchMode,
+    setSelectedUnitId,
+  } = useGameStore();
+
+  const boardRef = useRef<BoardCanvasHandle | null>(null);
+
+  // Trigger imperative canvas animations from store events
+  useEffect(() => {
+    if (!boardEvent || !boardRef.current) return;
+    if (boardEvent.kind === 'move' && boardEvent.unitId && boardEvent.path) {
+      boardRef.current.triggerMoveAnim(boardEvent.unitId, boardEvent.path);
+    } else if (boardEvent.kind === 'attack' && boardEvent.from && boardEvent.to) {
+      boardRef.current.triggerAttackAnim(
+        boardEvent.from,
+        boardEvent.to,
+        boardEvent.isCrit,
+        boardEvent.isMissile
+      );
+    } else if (boardEvent.kind === 'popup' && boardEvent.to && boardEvent.text) {
+      boardRef.current.triggerHitPopup(
+        boardEvent.to.x,
+        boardEvent.to.y,
+        boardEvent.text,
+        boardEvent.color
+      );
+    }
+  }, [boardEvent]);
+
+  const mapTheme = useMemo(() => {
+    if (!mapThemes || !gameState) return null;
+    return mapThemes.maps[gameState.mapId] ?? null;
+  }, [gameState, mapThemes]);
+
+  const visibilityView = useMemo<VisibilityView | null>(() => {
+    if (!gameState) return null;
+    const base = computeVisibilityView(gameState, viewerPlayer);
+    // Conceal opponent deploy placements during DEPLOY phase unless spectator
+    if (gameState.phase === 'DEPLOY') {
+      const ownUnitIds = base.visibleUnitIds.filter(
+        (id) => gameState.units[id]?.owner === viewerPlayer
+      );
+      const concealedEnemyCount = Object.values(gameState.units).filter(
+        (u) => u.alive && u.owner !== viewerPlayer
+      ).length;
+      return {
+        ...base,
+        visibleUnitIds: ownUnitIds,
+        concealedEnemyCount,
+      };
+    }
+    return base;
+  }, [gameState, viewerPlayer]);
+
+  if (!gameState || !data) return null;
+
+  const activePlayer = gameState.activePlayer;
+  const activePs = gameState.players[activePlayer];
+  const viewerPs = gameState.players[viewerPlayer];
+  const commandPs = matchMode === 'hotseat' ? activePs : viewerPs;
+  const commandGoddess = findPlayerGoddess(gameState, commandPs.id);
+  const commandGoddessDef = commandGoddess ? data.goddessesById[commandGoddess.defId] : null;
+  const facMeta = commandGoddess ? FACTION_META[commandGoddess.faction] : null;
+
+  const selectedUnit = selectedUnitId ? gameState.units[selectedUnitId] ?? null : null;
+  const selectedTileType = selectedUnit
+    ? gameState.tiles[selectedUnit.y]?.[selectedUnit.x] ?? 'plain'
+    : 'plain';
+  const selectedTileDef = data.tileDefsByType[selectedTileType];
+
+  const p1Ex = gameState.exchangePoints.filter((e) => e.owner === 'p1').length;
+  const p2Ex = gameState.exchangePoints.filter((e) => e.owner === 'p2').length;
+
+  const pendingDeployUnit =
+    gameState.phase === 'DEPLOY' && pendingDeployUnitId
+      ? gameState.units[pendingDeployUnitId] ?? null
+      : null;
+
+  const myUnitsForDeploy = Object.values(gameState.units).filter(
+    (u) => u.owner === (matchMode === 'hotseat' ? viewerPlayer : 'p1')
+  );
+
+  const myExecutives = Object.values(gameState.units).filter(
+    (u) => u.owner === commandPs.id && u.roleCategory === 'executive' && u.alive
+  );
+  const mySignature = Object.values(gameState.units).find(
+    (u) => u.owner === commandPs.id && u.roleCategory === 'signature' && u.alive
+  );
+
+  const isMyTurn = matchMode === 'hotseat' ? true : activePlayer === viewerPlayer;
+  const canUndo = Boolean(gameState.pendingUndo && !gameState.pendingUndo.locked && isMyTurn);
+  const undoTooltip = gameState.pendingUndo?.locked
+    ? `LOCKED: ${gameState.pendingUndo.lockReason ?? 'Reveal / capture occurred'}`
+    : 'Undo last move (U)';
+
+  const roundRemainingBell = Math.max(0, gameState.roundCap - gameState.round + 1);
+
+  const boardCanvasEl = (
+    <BoardCanvas
+      ref={boardRef}
+      map={parsedMap}
+      mapTheme={mapTheme}
+      gameState={gameState}
+      viewerPlayer={viewerPlayer}
+      cameraPreset={cameraPreset}
+      dayNightMode={prefs.dayNightMode}
+      vixRegimeOverride={prefs.vixRegimeOverride}
+      enableV11Terrain={gameState.rules.enableV11Terrain}
+      selectedUnitId={selectedUnitId}
+      hoveredTile={hoveredTile}
+      reachableTiles={reachableMoves.map((m) => ({
+        x: m.x,
+        y: m.y,
+        crossesFlank: m.crossesFlank,
+        cost: m.cost,
+      }))}
+      attackableTiles={attackableTiles}
+      deployZones={deployZones}
+      pendingDeployUnit={
+        pendingDeployUnit
+          ? {
+              unitId: pendingDeployUnit.instanceId,
+              defId: pendingDeployUnit.defId,
+              unitClass: pendingDeployUnit.unitClass,
+              footprint: pendingDeployUnit.footprint,
+              owner: pendingDeployUnit.owner,
+              name: pendingDeployUnit.name,
+              faction: pendingDeployUnit.faction,
+            }
+          : null
+      }
+      visibilityView={visibilityView}
+      spriteIndex={spriteIndex}
+      showCoords={prefs.showCoords}
+      showFlankDividers={prefs.showFlankDividers}
+      reducedMotion={prefs.reducedMotion}
+      onTileClick={handleTileClick}
+      onTileHover={(pos, screenPos) => setHoveredTile(pos, screenPos)}
+      onUnitClick={handleUnitClick}
+      onCameraPresetChange={setCameraPreset}
+    />
+  );
+
+  // --- Shared Goddess Command Content (Left Rail on Desktop, Drawer on Mobile) ---
+  const renderGoddessContent = () => {
+    if (!commandGoddess || !commandGoddessDef || !facMeta) {
+      return <div className="text-muted">No Goddess active.</div>;
+    }
+    const portrait = resolveSpritePath(
+      spriteIndex,
+      commandGoddess.defId,
+      commandGoddess.isHyperscale ? 'hyperscaleIdle' : 'idle'
+    );
+    const hpPct = Math.max(0, Math.min(100, (commandGoddess.hp / Math.max(1, commandGoddess.maxHp)) * 100));
+    const canHyperscale =
+      isMyTurn &&
+      gameState.phase === 'PLAYING' &&
+      !commandGoddess.isHyperscale &&
+      commandPs.hype >= HYPERSCALE_COST;
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="goddess-panel-card" data-faction={facMeta.key}>
+          <div className="goddess-panel-stripe" />
+          <div className="goddess-panel-body">
+            <div className="goddess-hero-row">
+              <div className={`goddess-portrait-box ${commandGoddess.isHyperscale ? 'is-hyperscale' : ''}`}>
+                {portrait && <img src={portrait} alt={commandGoddess.name} />}
+              </div>
+              <div className="goddess-meta">
+                <div className="goddess-name">
+                  <span>{commandGoddess.name}</span>
+                  <TeamBadge owner={commandPs.id} compact />
+                </div>
+                <div className="goddess-sub">
+                  {facMeta.ticker} · {commandGoddess.isHyperscale ? facMeta.hyperForm : 'Human Form'}
+                </div>
+                <div className="tnum font-mono" style={{ fontSize: 'var(--type-micro)', marginTop: 3 }}>
+                  HP {commandGoddess.hp}/{commandGoddess.maxHp}
+                </div>
+                <div className="hp-track" style={{ marginTop: 2 }}>
+                  <div
+                    className={`hp-fill ${commandPs.id === 'p1' ? 'hp-fill--p1' : 'hp-fill--p2'}`}
+                    style={{ width: `${hpPct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 12-Segment Hype Gauge */}
+            <div className="hype-gauge-box">
+              <div className="hype-label-row hype-value tnum">
+                <span className="text-hype">HYPE</span>
+                <span className="text-hype">{commandPs.hype} / 12</span>
+              </div>
+              <div className="hype-pips" aria-label={`Hype ${commandPs.hype} of 12`}>
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className={`hype-pip ${
+                      i < commandPs.hype ? (commandPs.hype >= 10 ? 'is-peak' : 'is-lit') : ''
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className={`btn btn-hype hyperscale-trigger btn-touch ${canHyperscale ? 'is-ready' : ''}`}
+              disabled={!canHyperscale}
+              onClick={triggerHyperscale}
+            >
+              {commandGoddess.isHyperscale ? '⚡ HYPERSCALE ACTIVE' : '⚡ HYPERSCALE (10H · 0 CP)'}
+            </button>
+          </div>
+        </div>
+
+        {/* Goddess Active Skills */}
+        <div className="rail-section-title">
+          <span>Goddess Skills</span>
+          {commandGoddess.isHyperscale && <span className="pill pill-hype">-1H</span>}
+        </div>
+        <div className="skill-btn-list">
+          {commandGoddessDef.active_skills.map((sk) => {
+            const effCost = getEffectiveGoddessSkillCost(gameState, commandPs.id, sk.id, sk);
+            const bellLocked = sk.disabled_during_closing_bell && gameState.closingBellActive;
+            const disabled =
+              !isMyTurn ||
+              gameState.phase !== 'PLAYING' ||
+              bellLocked ||
+              commandPs.hype < effCost;
+            const isTargeting = targetingSkill?.skillId === sk.id;
+
+            return (
+              <button
+                key={sk.id}
+                type="button"
+                className={`skill-btn ${isTargeting ? 'is-active-target' : ''}`}
+                disabled={disabled}
+                onClick={() => triggerSkillButton(commandGoddess, sk.id, sk.name, effCost)}
+              >
+                <div className="skill-btn-top">
+                  <span>{sk.name}</span>
+                  <span className={`pill ${bellLocked ? 'pill-danger' : 'pill-hype'} tnum`}>
+                    {bellLocked ? 'BELL LOCK' : `${effCost}H`}
+                  </span>
+                </div>
+                <div className="skill-btn-desc">{sk.description}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* C-Suite Executives */}
+        {myExecutives.length > 0 && (
+          <>
+            <div className="rail-section-title">C-Suite Executives</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              {myExecutives.map((ex) => {
+                const exSkill = getUnitSignatureOrExecSkillId(ex);
+                const info = exSkill ? getSkillDefLookupInfo(exSkill) : null;
+                return (
+                  <button
+                    key={ex.instanceId}
+                    type="button"
+                    className="vip-mini-card"
+                    onClick={() => {
+                      setSelectedUnitId(ex.instanceId);
+                      if (isMobile) closeAllDrawers();
+                    }}
+                  >
+                    <UnitSwatch unitClass="Executive" size="sm" />
+                    <div className="vip-mini-info">
+                      <div className="vip-mini-name">{ex.name}</div>
+                      <div className="vip-mini-sub tnum">
+                        HP {ex.hp}/{ex.maxHp} · {info ? `${info.name} (${info.cost}H)` : 'Passive'}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* Signature 2x2 Unit */}
+        {mySignature && (
+          <>
+            <div className="rail-section-title">Signature 2×2</div>
+            <button
+              type="button"
+              className="vip-mini-card"
+              onClick={() => {
+                setSelectedUnitId(mySignature.instanceId);
+                if (isMobile) closeAllDrawers();
+              }}
+            >
+              <UnitSwatch unitClass="Signature" size="sm" />
+              <div className="vip-mini-info">
+                <div className="vip-mini-name">{mySignature.name}</div>
+                <div className="vip-mini-sub tnum">
+                  HP {mySignature.hp}/{mySignature.maxHp} · {mySignature.hasActivatedThisTurn ? 'ACTED' : 'READY'}
+                </div>
+              </div>
+            </button>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  // --- Shared Battle Log Content ---
+  const renderLogContent = () => (
+    <div className="battle-log-list" aria-live="polite" aria-atomic="false">
+      {[...gameState.events].reverse().slice(0, 48).map((ev) => {
+        const cls =
+          ev.isCrit
+            ? 'battle-log-entry--crit'
+            : ev.type === 'CLOSING_BELL_START' || ev.type === 'MONOPOLY_TICK'
+              ? 'battle-log-entry--bell'
+              : ev.player === 'p1'
+                ? 'battle-log-entry--p1'
+                : ev.player === 'p2'
+                  ? 'battle-log-entry--p2'
+                  : '';
+        return (
+          <div key={ev.seq} className={`battle-log-entry tnum ${cls}`}>
+            <span className="text-muted">R{String(ev.round).padStart(2, '0')} </span>
+            <span>{ev.message}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  // --- Shared Legend Content ---
+  const renderLegendContent = () => (
+    <div className="legend-list">
+      {LEGEND_CLASSES.map((row) => (
+        <div key={row.cls} className="legend-row">
+          <UnitSwatch
+            unitClass={row.cls}
+            size="sm"
+            colorblind={prefs.colorblindAssist}
+          />
+          <span className="legend-row-name">{row.cls}</span>
+          <span className="legend-row-hint">{row.hint}</span>
+        </div>
+      ))}
+      <div
+        style={{
+          marginTop: 6,
+          padding: 7,
+          borderRadius: 'var(--radius-xs)',
+          background: 'var(--surface-inset)',
+          fontFamily: 'var(--font-mono)',
+          fontSize: 'var(--type-micro)',
+          color: 'var(--text-muted)',
+          lineHeight: 1.45,
+        }}
+      >
+        <div><strong className="text-secondary">Grove:</strong> +1 DEF / -10% Rng</div>
+        <div><strong className="text-secondary">Rubble:</strong> +2 DEF / -15% Rng</div>
+        <div><strong className="text-secondary">Road:</strong> 1 MOV / +1 start</div>
+        <div><strong className="text-secondary">Exchange $:</strong> +0 DEF</div>
+        <div><strong className="text-secondary">Flank Border:</strong> +3 MOV toll</div>
+      </div>
+    </div>
+  );
+
+  // --- Shared Board Overlays (#hud-flanks, #deploy-banner strictly BELOW it, Targeting & ProPilot) ---
+  const boardTopOverlays = (
+    <div className="board-top-overlays">
+      <div id="hud-flanks" className="tnum">
+        <span className={`flank-seg ${gameState.monetizedFlank === 0 ? 'is-monetized' : ''}`}>
+          W: {activePs.flankCp[0]} CP {gameState.monetizedFlank === 0 && '$'}
+        </span>
+        <span className="flank-seg-sep">|</span>
+        <span className={`flank-seg ${gameState.monetizedFlank === 1 ? 'is-monetized' : ''}`}>
+          C: {activePs.flankCp[1]} CP {gameState.monetizedFlank === 1 && '$'}
+        </span>
+        <span className="flank-seg-sep">|</span>
+        <span className={`flank-seg ${gameState.monetizedFlank === 2 ? 'is-monetized' : ''}`}>
+          E: {activePs.flankCp[2]} CP {gameState.monetizedFlank === 2 && '$'}
+        </span>
+      </div>
+
+      {/* #deploy-banner strictly mounted BELOW #hud-flanks */}
+      {gameState.phase === 'DEPLOY' && (
+        <div id="deploy-banner" role="region" aria-label="Deployment controls">
+          <strong className="font-display text-hype" style={{ fontSize: 'var(--type-ui)' }}>
+            DEPLOY {viewerPlayer.toUpperCase()}
+          </strong>
+          <div className="deploy-unit-tray">
+            {myUnitsForDeploy.map((u) => (
+              <button
+                key={u.instanceId}
+                type="button"
+                className={`deploy-chip ${pendingDeployUnitId === u.instanceId ? 'is-selected' : ''}`}
+                onClick={() => setPendingDeployUnitId(u.instanceId)}
+              >
+                <UnitSwatch unitClass={u.unitClass} size="sm" />
+                <span>{u.name}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn btn-sm" onClick={autoDeployCurrentPlayer}>
+            Auto-Place
+          </button>
+          <button type="button" className="btn btn-sm btn-primary" onClick={confirmDeployment}>
+            Lock Deploy ✓
+          </button>
+        </div>
+      )}
+
+      {/* Active Skill Targeting Prompt */}
+      {targetingSkill && (
+        <div className="targeting-banner">
+          <span>
+            TARGETING: {targetingSkill.skillName} ({targetingSkill.targetType.replace(/_/g, ' ')})
+          </span>
+          {targetingSkill.targetType === 'flank' && (
+            <>
+              <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(0 as FlankIndex)}>
+                West
+              </button>
+              <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(1 as FlankIndex)}>
+                Center
+              </button>
+              <button type="button" className="btn btn-sm btn-hype" onClick={() => castFlankSkill(2 as FlankIndex)}>
+                East
+              </button>
+            </>
+          )}
+          <button type="button" className="btn btn-sm" onClick={() => setTargetingSkill(null)}>
+            Cancel (Esc)
+          </button>
+        </div>
+      )}
+
+      {/* ProPilot Interactive Prompt */}
+      {isMyTurn && activePs.proPilotPromptPending && (
+        <div className="propilot-modal-bar" role="alertdialog" aria-label="ProPilot alert">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong className="font-display" style={{ color: '#93c5fd' }}>
+              PROPILOT DISRUPTION
+            </strong>
+            <span className="pill pill-hype tnum">Hype: {activePs.hype}</span>
+          </div>
+          <div className="text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
+            Pay {activePs.proPilotPromptPending.perUnitCost}H per unit to dismiss movement lock, or lock affected units this turn.
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={activePs.hype < activePs.proPilotPromptPending.perUnitCost * activePs.proPilotPromptPending.unitInstanceIds.length}
+              onClick={() => resolveProPilotChoice(activePs.proPilotPromptPending!.unitInstanceIds)}
+            >
+              Pay All ({activePs.proPilotPromptPending.unitInstanceIds.length * activePs.proPilotPromptPending.perUnitCost}H)
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              onClick={() => resolveProPilotChoice([])}
+            >
+              Accept Lock (0H)
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  // Selected Unit active skill button helper
+  const renderSelectedUnitSkillBtn = (u: UnitInstance) => {
+    if (u.owner !== activePlayer || !isMyTurn || !isUnitActiveOnBoard(u)) return null;
+    if (u.roleCategory === 'executive' || u.roleCategory === 'signature') {
+      const skId = getUnitSignatureOrExecSkillId(u);
+      const info = skId ? getSkillDefLookupInfo(skId) : null;
+      if (skId && info) {
+        return (
+          <button
+            type="button"
+            className="btn btn-sm btn-hype btn-touch"
+            disabled={activePs.hype < info.cost}
+            onClick={() => triggerSkillButton(u, skId, info.name, info.cost)}
+          >
+            {info.name} ({info.cost}H)
+          </button>
+        );
+      }
+    }
+    // Alpha Active Sunset button for own squad <30% HP in Monetized Flank
+    if (
+      u.faction === 'Alpha' &&
+      u.roleCategory === 'base' &&
+      u.hp / Math.max(1, u.maxHp) < 0.3
+    ) {
+      return (
+        <button
+          type="button"
+          className="btn btn-sm btn-warn btn-touch"
+          onClick={() => triggerSunsetUnit(u.instanceId)}
+        >
+          Sunset (+1H)
+        </button>
+      );
+    }
+    return null;
+  };
+
+  // --- Shared Unit Actions for TwoDrive reveal ---
+  const revealEnemyBtn =
+    selectedUnit &&
+    selectedUnit.owner !== viewerPlayer &&
+    selectedUnit.hiddenByTwoDrive &&
+    !selectedUnit.revealedByPaidHype &&
+    isMyTurn ? (
+      <button
+        type="button"
+        className="btn btn-sm btn-primary btn-touch"
+        disabled={activePs.hype < 1}
+        onClick={() => triggerRevealTwoDrive(selectedUnit.instanceId)}
+      >
+        Reveal TwoDrive (1H)
+      </button>
+    ) : null;
+
+  // =========================================================================
+  // MOBILE LANDSCAPE LAYOUT (844x390 — 73% full-height board + 226px rail)
+  // =========================================================================
+  if (isMobile && isLandscape) {
+    return (
+      <div className="match-shell is-landscape">
+        <main className="mobile-landscape-field" aria-label="Tactical Board">
+          {boardCanvasEl}
+          <div className="landscape-status-pill tnum">
+            <span className={activePlayer === 'p1' ? 'text-p1' : 'text-p2'}>
+              {activePlayer === 'p1' ? '▲ P1' : '▼ P2'}
+            </span>
+            <span>R{String(gameState.round).padStart(2, '0')}/{gameState.roundCap}</span>
+            <span>
+              W{activePs.flankCp[0]} C{activePs.flankCp[1]} E{activePs.flankCp[2]}
+            </span>
+            <span className="text-hype">H:{commandPs.hype}/12</span>
+          </div>
+          {gameState.phase === 'DEPLOY' && boardTopOverlays}
+        </main>
+
+        <aside className="mobile-landscape-rail" aria-label="Command Rail">
+          <div className="scroll-y" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {selectedUnit ? (
+              <div style={{ padding: 6, background: 'var(--surface-card)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-default)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <UnitSwatch unitClass={selectedUnit.unitClass} size="sm" />
+                  <strong className="font-display" style={{ fontSize: '0.88rem', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {selectedUnit.name}
+                  </strong>
+                  <TeamBadge owner={selectedUnit.owner} compact />
+                </div>
+                <div className="font-mono tnum" style={{ fontSize: 'var(--type-micro)', color: 'var(--text-secondary)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+                  <span>HP {selectedUnit.hp}/{selectedUnit.maxHp}</span>
+                  <span>ATK {selectedUnit.atk}</span>
+                  <span>DEF {selectedUnit.def}</span>
+                  <span>MOV {selectedUnit.mov}</span>
+                </div>
+                <div className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)' }}>
+                  {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)} · {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
+                </div>
+                {renderSelectedUnitSkillBtn(selectedUnit)}
+                {revealEnemyBtn}
+              </div>
+            ) : (
+              <div style={{ padding: 8, background: 'var(--surface-card)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-hairline)', fontSize: 'var(--type-micro)', color: 'var(--text-secondary)' }}>
+                <div className="font-display text-primary" style={{ marginBottom: 4 }}>
+                  {gameState.phase === 'DEPLOY' ? 'DEPLOYMENT' : aiThinking ? 'AI THINKING…' : 'SELECT A UNIT'}
+                </div>
+                <div className="font-mono tnum">
+                  Exchanges: <span className="text-p1">▲{p1Ex}</span> / <span className="text-p2">▼{p2Ex}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="landscape-icon-row">
+            <button
+              type="button"
+              className={`mobile-dock-btn ${activeDrawer === 'goddess' ? 'active' : ''}`}
+              onClick={() => openDrawer('goddess')}
+              aria-label="Goddess panel"
+            >
+              <IconBolt size={18} />
+            </button>
+            <button
+              type="button"
+              className={`mobile-dock-btn ${activeDrawer === 'log' ? 'active' : ''}`}
+              onClick={() => openDrawer('log')}
+              aria-label="Battle log"
+            >
+              <IconLog size={18} />
+            </button>
+            <button
+              type="button"
+              className={`mobile-dock-btn ${activeDrawer === 'legend' ? 'active' : ''}`}
+              onClick={() => openDrawer('legend')}
+              aria-label="Unit legend"
+            >
+              <IconPalette size={18} />
+            </button>
+            <button
+              type="button"
+              className="mobile-dock-btn"
+              onClick={() =>
+                setCameraPreset(
+                  cameraPreset === 'orbit_2_5d'
+                    ? 'top_down'
+                    : cameraPreset === 'top_down'
+                      ? 'eye_level'
+                      : 'orbit_2_5d'
+                )
+              }
+              aria-label="Cycle camera"
+            >
+              <IconCamera size={18} />
+            </button>
+            <button
+              type="button"
+              className={`mobile-dock-btn ${activeDrawer === 'settings' ? 'active' : ''}`}
+              onClick={() => openDrawer('settings')}
+              aria-label="Settings"
+            >
+              <IconGear size={18} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-endturn btn-touch"
+            style={{ width: '100%', minHeight: 46 }}
+            disabled={!isMyTurn || gameState.phase !== 'PLAYING'}
+            onClick={triggerEndTurn}
+          >
+            {aiThinking ? 'AI TURN…' : 'END TURN ⏭'}
+          </button>
+        </aside>
+
+        {/* Mutually Exclusive Mobile Drawers */}
+        {activeDrawer && activeDrawer !== 'settings' && (
+          <div
+            className="mobile-drawer-backdrop"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeAllDrawers();
+            }}
+          >
+            <div className="mobile-drawer-panel">
+              <div className="drawer-header">
+                <span className="drawer-title">
+                  {activeDrawer === 'goddess'
+                    ? 'Goddess & Skills'
+                    : activeDrawer === 'log'
+                      ? 'Battle Log'
+                      : 'Unit & Terrain Legend'}
+                </span>
+                <button type="button" className="drawer-close-btn" onClick={closeAllDrawers} aria-label="Close drawer">
+                  ×
+                </button>
+              </div>
+              <div className="drawer-body scroll-y">
+                {activeDrawer === 'goddess'
+                  ? renderGoddessContent()
+                  : activeDrawer === 'log'
+                    ? renderLogContent()
+                    : renderLegendContent()}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeForecast && selectedUnit && hoveredTile && (
+          <CombatForecastCard
+            forecast={activeForecast}
+            attacker={selectedUnit}
+            defender={gameState.units[activeForecast.targetId]}
+            anchorPos={hoveredScreenPos}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // MOBILE PORTRAIT LAYOUT (390x844 — Slim Top Bar | Flex Board | 3-State Sheet | Thumb Dock)
+  // =========================================================================
+  if (isMobile) {
+    return (
+      <div className="match-shell">
+        <header className="mobile-top-bar" role="banner">
+          <div className="mobile-top-status tnum">
+            <span className={activePlayer === 'p1' ? 'text-p1' : 'text-p2'}>
+              {activePlayer === 'p1' ? '▲P1' : '▼P2'}
+            </span>
+            <span>R{String(gameState.round).padStart(2, '0')}/{gameState.roundCap}</span>
+            <span className="text-muted">
+              W{activePs.flankCp[0]} C{activePs.flankCp[1]} E{activePs.flankCp[2]}
+            </span>
+            <span className="text-hype">${p1Ex}-{p2Ex}</span>
+          </div>
+          <div className="mobile-top-actions">
+            <button
+              type="button"
+              className="mobile-icon-btn"
+              onClick={() => openDrawer('settings')}
+              aria-label="Settings"
+            >
+              <IconGear size={16} />
+            </button>
+          </div>
+        </header>
+
+        <main className="mobile-board-stage" aria-label="Tactical Board">
+          {boardCanvasEl}
+          {boardTopOverlays}
+
+          {/* 3-State Sliding Bottom Unit Sheet */}
+          <div
+            className={`mobile-unit-sheet state-${selectedUnit ? unitSheetState : 0}`}
+            aria-hidden={!selectedUnit || unitSheetState === 0}
+          >
+            {selectedUnit && (
+              <>
+                <div
+                  className="sheet-handle-bar"
+                  onClick={() => setUnitSheetState(unitSheetState === 2 ? 1 : 2)}
+                >
+                  <div className="sheet-handle-pill" />
+                </div>
+                <div className="sheet-summary-row">
+                  <UnitSwatch unitClass={selectedUnit.unitClass} colorblind={prefs.colorblindAssist} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <strong className="font-display" style={{ fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {selectedUnit.name}
+                      </strong>
+                      <TeamBadge owner={selectedUnit.owner} compact />
+                    </div>
+                    <div className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
+                      HP {selectedUnit.hp}/{selectedUnit.maxHp} · A{selectedUnit.atk} D{selectedUnit.def} M{selectedUnit.mov} R{selectedUnit.rangeMin}-{selectedUnit.rangeMax}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-touch"
+                    style={{ minWidth: 40, minHeight: 40 }}
+                    onClick={() => setUnitSheetState(unitSheetState === 2 ? 1 : 2)}
+                    aria-label={unitSheetState === 2 ? 'Collapse details' : 'Expand details'}
+                  >
+                    {unitSheetState === 2 ? '▾' : '▲'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-touch"
+                    style={{ minWidth: 40, minHeight: 40 }}
+                    onClick={() => {
+                      setSelectedUnitId(null);
+                      setUnitSheetState(0);
+                    }}
+                    aria-label="Dismiss unit sheet"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                {unitSheetState === 2 && (
+                  <div className="sheet-body-scroll scroll-y" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                      <span className="pill pill-indigo">
+                        {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)}
+                      </span>
+                      <span className="pill pill-flat">
+                        {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
+                      </span>
+                      {selectedUnit.traits.map((t, i) => (
+                        <span key={i} className="pill pill-hype">{t}</span>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {renderSelectedUnitSkillBtn(selectedUnit)}
+                      {revealEnemyBtn}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </main>
+
+        <nav className="mobile-thumb-dock" aria-label="Mobile Controls">
+          <button
+            type="button"
+            className={`mobile-dock-btn ${activeDrawer === 'goddess' ? 'active' : ''}`}
+            onClick={() => openDrawer('goddess')}
+          >
+            <IconBolt size={16} />
+            <span>God</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-dock-btn ${activeDrawer === 'log' ? 'active' : ''}`}
+            onClick={() => openDrawer('log')}
+          >
+            <IconLog size={16} />
+            <span>Log</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-dock-btn ${activeDrawer === 'legend' ? 'active' : ''}`}
+            onClick={() => openDrawer('legend')}
+          >
+            <IconPalette size={16} />
+            <span>Key</span>
+          </button>
+          <button
+            type="button"
+            className="mobile-dock-btn"
+            onClick={() =>
+              setCameraPreset(
+                cameraPreset === 'orbit_2_5d'
+                  ? 'top_down'
+                  : cameraPreset === 'top_down'
+                    ? 'eye_level'
+                    : 'orbit_2_5d'
+              )
+            }
+          >
+            <IconCamera size={16} />
+            <span>Cam</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-endturn mobile-dock-endturn"
+            disabled={!isMyTurn || gameState.phase !== 'PLAYING'}
+            onClick={triggerEndTurn}
+          >
+            {aiThinking ? 'AI…' : 'END ⏭'}
+          </button>
+        </nav>
+
+        {/* Mutually Exclusive Mobile Drawers */}
+        {activeDrawer && activeDrawer !== 'settings' && (
+          <div
+            className="mobile-drawer-backdrop"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeAllDrawers();
+            }}
+          >
+            <div className="mobile-drawer-panel">
+              <div className="drawer-header">
+                <span className="drawer-title">
+                  {activeDrawer === 'goddess'
+                    ? 'Goddess & Skills'
+                    : activeDrawer === 'log'
+                      ? 'Battle Log'
+                      : 'Unit & Terrain Legend'}
+                </span>
+                <button type="button" className="drawer-close-btn" onClick={closeAllDrawers} aria-label="Close drawer">
+                  ×
+                </button>
+              </div>
+              <div className="drawer-body scroll-y">
+                {activeDrawer === 'goddess'
+                  ? renderGoddessContent()
+                  : activeDrawer === 'log'
+                    ? renderLogContent()
+                    : renderLegendContent()}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeForecast && selectedUnit && (
+          <CombatForecastCard
+            forecast={activeForecast}
+            attacker={selectedUnit}
+            defender={gameState.units[activeForecast.targetId]}
+            anchorPos={hoveredScreenPos}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // DESKTOP COMMAND COCKPIT (.is-desktop >= 1024px)
+  // =========================================================================
+  return (
+    <div className={`match-shell ${rightRailOpen ? '' : 'right-collapsed'}`}>
+      {/* Top Bar (46px fixed, 0px overflow) */}
+      <header className="hud-top" role="banner">
+        <div className="hud-top-left">
+          <div className={`hud-turn-badge tnum ${activePlayer === 'p1' ? 'hud-turn-badge--p1' : 'hud-turn-badge--p2'}`}>
+            <span>{activePlayer === 'p1' ? '▲ P1' : '▼ P2'}</span>
+            <span>T{String(gameState.turnNumber).padStart(2, '0')}</span>
+          </div>
+          <div className={`hud-round-pill tnum ${gameState.closingBellActive ? 'is-bell' : ''}`}>
+            <span>
+              R{String(gameState.round).padStart(2, '0')}/{gameState.roundCap}
+            </span>
+            <span>·</span>
+            <span>
+              {gameState.closingBellActive
+                ? `BELL ${roundRemainingBell}L`
+                : `BELL R${gameState.closingBellStartRound}`}
+            </span>
+          </div>
+          <div className="hud-cp-strip tnum">
+            <span className={`hud-cp-chip ${gameState.monetizedFlank === 0 ? 'is-monetized' : ''}`}>
+              W:{activePs.flankCp[0]}
+            </span>
+            <span className={`hud-cp-chip ${gameState.monetizedFlank === 1 ? 'is-monetized' : ''}`}>
+              C:{activePs.flankCp[1]}
+            </span>
+            <span className={`hud-cp-chip ${gameState.monetizedFlank === 2 ? 'is-monetized' : ''}`}>
+              E:{activePs.flankCp[2]}
+            </span>
+          </div>
+          <div className="hud-exchange-pill tnum" title="Exchange Points held">
+            <span>$ {p1Ex}-{p2Ex}</span>
+          </div>
+          {aiThinking && <span className="pill pill-indigo">AI…</span>}
+        </div>
+
+        <div className="hud-top-right">
+          <div className="cam-segment" role="group" aria-label="Camera preset">
+            <button
+              type="button"
+              className={`cam-btn ${cameraPreset === 'top_down' ? 'active' : ''}`}
+              onClick={() => setCameraPreset('top_down')}
+              title="Top-Down (1)"
+            >
+              1<span className="cam-label-full">:Top</span>
+            </button>
+            <button
+              type="button"
+              className={`cam-btn ${cameraPreset === 'orbit_2_5d' ? 'active' : ''}`}
+              onClick={() => setCameraPreset('orbit_2_5d')}
+              title="2.5D Orbit (2)"
+            >
+              2<span className="cam-label-full">:2.5D</span>
+            </button>
+            <button
+              type="button"
+              className={`cam-btn ${cameraPreset === 'eye_level' ? 'active' : ''}`}
+              onClick={() => setCameraPreset('eye_level')}
+              title="Eye-Level (3)"
+            >
+              3<span className="cam-label-full">:Eye</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="hud-icon-btn"
+            onClick={toggleMute}
+            aria-label={audioMuted ? 'Unmute' : 'Mute'}
+            title="Mute (M)"
+          >
+            {audioMuted ? <IconSoundOff size={15} /> : <IconSoundOn size={15} />}
+          </button>
+          <button
+            type="button"
+            className="hud-icon-btn"
+            onClick={cycleUiMode}
+            title="UI Responsive Mode Override"
+          >
+            <span className="hud-ui-label">UI:</span>
+            {prefs.uiModeOverride === 'auto' ? 'Auto' : prefs.uiModeOverride === 'mobile' ? 'Mob' : 'Desk'}
+          </button>
+          <button
+            type="button"
+            className="hud-icon-btn"
+            onClick={() => setHelpOpen(true)}
+            aria-label="Help"
+            title="Help (?)"
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className={`hud-icon-btn ${rightRailOpen ? 'active' : ''}`}
+            onClick={() => setRightRailOpen(!rightRailOpen)}
+            aria-label="Toggle Right Rail"
+            title="Toggle Intel Rail"
+          >
+            <IconSidebar size={15} />
+          </button>
+          <button
+            type="button"
+            className="hud-icon-btn"
+            onClick={() => openDrawer('settings')}
+            aria-label="Settings"
+          >
+            <IconGear size={15} />
+          </button>
+          <button
+            type="button"
+            className="hud-icon-btn"
+            onClick={leaveMatchToTitle}
+            title="Return to Title"
+          >
+            Menu
+          </button>
+        </div>
+      </header>
+
+      {/* Left Command Rail */}
+      <aside className="hud-left-rail" aria-label="Command Rail">
+        {renderGoddessContent()}
+      </aside>
+
+      {/* Center Stage */}
+      <main className="hud-center-stage" aria-label="Tactical Board">
+        <div className="board-canvas-wrap">
+          {boardCanvasEl}
+          {boardTopOverlays}
+        </div>
+
+        {/* Collapsible Unit Inspector Dock (#unit-dock: 78px exp / 28px col, 0px overflow) */}
+        <section
+          id="unit-dock"
+          className={unitDockCollapsed ? 'is-collapsed' : ''}
+          aria-label="Selected Unit Inspector"
+        >
+          {unitDockCollapsed ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minWidth: 0 }}>
+              {selectedUnit ? (
+                <>
+                  <UnitSwatch unitClass={selectedUnit.unitClass} size="sm" />
+                  <strong className="font-display" style={{ fontSize: 'var(--type-ui)' }}>{selectedUnit.name}</strong>
+                  <span className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
+                    HP {selectedUnit.hp}/{selectedUnit.maxHp}
+                  </span>
+                </>
+              ) : (
+                <span className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
+                  UNIT DOCK — Hover or click any unit to inspect
+                </span>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                style={{ marginLeft: 'auto', minHeight: 22 }}
+                onClick={() => setUnitDockCollapsed(false)}
+              >
+                ▴ Expand
+              </button>
+            </div>
+          ) : selectedUnit ? (
+            <>
+              <div className="dock-portrait">
+                {resolveSpritePath(spriteIndex, selectedUnit.defId, selectedUnit.isHyperscale ? 'hyperscaleIdle' : 'idle') ? (
+                  <img
+                    src={resolveSpritePath(spriteIndex, selectedUnit.defId, selectedUnit.isHyperscale ? 'hyperscaleIdle' : 'idle')!}
+                    alt={selectedUnit.name}
+                  />
+                ) : (
+                  <UnitSwatch unitClass={selectedUnit.unitClass} size="lg" />
+                )}
+              </div>
+              <div className="dock-main">
+                <div className="dock-header-row">
+                  <UnitSwatch unitClass={selectedUnit.unitClass} size="sm" colorblind={prefs.colorblindAssist} />
+                  <span className="dock-unit-name">{selectedUnit.name}</span>
+                  <TeamBadge owner={selectedUnit.owner} compact />
+                  <span className="pill pill-indigo">
+                    {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)}
+                  </span>
+                  <span className="pill pill-flat">
+                    {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
+                  </span>
+                </div>
+                <div className="dock-stats-row tnum">
+                  <span className="dock-stat-chip">
+                    HP <strong className="text-primary">{selectedUnit.hp}/{selectedUnit.maxHp}</strong>
+                  </span>
+                  <span className="dock-stat-chip">
+                    ATK <strong>{selectedUnit.atk}</strong>
+                  </span>
+                  <span className="dock-stat-chip">
+                    DEF <strong>{selectedUnit.def}</strong>
+                  </span>
+                  <span className="dock-stat-chip">
+                    MOV <strong>{selectedUnit.mov}</strong>
+                  </span>
+                  <span className="dock-stat-chip">
+                    RNG <strong>{selectedUnit.rangeMin}-{selectedUnit.rangeMax}</strong>
+                  </span>
+                  {selectedUnit.traits.slice(0, 2).map((tr, i) => (
+                    <span key={i} className="pill pill-hype">
+                      {tr}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="dock-actions">
+                {renderSelectedUnitSkillBtn(selectedUnit)}
+                {revealEnemyBtn}
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => setUnitDockCollapsed(true)}
+                  title="Collapse dock"
+                >
+                  ▾
+                </button>
+              </div>
+            </>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', minWidth: 0, gap: 8 }}>
+              <span className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                Select a unit to inspect stats, movement range, skills, and zero-click combat forecasts.
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => setUnitDockCollapsed(true)}
+                aria-label="Collapse unit dock"
+                title="Collapse unit dock"
+              >
+                ▾
+              </button>
+            </div>
+          )}
+        </section>
+      </main>
+
+      {/* Right Intel Rail (collapsible) */}
+      <aside className="hud-right-rail" aria-label="Battle Intel">
+        <div className="rail-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={rightRailTab === 'log'}
+            className={`rail-tab ${rightRailTab === 'log' ? 'active' : ''}`}
+            onClick={() => setRightRailTab('log')}
+          >
+            Battle Log
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={rightRailTab === 'legend'}
+            className={`rail-tab ${rightRailTab === 'legend' ? 'active' : ''}`}
+            onClick={() => setRightRailTab('legend')}
+          >
+            Legend (L)
+          </button>
+        </div>
+
+        <div className="rail-content scroll-y" role="tabpanel">
+          {rightRailTab === 'log' ? renderLogContent() : renderLegendContent()}
+        </div>
+
+        <div className="rail-footer-cta">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!canUndo}
+            title={undoTooltip}
+            onClick={triggerUndoMove}
+          >
+            ↩ Undo Move (U)
+          </button>
+          <button
+            type="button"
+            className="btn btn-endturn btn-lg"
+            style={{ width: '100%', minHeight: 40 }}
+            disabled={!isMyTurn || gameState.phase !== 'PLAYING'}
+            onClick={triggerEndTurn}
+          >
+            {aiThinking ? 'AI TURN…' : 'END TURN ⏭'}
+          </button>
+        </div>
+      </aside>
+
+      {/* Bottom Live Ticker Ribbon */}
+      <div className="hud-ticker-slot">
+        <TickerRibbon
+          marketState={gameState.lockedMarketState}
+          isStale={marketFeed?.isStale}
+          isFallback={marketFeed?.isFallback}
+          fogOfWarActive={gameState.rules.fogOfWarActive}
+          placement="bottom"
+          locked
+        />
+      </div>
+
+      {/* Zero-Click Combat Forecast Card */}
+      {activeForecast && selectedUnit && (
+        <CombatForecastCard
+          forecast={activeForecast}
+          attacker={selectedUnit}
+          defender={gameState.units[activeForecast.targetId]}
+          anchorPos={hoveredScreenPos}
+        />
+      )}
+    </div>
+  );
+};

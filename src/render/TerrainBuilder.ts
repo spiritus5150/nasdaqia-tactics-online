@@ -1,0 +1,1810 @@
+/**
+ * Nasdaqia Tactics Online v1 — Sculpted 3D Tabletop Diorama Terrain Builder
+ *
+ * Constructs the beveled extruded tabletop slab (`#0f172a` / `#334155`),
+ * desaturated low-saturation checkerboard tiles, distinct 3D geometry & GLSL
+ * shaders for all 7 core tiles + all 8 v1.1+ extension/hazard tiles, cohesive
+ * 2×2 Center Exchange trading pit, diegetic `flank_border` paywall/lock strips,
+ * and strictly interior translucent tile overlays.
+ */
+
+import * as THREE from 'three';
+import { assetUrl } from '../core/dataLoader';
+import { getUnitPrimaryFlank, isUnitActiveOnBoard } from '../core/movement';
+import type {
+  FlankIndex,
+  GameState,
+  GridPos,
+  ParsedMap,
+  PlayerId,
+  TileType,
+  VixRegime,
+} from '../core/types';
+import {
+  RENDER_TEAM_COLORS,
+  STANDEE_BASE_COLORS,
+  type MapThemeEntry,
+  type PendingDeployUnit,
+  type ReachableTileRef,
+} from './types';
+
+export const TILE_SIZE = 1.0;
+export const HIGH_GROUND_HEIGHT = 0.32;
+export const RIVER_DEPTH = -0.18;
+
+export function tileToWorld(
+  x: number,
+  y: number,
+  cols: number,
+  rows: number
+): { wx: number; wz: number } {
+  return {
+    wx: x + 0.5 - cols / 2,
+    wz: y + 0.5 - rows / 2,
+  };
+}
+
+export function getTileSurfaceY(type: TileType, enableV11Terrain: boolean): number {
+  if (type === 'high_ground' && enableV11Terrain) return HIGH_GROUND_HEIGHT;
+  if (type === 'river') return RIVER_DEPTH;
+  if (type === 'bridge') return 0.02;
+  return 0;
+}
+
+interface ExchangePointVisual {
+  id: string;
+  tiles: GridPos[];
+  isCenter2x2: boolean;
+  owner: PlayerId | null;
+  trimMat: THREE.MeshStandardMaterial;
+  emblemMat: THREE.MeshBasicMaterial;
+  pulseMesh: THREE.Mesh;
+  pulseMat: THREE.MeshBasicMaterial;
+}
+
+interface FlankStripVisual {
+  flankBoundary: 0 | 1; // 0 = W|C seam, 1 = C|E seam
+  leftFlank: FlankIndex;
+  rightFlank: FlankIndex;
+  mat: THREE.MeshBasicMaterial;
+  dashTex: THREE.CanvasTexture;
+}
+
+interface VentParticle {
+  mesh: THREE.Mesh;
+  baseX: number;
+  baseZ: number;
+  phase: number;
+  speed: number;
+}
+
+interface SparkVisual {
+  mesh: THREE.Mesh;
+  phase: number;
+  period: number;
+}
+
+interface CandleBarVisual {
+  mesh: THREE.Mesh;
+  baseScaleY: number;
+  phase: number;
+}
+
+export class TerrainBuilder {
+  public readonly group = new THREE.Group();
+  public readonly overlayGroup = new THREE.Group();
+  public readonly pickPlaneGroup = new THREE.Group();
+
+  private readonly terrainGroup = new THREE.Group();
+  private readonly slabGroup = new THREE.Group();
+  private readonly flankGroup = new THREE.Group();
+  private readonly coordsGroup = new THREE.Group();
+
+  private readonly texLoader = new THREE.TextureLoader();
+  private readonly textureCache = new Map<string, THREE.Texture>();
+  private readonly maxAnisotropy: number;
+
+  private cols = 12;
+  private rows = 14;
+  private builtKey = '';
+  private effectiveTypes: TileType[][] = [];
+  private enableV11 = true;
+
+  private riverShaderMats: THREE.ShaderMaterial[] = [];
+  private exchangeVisuals = new Map<string, ExchangePointVisual>();
+  private flankStrips: FlankStripVisual[] = [];
+  private ventParticles: VentParticle[] = [];
+  private cableSparks: SparkVisual[] = [];
+  private candleBars: CandleBarVisual[] = [];
+  private pickPlane: THREE.Mesh | null = null;
+  private reducedMotion = false;
+
+  // Dynamic overlay signature to avoid unnecessary rebuilds
+  private lastOverlaySig = '';
+  private sharedResources: Array<{ dispose: () => void }> = [];
+
+  constructor(maxAnisotropy = 4) {
+    this.maxAnisotropy = Math.min(Math.max(1, maxAnisotropy), 8);
+    this.group.add(this.slabGroup);
+    this.group.add(this.terrainGroup);
+    this.group.add(this.flankGroup);
+    this.group.add(this.coordsGroup);
+    this.group.add(this.overlayGroup);
+    this.group.add(this.pickPlaneGroup);
+  }
+
+  public setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
+  }
+
+  public getPickMeshes(): THREE.Object3D[] {
+    return this.pickPlane ? [this.pickPlane] : [];
+  }
+
+  public getTileElevation(x: number, y: number): number {
+    const t = this.effectiveTypes[y]?.[x];
+    if (!t) return 0;
+    return getTileSurfaceY(t, this.enableV11);
+  }
+
+  public getTileType(x: number, y: number): TileType {
+    return this.effectiveTypes[y]?.[x] ?? 'plain';
+  }
+
+  public rebuildIfNeeded(params: {
+    map: ParsedMap | null;
+    mapTheme: MapThemeEntry | null;
+    gameState: GameState | null;
+    isNight: boolean;
+    enableV11Terrain: boolean;
+    vixRegime: VixRegime;
+    showCoords: boolean;
+    showFlankDividers: boolean;
+  }): void {
+    const {
+      map,
+      mapTheme,
+      gameState,
+      isNight,
+      enableV11Terrain,
+      vixRegime,
+      showCoords,
+      showFlankDividers,
+    } = params;
+
+    const cols = map?.def.cols ?? gameState?.cols ?? 12;
+    const rows = map?.def.rows ?? gameState?.rows ?? 14;
+    const mapId = map?.def.map_id ?? gameState?.mapId ?? 'default';
+    const vixHazards = Boolean(gameState?.rules.enableVixHazards);
+    const activeRiftKey =
+      vixHazards && (vixRegime === 'elevated' || vixRegime === 'panic') ? 'rift1' : 'rift0';
+    const key = [
+      mapId,
+      cols,
+      rows,
+      isNight ? 'N' : 'D',
+      enableV11Terrain ? 'V11' : 'C7',
+      activeRiftKey,
+      vixRegime === 'elevated' || vixRegime === 'panic' ? 'H' : 'L',
+      mapTheme?.surfaceTexture ?? '',
+      showCoords ? 'CD1' : 'CD0',
+    ].join('|');
+
+    this.flankGroup.visible = showFlankDividers;
+
+    if (key === this.builtKey) {
+      this.syncExchangeOwners(gameState, map);
+      this.syncFlankStates(gameState, map);
+      return;
+    }
+
+    this.builtKey = key;
+    this.cols = cols;
+    this.rows = rows;
+    this.enableV11 = enableV11Terrain;
+
+    this.clearTerrain();
+    this.buildEffectiveGrid(map, gameState, enableV11Terrain, vixHazards, vixRegime);
+    this.buildSlab(cols, rows, isNight);
+    this.buildTerrainTiles(map, mapTheme, gameState, isNight, enableV11Terrain, vixRegime);
+    this.buildFlankBorders(map, gameState);
+    if (showCoords) {
+      this.buildCoordTicks(cols, rows, isNight);
+    }
+    this.buildPickPlane(cols, rows);
+    this.syncExchangeOwners(gameState, map);
+    this.syncFlankStates(gameState, map);
+    this.lastOverlaySig = '';
+  }
+
+  private buildEffectiveGrid(
+    map: ParsedMap | null,
+    gameState: GameState | null,
+    enableV11: boolean,
+    enableVixHazards: boolean,
+    vixRegime: VixRegime
+  ): void {
+    this.effectiveTypes = [];
+    for (let y = 0; y < this.rows; y++) {
+      const row: TileType[] = [];
+      for (let x = 0; x < this.cols; x++) {
+        let t: TileType =
+          gameState?.tiles?.[y]?.[x] ?? map?.tiles?.[y]?.[x]?.type ?? 'plain';
+        if (!enableV11) {
+          if (
+            t === 'high_ground' ||
+            t === 'hazard_cable_pit' ||
+            t === 'hazard_server_vent' ||
+            t === 'hazard_litigation' ||
+            t === 'hazard_construction' ||
+            t === 'hazard_volatility_rift'
+          ) {
+            t = 'plain';
+          }
+        } else if (
+          t === 'hazard_volatility_rift' &&
+          !(enableVixHazards && (vixRegime === 'elevated' || vixRegime === 'panic'))
+        ) {
+          t = 'plain';
+        }
+        row.push(t);
+      }
+      this.effectiveTypes.push(row);
+    }
+  }
+
+  private loadTexture(relPath: string, repeatX = 1, repeatY = 1): THREE.Texture {
+    const cacheKey = `${relPath}|${repeatX}|${repeatY}`;
+    const existing = this.textureCache.get(cacheKey);
+    if (existing) return existing;
+
+    // Start with a clean placeholder texture, then normalize loaded image RGB
+    // to [0.68..1.0] so material.color drives exact calibrated day/night hexes
+    // without dark tex_plain_dark/tex_road/tex_foundry squaring to near-black.
+    const tex = this.texLoader.load(assetUrl(relPath), (loaded) => {
+      const img = loaded.image as HTMLImageElement | HTMLCanvasElement | undefined;
+      if (!img || typeof document === 'undefined') return;
+      const w = (img as HTMLImageElement).naturalWidth || (img as HTMLCanvasElement).width || 0;
+      const h = (img as HTMLImageElement).naturalHeight || (img as HTMLCanvasElement).height || 0;
+      if (w === 0 || h === 0) return;
+      try {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img as CanvasImageSource, 0, 0, w, h);
+        const id = ctx.getImageData(0, 0, w, h);
+        const d = id.data;
+        let sum = 0;
+        const pxCount = w * h;
+        for (let i = 0; i < d.length; i += 4) {
+          sum += (d[i] + d[i + 1] + d[i + 2]) / 3;
+        }
+        const mean = sum / Math.max(1, pxCount);
+        // Only lift dark textures; preserve high-value light/marble textures gently
+        const targetLift = mean < 155 ? 1 : 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+          const rel = targetLift ? (lum - mean) / Math.max(24, mean) : (lum - mean) / 255;
+          // Preserve crisp bevel/grain seams in high-value neutral range [178..255]
+          const norm = Math.max(0.68, Math.min(1.0, 0.88 + rel * (targetLift ? 0.18 : 0.65)));
+          const v = Math.round(norm * 255);
+          d[i] = v;
+          d[i + 1] = v;
+          d[i + 2] = v;
+        }
+        ctx.putImageData(id, 0, 0);
+        loaded.image = c;
+        loaded.needsUpdate = true;
+      } catch {
+        // Ignore CORS/taint errors safely; fall back to raw texture
+      }
+    });
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = this.maxAnisotropy;
+    this.textureCache.set(cacheKey, tex);
+    return tex;
+  }
+
+  private liftNightColor(hex: string, minLum = 0.19, boostFactor = 1.45): string {
+    const c = new THREE.Color(hex);
+    const hsl = { h: 0, s: 0, l: 0 };
+    c.getHSL(hsl, THREE.SRGBColorSpace);
+    // Keep floors desaturated (<=18%) and lifted clearly above near-black void
+    const nextL = Math.max(minLum, Math.min(0.32, hsl.l * boostFactor + 0.06));
+    const nextS = Math.min(0.18, hsl.s);
+    c.setHSL(hsl.h, nextS, nextL, THREE.SRGBColorSpace);
+    return `#${c.getHexString(THREE.SRGBColorSpace)}`;
+  }
+
+  private createCanvasTexture(
+    width: number,
+    height: number,
+    draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void
+  ): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (ctx) draw(ctx, width, height);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = this.maxAnisotropy;
+    tex.needsUpdate = true;
+    this.sharedResources.push(tex);
+    return tex;
+  }
+
+  private buildSlab(cols: number, rows: number, isNight: boolean): void {
+    const pad = 0.36;
+    const w = cols + pad * 2;
+    const d = rows + pad * 2;
+
+    // Grounded soft ambient drop shadow underneath the floating diorama slab
+    const shadowTex = this.createCanvasTexture(256, 256, (ctx, cw, ch) => {
+      const grad = ctx.createRadialGradient(cw / 2, ch / 2, cw * 0.12, cw / 2, ch / 2, cw * 0.5);
+      grad.addColorStop(0, 'rgba(3, 6, 12, 0.62)');
+      grad.addColorStop(0.7, 'rgba(3, 6, 12, 0.34)');
+      grad.addColorStop(1, 'rgba(3, 6, 12, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cw, ch);
+    });
+    const shadowGeo = new THREE.PlaneGeometry(w + 2.8, d + 2.8);
+    shadowGeo.rotateX(-Math.PI / 2);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+    shadowMesh.position.y = -0.64;
+    this.slabGroup.add(shadowMesh);
+    this.sharedResources.push(shadowGeo, shadowMat);
+
+    // Extruded dark slate slab skirt (#0f172a)
+    const bodyGeo = new THREE.BoxGeometry(w, 0.58, d);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: '#0f172a',
+      roughness: 0.72,
+      metalness: 0.25,
+    });
+    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+    bodyMesh.position.y = -0.34;
+    bodyMesh.receiveShadow = true;
+    this.slabGroup.add(bodyMesh);
+    this.sharedResources.push(bodyGeo, bodyMat);
+
+    // Recessed floor pan below cooling moats so rivers feel truly carved into the slab
+    const basinGeo = new THREE.BoxGeometry(cols + 0.04, 0.08, rows + 0.04);
+    const basinMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#07131e' : '#0a2538',
+      roughness: 0.9,
+      metalness: 0.1,
+    });
+    const basinMesh = new THREE.Mesh(basinGeo, basinMat);
+    basinMesh.position.y = RIVER_DEPTH - 0.05;
+    this.slabGroup.add(basinMesh);
+    this.sharedResources.push(basinGeo, basinMat);
+
+    // Crisp beveled outer collar (#334155 — ~7px-equivalent architectural edge)
+    const collarHeight = 0.095;
+    const collarThick = 0.34;
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#334155' : '#475569',
+      roughness: 0.45,
+      metalness: 0.42,
+    });
+    this.sharedResources.push(collarMat);
+
+    const makeRail = (rw: number, rd: number, px: number, pz: number) => {
+      const g = new THREE.BoxGeometry(rw, collarHeight, rd);
+      const m = new THREE.Mesh(g, collarMat);
+      m.position.set(px, -0.025, pz);
+      m.receiveShadow = true;
+      this.slabGroup.add(m);
+      this.sharedResources.push(g);
+    };
+    makeRail(w + 0.04, collarThick, 0, -rows / 2 - collarThick / 2 - 0.01);
+    makeRail(w + 0.04, collarThick, 0, rows / 2 + collarThick / 2 + 0.01);
+    makeRail(collarThick, rows + 0.04, -cols / 2 - collarThick / 2 - 0.01, 0);
+    makeRail(collarThick, rows + 0.04, cols / 2 + collarThick / 2 + 0.01, 0);
+
+    // Subtle brushed-steel corner bracket accents (non-team, neutral slate-gold hint)
+    const capGeo = new THREE.BoxGeometry(0.46, 0.115, 0.46);
+    const capMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#475569' : '#64748b',
+      roughness: 0.32,
+      metalness: 0.65,
+    });
+    this.sharedResources.push(capGeo, capMat);
+    const cx = cols / 2 + 0.18;
+    const cz = rows / 2 + 0.18;
+    for (const [sx, sz] of [
+      [-cx, -cz],
+      [cx, -cz],
+      [-cx, cz],
+      [cx, cz],
+    ]) {
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.set(sx, -0.022, sz);
+      this.slabGroup.add(cap);
+    }
+
+    // Subtle North/South orientation accent strip on slab bevel (P2 Rose North, P1 Cyan South)
+    const stripGeo = new THREE.BoxGeometry(cols * 0.4, 0.018, 0.045);
+    const p2Mat = new THREE.MeshBasicMaterial({
+      color: RENDER_TEAM_COLORS.p2,
+      transparent: true,
+      opacity: 0.55,
+    });
+    const p1Mat = new THREE.MeshBasicMaterial({
+      color: RENDER_TEAM_COLORS.p1,
+      transparent: true,
+      opacity: 0.55,
+    });
+    const northStrip = new THREE.Mesh(stripGeo, p2Mat);
+    northStrip.position.set(0, 0.028, -rows / 2 - 0.18);
+    const southStrip = new THREE.Mesh(stripGeo, p1Mat);
+    southStrip.position.set(0, 0.028, rows / 2 + 0.18);
+    this.slabGroup.add(northStrip, southStrip);
+    this.sharedResources.push(stripGeo, p2Mat, p1Mat);
+  }
+
+  private buildTerrainTiles(
+    map: ParsedMap | null,
+    mapTheme: MapThemeEntry | null,
+    gameState: GameState | null,
+    isNight: boolean,
+    enableV11: boolean,
+    vixRegime: VixRegime
+  ): void {
+    const surfaceTexPath =
+      mapTheme?.surfaceTexture ?? (isNight ? 'assets/maps/tex_plain_dark.webp' : 'assets/maps/tex_plain_light.webp');
+    const plainTex = this.loadTexture(surfaceTexPath, 1, 1);
+    const roadTexBase = this.loadTexture('assets/maps/tex_road.webp', 1, 1);
+
+    const colorA = isNight
+      ? this.liftNightColor(mapTheme?.nightPlainA ?? '#2a3852', 0.22, 1.35)
+      : mapTheme?.dayPlainA ?? '#c8ced6';
+    const colorB = isNight
+      ? this.liftNightColor(mapTheme?.nightPlainB ?? '#1f2b42', 0.165, 1.25)
+      : mapTheme?.dayPlainB ?? '#bcc4cf';
+
+    // Collect positions per tile type
+    const plainA: GridPos[] = [];
+    const plainB: GridPos[] = [];
+    const roads: GridPos[] = [];
+    const groves: GridPos[] = [];
+    const rubbles: GridPos[] = [];
+    const rivers: GridPos[] = [];
+    const bridges: GridPos[] = [];
+    const walls: GridPos[] = [];
+    const highGrounds: GridPos[] = [];
+    const cablePits: GridPos[] = [];
+    const serverVents: GridPos[] = [];
+    const litigations: GridPos[] = [];
+    const constructions: GridPos[] = [];
+    const rifts: GridPos[] = [];
+    const dormantSockets: GridPos[] = [];
+
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.cols; x++) {
+        const t = this.effectiveTypes[y][x];
+        const raw = map?.tiles?.[y]?.[x]?.rawType ?? t;
+        const pos = { x, y };
+        if (t === 'plain') {
+          if ((x + y) % 2 === 0) plainA.push(pos);
+          else plainB.push(pos);
+          if (raw === 'hazard_volatility_rift' && enableV11) {
+            dormantSockets.push(pos);
+          }
+        } else if (t === 'road') {
+          roads.push(pos);
+        } else if (t === 'grove') {
+          groves.push(pos);
+        } else if (t === 'rubble') {
+          rubbles.push(pos);
+        } else if (t === 'river') {
+          rivers.push(pos);
+        } else if (t === 'bridge') {
+          bridges.push(pos);
+        } else if (t === 'wall') {
+          walls.push(pos);
+        } else if (t === 'high_ground') {
+          highGrounds.push(pos);
+        } else if (t === 'hazard_cable_pit') {
+          cablePits.push(pos);
+        } else if (t === 'hazard_server_vent') {
+          serverVents.push(pos);
+        } else if (t === 'hazard_litigation') {
+          litigations.push(pos);
+        } else if (t === 'hazard_construction') {
+          constructions.push(pos);
+        } else if (t === 'hazard_volatility_rift') {
+          rifts.push(pos);
+        } else if (t === 'exchange_point') {
+          // Base sub-tile under exchange pit
+          if ((x + y) % 2 === 0) plainA.push(pos);
+          else plainB.push(pos);
+        } else {
+          if ((x + y) % 2 === 0) plainA.push(pos);
+          else plainB.push(pos);
+        }
+      }
+    }
+
+    // 1. Plain Checkerboard (InstancedMesh with low-contrast matte tile seams)
+    const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
+    this.sharedResources.push(tileGeo);
+    const makePlainInst = (list: GridPos[], hex: string) => {
+      if (list.length === 0) return;
+      const mat = new THREE.MeshStandardMaterial({
+        color: hex,
+        map: plainTex,
+        roughness: isNight ? 0.84 : 0.78,
+        metalness: 0.08,
+      });
+      const inst = new THREE.InstancedMesh(tileGeo, mat, list.length);
+      inst.receiveShadow = true;
+      const dummy = new THREE.Object3D();
+      list.forEach((p, idx) => {
+        const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+        dummy.position.set(wx, -0.08, wz);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      this.terrainGroup.add(inst);
+      this.sharedResources.push(mat);
+    };
+    makePlainInst(plainA, colorA);
+    makePlainInst(plainB, colorB);
+
+    // 2. Road tiles (muted asphalt + subtle cyan fiber-optic center dashes)
+    if (roads.length > 0) {
+      this.buildRoadTiles(roads, roadTexBase, isNight);
+    }
+
+    // 3. Grove tiles (muted sage-moss + low-poly manicured planter bushes)
+    if (groves.length > 0) {
+      this.buildGroveTiles(groves, isNight);
+    }
+
+    // 4. Rubble tiles (charcoal concrete + tilted server racks/barriers + subtle amber LED)
+    if (rubbles.length > 0) {
+      this.buildRubbleTiles(rubbles, isNight);
+    }
+
+    // 5. River tiles (recessed animated GLSL Cooling Moat shader)
+    if (rivers.length > 0) {
+      this.buildRiverTiles(rivers, isNight);
+    }
+
+    // 6. Bridge tiles (industrial steel grating + low guardrails + ochre outer strips)
+    if (bridges.length > 0) {
+      this.buildBridgeTiles(bridges, isNight);
+    }
+
+    // 7. Exchange Points (1×1 octagonal inlays & cohesive 2×2 Center grand trading pit)
+    this.buildExchangePoints(map, gameState, isNight);
+
+    // 8. Wall monoliths (v1.1+ clipped low cap so adjacent standees remain unoccluded)
+    if (walls.length > 0) {
+      this.buildWallTiles(walls, isNight, enableV11);
+    }
+
+    // 9. High Ground (+0.32 mezzanine, glass balustrade, beveled stair ramps)
+    if (highGrounds.length > 0 && enableV11) {
+      this.buildHighGroundTiles(highGrounds, isNight);
+    }
+
+    // 10. Hazards
+    if (cablePits.length > 0) this.buildCablePits(cablePits, isNight);
+    if (serverVents.length > 0) this.buildServerVents(serverVents, vixRegime);
+    if (litigations.length > 0) this.buildLitigationTiles(litigations);
+    if (constructions.length > 0) this.buildConstructionTiles(constructions, isNight);
+    if (rifts.length > 0) this.buildVolatilityRifts(rifts, true);
+    if (dormantSockets.length > 0) this.buildVolatilityRifts(dormantSockets, false);
+  }
+
+  private buildRoadTiles(roads: GridPos[], roadTexBase: THREE.Texture, isNight: boolean): void {
+    const roadSet = new Set(roads.map((r) => `${r.x},${r.y}`));
+    const isRoadOrBridge = (x: number, y: number): boolean => {
+      const t = this.effectiveTypes[y]?.[x];
+      return t === 'road' || t === 'bridge' || t === 'exchange_point' || roadSet.has(`${x},${y}`);
+    };
+
+    const baseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.008, 0.16, TILE_SIZE - 0.008);
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#314763' : '#8e9bab',
+      map: roadTexBase,
+      roughness: 0.72,
+      metalness: 0.16,
+    });
+    const inst = new THREE.InstancedMesh(baseGeo, baseMat, roads.length);
+    inst.receiveShadow = true;
+
+    const dashGeoH = new THREE.PlaneGeometry(0.24, 0.052);
+    dashGeoH.rotateX(-Math.PI / 2);
+    const dashGeoV = new THREE.PlaneGeometry(0.052, 0.24);
+    dashGeoV.rotateX(-Math.PI / 2);
+    const dashMat = new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: isNight ? 0.44 : 0.28,
+      depthWrite: false,
+    });
+    this.sharedResources.push(baseGeo, baseMat, dashGeoH, dashGeoV, dashMat);
+
+    const dummy = new THREE.Object3D();
+    roads.forEach((p, idx) => {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      dummy.position.set(wx, -0.078, wz);
+      dummy.updateMatrix();
+      inst.setMatrixAt(idx, dummy.matrix);
+
+      const n = isRoadOrBridge(p.x, p.y - 1);
+      const s = isRoadOrBridge(p.x, p.y + 1);
+      const e = isRoadOrBridge(p.x + 1, p.y);
+      const w = isRoadOrBridge(p.x - 1, p.y);
+
+      if (n || s || (!e && !w)) {
+        const d1 = new THREE.Mesh(dashGeoV, dashMat);
+        d1.position.set(wx, 0.006, wz - 0.2);
+        const d2 = new THREE.Mesh(dashGeoV, dashMat);
+        d2.position.set(wx, 0.006, wz + 0.2);
+        this.terrainGroup.add(d1, d2);
+      }
+      if (e || w) {
+        const d1 = new THREE.Mesh(dashGeoH, dashMat);
+        d1.position.set(wx - 0.2, 0.007, wz);
+        const d2 = new THREE.Mesh(dashGeoH, dashMat);
+        d2.position.set(wx + 0.2, 0.007, wz);
+        this.terrainGroup.add(d1, d2);
+      }
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    this.terrainGroup.add(inst);
+  }
+
+  private buildGroveTiles(groves: GridPos[], isNight: boolean): void {
+    const baseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
+    const turfMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#214d3a' : '#4a6b5c',
+      roughness: 0.9,
+      metalness: 0.02,
+    });
+    const inst = new THREE.InstancedMesh(baseGeo, turfMat, groves.length);
+    inst.receiveShadow = true;
+
+    const curbGeo = new THREE.BoxGeometry(0.94, 0.035, 0.94);
+    const curbMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#3a4a4d' : '#85918f',
+      roughness: 0.85,
+    });
+    const bushGeo = new THREE.DodecahedronGeometry(0.155, 0);
+    const bushMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#327557' : '#3d7a5e',
+      roughness: 0.86,
+      metalness: 0.02,
+      flatShading: true,
+    });
+    const trunkGeo = new THREE.CylinderGeometry(0.025, 0.032, 0.12, 6);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#4a3b2c', roughness: 0.95 });
+
+    this.sharedResources.push(baseGeo, turfMat, curbGeo, curbMat, bushGeo, bushMat, trunkGeo, trunkMat);
+
+    const dummy = new THREE.Object3D();
+    groves.forEach((p, idx) => {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      dummy.position.set(wx, -0.075, wz);
+      dummy.updateMatrix();
+      inst.setMatrixAt(idx, dummy.matrix);
+
+      // Keep standee center pad clear by clustering low-poly manicured planters at outer corners
+      const offsets: Array<[number, number, number]> = [
+        [-0.31, -0.31, 0.92],
+        [0.32, -0.29, 0.78],
+        [-0.3, 0.31, 0.72],
+        [0.31, 0.3, 0.85],
+      ];
+      for (let k = 0; k < 3; k++) {
+        const idxOff = (k + (p.x * 3 + p.y * 7)) % offsets.length;
+        const [ox, oz, sc] = offsets[idxOff];
+        const bush = new THREE.Mesh(bushGeo, bushMat);
+        bush.position.set(wx + ox, 0.11 * sc, wz + oz);
+        bush.scale.set(sc, sc * 0.82, sc);
+        bush.rotation.y = (p.x + p.y + k) * 0.9;
+        this.terrainGroup.add(bush);
+        if (k === 0) {
+          const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+          trunk.position.set(wx + ox, 0.04, wz + oz);
+          this.terrainGroup.add(trunk);
+        }
+      }
+      // Subtle low planter edge frame
+      const curb = new THREE.Mesh(curbGeo, curbMat);
+      curb.position.set(wx, -0.004, wz);
+      this.terrainGroup.add(curb);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    this.terrainGroup.add(inst);
+  }
+
+  private buildRubbleTiles(rubbles: GridPos[], isNight: boolean): void {
+    const baseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
+    const mat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#3f4759' : '#717987',
+      roughness: 0.88,
+      metalness: 0.14,
+    });
+    const inst = new THREE.InstancedMesh(baseGeo, mat, rubbles.length);
+    inst.receiveShadow = true;
+
+    const rackGeo = new THREE.BoxGeometry(0.24, 0.14, 0.13);
+    const rackMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#2c3445' : '#434c5e',
+      roughness: 0.55,
+      metalness: 0.52,
+    });
+    const barrierGeo = new THREE.BoxGeometry(0.26, 0.09, 0.1);
+    const barrierMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#5c6b82' : '#94a3b8',
+      roughness: 0.88,
+    });
+    const ledGeo = new THREE.BoxGeometry(0.035, 0.02, 0.02);
+    const ledAmberMat = new THREE.MeshBasicMaterial({ color: '#d97706' });
+    this.sharedResources.push(baseGeo, mat, rackGeo, rackMat, barrierGeo, barrierMat, ledGeo, ledAmberMat);
+
+    const dummy = new THREE.Object3D();
+    rubbles.forEach((p, idx) => {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      dummy.position.set(wx, -0.075, wz);
+      dummy.updateMatrix();
+      inst.setMatrixAt(idx, dummy.matrix);
+
+      // Corner server rack blade tilted slightly + concrete Jersey barrier
+      const rack = new THREE.Mesh(rackGeo, rackMat);
+      rack.position.set(wx - 0.28, 0.06, wz - 0.28);
+      rack.rotation.set(0.18, 0.45 + (p.x % 3) * 0.25, -0.16);
+      this.terrainGroup.add(rack);
+
+      const led = new THREE.Mesh(ledGeo, ledAmberMat);
+      led.position.set(wx - 0.24, 0.11, wz - 0.22);
+      this.terrainGroup.add(led);
+
+      const barrier = new THREE.Mesh(barrierGeo, barrierMat);
+      barrier.position.set(wx + 0.27, 0.045, wz + 0.28);
+      barrier.rotation.y = -0.35 + (p.y % 2) * 0.5;
+      this.terrainGroup.add(barrier);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    this.terrainGroup.add(inst);
+  }
+
+  private buildRiverTiles(rivers: GridPos[], isNight: boolean): void {
+    const waterGeo = new THREE.PlaneGeometry(TILE_SIZE + 0.01, TILE_SIZE + 0.01, 1, 1);
+    waterGeo.rotateX(-Math.PI / 2);
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uDeepColor: { value: new THREE.Color(isNight ? '#114d70' : '#0e4a6d') },
+        uRippleColor: { value: new THREE.Color(isNight ? '#2889b5' : '#2d7ea3') },
+        uFiberColor: { value: new THREE.Color('#38bdf8') },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uDeepColor;
+        uniform vec3 uRippleColor;
+        uniform vec3 uFiberColor;
+        varying vec3 vWorldPos;
+
+        void main() {
+          vec2 p = vWorldPos.xz;
+          float w1 = sin(p.x * 4.2 + uTime * 1.15) * cos(p.y * 3.8 - uTime * 0.85);
+          float w2 = sin((p.x + p.y) * 5.6 - uTime * 1.45) * 0.5;
+          float ripple = smoothstep(0.18, 0.92, w1 * 0.65 + w2 * 0.45);
+          vec3 col = mix(uDeepColor, uRippleColor, ripple * 0.58);
+
+          // Faint sunken fiber-optic conduits crossing beneath the coolant
+          float cableA = 1.0 - smoothstep(0.02, 0.055, abs(fract(p.y * 0.72 + 0.15) - 0.5));
+          float cablePulse = 0.55 + 0.45 * sin(p.x * 3.0 - uTime * 2.1);
+          col = mix(col, uFiberColor, cableA * 0.22 * cablePulse);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    this.riverShaderMats.push(mat);
+
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#2c3a4f' : '#475569',
+      roughness: 0.75,
+    });
+    const wallGeoX = new THREE.BoxGeometry(TILE_SIZE, 0.2, 0.04);
+    const wallGeoZ = new THREE.BoxGeometry(0.04, 0.2, TILE_SIZE);
+    this.sharedResources.push(waterGeo, mat, wallMat, wallGeoX, wallGeoZ);
+
+    for (const p of rivers) {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      const water = new THREE.Mesh(waterGeo, mat);
+      water.position.set(wx, RIVER_DEPTH + 0.03, wz);
+      this.terrainGroup.add(water);
+
+      // Recessed bank walls where moat meets higher land
+      const bankChecks: Array<[number, number, THREE.BufferGeometry, number, number]> = [
+        [0, -1, wallGeoX, 0, -0.49],
+        [0, 1, wallGeoX, 0, 0.49],
+        [-1, 0, wallGeoZ, -0.49, 0],
+        [1, 0, wallGeoZ, 0.49, 0],
+      ];
+      for (const [dx, dy, geo, ox, oz] of bankChecks) {
+        const nt = this.effectiveTypes[p.y + dy]?.[p.x + dx];
+        if (nt && nt !== 'river') {
+          const bank = new THREE.Mesh(geo, wallMat);
+          bank.position.set(wx + ox, RIVER_DEPTH + 0.09, wz + oz);
+          this.terrainGroup.add(bank);
+        }
+      }
+    }
+  }
+
+  private buildBridgeTiles(bridges: GridPos[], isNight: boolean): void {
+    const grateTex = this.createCanvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = isNight ? '#56677f' : '#64748b';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < w; i += 16) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, h);
+        ctx.stroke();
+      }
+      for (let j = 0; j < h; j += 24) {
+        ctx.beginPath();
+        ctx.moveTo(0, j);
+        ctx.lineTo(w, j);
+        ctx.stroke();
+      }
+    });
+    const deckGeo = new THREE.BoxGeometry(TILE_SIZE - 0.01, 0.09, TILE_SIZE - 0.01);
+    const deckMat = new THREE.MeshStandardMaterial({
+      map: grateTex,
+      roughness: 0.56,
+      metalness: 0.55,
+    });
+    const railGeoX = new THREE.BoxGeometry(TILE_SIZE, 0.14, 0.055);
+    const railGeoZ = new THREE.BoxGeometry(0.055, 0.14, TILE_SIZE);
+    const railMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.42, metalness: 0.6 });
+    const ochreMat = new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.72 });
+    const ochreGeoX = new THREE.BoxGeometry(TILE_SIZE - 0.04, 0.022, 0.07);
+    const ochreGeoZ = new THREE.BoxGeometry(0.07, 0.022, TILE_SIZE - 0.04);
+    this.sharedResources.push(deckGeo, deckMat, railGeoX, railGeoZ, railMat, ochreMat, ochreGeoX, ochreGeoZ);
+
+    for (const p of bridges) {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      const deck = new THREE.Mesh(deckGeo, deckMat);
+      deck.position.set(wx, -0.025, wz);
+      deck.receiveShadow = true;
+      this.terrainGroup.add(deck);
+
+      // Guardrails & muted ochre caution edge ONLY where bridge borders river
+      if (this.effectiveTypes[p.y - 1]?.[p.x] === 'river') {
+        const r = new THREE.Mesh(railGeoX, railMat);
+        r.position.set(wx, 0.07, wz - 0.47);
+        const s = new THREE.Mesh(ochreGeoX, ochreMat);
+        s.position.set(wx, 0.028, wz - 0.42);
+        this.terrainGroup.add(r, s);
+      }
+      if (this.effectiveTypes[p.y + 1]?.[p.x] === 'river') {
+        const r = new THREE.Mesh(railGeoX, railMat);
+        r.position.set(wx, 0.07, wz + 0.47);
+        const s = new THREE.Mesh(ochreGeoX, ochreMat);
+        s.position.set(wx, 0.028, wz + 0.42);
+        this.terrainGroup.add(r, s);
+      }
+      if (this.effectiveTypes[p.y]?.[p.x - 1] === 'river') {
+        const r = new THREE.Mesh(railGeoZ, railMat);
+        r.position.set(wx - 0.47, 0.07, wz);
+        const s = new THREE.Mesh(ochreGeoZ, ochreMat);
+        s.position.set(wx - 0.42, 0.028, wz);
+        this.terrainGroup.add(r, s);
+      }
+      if (this.effectiveTypes[p.y]?.[p.x + 1] === 'river') {
+        const r = new THREE.Mesh(railGeoZ, railMat);
+        r.position.set(wx + 0.47, 0.07, wz);
+        const s = new THREE.Mesh(ochreGeoZ, ochreMat);
+        s.position.set(wx + 0.42, 0.028, wz);
+        this.terrainGroup.add(r, s);
+      }
+    }
+  }
+
+  private buildExchangePoints(
+    map: ParsedMap | null,
+    gameState: GameState | null,
+    isNight: boolean
+  ): void {
+    const eps =
+      gameState?.exchangePoints ??
+      map?.def.exchange_points.map((ep) => ({
+        id: ep.id,
+        name: ep.name,
+        flank: ep.flank,
+        tiles: ep.tiles.map(([x, y]) => ({ x, y })),
+        owner: null as PlayerId | null,
+      })) ??
+      [];
+
+    for (const ep of eps) {
+      if (ep.tiles.length === 0) continue;
+      const isCenter = ep.tiles.length === 4 || ep.id === 'XP_CENTER';
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const t of ep.tiles) {
+        if (t.x < minX) minX = t.x;
+        if (t.x > maxX) maxX = t.x;
+        if (t.y < minY) minY = t.y;
+        if (t.y > maxY) maxY = t.y;
+      }
+      const centerX = (minX + maxX) * 0.5;
+      const centerY = (minY + maxY) * 0.5;
+      const { wx, wz } = tileToWorld(centerX, centerY, this.cols, this.rows);
+
+      const radius = isCenter ? 0.94 : 0.455;
+      // Dark bronze-slate octagonal inlay
+      const inlayGeo = new THREE.CylinderGeometry(radius, radius * 1.02, 0.036, 8);
+      inlayGeo.rotateY(Math.PI / 8);
+      const inlayMat = new THREE.MeshStandardMaterial({
+        color: isNight ? '#3b2f14' : '#4a3d24',
+        roughness: 0.48,
+        metalness: 0.55,
+      });
+      const inlay = new THREE.Mesh(inlayGeo, inlayMat);
+      inlay.position.set(wx, 0.012, wz);
+      inlay.receiveShadow = true;
+      this.terrainGroup.add(inlay);
+
+      // Crisp octagonal border ring shifting to owner cyan / rose on capture
+      const trimGeo = new THREE.RingGeometry(radius * 0.84, radius * 0.98, 8);
+      trimGeo.rotateX(-Math.PI / 2);
+      trimGeo.rotateY(Math.PI / 8);
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: '#f59e0b',
+        emissive: '#f59e0b',
+        emissiveIntensity: 0.35,
+        roughness: 0.3,
+        metalness: 0.72,
+        side: THREE.DoubleSide,
+      });
+      const trim = new THREE.Mesh(trimGeo, trimMat);
+      trim.position.set(wx, 0.033, wz);
+      this.terrainGroup.add(trim);
+
+      // Centered `$` emblem canvas texture
+      const emblemTex = this.createCanvasTexture(256, 256, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        if (isCenter) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(w / 2, h / 2, w * 0.39, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `800 ${isCenter ? 132 : 148}px "Chakra Petch", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('$', w / 2, h / 2 + 6);
+      });
+      const emblemGeo = new THREE.PlaneGeometry(isCenter ? 1.2 : 0.56, isCenter ? 1.2 : 0.56);
+      emblemGeo.rotateX(-Math.PI / 2);
+      const emblemMat = new THREE.MeshBasicMaterial({
+        map: emblemTex,
+        color: '#f59e0b',
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+      });
+      const emblem = new THREE.Mesh(emblemGeo, emblemMat);
+      emblem.position.set(wx, 0.036, wz);
+      this.terrainGroup.add(emblem);
+
+      // Subtle rising glow ring inside pit
+      const pulseGeo = new THREE.RingGeometry(radius * 0.52, radius * 0.62, 8);
+      pulseGeo.rotateX(-Math.PI / 2);
+      pulseGeo.rotateY(Math.PI / 8);
+      const pulseMat = new THREE.MeshBasicMaterial({
+        color: '#f59e0b',
+        transparent: true,
+        opacity: 0.25,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const pulseMesh = new THREE.Mesh(pulseGeo, pulseMat);
+      pulseMesh.position.set(wx, 0.042, wz);
+      this.terrainGroup.add(pulseMesh);
+
+      this.sharedResources.push(inlayGeo, inlayMat, trimGeo, trimMat, emblemGeo, emblemMat, pulseGeo, pulseMat);
+
+      this.exchangeVisuals.set(ep.id, {
+        id: ep.id,
+        tiles: ep.tiles,
+        isCenter2x2: isCenter,
+        owner: null,
+        trimMat,
+        emblemMat,
+        pulseMesh,
+        pulseMat,
+      });
+    }
+  }
+
+  private buildWallTiles(walls: GridPos[], isNight: boolean, enableV11: boolean): void {
+    const height = enableV11 ? 0.48 : 0.28; // Clipped low cap so adjacent standees stay clear!
+    const monolithGeo = new THREE.BoxGeometry(0.92, height, 0.92);
+    const monolithMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#2d3748' : '#434c5c',
+      roughness: 0.68,
+      metalness: 0.35,
+    });
+    const capGeo = new THREE.BoxGeometry(0.96, 0.055, 0.96);
+    const capMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#7c8ba1' : '#94a3b8',
+      roughness: 0.35,
+      metalness: 0.72,
+    });
+    const stripeGeo = new THREE.BoxGeometry(0.94, 0.03, 0.94);
+    const stripeMat = new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.24,
+    });
+
+    this.sharedResources.push(monolithGeo, monolithMat, capGeo, capMat, stripeGeo, stripeMat);
+
+    for (const p of walls) {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      const m = new THREE.Mesh(monolithGeo, monolithMat);
+      m.position.set(wx, height * 0.5 - 0.02, wz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      const c = new THREE.Mesh(capGeo, capMat);
+      c.position.set(wx, height - 0.01, wz);
+      const st = new THREE.Mesh(stripeGeo, stripeMat);
+      st.position.set(wx, height * 0.66, wz);
+      this.terrainGroup.add(m, c, st);
+    }
+  }
+
+  private buildHighGroundTiles(tiles: GridPos[], isNight: boolean): void {
+    const deckGeo = new THREE.BoxGeometry(TILE_SIZE - 0.012, HIGH_GROUND_HEIGHT + 0.16, TILE_SIZE - 0.012);
+    const deckMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#44546d' : '#8592a4',
+      roughness: 0.58,
+      metalness: 0.25,
+    });
+    const topLipGeo = new THREE.BoxGeometry(TILE_SIZE - 0.02, 0.032, TILE_SIZE - 0.02);
+    const topLipMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#7c8da6' : '#b2becd',
+      roughness: 0.42,
+      metalness: 0.48,
+    });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: '#bae6fd',
+      transparent: true,
+      opacity: 0.28,
+      roughness: 0.15,
+      metalness: 0.2,
+    });
+    const railX = new THREE.BoxGeometry(TILE_SIZE - 0.08, 0.12, 0.035);
+    const railZ = new THREE.BoxGeometry(0.035, 0.12, TILE_SIZE - 0.08);
+
+    const rampGeo = new THREE.BoxGeometry(0.46, 0.04, 0.28);
+    const rampMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#475569' : '#9aa6b5',
+      roughness: 0.65,
+    });
+
+    this.sharedResources.push(deckGeo, deckMat, topLipGeo, topLipMat, glassMat, railX, railZ, rampGeo, rampMat);
+
+    for (const p of tiles) {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      const deck = new THREE.Mesh(deckGeo, deckMat);
+      deck.position.set(wx, HIGH_GROUND_HEIGHT * 0.5 - 0.08, wz);
+      deck.receiveShadow = true;
+      this.terrainGroup.add(deck);
+
+      const lip = new THREE.Mesh(topLipGeo, topLipMat);
+      lip.position.set(wx, HIGH_GROUND_HEIGHT - 0.014, wz);
+      this.terrainGroup.add(lip);
+
+      // Balustrade on edges facing lower tiles, mini stair ramp on one passable lower side
+      let placedRamp = false;
+      const dirs: Array<[number, number, THREE.BufferGeometry, number, number, number]> = [
+        [0, 1, railX, 0, 0.47, 0],
+        [0, -1, railX, 0, -0.47, Math.PI],
+        [-1, 0, railZ, -0.47, 0, Math.PI / 2],
+        [1, 0, railZ, 0.47, 0, -Math.PI / 2],
+      ];
+      for (const [dx, dy, rGeo, ox, oz, rotY] of dirs) {
+        const nt = this.effectiveTypes[p.y + dy]?.[p.x + dx];
+        if (nt && nt !== 'high_ground') {
+          if (!placedRamp && nt !== 'river' && nt !== 'wall') {
+            placedRamp = true;
+            const ramp = new THREE.Mesh(rampGeo, rampMat);
+            ramp.position.set(wx + dx * 0.52, HIGH_GROUND_HEIGHT * 0.5, wz + dy * 0.52);
+            ramp.rotation.y = rotY;
+            ramp.rotation.x = 0.72;
+            this.terrainGroup.add(ramp);
+          } else {
+            const glass = new THREE.Mesh(rGeo, glassMat);
+            glass.position.set(wx + ox, HIGH_GROUND_HEIGHT + 0.055, wz + oz);
+            this.terrainGroup.add(glass);
+          }
+        }
+      }
+    }
+  }
+
+  private buildCablePits(tiles: GridPos[], isNight: boolean): void {
+    const tex = this.createCanvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = isNight ? '#222226' : '#3a3a40';
+      ctx.fillRect(0, 0, w, h);
+      // Grating bars
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+      for (let i = 10; i < w; i += 18) ctx.fillRect(i, 8, 8, h - 16);
+      // Muted copper/teal cables underneath
+      ctx.strokeStyle = '#9a633b';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(0, 32);
+      ctx.bezierCurveTo(42, 8, 84, 72, 128, 48);
+      ctx.stroke();
+      ctx.strokeStyle = '#0f766e';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(0, 96);
+      ctx.bezierCurveTo(50, 120, 74, 52, 128, 88);
+      ctx.stroke();
+    });
+    const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.14, TILE_SIZE - 0.015);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0.45 });
+    const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
+    const sparkMat = new THREE.MeshBasicMaterial({ color: '#67e8f9', transparent: true, opacity: 0.85 });
+    this.sharedResources.push(geo, mat, sparkGeo, sparkMat);
+
+    tiles.forEach((p, idx) => {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      const pit = new THREE.Mesh(geo, mat);
+      pit.position.set(wx, -0.09, wz);
+      this.terrainGroup.add(pit);
+
+      const spark = new THREE.Mesh(sparkGeo, sparkMat.clone());
+      spark.position.set(wx + (idx % 2 === 0 ? -0.18 : 0.2), 0.06, wz + 0.1);
+      this.terrainGroup.add(spark);
+      this.sharedResources.push(spark.material as THREE.Material);
+      this.cableSparks.push({ mesh: spark, phase: idx * 1.7, period: 2.8 + (idx % 3) * 0.9 });
+    });
+  }
+
+  private buildServerVents(tiles: GridPos[], vixRegime: VixRegime): void {
+    const elevated = vixRegime === 'elevated' || vixRegime === 'panic';
+    const tex = this.createCanvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 16; y < h - 10; y += 16) {
+        ctx.fillStyle = elevated ? '#c2410c' : '#7c2d12';
+        ctx.globalAlpha = elevated ? 0.55 : 0.34;
+        ctx.fillRect(14, y, w - 28, 6);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#1c1917';
+        ctx.fillRect(12, y + 6, w - 24, 6);
+      }
+    });
+    const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, metalness: 0.45 });
+    const wispGeo = new THREE.SphereGeometry(0.14, 8, 8);
+    this.sharedResources.push(geo, mat, wispGeo);
+
+    tiles.forEach((p, idx) => {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      const vent = new THREE.Mesh(geo, mat);
+      vent.position.set(wx, -0.075, wz);
+      this.terrainGroup.add(vent);
+
+      const wispMat = new THREE.MeshBasicMaterial({
+        color: elevated ? '#fdba74' : '#cbd5e1',
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+      });
+      const wisp = new THREE.Mesh(wispGeo, wispMat);
+      wisp.position.set(wx, 0.12, wz);
+      this.terrainGroup.add(wisp);
+      this.sharedResources.push(wispMat);
+      this.ventParticles.push({
+        mesh: wisp,
+        baseX: wx,
+        baseZ: wz,
+        phase: idx * 1.1,
+        speed: elevated ? 0.75 : 0.4,
+      });
+    });
+  }
+
+  private buildLitigationTiles(tiles: GridPos[]): void {
+    const tex = this.createCanvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#3f3c36';
+      ctx.fillRect(0, 0, w, h);
+      // Shredded documents specks
+      ctx.fillStyle = 'rgba(226, 222, 210, 0.26)';
+      for (let i = 0; i < 24; i++) {
+        ctx.save();
+        ctx.translate((i * 47) % w, (i * 29) % h);
+        ctx.rotate((i % 5) * 0.4);
+        ctx.fillRect(-8, -4, 16, 9);
+        ctx.restore();
+      }
+      // Diagonal muted ochre subpoena tape strips (zero canary yellow!)
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(-10, 26);
+      ctx.lineTo(w + 10, 102);
+      ctx.moveTo(-10, 102);
+      ctx.lineTo(w + 10, 24);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(180, 130, 70, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(-10, 26);
+      ctx.lineTo(w + 10, 102);
+      ctx.stroke();
+    });
+    const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+    this.sharedResources.push(geo, mat);
+
+    for (const p of tiles) {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(wx, -0.075, wz);
+      this.terrainGroup.add(m);
+    }
+  }
+
+  private buildConstructionTiles(tiles: GridPos[], isNight: boolean): void {
+    const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
+    const mat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#3b3b3b' : '#787878',
+      roughness: 0.95,
+    });
+    // Muted rust-brown cones (#9a3412) so Siege orange (#f97316) stays unmistakable!
+    const coneGeo = new THREE.ConeGeometry(0.068, 0.16, 8);
+    const coneMat = new THREE.MeshStandardMaterial({ color: '#9a3412', roughness: 0.65 });
+    const barGeo = new THREE.BoxGeometry(0.56, 0.03, 0.03);
+    const barMat = new THREE.MeshStandardMaterial({ color: '#52525b', metalness: 0.7, roughness: 0.4 });
+    this.sharedResources.push(geo, mat, coneGeo, coneMat, barGeo, barMat);
+
+    for (const p of tiles) {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      const base = new THREE.Mesh(geo, mat);
+      base.position.set(wx, -0.075, wz);
+      const c1 = new THREE.Mesh(coneGeo, coneMat);
+      c1.position.set(wx - 0.31, 0.08, wz - 0.31);
+      const c2 = new THREE.Mesh(coneGeo, coneMat);
+      c2.position.set(wx + 0.31, 0.08, wz + 0.3);
+      const bar = new THREE.Mesh(barGeo, barMat);
+      bar.position.set(wx - 0.08, 0.025, wz - 0.36);
+      bar.rotation.y = 0.25;
+      this.terrainGroup.add(base, c1, c2, bar);
+    }
+  }
+
+  private buildVolatilityRifts(tiles: GridPos[], active: boolean): void {
+    const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
+    const mat = new THREE.MeshStandardMaterial({
+      color: active ? '#1e1b2e' : '#242938',
+      roughness: 0.55,
+      metalness: 0.4,
+    });
+    const ringGeo = new THREE.RingGeometry(0.28, 0.34, 6);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: active ? '#f59e0b' : '#475569',
+      transparent: true,
+      opacity: active ? 0.55 : 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const barGeo = new THREE.BoxGeometry(0.055, 0.16, 0.055);
+    const greenMat = new THREE.MeshBasicMaterial({ color: '#00e5a0', transparent: true, opacity: 0.65 });
+    const redMat = new THREE.MeshBasicMaterial({ color: '#ff5277', transparent: true, opacity: 0.65 });
+    this.sharedResources.push(geo, mat, ringGeo, ringMat, barGeo, greenMat, redMat);
+
+    tiles.forEach((p, idx) => {
+      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      if (active) {
+        const base = new THREE.Mesh(geo, mat);
+        base.position.set(wx, -0.075, wz);
+        this.terrainGroup.add(base);
+      }
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.set(wx, 0.012, wz);
+      this.terrainGroup.add(ring);
+
+      if (active) {
+        for (let b = 0; b < 3; b++) {
+          const isGreen = (idx + b) % 2 === 0;
+          const bar = new THREE.Mesh(barGeo, isGreen ? greenMat : redMat);
+          const ox = -0.26 + b * 0.26;
+          bar.position.set(wx + ox, 0.09, wz - 0.28);
+          this.terrainGroup.add(bar);
+          this.candleBars.push({
+            mesh: bar,
+            baseScaleY: 0.6 + ((idx + b) % 3) * 0.35,
+            phase: idx * 0.9 + b * 1.4,
+          });
+        }
+      }
+    });
+  }
+
+  private buildFlankBorders(map: ParsedMap | null, gameState: GameState | null): void {
+    const flankCols = gameState?.flankColumns ?? map?.flankColumns;
+    if (!flankCols) return;
+
+    const seams: Array<{ idx: 0 | 1; leftCol: number; leftFlank: FlankIndex; rightFlank: FlankIndex }> = [
+      { idx: 0, leftCol: flankCols[0][1], leftFlank: 0, rightFlank: 1 },
+      { idx: 1, leftCol: flankCols[1][1], leftFlank: 1, rightFlank: 2 },
+    ];
+
+    const geo = new THREE.PlaneGeometry(0.11, this.rows);
+    geo.rotateX(-Math.PI / 2);
+    this.sharedResources.push(geo);
+
+    for (const seam of seams) {
+      const dashTex = this.createCanvasTexture(32, 256, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff';
+        for (let y = 8; y < h; y += 32) {
+          ctx.fillRect(10, y, 12, 18);
+        }
+      });
+      dashTex.wrapT = THREE.RepeatWrapping;
+      dashTex.repeat.set(1, Math.max(4, Math.floor(this.rows / 2)));
+
+      const mat = new THREE.MeshBasicMaterial({
+        map: dashTex,
+        color: '#f59e0b',
+        transparent: true,
+        opacity: 0.64,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      const wx = seam.leftCol + 1 - this.cols / 2;
+      mesh.position.set(wx, 0.024, 0);
+      mesh.renderOrder = 6;
+      this.flankGroup.add(mesh);
+      this.sharedResources.push(mat);
+
+      this.flankStrips.push({
+        flankBoundary: seam.idx,
+        leftFlank: seam.leftFlank,
+        rightFlank: seam.rightFlank,
+        mat,
+        dashTex,
+      });
+    }
+  }
+
+  private buildCoordTicks(cols: number, rows: number, isNight: boolean): void {
+    const ink = isNight ? '#94a3b8' : '#334155';
+    const geo = new THREE.PlaneGeometry(0.46, 0.24);
+    geo.rotateX(-Math.PI / 2);
+    this.sharedResources.push(geo);
+
+    for (let x = 0; x < cols; x++) {
+      const tex = this.createCanvasTexture(64, 32, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = ink;
+        ctx.font = '600 18px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(x), w / 2, h / 2);
+      });
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+      const label = new THREE.Mesh(geo, mat);
+      const { wx } = tileToWorld(x, rows - 1, cols, rows);
+      label.position.set(wx, 0.035, rows / 2 + 0.19);
+      this.coordsGroup.add(label);
+      this.sharedResources.push(mat);
+    }
+
+    for (let y = 0; y < rows; y++) {
+      const tex = this.createCanvasTexture(64, 32, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = ink;
+        ctx.font = '600 16px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`R${String(y).padStart(2, '0')}`, w / 2, h / 2);
+      });
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+      const label = new THREE.Mesh(geo, mat);
+      const { wz } = tileToWorld(0, y, cols, rows);
+      label.position.set(-cols / 2 - 0.19, 0.035, wz);
+      this.coordsGroup.add(label);
+      this.sharedResources.push(mat);
+    }
+  }
+
+  private buildPickPlane(cols: number, rows: number): void {
+    const geo = new THREE.PlaneGeometry(cols, rows);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({ visible: false });
+    this.pickPlane = new THREE.Mesh(geo, mat);
+    this.pickPlane.position.y = 0.01;
+    this.pickPlaneGroup.add(this.pickPlane);
+    this.sharedResources.push(geo, mat);
+  }
+
+  private syncExchangeOwners(gameState: GameState | null, _map: ParsedMap | null): void {
+    if (!gameState) return;
+    for (const ep of gameState.exchangePoints) {
+      const vis = this.exchangeVisuals.get(ep.id);
+      if (!vis) continue;
+      if (vis.owner === ep.owner) continue;
+      vis.owner = ep.owner;
+      const color =
+        ep.owner === 'p1'
+          ? RENDER_TEAM_COLORS.p1
+          : ep.owner === 'p2'
+          ? RENDER_TEAM_COLORS.p2
+          : '#f59e0b';
+      vis.trimMat.color.set(color);
+      vis.trimMat.emissive.set(color);
+      vis.emblemMat.color.set(color);
+      vis.pulseMat.color.set(color);
+    }
+  }
+
+  private syncFlankStates(gameState: GameState | null, _map: ParsedMap | null): void {
+    if (!gameState) return;
+    // Detect Bucky (CUDA Lock-In) per flank
+    const buckyFlanks: [boolean, boolean, boolean] = [false, false, false];
+    for (const u of Object.values(gameState.units)) {
+      if (isUnitActiveOnBoard(u) && u.defId === 'NIV-EXC-2') {
+        buckyFlanks[getUnitPrimaryFlank(u, gameState.flankColumns)] = true;
+      }
+    }
+    const monetized = gameState.monetizedFlank;
+
+    for (const strip of this.flankStrips) {
+      const hasCudaLock = buckyFlanks[strip.leftFlank] || buckyFlanks[strip.rightFlank];
+      const touchesMonetized =
+        monetized === strip.leftFlank || monetized === strip.rightFlank;
+      if (hasCudaLock) {
+        strip.mat.color.set('#38bdf8');
+        strip.mat.opacity = 0.88;
+      } else if (touchesMonetized) {
+        strip.mat.color.set('#fde047');
+        strip.mat.opacity = 0.82;
+      } else {
+        strip.mat.color.set('#f59e0b');
+        strip.mat.opacity = 0.52;
+      }
+    }
+  }
+
+  /**
+   * Rebuilds strictly interior translucent overlays for deploy zones,
+   * reachable moves, attackable targets, hover bracket, path arrows, and
+   * pending deploy ghost preview.
+   */
+  public updateOverlays(params: {
+    reachableTiles: readonly (GridPos | ReachableTileRef)[];
+    attackableTiles: readonly GridPos[];
+    deployZones: readonly GridPos[];
+    hoveredTile: GridPos | null;
+    previewPath: readonly GridPos[];
+    pendingDeployUnit: PendingDeployUnit | null;
+    viewerPlayer: PlayerId | 'spectator';
+  }): void {
+    const {
+      reachableTiles,
+      attackableTiles,
+      deployZones,
+      hoveredTile,
+      previewPath,
+      pendingDeployUnit,
+      viewerPlayer,
+    } = params;
+
+    const sig = JSON.stringify({
+      r: reachableTiles.map((t) => `${t.x},${t.y}${'crossesFlank' in t && t.crossesFlank ? '!' : ''}`),
+      a: attackableTiles.map((t) => `${t.x},${t.y}`),
+      d: deployZones.map((t) => `${t.x},${t.y}`),
+      h: hoveredTile ? `${hoveredTile.x},${hoveredTile.y}` : null,
+      p: previewPath.map((t) => `${t.x},${t.y}`),
+      g: pendingDeployUnit ? `${pendingDeployUnit.defId}:${pendingDeployUnit.footprint}:${pendingDeployUnit.owner}` : null,
+      v: viewerPlayer,
+      k: this.builtKey,
+    });
+    if (sig === this.lastOverlaySig) return;
+    this.lastOverlaySig = sig;
+
+    this.clearOverlays();
+
+    const makeInteriorPad = (
+      x: number,
+      y: number,
+      color: string,
+      opacity: number,
+      scale = 0.78,
+      yBias = 0.026
+    ) => {
+      const geo = new THREE.PlaneGeometry(scale, scale);
+      geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      const { wx, wz } = tileToWorld(x, y, this.cols, this.rows);
+      mesh.position.set(wx, this.getTileElevation(x, y) + yBias, wz);
+      mesh.renderOrder = 10;
+      this.overlayGroup.add(mesh);
+      mesh.userData.disposeGeo = true;
+      mesh.userData.disposeMat = true;
+    };
+
+    // Deploy zones (interior translucent tint)
+    const deployColor = viewerPlayer === 'p2' ? RENDER_TEAM_COLORS.p2 : RENDER_TEAM_COLORS.p1;
+    for (const dt of deployZones) {
+      makeInteriorPad(dt.x, dt.y, deployColor, 0.2, 0.82, 0.02);
+    }
+
+    // Reachable move tiles (interior translucent teal/indigo; amber if crosses flank)
+    for (const rt of reachableTiles) {
+      const crosses = 'crossesFlank' in rt && Boolean(rt.crossesFlank);
+      makeInteriorPad(rt.x, rt.y, crosses ? '#f59e0b' : '#38bdf8', crosses ? 0.28 : 0.24, 0.76, 0.028);
+    }
+
+    // Attackable targets (interior coral-crimson pad)
+    for (const at of attackableTiles) {
+      makeInteriorPad(at.x, at.y, '#ff4d6a', 0.34, 0.8, 0.032);
+    }
+
+    // Preview path ribbon + directional arrow chevron
+    if (previewPath.length >= 2) {
+      const points = previewPath.map((p) => {
+        const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+        return new THREE.Vector3(wx, this.getTileElevation(p.x, p.y) + 0.06, wz);
+      });
+      const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.15);
+      const tubeGeo = new THREE.TubeGeometry(curve, previewPath.length * 8, 0.065, 6, false);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: '#fde047',
+        transparent: true,
+        opacity: 0.86,
+        depthWrite: false,
+      });
+      const tube = new THREE.Mesh(tubeGeo, tubeMat);
+      tube.renderOrder = 15;
+      tube.userData.disposeGeo = true;
+      tube.userData.disposeMat = true;
+      this.overlayGroup.add(tube);
+
+      const last = previewPath[previewPath.length - 1];
+      const prev = previewPath[previewPath.length - 2];
+      const { wx: lx, wz: lz } = tileToWorld(last.x, last.y, this.cols, this.rows);
+      const arrowGeo = new THREE.ConeGeometry(0.16, 0.28, 4);
+      arrowGeo.rotateX(Math.PI / 2);
+      const arrowMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+      const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+      arrow.position.set(lx, this.getTileElevation(last.x, last.y) + 0.075, lz);
+      arrow.rotation.y = Math.atan2(last.x - prev.x, last.y - prev.y);
+      arrow.renderOrder = 16;
+      arrow.userData.disposeGeo = true;
+      arrow.userData.disposeMat = true;
+      this.overlayGroup.add(arrow);
+    }
+
+    // Hover corner-bracket indicator
+    if (
+      hoveredTile &&
+      hoveredTile.x >= 0 &&
+      hoveredTile.y >= 0 &&
+      hoveredTile.x < this.cols &&
+      hoveredTile.y < this.rows
+    ) {
+      const { wx, wz } = tileToWorld(hoveredTile.x, hoveredTile.y, this.cols, this.rows);
+      const hy = this.getTileElevation(hoveredTile.x, hoveredTile.y) + 0.042;
+      const bracketTex = this.createTransientHoverTex();
+      const bGeo = new THREE.PlaneGeometry(0.94, 0.94);
+      bGeo.rotateX(-Math.PI / 2);
+      const bMat = new THREE.MeshBasicMaterial({
+        map: bracketTex,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      });
+      const bMesh = new THREE.Mesh(bGeo, bMat);
+      bMesh.position.set(wx, hy, wz);
+      bMesh.renderOrder = 18;
+      bMesh.userData.disposeGeo = true;
+      bMesh.userData.disposeMat = true;
+      bMesh.userData.disposeMap = true;
+      this.overlayGroup.add(bMesh);
+
+      // Pending deploy ghost base
+      if (pendingDeployUnit) {
+        const is2x2 = pendingDeployUnit.footprint === '2x2';
+        const gColor = STANDEE_BASE_COLORS[pendingDeployUnit.unitClass] ?? '#38bdf8';
+        const gx = is2x2 ? hoveredTile.x + 0.5 : hoveredTile.x;
+        const gy = is2x2 ? hoveredTile.y + 0.5 : hoveredTile.y;
+        const { wx: gwx, wz: gwz } = tileToWorld(gx, gy, this.cols, this.rows);
+        const gGeo = is2x2
+          ? new THREE.BoxGeometry(1.74, 0.1, 1.74)
+          : new THREE.CylinderGeometry(0.38, 0.4, 0.09, 24);
+        const gMat = new THREE.MeshBasicMaterial({
+          color: gColor,
+          transparent: true,
+          opacity: 0.48,
+          depthWrite: false,
+        });
+        const ghost = new THREE.Mesh(gGeo, gMat);
+        ghost.position.set(gwx, this.getTileElevation(hoveredTile.x, hoveredTile.y) + 0.07, gwz);
+        ghost.renderOrder = 19;
+        ghost.userData.disposeGeo = true;
+        ghost.userData.disposeMat = true;
+        this.overlayGroup.add(ghost);
+      }
+    }
+  }
+
+  private createTransientHoverTex(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.strokeStyle = '#f3f6fb';
+      ctx.lineWidth = 6;
+      const len = 26;
+      const pad = 8;
+      // 4 crisp corner brackets (never touches standee base disc directly)
+      ctx.beginPath();
+      ctx.moveTo(pad, pad + len); ctx.lineTo(pad, pad); ctx.lineTo(pad + len, pad);
+      ctx.moveTo(128 - pad - len, pad); ctx.lineTo(128 - pad, pad); ctx.lineTo(128 - pad, pad + len);
+      ctx.moveTo(pad, 128 - pad - len); ctx.lineTo(pad, 128 - pad); ctx.lineTo(pad + len, 128 - pad);
+      ctx.moveTo(128 - pad - len, 128 - pad); ctx.lineTo(128 - pad, 128 - pad); ctx.lineTo(128 - pad, 128 - pad - len);
+      ctx.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  public update(elapsed: number): void {
+    const t = this.reducedMotion ? 0 : elapsed;
+
+    for (const mat of this.riverShaderMats) {
+      mat.uniforms.uTime.value = t;
+    }
+
+    for (const ev of this.exchangeVisuals.values()) {
+      if (this.reducedMotion) {
+        ev.pulseMesh.scale.setScalar(1);
+        ev.pulseMat.opacity = 0.28;
+      } else {
+        const wave = 0.5 + 0.5 * Math.sin(elapsed * 2.2);
+        ev.pulseMesh.scale.setScalar(0.92 + wave * 0.16);
+        ev.pulseMat.opacity = 0.16 + wave * 0.26;
+      }
+    }
+
+    for (const strip of this.flankStrips) {
+      if (!this.reducedMotion) {
+        strip.dashTex.offset.y = -(elapsed * 0.18) % 1;
+      }
+    }
+
+    for (const vp of this.ventParticles) {
+      const cycle = this.reducedMotion ? 0.35 : (elapsed * vp.speed + vp.phase) % 1;
+      vp.mesh.position.set(vp.baseX, 0.06 + cycle * 0.58, vp.baseZ);
+      vp.mesh.scale.setScalar(0.65 + cycle * 0.9);
+      const m = vp.mesh.material as THREE.MeshBasicMaterial;
+      m.opacity = (1 - cycle) * 0.26;
+    }
+
+    for (const sp of this.cableSparks) {
+      if (this.reducedMotion) {
+        sp.mesh.visible = false;
+        continue;
+      }
+      const mod = (elapsed + sp.phase) % sp.period;
+      const flashing = mod < 0.14;
+      sp.mesh.visible = flashing;
+      if (flashing) {
+        sp.mesh.scale.setScalar(0.8 + (mod / 0.14) * 0.8);
+      }
+    }
+
+    for (const cb of this.candleBars) {
+      const wave = this.reducedMotion ? 1 : 0.72 + 0.45 * Math.abs(Math.sin(elapsed * 2.4 + cb.phase));
+      const sy = cb.baseScaleY * wave;
+      cb.mesh.scale.y = sy;
+      cb.mesh.position.y = 0.02 + sy * 0.08;
+    }
+  }
+
+  private clearOverlays(): void {
+    while (this.overlayGroup.children.length > 0) {
+      const child = this.overlayGroup.children[0] as THREE.Mesh;
+      this.overlayGroup.remove(child);
+      if (child.userData.disposeGeo && child.geometry) child.geometry.dispose();
+      if (child.userData.disposeMat && child.material) {
+        const mat = child.material as THREE.MeshBasicMaterial;
+        if (child.userData.disposeMap && mat.map) mat.map.dispose();
+        mat.dispose();
+      }
+    }
+  }
+
+  private clearTerrain(): void {
+    this.clearOverlays();
+    const clearGrp = (g: THREE.Group) => {
+      while (g.children.length > 0) {
+        g.remove(g.children[0]);
+      }
+    };
+    clearGrp(this.slabGroup);
+    clearGrp(this.terrainGroup);
+    clearGrp(this.flankGroup);
+    clearGrp(this.coordsGroup);
+    clearGrp(this.pickPlaneGroup);
+    this.pickPlane = null;
+    this.riverShaderMats = [];
+    this.exchangeVisuals.clear();
+    this.flankStrips = [];
+    this.ventParticles = [];
+    this.cableSparks = [];
+    this.candleBars = [];
+
+    for (const res of this.sharedResources) {
+      res.dispose();
+    }
+    this.sharedResources = [];
+  }
+
+  public dispose(): void {
+    this.clearTerrain();
+    for (const tex of this.textureCache.values()) {
+      tex.dispose();
+    }
+    this.textureCache.clear();
+  }
+}

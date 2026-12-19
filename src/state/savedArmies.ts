@@ -1,0 +1,232 @@
+/**
+ * Nasdaqia Tactics Online v1 — Saved Custom Armies (`localStorage` + Share Codes)
+ * Stores up to 20 custom rosters under `nasdaqia_saved_armies_v1`.
+ */
+
+import type { CanonicalGameData, Faction, MatchTierId, UnitClass } from '../core';
+
+export const SAVED_ARMIES_STORAGE_KEY = 'nasdaqia_saved_armies_v1';
+export const MAX_SAVED_ARMIES = 20;
+
+export interface SavedArmy {
+  id: string;
+  name: string;
+  faction: Faction;
+  tier: MatchTierId;
+  unitIds: string[];
+  updatedAtIso: string;
+}
+
+export function loadSavedArmies(): SavedArmy[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_ARMIES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (a): a is SavedArmy =>
+        Boolean(a) &&
+        typeof a === 'object' &&
+        typeof (a as SavedArmy).id === 'string' &&
+        typeof (a as SavedArmy).name === 'string' &&
+        Array.isArray((a as SavedArmy).unitIds)
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveArmiesList(armies: SavedArmy[]): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(
+      SAVED_ARMIES_STORAGE_KEY,
+      JSON.stringify(armies.slice(0, MAX_SAVED_ARMIES))
+    );
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function upsertSavedArmy(army: Omit<SavedArmy, 'id' | 'updatedAtIso'> & { id?: string }): SavedArmy[] {
+  const existing = loadSavedArmies();
+  const id = army.id ?? `army_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const entry: SavedArmy = {
+    id,
+    name: army.name.trim() || `${army.faction} Roster`,
+    faction: army.faction,
+    tier: army.tier,
+    unitIds: [...army.unitIds],
+    updatedAtIso: new Date().toISOString(),
+  };
+  const next = [entry, ...existing.filter((a) => a.id !== id)].slice(0, MAX_SAVED_ARMIES);
+  saveArmiesList(next);
+  return next;
+}
+
+export function deleteSavedArmy(id: string): SavedArmy[] {
+  const next = loadSavedArmies().filter((a) => a.id !== id);
+  saveArmiesList(next);
+  return next;
+}
+
+export function encodeArmyCode(army: Pick<SavedArmy, 'name' | 'faction' | 'tier' | 'unitIds'>): string {
+  const json = JSON.stringify({
+    v: 1,
+    n: army.name,
+    f: army.faction,
+    t: army.tier,
+    u: army.unitIds,
+  });
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+export function decodeArmyCode(code: string): Omit<SavedArmy, 'id' | 'updatedAtIso'> | null {
+  const clean = code.trim();
+  if (!clean) return null;
+  try {
+    // Allow raw JSON paste as well
+    if (clean.startsWith('{')) {
+      const obj = JSON.parse(clean) as Partial<SavedArmy>;
+      if (obj.faction && obj.tier && Array.isArray(obj.unitIds)) {
+        return {
+          name: obj.name ?? `${obj.faction} Imported`,
+          faction: obj.faction,
+          tier: obj.tier,
+          unitIds: obj.unitIds.filter((x): x is string => typeof x === 'string'),
+        };
+      }
+      return null;
+    }
+    const b64 = clean.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    const bin = atob(pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as {
+      n?: string;
+      f?: Faction;
+      t?: MatchTierId;
+      u?: string[];
+    };
+    if (!parsed.f || !parsed.t || !Array.isArray(parsed.u)) return null;
+    return {
+      name: parsed.n ?? `${parsed.f} Imported`,
+      faction: parsed.f,
+      tier: parsed.t,
+      unitIds: parsed.u.filter((x): x is string => typeof x === 'string'),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface ArmyAnalytics {
+  totalCost: number;
+  squadCount: number;
+  execCount: number;
+  sigCount: number;
+  fodderCount: number;
+  costBuckets: number[]; // indices 0..10+ representing $0..$10+
+  classCounts: Partial<Record<UnitClass, number>>;
+  synergies: Array<{ label: string; ok: boolean; hint: string }>;
+}
+
+export function analyzeArmyRoster(
+  unitIds: string[],
+  data: CanonicalGameData
+): ArmyAnalytics {
+  let totalCost = 0;
+  let squadCount = 0;
+  let execCount = 0;
+  let sigCount = 0;
+  let fodderCount = 0;
+  const costBuckets = new Array(11).fill(0);
+  const classCounts: Partial<Record<UnitClass, number>> = {};
+
+  let hasLongRange = false;
+  let hasHealClosingBellRisk = false;
+  let hasArmorPierce = false;
+  let hasAntiLarge = false;
+  let hasSkyTag = false;
+  let hasWebCrawl = false;
+
+  for (const id of unitIds) {
+    const u = data.unitsById[id];
+    const ex = data.executivesById[id];
+    const sig = data.signaturesById[id];
+    const def = u ?? ex ?? sig;
+    if (!def) continue;
+
+    totalCost += def.cost;
+    const bucket = Math.min(10, Math.max(0, Math.floor(def.cost)));
+    costBuckets[bucket]++;
+    classCounts[def.class] = (classCounts[def.class] ?? 0) + 1;
+
+    if (u) {
+      squadCount++;
+      if (u.class === 'Death Fodder') fodderCount++;
+      if (u.class === 'Long Distance' || u.class === 'Siege') hasLongRange = true;
+    } else if (ex) {
+      execCount++;
+      if (ex.id === 'APP-EXC-2') hasSkyTag = true;
+      if (ex.id === 'APP-EXC-1') hasHealClosingBellRisk = true;
+    } else if (sig) {
+      sigCount++;
+      if (sig.id === 'ALP-SIG-1') hasWebCrawl = true;
+    }
+
+    const traitsJoined = def.traits.join(' ').toLowerCase();
+    if (traitsJoined.includes('armor-piercing') || traitsJoined.includes('ap')) hasArmorPierce = true;
+    if (traitsJoined.includes('anti-large')) hasAntiLarge = true;
+  }
+
+  const synergies: ArmyAnalytics['synergies'] = [
+    {
+      label: 'Armor-Piercing Answer',
+      ok: hasArmorPierce,
+      hint: hasArmorPierce ? 'Can punch through high-DEF Tanks.' : 'Consider AP vs. Tank walls.',
+    },
+    {
+      label: 'Anti-Large Check',
+      ok: hasAntiLarge,
+      hint: hasAntiLarge ? 'Bonus vs. 2×2 Signatures.' : 'Add Anti-Large for Medium/Large.',
+    },
+    {
+      label: 'Closing Bell Heal Caution',
+      ok: !hasHealClosingBellRisk,
+      hint: hasHealClosingBellRisk
+        ? 'ApplaCare+ / heals lock during final 4 rounds.'
+        : 'No Closing-Bell-locked Exec heal.',
+    },
+  ];
+  if (hasSkyTag) {
+    synergies.push({
+      label: 'SkyTag + Long Range',
+      ok: hasLongRange,
+      hint: hasLongRange ? 'Great synergy revealing fog targets!' : 'Pair Craigy with Ranged/Siege.',
+    });
+  }
+  if (hasWebCrawl) {
+    synergies.push({
+      label: 'Web Crawling Flank Tempo',
+      ok: squadCount >= 4,
+      hint: 'Alpha Bot waives flank tolls & generates Hype.',
+    });
+  }
+
+  return {
+    totalCost: Math.round(totalCost * 100) / 100,
+    squadCount,
+    execCount,
+    sigCount,
+    fodderCount,
+    costBuckets,
+    classCounts,
+    synergies,
+  };
+}

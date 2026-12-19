@@ -1,0 +1,1287 @@
+/**
+ * Nasdaqia Tactics Online v1 — Kawaii Standee & Tabletop Base Manager
+ *
+ * Strictly enforces locked standee rules (`AAA_UI_DESIGN_SYSTEM.md` §1.2 &
+ * `maps_terrain_spec.md` §6.1):
+ * - Flat beveled solid-fill RIMLESS 1×1 circular discs (zero outline/rim strokes!).
+ * - Beveled rounded-square 2×2 Obsidian plinth (`#1e293b`) with subtle `#f59e0b`
+ *   inlaid gold chamfer trim brackets for Signatures.
+ * - Brushed-silver bevel sheen on Executives (`#cbd5e1`) for light-tile separation.
+ * - Non-outline team cues: front-facing P1 Cyan `▲` (`#38bdf8`) / P2 Rose `▼`
+ *   (`#fb7185`) badge + crisp HP bar with model threshold ticks.
+ * - Active selection: soft radial `#fde047` golden floor bloom beneath base.
+ * - Multi-model squad clusters (3→2 at <=66%, 2→1 at <=33%; 2→1 at <=50%).
+ * - Hyperscale cutout swap + aura motes, Frozen icicles, ProPilot lock, TwoDrive
+ *   sync-arrow mask, move hop, attack lunge, missile/siege arcs, hit popups, KO pops.
+ */
+
+import * as THREE from 'three';
+import { assetUrl } from '../core/dataLoader';
+import { isUnitActiveOnBoard } from '../core/movement';
+import type {
+  GameState,
+  GridPos,
+  PlayerId,
+  SpriteIndex,
+  UnitClass,
+  UnitInstance,
+} from '../core/types';
+import { tileToWorld } from './TerrainBuilder';
+import {
+  RENDER_TEAM_COLORS,
+  STANDEE_BASE_COLORS,
+  STANDEE_BEVEL_COLORS,
+  type BoardViewer,
+} from './types';
+
+function computeLiveModelCount(unit: UnitInstance): number {
+  if (unit.hp <= 0) return 0;
+  const pct = unit.maxHp > 0 ? unit.hp / unit.maxHp : 0;
+  if (unit.baseModels >= 3) {
+    if (pct > 0.66) return 3;
+    if (pct > 0.33) return 2;
+    return 1;
+  }
+  if (unit.baseModels === 2) {
+    return pct > 0.5 ? 2 : 1;
+  }
+  return 1;
+}
+
+function getFormationOffsets(baseModels: number, liveCount: number): Array<{ x: number; z: number; scale: number }> {
+  if (baseModels >= 3) {
+    if (liveCount >= 3) {
+      return [
+        { x: 0, z: -0.15, scale: 0.84 },
+        { x: -0.2, z: 0.11, scale: 0.82 },
+        { x: 0.2, z: 0.11, scale: 0.82 },
+      ];
+    }
+    if (liveCount === 2) {
+      return [
+        { x: -0.17, z: 0.02, scale: 0.89 },
+        { x: 0.17, z: 0.02, scale: 0.89 },
+      ];
+    }
+    return [{ x: 0, z: 0, scale: 0.96 }];
+  }
+  if (baseModels === 2) {
+    if (liveCount >= 2) {
+      return [
+        { x: -0.17, z: 0.0, scale: 0.92 },
+        { x: 0.17, z: 0.0, scale: 0.92 },
+      ];
+    }
+    return [{ x: 0, z: 0, scale: 1.0 }];
+  }
+  return [{ x: 0, z: 0, scale: 1.0 }];
+}
+
+function createRoundedSquareShape(size: number, radius: number): THREE.Shape {
+  const half = size * 0.5;
+  const r = Math.min(radius, half * 0.8);
+  const shape = new THREE.Shape();
+  shape.moveTo(-half + r, -half);
+  shape.lineTo(half - r, -half);
+  shape.quadraticCurveTo(half, -half, half, -half + r);
+  shape.lineTo(half, half - r);
+  shape.quadraticCurveTo(half, half, half - r, half);
+  shape.lineTo(-half + r, half);
+  shape.quadraticCurveTo(-half, half, -half, half - r);
+  shape.lineTo(-half, -half + r);
+  shape.quadraticCurveTo(-half, -half, -half + r, -half);
+  return shape;
+}
+
+interface UnitVisual {
+  instanceId: string;
+  defId: string;
+  unitClass: UnitClass;
+  footprint: '1x1' | '2x2';
+  owner: PlayerId;
+  root: THREE.Group;
+  modelGroup: THREE.Group;
+  modelMeshes: THREE.Mesh[];
+  hitCollider: THREE.Mesh;
+  badgeSprite: THREE.Sprite;
+  badgeMat: THREE.SpriteMaterial;
+  badgeTex: THREE.CanvasTexture;
+  bloomMesh: THREE.Mesh | null;
+  frozenGroup: THREE.Group;
+  lockSprite: THREE.Sprite;
+  twoDriveSprite: THREE.Sprite;
+  hyperAuraGroup: THREE.Group;
+  gridX: number;
+  gridY: number;
+  worldX: number;
+  worldY: number;
+  worldZ: number;
+  liveModels: number;
+  hpSig: string;
+  spriteKeyLoaded: string;
+  isHyperscale: boolean;
+  hiddenMasked: boolean;
+  actedDimmed: boolean;
+}
+
+interface MoveAnimState {
+  unitId: string;
+  points: THREE.Vector3[];
+  elapsed: number;
+  duration: number;
+}
+
+interface LungeAnimState {
+  unitId: string;
+  dirX: number;
+  dirZ: number;
+  elapsed: number;
+  duration: number;
+}
+
+interface ProjectileVisual {
+  mesh: THREE.Mesh;
+  start: THREE.Vector3;
+  end: THREE.Vector3;
+  arcHeight: number;
+  elapsed: number;
+  duration: number;
+  isCrit: boolean;
+  onImpact?: () => void;
+}
+
+interface ParticleBurst {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  elapsed: number;
+  duration: number;
+}
+
+interface FloatingPopup {
+  sprite: THREE.Sprite;
+  mat: THREE.SpriteMaterial;
+  tex: THREE.CanvasTexture;
+  startY: number;
+  elapsed: number;
+  duration: number;
+}
+
+export class StandeeManager {
+  public readonly group = new THREE.Group();
+  public readonly pickGroup = new THREE.Group();
+  private readonly fxGroup = new THREE.Group();
+
+  private readonly texLoader = new THREE.TextureLoader();
+  private readonly spriteTexCache = new Map<string, THREE.Texture>();
+  private readonly fallbackTexCache = new Map<UnitClass, THREE.CanvasTexture>();
+  private readonly pendingLoads = new Set<string>();
+  private readonly maxAnisotropy: number;
+
+  private spriteIndex: SpriteIndex | null = null;
+  private visuals = new Map<string, UnitVisual>();
+  private moveAnims = new Map<string, MoveAnimState>();
+  private lungeAnims = new Map<string, LungeAnimState>();
+  private projectiles: ProjectileVisual[] = [];
+  private particles: ParticleBurst[] = [];
+  private popups: FloatingPopup[] = [];
+
+  private cols = 12;
+  private rows = 14;
+  private getElevation: (x: number, y: number) => number;
+  private reducedMotion = false;
+  private onImpactShake?: (intensity: number, durationSec: number) => void;
+
+  // Shared geometries & textures
+  private readonly shadowTex: THREE.CanvasTexture;
+  private readonly bloomTex: THREE.CanvasTexture;
+  private readonly lockTex: THREE.CanvasTexture;
+  private readonly twoDriveTex: THREE.CanvasTexture;
+  private readonly hiddenCutoutTex: THREE.CanvasTexture;
+  private readonly discShadowGeo = new THREE.PlaneGeometry(0.98, 0.98);
+  private readonly sigShadowGeo = new THREE.PlaneGeometry(2.1, 2.1);
+  private readonly bloomGeo = new THREE.PlaneGeometry(1.38, 1.38);
+  private readonly sigBloomGeo = new THREE.PlaneGeometry(2.65, 2.65);
+  private readonly burstGeo = new THREE.BoxGeometry(0.085, 0.085, 0.085);
+
+  constructor(
+    maxAnisotropy: number,
+    getElevation: (x: number, y: number) => number,
+    onImpactShake?: (intensity: number, durationSec: number) => void
+  ) {
+    this.maxAnisotropy = Math.min(Math.max(1, maxAnisotropy), 8);
+    this.getElevation = getElevation;
+    this.onImpactShake = onImpactShake;
+
+    this.discShadowGeo.rotateX(-Math.PI / 2);
+    this.sigShadowGeo.rotateX(-Math.PI / 2);
+    this.bloomGeo.rotateX(-Math.PI / 2);
+    this.sigBloomGeo.rotateX(-Math.PI / 2);
+
+    this.shadowTex = this.makeRadialTex('rgba(5,8,15,0.48)', 'rgba(5,8,15,0)');
+    this.bloomTex = this.makeRadialTex('rgba(253,224,71,0.78)', 'rgba(253,224,71,0)');
+    this.lockTex = this.makeLockIconTex();
+    this.twoDriveTex = this.makeTwoDriveTex();
+    this.hiddenCutoutTex = this.makeHiddenSilhouetteTex();
+
+    this.group.add(this.fxGroup);
+  }
+
+  public setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
+  }
+
+  public setSpriteIndex(index: SpriteIndex | null): void {
+    if (this.spriteIndex === index) return;
+    this.spriteIndex = index;
+    // Refresh textures on existing visuals
+    for (const v of this.visuals.values()) {
+      v.spriteKeyLoaded = '';
+    }
+  }
+
+  public getPickMeshes(): THREE.Object3D[] {
+    const out: THREE.Object3D[] = [];
+    for (const v of this.visuals.values()) {
+      out.push(v.hitCollider);
+    }
+    return out;
+  }
+
+  public syncUnits(params: {
+    gameState: GameState | null;
+    cols: number;
+    rows: number;
+    viewerPlayer: BoardViewer;
+    selectedUnitId: string | null;
+    visibleUnitIds?: ReadonlySet<string> | null;
+  }): void {
+    const { gameState, cols, rows, viewerPlayer, selectedUnitId, visibleUnitIds } = params;
+    this.cols = cols;
+    this.rows = rows;
+
+    if (!gameState) {
+      this.clearAllUnits();
+      return;
+    }
+
+    const activeIds = new Set<string>();
+    const activePlayer = gameState.activePlayer;
+
+    for (const unit of Object.values(gameState.units)) {
+      if (!isUnitActiveOnBoard(unit)) continue;
+      if (
+        visibleUnitIds &&
+        viewerPlayer !== 'spectator' &&
+        unit.owner !== viewerPlayer &&
+        !visibleUnitIds.has(unit.instanceId)
+      ) {
+        continue;
+      }
+
+      activeIds.add(unit.instanceId);
+      const isHiddenEnemy =
+        unit.hiddenByTwoDrive && !unit.revealedByPaidHype && unit.owner !== viewerPlayer;
+      const isSelected = unit.instanceId === selectedUnitId;
+      const shouldDim =
+        gameState.phase === 'PLAYING' &&
+        unit.owner === activePlayer &&
+        unit.hasActivatedThisTurn;
+
+      let vis = this.visuals.get(unit.instanceId);
+      if (!vis || vis.footprint !== unit.footprint || vis.unitClass !== unit.unitClass) {
+        if (vis) this.removeUnitVisual(unit.instanceId);
+        vis = this.createUnitVisual(unit, isHiddenEnemy);
+        this.visuals.set(unit.instanceId, vis);
+      }
+
+      // Compute anchor center position
+      const centerX = unit.footprint === '2x2' ? unit.x + 0.5 : unit.x;
+      const centerY = unit.footprint === '2x2' ? unit.y + 0.5 : unit.y;
+      const { wx, wz } = tileToWorld(centerX, centerY, cols, rows);
+      const wy = this.getStandeeBaseY(unit);
+
+      // Update coordinates when not mid-hop animation
+      vis.gridX = unit.x;
+      vis.gridY = unit.y;
+      vis.worldX = wx;
+      vis.worldY = wy;
+      vis.worldZ = wz;
+      if (!this.moveAnims.has(unit.instanceId) && !this.lungeAnims.has(unit.instanceId)) {
+        vis.root.position.set(wx, wy, wz);
+      }
+
+      // Check model KO pop!
+      const newModels = computeLiveModelCount(unit);
+      if (newModels < vis.liveModels && !this.reducedMotion) {
+        this.spawnBurst(wx, wy + 0.45, wz, STANDEE_BASE_COLORS[unit.unitClass], 12);
+      }
+      vis.liveModels = newModels;
+      vis.isHyperscale = unit.isHyperscale;
+      vis.hiddenMasked = isHiddenEnemy;
+      vis.actedDimmed = shouldDim;
+
+      // Refresh cutout sprite texture if needed
+      const desiredSpriteKey = this.resolveSpriteKey(unit, isHiddenEnemy);
+      if (vis.spriteKeyLoaded !== desiredSpriteKey || vis.modelMeshes.length !== newModels) {
+        this.rebuildModelCluster(vis, unit, isHiddenEnemy, desiredSpriteKey);
+        vis.spriteKeyLoaded = desiredSpriteKey;
+      }
+
+      // Dim acted units gently (preserve base hue clarity)
+      const tint = shouldDim ? 0xbfc7d4 : 0xffffff;
+      for (const m of vis.modelMeshes) {
+        const mat = m.material as THREE.MeshBasicMaterial;
+        mat.color.setHex(tint);
+      }
+
+      // Update HP bar & team badge canvas only when changed
+      const hpSig = `${unit.owner}|${unit.hp}/${unit.maxHp}|${unit.baseModels}|${newModels}|${isHiddenEnemy ? 1 : 0}|${unit.isHyperscale ? 1 : 0}`;
+      if (vis.hpSig !== hpSig) {
+        vis.hpSig = hpSig;
+        this.drawUnitBadge(vis.badgeTex, unit, isHiddenEnemy);
+      }
+
+      // Selection ground bloom (#fde047 soft radial floor glow — NEVER strokes disc edge!)
+      if (vis.bloomMesh) {
+        vis.bloomMesh.visible = isSelected;
+      }
+
+      // Status indicators
+      const isFrozen = unit.effects.some((e) => e.kind === 'FROZEN');
+      const isProPilot = unit.effects.some(
+        (e) => e.kind === 'PROPILOT_LOCK' || e.kind === 'PROPILOT_365_LOCK'
+      );
+      vis.frozenGroup.visible = isFrozen;
+      vis.lockSprite.visible = isProPilot;
+      vis.twoDriveSprite.visible = isHiddenEnemy;
+      vis.hyperAuraGroup.visible = unit.isHyperscale && !isHiddenEnemy;
+    }
+
+    // Remove defeated / shadowbanned / fogged units (with KO pop if alive list lost them)
+    for (const [id, vis] of Array.from(this.visuals.entries())) {
+      if (!activeIds.has(id)) {
+        const defeatedUnit = gameState.units[id];
+        if (defeatedUnit && !defeatedUnit.alive && !this.reducedMotion) {
+          this.spawnBurst(
+            vis.worldX,
+            vis.worldY + 0.5,
+            vis.worldZ,
+            defeatedUnit.owner === 'p1' ? RENDER_TEAM_COLORS.p1 : RENDER_TEAM_COLORS.p2,
+            18
+          );
+        }
+        this.removeUnitVisual(id);
+      }
+    }
+  }
+
+  private getStandeeBaseY(unit: UnitInstance): number {
+    if (unit.footprint === '2x2') {
+      return Math.max(
+        this.getElevation(unit.x, unit.y),
+        this.getElevation(unit.x + 1, unit.y),
+        this.getElevation(unit.x, unit.y + 1),
+        this.getElevation(unit.x + 1, unit.y + 1)
+      );
+    }
+    return this.getElevation(unit.x, unit.y);
+  }
+
+  private createUnitVisual(unit: UnitInstance, isHiddenEnemy: boolean): UnitVisual {
+    const root = new THREE.Group();
+    const is2x2 = unit.footprint === '2x2';
+    const isGoddess = unit.unitClass === 'Goddess';
+    const isExec = unit.unitClass === 'Executive';
+
+    const baseHex = STANDEE_BASE_COLORS[unit.unitClass] ?? '#94a3b8';
+    const bevelHex = STANDEE_BEVEL_COLORS[unit.unitClass] ?? '#475569';
+
+    // Grounded soft AO shadow disc underneath standee
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: this.shadowTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: isExec ? 0.55 : 0.44, // Stronger contact shadow under Executive silver!
+    });
+    const shadow = new THREE.Mesh(is2x2 ? this.sigShadowGeo : this.discShadowGeo, shadowMat);
+    shadow.position.y = 0.014;
+    shadow.renderOrder = 4;
+    root.add(shadow);
+
+    // Active selection radial golden floor bloom (#fde047 — never outlines disc edge!)
+    const bloomMat = new THREE.MeshBasicMaterial({
+      map: this.bloomTex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const bloomMesh = new THREE.Mesh(is2x2 ? this.sigBloomGeo : this.bloomGeo, bloomMat);
+    bloomMesh.position.y = 0.022;
+    bloomMesh.visible = false;
+    bloomMesh.renderOrder = 5;
+    root.add(bloomMesh);
+
+    let plinthTopY = 0.1;
+
+    if (is2x2) {
+      // Signature 2×2 Obsidian Plinth (#1e293b) — beveled rounded square + subtle gold chamfer trim
+      const skirtShape = createRoundedSquareShape(1.86, 0.2);
+      const skirtGeo = new THREE.ExtrudeGeometry(skirtShape, {
+        depth: 0.08,
+        bevelEnabled: true,
+        bevelThickness: 0.025,
+        bevelSize: 0.025,
+        bevelSegments: 2,
+      });
+      skirtGeo.rotateX(Math.PI / 2);
+      const skirtMat = new THREE.MeshStandardMaterial({
+        color: bevelHex,
+        roughness: 0.55,
+        metalness: 0.45,
+      });
+      const skirt = new THREE.Mesh(skirtGeo, skirtMat);
+      skirt.position.y = 0.105;
+      root.add(skirt);
+
+      const topShape = createRoundedSquareShape(1.72, 0.16);
+      const topGeo = new THREE.ExtrudeGeometry(topShape, {
+        depth: 0.036,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.012,
+        bevelSegments: 2,
+      });
+      topGeo.rotateX(Math.PI / 2);
+      const topMat = new THREE.MeshStandardMaterial({
+        color: baseHex,
+        roughness: 0.36,
+        metalness: 0.38,
+      });
+      const top = new THREE.Mesh(topGeo, topMat);
+      top.position.y = 0.145;
+      root.add(top);
+
+      // Subtle inlaid #f59e0b gold chamfer corner brackets per maps_terrain_spec.md §6.1
+      const goldMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.85 });
+      const barH = new THREE.BoxGeometry(0.34, 0.014, 0.038);
+      const barV = new THREE.BoxGeometry(0.038, 0.014, 0.34);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const bh = new THREE.Mesh(barH, goldMat);
+          bh.position.set(sx * 0.62, 0.162, sz * 0.77);
+          const bv = new THREE.Mesh(barV, goldMat);
+          bv.position.set(sx * 0.77, 0.162, sz * 0.62);
+          root.add(bh, bv);
+        }
+      }
+      plinthTopY = 0.16;
+    } else {
+      // 1×1 Solid-fill RIMLESS circular disc (ZERO outer outline strokes / ZERO inner rings!)
+      const rTop = isGoddess ? 0.435 : isExec ? 0.41 : 0.38;
+      const rBot = rTop + 0.035;
+      const discH = isGoddess ? 0.12 : isExec ? 0.11 : 0.095;
+
+      // Side bevel skirt
+      const skirtGeo = new THREE.CylinderGeometry(rTop + 0.004, rBot, discH, 32, 1);
+      const skirtMat = new THREE.MeshStandardMaterial({
+        color: bevelHex,
+        roughness: isExec ? 0.28 : 0.56,
+        metalness: isExec ? 0.62 : 0.24,
+      });
+      const skirt = new THREE.Mesh(skirtGeo, skirtMat);
+      skirt.position.y = discH * 0.5;
+      root.add(skirt);
+
+      // Pure solid-fill top cap (no outline strokes, no inner rings!)
+      const capGeo = new THREE.CircleGeometry(rTop, 32);
+      capGeo.rotateX(-Math.PI / 2);
+      const capMat = new THREE.MeshStandardMaterial({
+        color: baseHex,
+        roughness: isExec ? 0.24 : isGoddess ? 0.32 : 0.46,
+        metalness: isExec ? 0.58 : isGoddess ? 0.35 : 0.1,
+        // Gentle self-lit floor readability so locked hues pop identically day or night
+        emissive: baseHex,
+        emissiveIntensity: 0.14,
+      });
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.y = discH + 0.003;
+      root.add(cap);
+      plinthTopY = discH + 0.006;
+    }
+
+    const modelGroup = new THREE.Group();
+    modelGroup.position.y = plinthTopY;
+    root.add(modelGroup);
+
+    // Front-facing P1 Cyan ▲ / P2 Rose ▼ + HP Bar sprite
+    const badgeCanvas = document.createElement('canvas');
+    badgeCanvas.width = 256;
+    badgeCanvas.height = 64;
+    const badgeTex = new THREE.CanvasTexture(badgeCanvas);
+    badgeTex.colorSpace = THREE.SRGBColorSpace;
+    const badgeMat = new THREE.SpriteMaterial({
+      map: badgeTex,
+      transparent: true,
+      depthTest: false,
+    });
+    const badgeSprite = new THREE.Sprite(badgeMat);
+    const badgeW = is2x2 ? 1.55 : isGoddess ? 1.15 : 0.96;
+    badgeSprite.scale.set(badgeW, badgeW * 0.25, 1);
+    badgeSprite.position.set(0, plinthTopY + (is2x2 ? 0.08 : 0.06), is2x2 ? 0.92 : 0.46);
+    badgeSprite.renderOrder = 35;
+    root.add(badgeSprite);
+
+    // Status: Frozen cyan icicles
+    const frozenGroup = new THREE.Group();
+    const iceGeo = new THREE.ConeGeometry(0.11, 0.36, 5);
+    const iceMat = new THREE.MeshStandardMaterial({
+      color: '#67e8f9',
+      emissive: '#0284c7',
+      emissiveIntensity: 0.35,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.12,
+    });
+    const ic1 = new THREE.Mesh(iceGeo, iceMat);
+    ic1.position.set(-0.28, plinthTopY + 0.18, 0.12);
+    ic1.rotation.z = 0.22;
+    const ic2 = new THREE.Mesh(iceGeo, iceMat);
+    ic2.position.set(0.28, plinthTopY + 0.15, 0.12);
+    ic2.rotation.z = -0.26;
+    ic2.scale.setScalar(0.8);
+    frozenGroup.add(ic1, ic2);
+    frozenGroup.visible = false;
+    root.add(frozenGroup);
+
+    // Status: ProPilot lock icon
+    const lockMat = new THREE.SpriteMaterial({ map: this.lockTex, transparent: true, depthTest: false });
+    const lockSprite = new THREE.Sprite(lockMat);
+    lockSprite.scale.set(0.42, 0.42, 1);
+    lockSprite.position.set(is2x2 ? 0.72 : 0.36, plinthTopY + (is2x2 ? 1.72 : 1.08), 0);
+    lockSprite.renderOrder = 40;
+    lockSprite.visible = false;
+    root.add(lockSprite);
+
+    // Status: TwoDrive spinning sync arrows masking enemy identity
+    const tdMat = new THREE.SpriteMaterial({ map: this.twoDriveTex, transparent: true, depthTest: false });
+    const twoDriveSprite = new THREE.Sprite(tdMat);
+    twoDriveSprite.scale.set(0.56, 0.56, 1);
+    twoDriveSprite.position.set(0, plinthTopY + 0.92, 0.18);
+    twoDriveSprite.renderOrder = 41;
+    twoDriveSprite.visible = isHiddenEnemy;
+    root.add(twoDriveSprite);
+
+    // Status: Hyperscale orbiting golden aura motes
+    const hyperAuraGroup = new THREE.Group();
+    const moteGeo = new THREE.OctahedronGeometry(0.065, 0);
+    const moteMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(moteGeo, moteMat);
+      const ang = (i / 6) * Math.PI * 2;
+      m.position.set(Math.cos(ang) * 0.52, 0.25 + (i % 3) * 0.28, Math.sin(ang) * 0.52);
+      hyperAuraGroup.add(m);
+    }
+    const ringGeo = new THREE.RingGeometry(0.46, 0.54, 24);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: '#f59e0b',
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.y = plinthTopY + 0.04;
+    hyperAuraGroup.add(ring);
+    hyperAuraGroup.visible = false;
+    root.add(hyperAuraGroup);
+
+    // Raycast hit collider encapsulating standee cleanly
+    const hitGeo = is2x2
+      ? new THREE.BoxGeometry(1.88, 1.85, 1.88)
+      : new THREE.CylinderGeometry(0.45, 0.45, isGoddess ? 1.45 : 1.12, 12);
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    const hitCollider = new THREE.Mesh(hitGeo, hitMat);
+    hitCollider.position.y = is2x2 ? 0.92 : 0.56;
+    hitCollider.userData = { unitId: unit.instanceId };
+    root.add(hitCollider);
+
+    this.group.add(root);
+
+    const visual: UnitVisual = {
+      instanceId: unit.instanceId,
+      defId: unit.defId,
+      unitClass: unit.unitClass,
+      footprint: unit.footprint,
+      owner: unit.owner,
+      root,
+      modelGroup,
+      modelMeshes: [],
+      hitCollider,
+      badgeSprite,
+      badgeMat,
+      badgeTex,
+      bloomMesh,
+      frozenGroup,
+      lockSprite,
+      twoDriveSprite,
+      hyperAuraGroup,
+      gridX: unit.x,
+      gridY: unit.y,
+      worldX: 0,
+      worldY: 0,
+      worldZ: 0,
+      liveModels: computeLiveModelCount(unit),
+      hpSig: '',
+      spriteKeyLoaded: '',
+      isHyperscale: unit.isHyperscale,
+      hiddenMasked: isHiddenEnemy,
+      actedDimmed: false,
+    };
+
+    this.drawUnitBadge(badgeTex, unit, isHiddenEnemy);
+    return visual;
+  }
+
+  private resolveSpriteKey(unit: UnitInstance, isHiddenEnemy: boolean): string {
+    if (isHiddenEnemy) return '__TWODRIVE_HIDDEN__';
+    const entry = this.spriteIndex?.sprites?.[unit.defId];
+    if (!entry) return `__FALLBACK__:${unit.unitClass}`;
+    if (unit.isHyperscale && entry.hyperscaleIdle) {
+      return entry.hyperscaleIdle;
+    }
+    return entry.idle ?? `__FALLBACK__:${unit.unitClass}`;
+  }
+
+  private getTextureForKey(key: string, unitClass: UnitClass): THREE.Texture {
+    if (key === '__TWODRIVE_HIDDEN__') {
+      return this.hiddenCutoutTex;
+    }
+    if (key.startsWith('__FALLBACK__:')) {
+      return this.getFallbackBadgeTex(unitClass);
+    }
+
+    const cached = this.spriteTexCache.get(key);
+    if (cached) return cached;
+
+    if (!this.pendingLoads.has(key)) {
+      this.pendingLoads.add(key);
+      this.texLoader.load(
+        assetUrl(key),
+        (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = this.maxAnisotropy;
+          tex.generateMipmaps = true;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          this.spriteTexCache.set(key, tex);
+          this.pendingLoads.delete(key);
+          // Apply texture to all standees referencing this sprite key
+          for (const v of this.visuals.values()) {
+            if (v.spriteKeyLoaded === key) {
+              for (const mesh of v.modelMeshes) {
+                const mat = mesh.material as THREE.MeshBasicMaterial;
+                mat.map = tex;
+                mat.needsUpdate = true;
+              }
+            }
+          }
+        },
+        undefined,
+        () => {
+          this.pendingLoads.delete(key);
+          this.spriteTexCache.set(key, this.getFallbackBadgeTex(unitClass));
+        }
+      );
+    }
+
+    return this.getFallbackBadgeTex(unitClass);
+  }
+
+  private getFallbackBadgeTex(unitClass: UnitClass): THREE.CanvasTexture {
+    const existing = this.fallbackTexCache.get(unitClass);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, 256, 256);
+      const col = STANDEE_BASE_COLORS[unitClass] ?? '#94a3b8';
+      // Crisp chibi standee silhouette placeholder
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(128, 92, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(74, 136, 108, 104, 28);
+      ctx.fill();
+      ctx.fillStyle = '#05080f';
+      ctx.font = '800 44px "Chakra Petch", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const abbrev = unitClass
+        .split(' ')
+        .map((s) => s[0])
+        .join('')
+        .slice(0, 3)
+        .toUpperCase();
+      ctx.fillText(abbrev, 128, 188);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.fallbackTexCache.set(unitClass, tex);
+    return tex;
+  }
+
+  private rebuildModelCluster(
+    vis: UnitVisual,
+    unit: UnitInstance,
+    _isHiddenEnemy: boolean,
+    spriteKey: string
+  ): void {
+    for (const m of vis.modelMeshes) {
+      vis.modelGroup.remove(m);
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
+    vis.modelMeshes = [];
+
+    const tex = this.getTextureForKey(spriteKey, unit.unitClass);
+    const liveCount = computeLiveModelCount(unit);
+    const offsets = getFormationOffsets(unit.baseModels, liveCount);
+
+    const baseHeight =
+      unit.unitClass === 'Signature'
+        ? 2.28
+        : unit.unitClass === 'Goddess'
+        ? 1.72
+        : unit.unitClass === 'Executive'
+        ? 1.48
+        : unit.unitClass === 'Siege'
+        ? 1.36
+        : 1.24;
+
+    for (const off of offsets) {
+      const h = baseHeight * off.scale;
+      const w = h;
+      const geo = new THREE.PlaneGeometry(w, h);
+      geo.translate(0, h * 0.44, 0);
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        alphaTest: 0.25,
+        side: THREE.DoubleSide,
+        color: vis.actedDimmed ? 0xbfc7d4 : 0xffffff,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(off.x, 0, off.z);
+      mesh.renderOrder = 25;
+      vis.modelGroup.add(mesh);
+      vis.modelMeshes.push(mesh);
+    }
+  }
+
+  private drawUnitBadge(
+    tex: THREE.CanvasTexture,
+    unit: UnitInstance,
+    isHiddenEnemy: boolean
+  ): void {
+    const canvas = tex.image as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Sleek dark pill backing
+    ctx.fillStyle = 'rgba(9, 14, 26, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(10, 14, w - 20, 36, 12);
+    ctx.fill();
+
+    // Non-outline Team Arrow Badge (▲ P1 Cyan / ▼ P2 Rose)
+    const teamHex = unit.owner === 'p1' ? RENDER_TEAM_COLORS.p1 : RENDER_TEAM_COLORS.p2;
+    ctx.fillStyle = teamHex;
+    ctx.beginPath();
+    if (unit.owner === 'p1') {
+      ctx.moveTo(34, 21);
+      ctx.lineTo(48, 43);
+      ctx.lineTo(20, 43);
+    } else {
+      ctx.moveTo(20, 21);
+      ctx.lineTo(48, 21);
+      ctx.lineTo(34, 43);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // HP Bar track
+    const barX = 60;
+    const barY = 23;
+    const barW = w - 84;
+    const barH = 18;
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 6);
+    ctx.fill();
+
+    if (isHiddenEnemy) {
+      // Mask enemy exact HP when hidden by TwoDrive
+      ctx.fillStyle = '#818cf8';
+      ctx.font = '700 18px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('SYNC ??', barX + barW / 2, barY + barH / 2 + 1);
+    } else {
+      const pct = Math.max(0, Math.min(1, unit.maxHp > 0 ? unit.hp / unit.maxHp : 0));
+      ctx.fillStyle = unit.isHyperscale ? '#fbbf24' : teamHex;
+      if (pct > 0) {
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, Math.max(6, barW * pct), barH, 6);
+        ctx.fill();
+      }
+
+      // Multi-model KO threshold tick marks (33%/66% or 50%)
+      ctx.fillStyle = 'rgba(5, 8, 15, 0.72)';
+      if (unit.baseModels >= 3) {
+        ctx.fillRect(barX + barW * 0.33, barY, 3, barH);
+        ctx.fillRect(barX + barW * 0.66, barY, 3, barH);
+      } else if (unit.baseModels === 2) {
+        ctx.fillRect(barX + barW * 0.5, barY, 3, barH);
+      }
+
+      // Crisp tabular HP readout
+      ctx.fillStyle = '#f3f6fb';
+      ctx.font = '700 16px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${unit.hp}/${unit.maxHp}`, barX + barW / 2, barY + barH / 2 + 1);
+    }
+
+    tex.needsUpdate = true;
+  }
+
+  public triggerMoveAnim(unitId: string, path: readonly GridPos[]): void {
+    const vis = this.visuals.get(unitId);
+    if (!vis || path.length < 2 || this.reducedMotion) return;
+
+    const points = path.map((p) => {
+      const cx = vis.footprint === '2x2' ? p.x + 0.5 : p.x;
+      const cy = vis.footprint === '2x2' ? p.y + 0.5 : p.y;
+      const { wx, wz } = tileToWorld(cx, cy, this.cols, this.rows);
+      return new THREE.Vector3(wx, this.getElevation(p.x, p.y), wz);
+    });
+    const duration = Math.min(0.7, Math.max(0.16, (path.length - 1) * 0.14));
+    this.moveAnims.set(unitId, { unitId, points, elapsed: 0, duration });
+  }
+
+  public triggerAttackAnim(
+    from: GridPos,
+    to: GridPos,
+    isCrit = false,
+    isMissile = false
+  ): void {
+    const fW = tileToWorld(from.x, from.y, this.cols, this.rows);
+    const tW = tileToWorld(to.x, to.y, this.cols, this.rows);
+    const startY = this.getElevation(from.x, from.y) + 0.68;
+    const endY = this.getElevation(to.x, to.y) + 0.56;
+
+    // Lunge any unit occupying `from` (including 2x2 non-anchor tiles)
+    for (const vis of this.visuals.values()) {
+      const span = vis.footprint === '2x2' ? 1 : 0;
+      const onUnit =
+        from.x >= vis.gridX &&
+        from.x <= vis.gridX + span &&
+        from.y >= vis.gridY &&
+        from.y <= vis.gridY + span;
+      if (onUnit && !this.reducedMotion) {
+        const dx = tW.wx - fW.wx;
+        const dz = tW.wz - fW.wz;
+        const len = Math.hypot(dx, dz) || 1;
+        this.lungeAnims.set(vis.instanceId, {
+          unitId: vis.instanceId,
+          dirX: dx / len,
+          dirZ: dz / len,
+          elapsed: 0,
+          duration: 0.28,
+        });
+      }
+    }
+
+    if (this.reducedMotion) {
+      this.spawnBurst(tW.wx, endY, tW.wz, isCrit ? '#fef08a' : '#fb7185', 8);
+      return;
+    }
+
+    if (isMissile) {
+      const dist = Math.hypot(tW.wx - fW.wx, tW.wz - fW.wz);
+      const projGeo = new THREE.SphereGeometry(isCrit ? 0.16 : 0.11, 10, 10);
+      const projMat = new THREE.MeshBasicMaterial({
+        color: isCrit ? '#fef08a' : '#f97316',
+      });
+      const mesh = new THREE.Mesh(projGeo, projMat);
+      mesh.position.set(fW.wx, startY, fW.wz);
+      this.fxGroup.add(mesh);
+      this.projectiles.push({
+        mesh,
+        start: new THREE.Vector3(fW.wx, startY, fW.wz),
+        end: new THREE.Vector3(tW.wx, endY, tW.wz),
+        arcHeight: Math.min(3.4, 0.9 + dist * 0.34),
+        elapsed: 0,
+        duration: 0.34,
+        isCrit,
+        onImpact: () => {
+          this.spawnBurst(tW.wx, endY, tW.wz, isCrit ? '#fef08a' : '#f97316', isCrit ? 22 : 12);
+          this.onImpactShake?.(isCrit ? 0.26 : 0.12, isCrit ? 0.22 : 0.14);
+        },
+      });
+    } else {
+      this.spawnBurst(tW.wx, endY, tW.wz, isCrit ? '#fef08a' : '#f3f6fb', isCrit ? 18 : 10);
+      this.onImpactShake?.(isCrit ? 0.24 : 0.1, isCrit ? 0.2 : 0.12);
+    }
+  }
+
+  public triggerHitPopup(x: number, y: number, text: string, color = '#f3f6fb'): void {
+    const { wx, wz } = tileToWorld(x, y, this.cols, this.rows);
+    const startY = this.getElevation(x, y) + 1.48;
+
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 80;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.font = 'italic 800 44px "Chakra Petch", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = 'rgba(5, 8, 15, 0.95)';
+      ctx.strokeText(text, 128, 40);
+      ctx.fillStyle = color;
+      ctx.fillText(text, 128, 40);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(wx, startY, wz);
+    sprite.scale.set(1.75, 0.55, 1);
+    sprite.renderOrder = 60;
+    this.fxGroup.add(sprite);
+
+    this.popups.push({
+      sprite,
+      mat,
+      tex,
+      startY,
+      elapsed: 0,
+      duration: this.reducedMotion ? 0.45 : 1.05,
+    });
+  }
+
+  private spawnBurst(x: number, y: number, z: number, colorHex: string, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
+      const mesh = new THREE.Mesh(this.burstGeo, mat);
+      mesh.position.set(x, y, z);
+      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const spd = 1.1 + Math.random() * 2.1;
+      this.fxGroup.add(mesh);
+      this.particles.push({
+        mesh,
+        vx: Math.cos(ang) * spd,
+        vy: 1.6 + Math.random() * 2.4,
+        vz: Math.sin(ang) * spd,
+        elapsed: 0,
+        duration: 0.42 + Math.random() * 0.25,
+      });
+    }
+  }
+
+  public update(dt: number, elapsed: number, cameraYaw: number): void {
+    const clampedDt = Math.min(Math.max(dt, 0), 0.1);
+
+    // Billboard all cutouts cleanly toward camera yaw & animate subtle breathing/auras
+    for (const vis of this.visuals.values()) {
+      vis.modelGroup.rotation.y = cameraYaw;
+      if (vis.bloomMesh && vis.bloomMesh.visible && !this.reducedMotion) {
+        const s = 0.96 + 0.08 * Math.sin(elapsed * 4.2);
+        vis.bloomMesh.scale.set(s, s, 1);
+      }
+      if (vis.twoDriveSprite.visible && !this.reducedMotion) {
+        vis.twoDriveSprite.material.rotation = -elapsed * 1.9;
+      }
+      if (vis.hyperAuraGroup.visible && !this.reducedMotion) {
+        vis.hyperAuraGroup.rotation.y = elapsed * 1.3;
+      }
+    }
+
+    // Move hop animations
+    for (const [id, anim] of Array.from(this.moveAnims.entries())) {
+      const vis = this.visuals.get(id);
+      if (!vis) {
+        this.moveAnims.delete(id);
+        continue;
+      }
+      anim.elapsed += clampedDt;
+      const u = Math.min(1, anim.elapsed / anim.duration);
+      const segs = anim.points.length - 1;
+      const scaled = u * segs;
+      const idx = Math.min(segs - 1, Math.floor(scaled));
+      const localT = scaled - idx;
+      const p0 = anim.points[idx];
+      const p1 = anim.points[idx + 1];
+      const hopY = Math.sin(localT * Math.PI) * 0.34;
+      vis.root.position.set(
+        THREE.MathUtils.lerp(p0.x, p1.x, localT),
+        THREE.MathUtils.lerp(p0.y, p1.y, localT) + hopY,
+        THREE.MathUtils.lerp(p0.z, p1.z, localT)
+      );
+      if (u >= 1) {
+        this.moveAnims.delete(id);
+        vis.root.position.set(vis.worldX, vis.worldY, vis.worldZ);
+      }
+    }
+
+    // Attack lunge animations
+    for (const [id, anim] of Array.from(this.lungeAnims.entries())) {
+      const vis = this.visuals.get(id);
+      if (!vis) {
+        this.lungeAnims.delete(id);
+        continue;
+      }
+      anim.elapsed += clampedDt;
+      const u = Math.min(1, anim.elapsed / anim.duration);
+      const thrust = Math.sin(u * Math.PI) * 0.44;
+      vis.root.position.set(
+        vis.worldX + anim.dirX * thrust,
+        vis.worldY + Math.sin(u * Math.PI) * 0.12,
+        vis.worldZ + anim.dirZ * thrust
+      );
+      if (u >= 1) {
+        this.lungeAnims.delete(id);
+        vis.root.position.set(vis.worldX, vis.worldY, vis.worldZ);
+      }
+    }
+
+    // Parabolic missile / siege projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.elapsed += clampedDt;
+      const u = Math.min(1, p.elapsed / p.duration);
+      p.mesh.position.lerpVectors(p.start, p.end, u);
+      p.mesh.position.y += Math.sin(u * Math.PI) * p.arcHeight;
+      if (u >= 1) {
+        this.fxGroup.remove(p.mesh);
+        p.mesh.geometry.dispose();
+        (p.mesh.material as THREE.Material).dispose();
+        p.onImpact?.();
+        this.projectiles.splice(i, 1);
+      }
+    }
+
+    // Particle bursts
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.elapsed += clampedDt;
+      const u = pt.elapsed / pt.duration;
+      pt.vy -= 7.2 * clampedDt;
+      pt.mesh.position.x += pt.vx * clampedDt;
+      pt.mesh.position.y += pt.vy * clampedDt;
+      pt.mesh.position.z += pt.vz * clampedDt;
+      pt.mesh.rotation.x += 5 * clampedDt;
+      pt.mesh.rotation.z += 4 * clampedDt;
+      const m = pt.mesh.material as THREE.MeshBasicMaterial;
+      m.opacity = Math.max(0, 1 - u);
+      if (u >= 1) {
+        this.fxGroup.remove(pt.mesh);
+        m.dispose();
+        this.particles.splice(i, 1);
+      }
+    }
+
+    // Floating damage / status popups
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const pop = this.popups[i];
+      pop.elapsed += clampedDt;
+      const u = Math.min(1, pop.elapsed / pop.duration);
+      const scalePop = u < 0.16 ? 1.35 - (u / 0.16) * 0.35 : 1.0;
+      pop.sprite.scale.set(1.75 * scalePop, 0.55 * scalePop, 1);
+      pop.sprite.position.y = pop.startY + u * 0.95;
+      pop.mat.opacity = u > 0.65 ? Math.max(0, 1 - (u - 0.65) / 0.35) : 1;
+      if (u >= 1) {
+        this.fxGroup.remove(pop.sprite);
+        pop.mat.dispose();
+        pop.tex.dispose();
+        this.popups.splice(i, 1);
+      }
+    }
+  }
+
+  private makeRadialTex(innerColor: string, outerColor: string): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+      grad.addColorStop(0, innerColor);
+      grad.addColorStop(0.65, innerColor);
+      grad.addColorStop(1, outerColor);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  private makeLockIconTex(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 96;
+    c.height = 96;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.beginPath();
+      ctx.arc(48, 48, 40, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.strokeStyle = '#4aa3ff';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(48, 38, 14, Math.PI, 0, false);
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.roundRect(28, 40, 40, 30, 6);
+      ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  private makeTwoDriveTex(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(64, 64, 38, 0.25, Math.PI * 0.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(64, 64, 38, Math.PI + 0.25, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.fillStyle = '#67e8f9';
+      ctx.beginPath();
+      ctx.moveTo(22, 66); ctx.lineTo(38, 52); ctx.lineTo(38, 76); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(106, 62); ctx.lineTo(90, 52); ctx.lineTo(90, 76); ctx.closePath(); ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  private makeHiddenSilhouetteTex(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createLinearGradient(0, 20, 0, 240);
+      grad.addColorStop(0, '#6366f1');
+      grad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(128, 92, 50, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(70, 138, 116, 102, 34);
+      ctx.fill();
+      ctx.fillStyle = '#e0e7ff';
+      ctx.font = '800 64px "Chakra Petch", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', 128, 100);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  private removeUnitVisual(id: string): void {
+    const vis = this.visuals.get(id);
+    if (!vis) return;
+    this.group.remove(vis.root);
+    vis.root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry && mesh.geometry !== this.discShadowGeo && mesh.geometry !== this.sigShadowGeo && mesh.geometry !== this.bloomGeo && mesh.geometry !== this.sigBloomGeo) {
+        mesh.geometry.dispose();
+      }
+      if (mesh.material) {
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) m.dispose();
+      }
+    });
+    vis.badgeTex.dispose();
+    this.visuals.delete(id);
+    this.moveAnims.delete(id);
+    this.lungeAnims.delete(id);
+  }
+
+  private clearAllUnits(): void {
+    for (const id of Array.from(this.visuals.keys())) {
+      this.removeUnitVisual(id);
+    }
+  }
+
+  public dispose(): void {
+    this.clearAllUnits();
+    for (const p of this.projectiles) {
+      this.fxGroup.remove(p.mesh);
+      p.mesh.geometry.dispose();
+      (p.mesh.material as THREE.Material).dispose();
+    }
+    this.projectiles = [];
+    for (const pt of this.particles) {
+      this.fxGroup.remove(pt.mesh);
+      (pt.mesh.material as THREE.Material).dispose();
+    }
+    this.particles = [];
+    for (const pop of this.popups) {
+      this.fxGroup.remove(pop.sprite);
+      pop.mat.dispose();
+      pop.tex.dispose();
+    }
+    this.popups = [];
+
+    for (const tex of this.spriteTexCache.values()) tex.dispose();
+    this.spriteTexCache.clear();
+    for (const tex of this.fallbackTexCache.values()) tex.dispose();
+    this.fallbackTexCache.clear();
+
+    this.shadowTex.dispose();
+    this.bloomTex.dispose();
+    this.lockTex.dispose();
+    this.twoDriveTex.dispose();
+    this.hiddenCutoutTex.dispose();
+    this.discShadowGeo.dispose();
+    this.sigShadowGeo.dispose();
+    this.bloomGeo.dispose();
+    this.sigBloomGeo.dispose();
+    this.burstGeo.dispose();
+  }
+}

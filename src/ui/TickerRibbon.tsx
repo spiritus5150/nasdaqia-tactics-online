@@ -1,0 +1,167 @@
+/**
+ * Nasdaqia Tactics Online v1 — Live Stock Ticker Ribbon
+ * Displays AAPL / MSFT / GOOGL / META / NVDA + ^VIX regime + Open Market / Forecast of War badge
+ * + Stale/Neutral fallback indicator. Click any ticker for 5-day trend & match-lock popover.
+ */
+
+import React, { useMemo, useState } from 'react';
+import type { FactionKey, MarketState, TickerSymbol } from '../core';
+import { getBuffTierDisplay, getVixDisplay, formatSignedPct } from './uiIcons';
+
+const FACTION_KEYS: readonly FactionKey[] = ['appla', 'micro', 'alpha', 'metty', 'nivi'];
+
+export interface TickerRibbonProps {
+  marketState: MarketState | null;
+  isStale?: boolean;
+  isFallback?: boolean;
+  fogOfWarActive?: boolean;
+  placement?: 'top' | 'bottom';
+  locked?: boolean;
+}
+
+export const TickerRibbon: React.FC<TickerRibbonProps> = ({
+  marketState,
+  isStale = false,
+  isFallback = false,
+  fogOfWarActive,
+  placement = 'top',
+  locked = false,
+}) => {
+  const [popover, setPopover] = useState<{
+    sym: TickerSymbol | '^VIX';
+    x: number;
+    y: number;
+    lines: string[];
+  } | null>(null);
+
+  const items = useMemo(() => {
+    if (!marketState) return [];
+    return FACTION_KEYS.map((key) => ({
+      key,
+      snap: marketState.tickers[key],
+      display: getBuffTierDisplay(marketState.tickers[key].buff_tier),
+    }));
+  }, [marketState]);
+
+  if (!marketState) return null;
+
+  const isFog = fogOfWarActive ?? marketState.fog_of_war_active;
+  const isNeutralNotice = isStale || isFallback || marketState.source === 'neutral_mode';
+  const vixInfo = getVixDisplay(marketState.vix.regime);
+
+  const sessionText = isNeutralNotice
+    ? 'MARKET NEUTRAL (OFFLINE / STALE FEED)'
+    : marketState.is_market_holiday
+      ? 'HOLIDAY CARRYOVER'
+      : isFog
+        ? 'FORECAST OF WAR'
+        : 'OPEN MARKET';
+
+  const dotClass = isNeutralNotice
+    ? 'ticker-dot ticker-dot--stale'
+    : isFog
+      ? 'ticker-dot ticker-dot--fow'
+      : 'ticker-dot';
+
+  const openTickerInfo = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    sym: TickerSymbol | '^VIX',
+    lines: string[]
+  ) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(window.innerWidth - 332, Math.max(8, rect.left));
+    const y = placement === 'bottom' ? Math.max(8, rect.top - 108) : rect.bottom + 6;
+    setPopover((prev) => (prev && prev.sym === sym ? null : { sym, x, y, lines }));
+  };
+
+  const renderTrackItems = (dupKey: string) => (
+    <>
+      {items.map(({ key, snap, display }) => (
+        <button
+          key={`${dupKey}-${key}`}
+          type="button"
+          className="ticker-item tnum"
+          onClick={(e) =>
+            openTickerInfo(e, snap.symbol, [
+              `Close: $${snap.close.toFixed(2)} (Prev $${snap.prev_close.toFixed(2)})`,
+              `Daily Δ: ${formatSignedPct(snap.daily_change_pct)} · 5D Trend: ${formatSignedPct(snap.trend_5d_pct)}`,
+              `Buff Tier: ${display.label} (${display.short})`,
+              locked ? `Snapshot locked: ${marketState.market_date}` : `Feed date: ${marketState.market_date}`,
+            ])
+          }
+        >
+          <span className="ticker-item-sym">{snap.symbol}</span>
+          <span className="text-secondary">${snap.close.toFixed(2)}</span>
+          <span className={display.cls === 'pill-bull' ? 'text-bull' : display.cls === 'pill-bear' ? 'text-bear' : 'text-muted'}>
+            {display.arrow} {formatSignedPct(snap.daily_change_pct)}
+          </span>
+          <span className={`pill ${display.cls}`}>{display.short}</span>
+        </button>
+      ))}
+      <button
+        key={`${dupKey}-vix`}
+        type="button"
+        className="ticker-item tnum"
+        onClick={(e) =>
+          openTickerInfo(e, '^VIX', [
+            `^VIX Close: ${marketState.vix.close.toFixed(2)} (${formatSignedPct(marketState.vix.change_pct)})`,
+            `Regime: ${vixInfo.label}`,
+            `Calm <15 · Normal 15–20 · Elevated 20.01–30 · Panic >30`,
+            `Source: ${marketState.source}`,
+          ])
+        }
+      >
+        <span className="ticker-item-sym">^VIX</span>
+        <span>{marketState.vix.close.toFixed(2)}</span>
+        <span className={`pill ${vixInfo.cls}`}>{vixInfo.label}</span>
+      </button>
+    </>
+  );
+
+  return (
+    <section
+      className={`ticker-ribbon ${placement === 'bottom' ? 'ticker-ribbon--bottom' : ''}`}
+      aria-label="Live Stock Ticker"
+    >
+      <div className="ticker-session-badge">
+        <span className={dotClass} aria-hidden="true" />
+        <span className={isNeutralNotice ? 'text-warn' : isFog ? 'text-secondary' : 'text-bull'}>
+          {sessionText}
+        </span>
+      </div>
+      <div className="ticker-marquee-window">
+        <div className="ticker-fade-left" aria-hidden="true" />
+        <div className={`ticker-track ticker-track--${marketState.vix.regime}`}>
+          {renderTrackItems('a')}
+          {renderTrackItems('b')}
+        </div>
+      </div>
+
+      {popover && (
+        <div
+          className="ticker-popover tnum"
+          style={{ left: popover.x, top: popover.y }}
+          role="dialog"
+          aria-label={`${popover.sym} quote details`}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <strong className="font-mono">{popover.sym}</strong>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => setPopover(null)}
+              aria-label="Close quote details"
+            >
+              ×
+            </button>
+          </div>
+          {popover.lines.map((line, i) => (
+            <div key={i} className="text-secondary" style={{ fontSize: 'var(--type-micro)', marginBottom: 3 }}>
+              {line}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};

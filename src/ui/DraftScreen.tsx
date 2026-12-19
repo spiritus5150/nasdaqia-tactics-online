@@ -1,0 +1,624 @@
+/**
+ * Nasdaqia Tactics Online v1 — Blind Goddess Pick & Army Draft Screen
+ * - 5-card even-wrapping Goddess deck (ZERO orphan 6th slot!)
+ * - Interactive Human <-> Hyperscale art toggle per card
+ * - Sticky Funding $24 / $48 / $72 budget bar + strict Squad / Exec / Sig / Fodder / Copy caps
+ * - Curated faction presets + saved custom armies from localStorage
+ */
+
+import React, { useMemo, useState } from 'react';
+import { validateDraft } from '../core';
+import type { Faction, UnitClass } from '../core';
+import { useGameStore } from '../state/gameStore';
+import { getPresetFor } from '../state/presets';
+import { loadSavedArmies } from '../state/savedArmies';
+import { TickerRibbon } from './TickerRibbon';
+import {
+  FACTION_META,
+  UnitSwatch,
+  formatCost,
+  getBuffTierDisplay,
+  formatSignedPct,
+  resolveSpritePath,
+} from './uiIcons';
+
+const UNIT_CLASSES: readonly UnitClass[] = [
+  'Soldier',
+  'Tank',
+  'Long Distance',
+  'Fast Mover',
+  'Damage Dealer',
+  'Death Fodder',
+  'Special Forces',
+  'Siege',
+  'Executive',
+  'Signature',
+];
+
+export const DraftScreen: React.FC = () => {
+  const {
+    data,
+    gameState,
+    spriteIndex,
+    marketFeed,
+    matchMode,
+    hotseatDraftPlayer,
+    submitBlindGoddessPick,
+    submitArmyDraft,
+    leaveMatchToTitle,
+    isMobile,
+  } = useGameStore();
+
+  const [flippedHyper, setFlippedHyper] = useState<Record<string, boolean>>({});
+  const [selectedGoddessId, setSelectedGoddessId] = useState<string | null>(null);
+
+  const [draftIds, setDraftIds] = useState<string[]>([]);
+  const [classFilter, setClassFilter] = useState<'ALL' | UnitClass>('ALL');
+  const [search, setSearch] = useState('');
+  const [mobileTab, setMobileTab] = useState<'catalog' | 'army'>('catalog');
+  const [allFactions, setAllFactions] = useState(false);
+
+  const draftPlayer = matchMode === 'hotseat' ? hotseatDraftPlayer : 'p1';
+
+  const activeTierCfg = useMemo(() => {
+    if (!data || !gameState) return null;
+    return data.config.match_tiers[gameState.rules.tier];
+  }, [data, gameState]);
+
+  const savedArmies = useMemo(() => loadSavedArmies(), [gameState?.phase, draftPlayer]);
+
+  if (!data || !gameState || !activeTierCfg) return null;
+
+  const ps = gameState.players[draftPlayer];
+  const isGoddessPickPhase = gameState.phase === 'GODDESS_PICK';
+
+  const chosenFaction: Faction = ps.faction ?? 'Appla';
+
+  const catalog = useMemo(() => {
+    const base = data.units.units;
+    const execs = data.executives.executives;
+    const sigs = data.signatures.signatures;
+    const combined = [...sigs, ...execs, ...base];
+    const q = search.trim().toLowerCase();
+
+    return combined.filter((u) => {
+      if (!allFactions && u.faction !== chosenFaction) return false;
+      if (classFilter !== 'ALL' && u.class !== classFilter) return false;
+      if (q) {
+        const hay = `${u.name} ${u.id} ${u.class} ${u.traits.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [allFactions, chosenFaction, classFilter, data, search]);
+
+  const draftValidation = useMemo(() => {
+    return validateDraft(gameState, draftPlayer, draftIds, data);
+  }, [data, draftIds, draftPlayer, gameState]);
+
+  const draftCounts = useMemo(() => {
+    let spent = 0;
+    let squads = 0;
+    let execs = 0;
+    let sigs = 0;
+    let fodder = 0;
+    const copyMap = new Map<string, number>();
+
+    for (const id of draftIds) {
+      copyMap.set(id, (copyMap.get(id) ?? 0) + 1);
+      const u = data.unitsById[id];
+      const ex = data.executivesById[id];
+      const sig = data.signaturesById[id];
+      if (u) {
+        spent += u.cost;
+        squads++;
+        if (u.class === 'Death Fodder') fodder++;
+      } else if (ex) {
+        spent += ex.cost;
+        execs++;
+      } else if (sig) {
+        spent += sig.cost;
+        sigs++;
+      }
+    }
+    return {
+      spent: Math.round(spent * 100) / 100,
+      squads,
+      execs,
+      sigs,
+      fodder,
+      copyMap,
+    };
+  }, [data, draftIds]);
+
+  const addUnit = (id: string) => setDraftIds((prev) => [...prev, id]);
+  const removeOneUnit = (id: string) => {
+    setDraftIds((prev) => {
+      const idx = prev.lastIndexOf(id);
+      if (idx === -1) return prev;
+      const copy = [...prev];
+      copy.splice(idx, 1);
+      return copy;
+    });
+  };
+
+  const applyPreset = () => {
+    const preset = getPresetFor(chosenFaction, gameState.rules.tier);
+    setDraftIds([...preset.unitIds]);
+  };
+
+  // --- Phase 1: Blind Goddess Pick ---
+  if (isGoddessPickPhase) {
+    return (
+      <div className="screen-overlay">
+        <TickerRibbon
+          marketState={gameState.lockedMarketState}
+          isStale={marketFeed?.isStale}
+          isFallback={marketFeed?.isFallback}
+          fogOfWarActive={gameState.rules.fogOfWarActive}
+        />
+
+        <div className="screen-header-bar">
+          <div>
+            <h1 className="screen-title" style={{ fontSize: '1.15rem' }}>
+              BLIND GODDESS PICK{' '}
+              <span className={`pill ${draftPlayer === 'p1' ? 'pill-p1' : 'pill-p2'}`} style={{ marginLeft: 6 }}>
+                {draftPlayer === 'p1' ? '▲ P1' : '▼ P2'}
+              </span>
+            </h1>
+            <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
+              {gameState.rules.tier.replace('_', ' ').toUpperCase()} (${activeTierCfg.funding_cap_usd}) · {gameState.mapId.replace(/_/g, ' ')}
+            </div>
+          </div>
+          <button type="button" className="btn btn-sm" onClick={leaveMatchToTitle}>
+            ← Back
+          </button>
+        </div>
+
+        <div className="screen-scroll">
+          <div className="goddess-pick-wrap">
+            <div className="goddess-pick-deck">
+              {data.goddesses.goddesses.map((g) => {
+                const meta = FACTION_META[g.faction];
+                const isHyper = Boolean(flippedHyper[g.id]);
+                const sprite = resolveSpritePath(
+                  spriteIndex,
+                  g.id,
+                  isHyper ? 'hyperscaleIdle' : 'idle'
+                );
+                const stats = isHyper ? g.hyperscale_stats : g.human_stats;
+                const snap = gameState.lockedMarketState.tickers[meta.key as keyof typeof gameState.lockedMarketState.tickers];
+                const buff = getBuffTierDisplay(snap.buff_tier);
+                const isSelected = selectedGoddessId === g.id;
+
+                return (
+                  <article
+                    key={g.id}
+                    className={`goddess-card ${isSelected ? 'is-selected' : ''}`}
+                    data-faction={meta.key}
+                    onClick={() => setSelectedGoddessId(g.id)}
+                  >
+                    <div className="goddess-panel-stripe" />
+                    <div className="goddess-card-topstrip">
+                      <span className={`pill ${buff.cls} tnum`}>
+                        {g.ticker} {buff.arrow} {formatSignedPct(snap.daily_change_pct)}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ minHeight: 24, padding: '0 7px' }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFlippedHyper((prev) => ({ ...prev, [g.id]: !prev[g.id] }));
+                        }}
+                      >
+                        {isHyper ? 'Human' : 'Hyper ✨'}
+                      </button>
+                    </div>
+                    <div className="goddess-card-art">
+                      {sprite && <img src={sprite} alt={`${g.name} ${isHyper ? 'Hyperscale' : 'Human'}`} />}
+                    </div>
+
+                    <div className="goddess-card-body">
+                      <div>
+                        <div className="font-display" style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--fac-primary-text)' }}>
+                          {g.name}
+                        </div>
+                        <div className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)' }}>
+                          {isHyper ? meta.hyperForm : g.archetype}
+                        </div>
+                      </div>
+
+                      <div className="stat-mini-grid tnum">
+                        <div className="stat-mini-cell"><span className="text-muted">HP</span><strong>{stats.hp}</strong></div>
+                        <div className="stat-mini-cell"><span className="text-muted">ATK</span><strong>{stats.atk}</strong></div>
+                        <div className="stat-mini-cell"><span className="text-muted">DEF</span><strong>{stats.def}</strong></div>
+                        <div className="stat-mini-cell"><span className="text-muted">MOV</span><strong>{stats.mov}</strong></div>
+                        <div className="stat-mini-cell"><span className="text-muted">LDR</span><strong>{stats.leadership}</strong></div>
+                        <div className="stat-mini-cell"><span className="text-muted">BRV</span><strong>{stats.bravery}</strong></div>
+                      </div>
+
+                      <div style={{ fontSize: 'var(--type-micro)', color: 'var(--text-secondary)', lineHeight: 1.3 }}>
+                        <strong className="text-hype">{g.passive.name}:</strong>{' '}
+                        {g.passive.description.slice(0, 92)}…
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 'auto' }}>
+                        {g.active_skills.map((s) => (
+                          <div
+                            key={s.id}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              fontSize: 'var(--type-micro)',
+                              padding: '2px 5px',
+                              borderRadius: 3,
+                              background: 'var(--surface-inset)',
+                            }}
+                          >
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {s.name}
+                            </span>
+                            <span className="font-mono text-hype tnum">
+                              {s.hype_cost}H/{s.hyperscale_hype_cost}H
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        className={`btn ${isSelected ? 'btn-hype' : 'btn-primary'} btn-touch`}
+                        style={{ width: '100%', marginTop: 4 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedGoddessId(g.id);
+                          setDraftIds([...getPresetFor(g.faction, gameState.rules.tier).unitIds]);
+                          submitBlindGoddessPick(g.id, draftPlayer);
+                        }}
+                      >
+                        Lock {g.name}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {selectedGoddessId && (
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  className="btn btn-cta btn-lg"
+                  onClick={() => {
+                    const g = data.goddessesById[selectedGoddessId];
+                    if (g) {
+                      setDraftIds([...getPresetFor(g.faction, gameState.rules.tier).unitIds]);
+                      submitBlindGoddessPick(g.id, draftPlayer);
+                    }
+                  }}
+                >
+                  Confirm Blind Pick ▶
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Phase 2: Army Draft ---
+  const capPct = Math.min(100, (draftCounts.spent / activeTierCfg.funding_cap_usd) * 100);
+  const isOverBudget = draftCounts.spent > activeTierCfg.funding_cap_usd;
+
+  const rosterView = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0, flex: 1 }}>
+      {/* Filters */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search unit, trait, ID..."
+          className="input-field"
+          style={{ maxWidth: 200, minHeight: 32 }}
+        />
+        <button
+          type="button"
+          className={`btn btn-sm ${!allFactions ? 'btn-active' : ''}`}
+          onClick={() => setAllFactions(false)}
+        >
+          {chosenFaction}
+        </button>
+        <button
+          type="button"
+          className={`btn btn-sm ${allFactions ? 'btn-active' : ''}`}
+          onClick={() => setAllFactions(true)}
+        >
+          All Factions
+        </button>
+        <button type="button" className="btn btn-sm" onClick={applyPreset}>
+          ⚡ Load {chosenFaction} Preset
+        </button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDraftIds([])}>
+          Clear
+        </button>
+      </div>
+
+      {/* Class Filter Chips */}
+      <div className="draft-class-chips">
+        <button
+          type="button"
+          className={`btn btn-sm ${classFilter === 'ALL' ? 'btn-active' : ''}`}
+          onClick={() => setClassFilter('ALL')}
+        >
+          All
+        </button>
+        {UNIT_CLASSES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={`btn btn-sm ${classFilter === c ? 'btn-active' : ''}`}
+            onClick={() => setClassFilter(c)}
+          >
+            <UnitSwatch unitClass={c} size="sm" />
+            <span>{c}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Roster Grid */}
+      <div className="scroll-y" style={{ flex: 1, minHeight: 0, paddingRight: 4 }}>
+        <div className="draft-roster-grid">
+          {catalog.map((u) => {
+            const sprite = resolveSpritePath(spriteIndex, u.id, 'idle');
+            const count = draftCounts.copyMap.get(u.id) ?? 0;
+            const isExecLocked = u.class === 'Executive' && activeTierCfg.max_executives === 0;
+            const isSigLocked = u.class === 'Signature' && activeTierCfg.max_signatures === 0;
+            const isMaxCopy =
+              u.class === 'Executive' || u.class === 'Signature' ? count >= 1 : count >= 3;
+            const locked = isExecLocked || isSigLocked;
+
+            return (
+              <div
+                key={u.id}
+                className={`draft-unit-card ${count > 0 ? 'is-picked' : ''}`}
+                style={{ opacity: locked ? 0.5 : 1 }}
+              >
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <div className="draft-unit-thumb">
+                    {sprite ? (
+                      <img src={sprite} alt={u.name} loading="lazy" />
+                    ) : (
+                      <UnitSwatch unitClass={u.class} />
+                    )}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                      <strong className="font-display" style={{ fontSize: '0.88rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {u.name}
+                      </strong>
+                      <span className="pill pill-hype tnum">{formatCost(u.cost)}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'var(--type-micro)', color: 'var(--text-muted)' }}>
+                      <UnitSwatch unitClass={u.class} size="sm" />
+                      <span>{u.class}</span>
+                      {'footprint' in u && u.footprint === '2x2' && (
+                        <span className="pill pill-indigo">2×2</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="font-mono tnum" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 'var(--type-micro)', color: 'var(--text-secondary)' }}>
+                  <span>HP {'hp' in u ? u.hp : 0}</span>
+                  <span>ATK {'atk' in u ? u.atk : 0}</span>
+                  <span>DEF {'def' in u ? u.def : 0}</span>
+                  <span>MOV {'mov' in u ? u.mov : 0}</span>
+                  <span>RNG {u.range}</span>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', gap: 6 }}>
+                  <span className="font-mono text-muted tnum" style={{ fontSize: 'var(--type-micro)' }}>
+                    {locked ? '🔒 Locked in tier' : `In Army: ${count}`}
+                  </span>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    {count > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-touch"
+                        onClick={() => removeOneUnit(u.id)}
+                        aria-label={`Remove ${u.name}`}
+                      >
+                        −
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary btn-touch"
+                      disabled={locked || isMaxCopy}
+                      onClick={() => addUnit(u.id)}
+                      aria-label={`Add ${u.name}`}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
+  const cartView = (
+    <div className="draft-cart">
+      <div className="drawer-header" style={{ padding: '8px 12px' }}>
+        <span className="font-display" style={{ fontSize: '0.92rem', fontWeight: 700 }}>
+          MY ARMY ({draftIds.length})
+        </span>
+        <span className="font-mono text-hype tnum" style={{ fontSize: 'var(--type-micro)' }}>
+          {formatCost(draftCounts.spent)} / {formatCost(activeTierCfg.funding_cap_usd)}
+        </span>
+      </div>
+
+      {/* Saved Custom Armies Quick Load */}
+      {savedArmies.filter((a) => a.tier === gameState.rules.tier).length > 0 && (
+        <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--border-hairline)', display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {savedArmies
+            .filter((a) => a.tier === gameState.rules.tier)
+            .slice(0, 4)
+            .map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setDraftIds([...a.unitIds])}
+              >
+                {a.name}
+              </button>
+            ))}
+        </div>
+      )}
+
+      <div className="scroll-y" style={{ flex: 1, minHeight: 0, padding: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {draftIds.length === 0 && (
+          <div className="text-muted" style={{ fontSize: 'var(--type-micro)', padding: 12, textAlign: 'center' }}>
+            Pick units from the catalog or load a faction preset!
+          </div>
+        )}
+        {Array.from(draftCounts.copyMap.entries()).map(([id, cnt]) => {
+          const def = data.unitsById[id] ?? data.executivesById[id] ?? data.signaturesById[id];
+          if (!def) return null;
+          return (
+            <div
+              key={id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '5px 7px',
+                background: 'var(--surface-inset)',
+                borderRadius: 'var(--radius-xs)',
+                fontSize: 'var(--type-micro)',
+              }}
+            >
+              <UnitSwatch unitClass={def.class} size="sm" />
+              <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {def.name}
+              </span>
+              <span className="font-mono text-hype tnum">{formatCost(def.cost * cnt)}</span>
+              <span className="pill pill-flat tnum">×{cnt}</span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ minHeight: 24, padding: '0 6px' }}
+                onClick={() => removeOneUnit(id)}
+              >
+                −
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      <div style={{ padding: 10, borderTop: '1px solid var(--border-hairline)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {!draftValidation.ok && (
+          <div className="pill pill-danger" style={{ whiteSpace: 'normal', padding: '4px 8px' }}>
+            {draftValidation.message}
+          </div>
+        )}
+        <button
+          type="button"
+          className="btn btn-cta btn-touch"
+          disabled={!draftValidation.ok || draftIds.length === 0}
+          onClick={() => {
+            submitArmyDraft(draftIds, draftPlayer);
+            setDraftIds([]);
+          }}
+        >
+          Lock Army &amp; Deploy ▶
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="screen-overlay">
+      <TickerRibbon
+        marketState={gameState.lockedMarketState}
+        isStale={marketFeed?.isStale}
+        isFallback={marketFeed?.isFallback}
+        fogOfWarActive={gameState.rules.fogOfWarActive}
+      />
+
+      <div className="screen-header-bar">
+        <div>
+          <h1 className="screen-title" style={{ fontSize: '1.1rem' }}>
+            ARMY DRAFT — {chosenFaction}{' '}
+            <span className={`pill ${draftPlayer === 'p1' ? 'pill-p1' : 'pill-p2'}`} style={{ marginLeft: 6 }}>
+              {draftPlayer === 'p1' ? '▲ P1' : '▼ P2'}
+            </span>
+          </h1>
+        </div>
+        <button type="button" className="btn btn-sm" onClick={leaveMatchToTitle}>
+          ← Exit
+        </button>
+      </div>
+
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 12, overflow: 'hidden' }}>
+        <div className="draft-shell" style={{ margin: '0 auto' }}>
+          {/* Sticky Budget Bar */}
+          <div className="budget-bar tnum">
+            <span className="pill pill-indigo">{gameState.rules.tier.replace('_', ' ').toUpperCase()}</span>
+            <strong className={isOverBudget ? 'text-bear' : 'text-hype'}>
+              {formatCost(draftCounts.spent)} / {formatCost(activeTierCfg.funding_cap_usd)}
+            </strong>
+            <div className="budget-gauge-track">
+              <div className={`budget-gauge-fill ${isOverBudget ? 'is-over' : ''}`} style={{ width: `${capPct}%` }} />
+            </div>
+            <span className="pill pill-flat">Squads {draftCounts.squads}/{activeTierCfg.max_squads}</span>
+            <span className={`pill ${activeTierCfg.max_executives === 0 ? 'pill-flat' : 'pill-hype'}`}>
+              Exec {draftCounts.execs}/{activeTierCfg.max_executives}
+            </span>
+            <span className={`pill ${activeTierCfg.max_signatures === 0 ? 'pill-flat' : 'pill-indigo'}`}>
+              Sig 2×2 {draftCounts.sigs}/{activeTierCfg.max_signatures}
+            </span>
+            <span className="pill pill-flat">Fodder {draftCounts.fodder}/4</span>
+          </div>
+
+          {isMobile && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <button
+                type="button"
+                className={`btn btn-touch ${mobileTab === 'catalog' ? 'btn-active' : ''}`}
+                onClick={() => setMobileTab('catalog')}
+              >
+                Catalog
+              </button>
+              <button
+                type="button"
+                className={`btn btn-touch ${mobileTab === 'army' ? 'btn-active' : ''}`}
+                onClick={() => setMobileTab('army')}
+              >
+                My Army ({draftIds.length})
+              </button>
+            </div>
+          )}
+
+          {isMobile ? (
+            mobileTab === 'catalog' ? rosterView : cartView
+          ) : (
+            <div className="draft-split">
+              {rosterView}
+              {cartView}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

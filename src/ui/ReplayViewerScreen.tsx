@@ -1,0 +1,312 @@
+/**
+ * Nasdaqia Tactics Online v1 — Deterministic Replay Viewer
+ * Play / Pause / Step / Speed through recorded matches, verify state hash integrity,
+ * export/import Base64url share codes, and browse recent local match history.
+ */
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { applyAction, createInitialState, loadMap, parseMapGrid } from '../core';
+import type { GameState, MapDef, ReplayLog } from '../core';
+import { BoardCanvas } from '../render';
+import { useGameStore } from '../state/gameStore';
+import {
+  decodeReplayShareCode,
+  deleteSavedReplay,
+  encodeReplayShareCode,
+  loadSavedReplays,
+} from '../state/replayStore';
+import { TickerRibbon } from './TickerRibbon';
+
+export const ReplayViewerScreen: React.FC = () => {
+  const {
+    data,
+    mapThemes,
+    spriteIndex,
+    marketFeed,
+    activeReplayToView,
+    currentReplayLog,
+    setScreen,
+    pushToast,
+    prefs,
+  } = useGameStore();
+
+  const [history, setHistory] = useState<ReplayLog[]>(() => loadSavedReplays());
+  const [selectedReplay, setSelectedReplay] = useState<ReplayLog | null>(
+    activeReplayToView ?? currentReplayLog ?? history[0] ?? null
+  );
+  const [mapDef, setMapDef] = useState<MapDef | null>(null);
+  const [stepIdx, setStepIdx] = useState<number>(0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState<number>(1);
+  const [codeInput, setCodeInput] = useState('');
+
+  useEffect(() => {
+    if (!selectedReplay) return;
+    let alive = true;
+    void loadMap(selectedReplay.rules.mapId)
+      .then((m) => {
+        if (alive) setMapDef(m);
+      })
+      .catch(() => {});
+    setStepIdx(0);
+    setPlaying(false);
+    return () => {
+      alive = false;
+    };
+  }, [selectedReplay]);
+
+  // Step timer
+  useEffect(() => {
+    if (!playing || !selectedReplay) return;
+    if (stepIdx >= selectedReplay.actions.length) {
+      setPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setStepIdx((prev) => Math.min(selectedReplay.actions.length, prev + 1));
+    }, Math.max(120, Math.round(700 / speed)));
+    return () => window.clearTimeout(timer);
+  }, [playing, selectedReplay, speed, stepIdx]);
+
+  const playbackState = useMemo<{ state: GameState | null; hashOk: boolean }>(() => {
+    if (!data || !selectedReplay || !mapDef) return { state: null, hashOk: true };
+    let st = createInitialState({
+      data,
+      mapDef,
+      matchSeed: selectedReplay.matchSeed,
+      marketState: selectedReplay.lockedMarketState,
+      matchId: selectedReplay.matchId,
+      rules: selectedReplay.rules,
+    });
+    let hashOk = true;
+    const count = Math.min(stepIdx, selectedReplay.actions.length);
+    for (let i = 0; i < count; i++) {
+      const entry = selectedReplay.actions[i];
+      const res = applyAction(st, entry.action, data);
+      if (!res.ok) {
+        hashOk = false;
+        break;
+      }
+      st = res.state;
+      if (entry.stateHashAfter && st.stateHash !== entry.stateHashAfter) {
+        hashOk = false;
+      }
+    }
+    return { state: st, hashOk };
+  }, [data, mapDef, selectedReplay, stepIdx]);
+
+  const parsedMap = useMemo(() => {
+    if (!mapDef || !selectedReplay) return null;
+    return parseMapGrid(mapDef, {
+      enableV11Terrain: selectedReplay.rules.enableV11Terrain,
+      enableVixHazards: selectedReplay.rules.enableVixHazards,
+      vixRegime: selectedReplay.lockedMarketState.vix.regime,
+    });
+  }, [mapDef, selectedReplay]);
+
+  const mapTheme = selectedReplay && mapThemes ? mapThemes.maps[selectedReplay.rules.mapId] ?? null : null;
+
+  const handleExport = async () => {
+    if (!selectedReplay) return;
+    const code = encodeReplayShareCode(selectedReplay);
+    setCodeInput(code);
+    try {
+      await navigator.clipboard.writeText(code);
+      pushToast('Copied Base64url replay share code!', 'bull');
+    } catch {
+      pushToast('Replay code written to text input.', 'info');
+    }
+  };
+
+  const handleImport = () => {
+    const decoded = decodeReplayShareCode(codeInput);
+    if (!decoded) {
+      pushToast('Invalid replay share code or JSON.', 'error');
+      return;
+    }
+    setSelectedReplay(decoded);
+    pushToast(`Loaded replay ${decoded.matchId} (${decoded.actions.length} actions)`, 'bull');
+  };
+
+  return (
+    <div className="screen-overlay">
+      <TickerRibbon
+        marketState={selectedReplay?.lockedMarketState ?? marketFeed?.state ?? null}
+        isStale={marketFeed?.isStale}
+        isFallback={marketFeed?.isFallback}
+        locked={Boolean(selectedReplay)}
+      />
+
+      <div className="screen-header-bar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <h1 className="screen-title" style={{ fontSize: '1.15rem' }}>
+            REPLAY VIEWER
+          </h1>
+          {selectedReplay && (
+            <span className={`pill ${playbackState.hashOk ? 'pill-bull' : 'pill-danger'} tnum`}>
+              {playbackState.hashOk ? '✓ STATE HASH OK' : '⚠ DRIFT DETECTED'}
+            </span>
+          )}
+        </div>
+        <button type="button" className="btn btn-sm" onClick={() => setScreen('title')}>
+          ← Title
+        </button>
+      </div>
+
+      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(210px, 260px) minmax(0, 1fr)', overflow: 'hidden' }}>
+        {/* Left Match History & Import */}
+        <aside className="scroll-y" style={{ padding: 10, borderRight: '1px solid var(--border-hairline)', background: 'var(--surface-rail)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="rail-section-title">Import / Export Code</div>
+          <input
+            type="text"
+            value={codeInput}
+            onChange={(e) => setCodeInput(e.target.value)}
+            placeholder="Base64url replay code..."
+            className="input-field font-mono"
+            style={{ fontSize: 'var(--type-micro)', minHeight: 30 }}
+          />
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className="btn btn-sm btn-primary" style={{ flex: 1 }} onClick={handleImport}>
+              Load Code
+            </button>
+            <button type="button" className="btn btn-sm" disabled={!selectedReplay} onClick={() => void handleExport()}>
+              Export
+            </button>
+          </div>
+
+          <div className="rail-section-title" style={{ marginTop: 6 }}>
+            Recent Matches ({history.length})
+          </div>
+          {history.length === 0 ? (
+            <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>
+              Complete a match (or paste a share code) to inspect every action deterministically!
+            </div>
+          ) : (
+            history.map((r) => (
+              <div
+                key={r.matchId}
+                style={{
+                  padding: 7,
+                  borderRadius: 'var(--radius-xs)',
+                  background: selectedReplay?.matchId === r.matchId ? 'var(--accent-primary-tint)' : 'var(--surface-card)',
+                  border: `1px solid ${selectedReplay?.matchId === r.matchId ? 'var(--accent-primary)' : 'var(--border-hairline)'}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                <button
+                  type="button"
+                  style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 2 }}
+                  onClick={() => setSelectedReplay(r)}
+                >
+                  <strong className="font-mono" style={{ fontSize: 'var(--type-micro)' }}>
+                    {r.rules.mapId.replace(/_/g, ' ')}
+                  </strong>
+                  <span className="text-muted font-mono tnum" style={{ fontSize: 'var(--type-micro)' }}>
+                    {r.actions.length} acts · Seed {r.matchSeed}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost text-danger"
+                  style={{ alignSelf: 'flex-end', minHeight: 22 }}
+                  onClick={() => setHistory(deleteSavedReplay(r.matchId))}
+                >
+                  Remove
+                </button>
+              </div>
+            ))
+          )}
+        </aside>
+
+        {/* Center Board Playback */}
+        <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
+          <div style={{ flex: 1, minHeight: 0, position: 'relative', background: 'var(--bg-canvas)' }}>
+            {selectedReplay && parsedMap ? (
+              <BoardCanvas
+                map={parsedMap}
+                mapTheme={mapTheme}
+                gameState={playbackState.state}
+                viewerPlayer="spectator"
+                cameraPreset="orbit_2_5d"
+                spriteIndex={spriteIndex}
+                reducedMotion={prefs.reducedMotion}
+              />
+            ) : (
+              <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center' }}>
+                <div style={{ maxWidth: 420 }}>
+                  <h2 className="font-display" style={{ margin: '0 0 8px' }}>NO REPLAY SELECTED</h2>
+                  <p className="text-secondary" style={{ fontSize: 'var(--type-body)' }}>
+                    Play a Skirmish, Tutorial, or Local Hotseat match to record a deterministic replay automatically, or import a Base64url share code from the sidebar.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Scrubber Dock */}
+          <div className="replay-scrubber-dock tnum">
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!selectedReplay || stepIdx <= 0}
+              onClick={() => {
+                setPlaying(false);
+                setStepIdx((p) => Math.max(0, p - 1));
+              }}
+            >
+              ◀ Step
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={!selectedReplay || selectedReplay.actions.length === 0}
+              onClick={() => setPlaying((p) => !p)}
+            >
+              {playing ? '⏸ Pause' : '▶ Play'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!selectedReplay || stepIdx >= selectedReplay.actions.length}
+              onClick={() => {
+                setPlaying(false);
+                setStepIdx((p) => Math.min(selectedReplay?.actions.length ?? 0, p + 1));
+              }}
+            >
+              Step ▶
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={selectedReplay?.actions.length ?? 0}
+              value={stepIdx}
+              onChange={(e) => {
+                setPlaying(false);
+                setStepIdx(Number(e.target.value));
+              }}
+              style={{ flex: 1, minWidth: 100 }}
+              aria-label="Replay step scrubber"
+            />
+            <span className="font-mono replay-scrubber-time" style={{ fontSize: 'var(--type-micro)' }}>
+              {stepIdx} / {selectedReplay?.actions.length ?? 0}
+            </span>
+            <select
+              value={speed}
+              onChange={(e) => setSpeed(Number(e.target.value))}
+              className="input-field font-mono"
+              style={{ width: 72, minHeight: 28, padding: '2px 6px' }}
+              aria-label="Playback speed"
+            >
+              <option value={0.5}>0.5×</option>
+              <option value={1}>1×</option>
+              <option value={2}>2×</option>
+              <option value={4}>4×</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

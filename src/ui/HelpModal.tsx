@@ -1,0 +1,100 @@
+/**
+ * Nasdaqia Tactics Online v1 — Help & Keyboard Shortcuts Modal
+ */
+
+import React from 'react';
+import { useGameStore } from '../state/gameStore';
+
+const SHORTCUTS: ReadonlyArray<{ key: string; desc: string }> = [
+  { key: '1 / 2 / 3', desc: 'Switch camera: Top-Down / 2.5D Orbit / Eye-Level' },
+  { key: 'L', desc: 'Toggle Right Intel Rail Legend tab / drawer' },
+  { key: 'G', desc: 'Select active Goddess / open Goddess drawer' },
+  { key: 'Tab', desc: 'Cycle to next unacted ready unit' },
+  { key: 'Space / E', desc: 'End Turn (when not inside a modal/input)' },
+  { key: 'U', desc: 'Undo last Move (if unlocked)' },
+  { key: 'M', desc: 'Mute / Unmute all audio' },
+  { key: 'Esc', desc: 'Deselect unit, cancel skill target, or close overlay' },
+  { key: '?', desc: 'Open or close this Help reference' },
+];
+
+export const HelpModal: React.FC = () => {
+  const { helpOpen, setHelpOpen } = useGameStore();
+  if (!helpOpen) return null;
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="help-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setHelpOpen(false);
+      }}
+    >
+      <div className="modal-card" style={{ maxWidth: 640 }}>
+        <div className="modal-header">
+          <h2 id="help-modal-title" className="font-display" style={{ margin: 0, fontSize: '1.15rem' }}>
+            HELP &amp; KEYBOARD SHORTCUTS
+          </h2>
+          <button
+            type="button"
+            className="drawer-close-btn"
+            style={{ minWidth: 36, minHeight: 36 }}
+            onClick={() => setHelpOpen(false)}
+            aria-label="Close help"
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="modal-body">
+          <section>
+            <div className="rail-section-title" style={{ marginBottom: 6 }}>
+              Keyboard Controls
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 6 }}>
+              {SHORTCUTS.map((s) => (
+                <div
+                  key={s.key}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '6px 8px',
+                    background: 'var(--surface-inset)',
+                    borderRadius: 'var(--radius-xs)',
+                    border: '1px solid var(--border-hairline)',
+                    fontSize: 'var(--type-micro)',
+                  }}
+                >
+                  <span className="keycap">{s.key}</span>
+                  <span className="text-secondary">{s.desc}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <div className="rail-section-title" style={{ marginBottom: 6 }}>
+              Core Canon Rules Cheat Sheet
+            </div>
+            <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text-secondary)', fontSize: 'var(--type-ui)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <li><strong>Three Flanks &amp; CP:</strong> Units spend 1 CP in their primary flank. Crossing a flank divider incurs a <strong>+3 MOV toll</strong> (waived by Alpha Bot / Metaverse Pivot).</li>
+              <li><strong>Zero Counterattacks:</strong> Attacks deal one-way damage only. Check the Zero-Click Forecast before clicking!</li>
+              <li><strong>Terrain Cover:</strong> <code>Grove</code> = +1 DEF / -10% Hit vs Ranged &amp; Siege. <code>Rubble</code> = +2 DEF / -15% Hit vs Ranged &amp; Siege. Melee ignores cover Hit penalty. <code>Road</code> = 1 MOV + <strong>+1 bonus MOV</strong> when starting on Road.</li>
+              <li><strong>Victory:</strong> KO the enemy Goddess (Hostile Takeover), hold all 5 Exchange Points for 3 consecutive turns (Market Monopoly), or win the 4-level Market Close tiebreaker.</li>
+              <li><strong>Closing Bell (Final 4 Rounds):</strong> All units gain <strong>+1 ATK</strong>, <strong>+4% Crit</strong>, and <strong>all healing is disabled</strong>.</li>
+              <li><strong>Hyperscale Form (10H, 0 CP):</strong> Max 12 Hype, grants +2 ATK, +2 DEF, +1 MOV, and -1H Goddess skill costs (min 1H). Reverts at 0H on turns after activation grace.</li>
+            </ul>
+          </section>
+        </div>
+
+        <div className="modal-footer">
+          <button type="button" className="btn btn-primary" onClick={() => setHelpOpen(false)}>
+            Got It
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

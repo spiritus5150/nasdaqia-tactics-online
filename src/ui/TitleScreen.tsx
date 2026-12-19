@@ -1,0 +1,269 @@
+/**
+ * Nasdaqia Tactics Online v1 — Title Screen
+ * Safe-scroll (`justify-content: flex-start`, inner hero `margin: auto 0`) guaranteeing
+ * `getBoundingClientRect().top >= 0` across 1280x720, 1440x900, 390x844, and 844x390.
+ */
+
+import React from 'react';
+import { assetUrl } from '../core';
+import { useGameStore } from '../state/gameStore';
+import { TickerRibbon } from './TickerRibbon';
+import { IconGear, IconSoundOff, IconSoundOn } from './uiIcons';
+
+export const TitleScreen: React.FC = () => {
+  const {
+    mapThemes,
+    marketFeed,
+    startQuickSkirmish,
+    startMatch,
+    startDailyChallenge,
+    startTutorialMatch,
+    setSetupConfig,
+    setSetupModalOpen,
+    setOnlineModalOpen,
+    setScreen,
+    openDrawer,
+    audioMuted,
+    toggleMute,
+    prefs,
+    cycleUiMode,
+    setHelpOpen,
+  } = useGameStore();
+
+  const heroBackdrop = assetUrl(mapThemes?.titleBackdrop ?? 'assets/maps/title_exchange_hero.webp');
+
+  return (
+    <div className="title-screen">
+      <TickerRibbon
+        marketState={marketFeed?.state ?? null}
+        isStale={marketFeed?.isStale}
+        isFallback={marketFeed?.isFallback}
+        placement="top"
+      />
+
+      <div
+        className="title-backdrop"
+        style={{ backgroundImage: `url("${heroBackdrop}")` }}
+        aria-hidden="true"
+      />
+      <div className="title-backdrop-scrim" aria-hidden="true" />
+
+      <div className="title-scroll-area scroll-y">
+        <div className="title-hero-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
+            <header className="title-brand-header">
+              <div className="title-eyebrow">
+                <span>DIVISION 6 // SILENT NIGHTS</span>
+                <span className="pill pill-hype">LIVE MARKET META</span>
+              </div>
+              <h1 className="title-wordmark">NASDAQIA</h1>
+              <div className="title-subtag">TACTICS ONLINE // v1.0</div>
+            </header>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={toggleMute}
+                aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
+              >
+                {audioMuted ? <IconSoundOff size={15} /> : <IconSoundOn size={15} />}
+                <span>{audioMuted ? 'Muted' : 'Audio'}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm font-mono"
+                onClick={cycleUiMode}
+                title="Cycle UI responsive layout override"
+              >
+                UI: {prefs.uiModeOverride.toUpperCase()}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setHelpOpen(true)}
+                aria-label="Help and keybindings"
+              >
+                ?
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => openDrawer('settings')}
+                aria-label="Settings"
+              >
+                <IconGear size={15} />
+              </button>
+            </div>
+          </div>
+
+          {/* Primary Play Modes (2x2 Desktop / 1-col Mobile) */}
+          <div className="title-mode-grid">
+            <button
+              type="button"
+              className="mode-card mode-card--primary"
+              onClick={() => void startQuickSkirmish()}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <span className="pill pill-indigo">VS AI</span>
+                  <span className="pill pill-flat">ALL 9 MAPS</span>
+                </div>
+                <div className="mode-card-title">Quick Skirmish</div>
+                <div className="mode-card-desc">
+                  Small $24 · Medium $48 · Large $72 vs. AI with Blind Goddess Pick, v1.1+ terrain &amp; live market meta.
+                </div>
+              </div>
+              <span className="btn btn-cta" style={{ alignSelf: 'flex-start' }}>
+                PLAY SKIRMISH ▶
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="mode-card mode-card--featured"
+              onClick={() => setOnlineModalOpen(true)}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <span className="pill pill-hype">ONLINE PVP</span>
+                  <span className="pill pill-flat">4-LETTER CODE</span>
+                </div>
+                <div className="mode-card-title">Online PvP Room</div>
+                <div className="mode-card-desc">
+                  Host or join a private PeerJS room (<code>?room=WXYZ</code>) with commit-reveal Blind Goddess Pick &amp; Fischer clocks.
+                </div>
+              </div>
+              <span className="btn btn-hype" style={{ alignSelf: 'flex-start', minHeight: 38, padding: '0 20px' }}>
+                OPEN LOBBY ⚡
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="mode-card"
+              onClick={() => {
+                setSetupConfig({ mode: 'draft', tier: 'medium_ranked' });
+                setSetupModalOpen(true);
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <span className="pill pill-bull">RANKED / CUSTOM</span>
+                  <span className="pill pill-flat">$48 STANDARD</span>
+                </div>
+                <div className="mode-card-title">Custom Draft &amp; Rules</div>
+                <div className="mode-card-desc">
+                  Configure Open Market / Forecast of War, VIX Volatility Rifts, Classic Core-7 vs v1.1+, or Neutral Mode.
+                </div>
+              </div>
+              <span className="btn btn-cta" style={{ alignSelf: 'flex-start', minHeight: 34, padding: '0 16px', fontSize: '0.78rem' }}>
+                CONFIGURE DRAFT →
+              </span>
+            </button>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+              <button
+                type="button"
+                className="mode-card"
+                onClick={() => void startDailyChallenge()}
+                style={{ padding: 13 }}
+              >
+                <div>
+                  <span className="pill pill-warn" style={{ marginBottom: 4, display: 'inline-flex' }}>
+                    DAILY
+                  </span>
+                  <div className="mode-card-title" style={{ fontSize: '0.98rem' }}>
+                    Daily Challenge
+                  </div>
+                  <div className="mode-card-desc" style={{ fontSize: 'var(--type-ui)' }}>
+                    Fixed daily seed synced to today&apos;s market close.
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="mode-card"
+                onClick={() => void startMatch({ mode: 'hotseat', tier: 'medium_ranked', mapId: 'medium_ipo_trading_floor' })}
+                style={{ padding: 13 }}
+              >
+                <div>
+                  <span className="pill pill-p1" style={{ marginBottom: 4, display: 'inline-flex' }}>
+                    2P LOCAL
+                  </span>
+                  <div className="mode-card-title" style={{ fontSize: '0.98rem' }}>
+                    Local Hotseat
+                  </div>
+                  <div className="mode-card-desc" style={{ fontSize: 'var(--type-ui)' }}>
+                    Pass-the-device with Fog privacy curtain.
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Meta Utility Row */}
+          <div className="title-util-row">
+            <button
+              type="button"
+              className="title-util-btn"
+              onClick={() => void startTutorialMatch()}
+            >
+              🎓 Tutorial
+            </button>
+            <button
+              type="button"
+              className="title-util-btn"
+              onClick={() => setScreen('builder')}
+            >
+              🛡 Army Builder
+            </button>
+            <button
+              type="button"
+              className="title-util-btn"
+              onClick={() => setScreen('codex')}
+            >
+              📖 Codex (141)
+            </button>
+            <button
+              type="button"
+              className="title-util-btn"
+              onClick={() => setScreen('jukebox')}
+            >
+              🎵 Jukebox
+            </button>
+            <button
+              type="button"
+              className="title-util-btn"
+              onClick={() => setScreen('replay')}
+            >
+              ⏪ Replays
+            </button>
+          </div>
+
+          {/* Compact Canon Footer */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              gap: 8,
+              fontSize: 'var(--type-micro)',
+              color: 'var(--text-muted)',
+              fontFamily: 'var(--font-mono)',
+            }}
+          >
+            <span>
+              Market Status:{' '}
+              <strong className={marketFeed?.isFallback || marketFeed?.isStale ? 'text-warn' : 'text-bull'}>
+                {marketFeed?.statusLabel ?? 'Loading...'}
+              </strong>
+            </span>
+            <span>5 Goddesses · 141 Entities · 9 Maps · 14 Tracks · 44 SFX</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
