@@ -1093,6 +1093,186 @@
   background: var(--surface-inset);
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+
+.stat-mini-grid--goddess {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.stat-mini-cell--market {
+  border: 1px solid transparent;
+}
+
+.stat-mini-cell--market.is-bull {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.32);
+}
+
+.stat-mini-cell--market.is-bear {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(244, 63, 94, 0.36);
+}
+
+.stat-mini-cell--market.is-flat {
+  border-color: var(--border-hairline);
+}
+
+.stat-val-with-delta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.stat-delta {
+  font-size: 0.92em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.stat-delta--bull {
+  color: #4ade80;
+}
+
+.stat-delta--bear {
+  color: #fb7185;
+}
+
+.stat-delta--flat {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.goddess-market-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  font-size: var(--type-micro);
+}
+
+.goddess-market-legend-title {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.goddess-market-legend-tiers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.goddess-market-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 7px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-inset);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  line-height: 1.25;
+}
+
+.goddess-market-strip--bull {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.goddess-market-strip--bear {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(244, 63, 94, 0.38);
+}
+
+.goddess-market-strip--flat {
+  background: var(--surface-inset);
+  border-color: var(--border-hairline);
+}
+
+.goddess-market-strip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.goddess-market-price {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.goddess-market-tier {
+  font-weight: 700;
+  font-size: 0.92em;
+  letter-spacing: 0.03em;
+}
+
+.goddess-market-strip--bull .goddess-market-tier,
+.goddess-market-strip--bull .goddess-market-effect {
+  color: #4ade80;
+}
+
+.goddess-market-strip--bear .goddess-market-tier,
+.goddess-market-strip--bear .goddess-market-effect {
+  color: #fb7185;
+}
+
+.goddess-market-strip--flat .goddess-market-tier,
+.goddess-market-strip--flat .goddess-market-effect {
+  color: var(--text-muted);
+}
+
+.goddess-market-effect {
+  font-weight: 700;
+}
+
+.goddess-market-hype-chip {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  color: var(--hype-primary);
+  font-weight: 700;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+.hud-goddess-market-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  font-weight: 600;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-inset);
+  color: var(--text-muted);
+}
+
+.hud-goddess-market-pill--bull {
+  background: rgba(34, 197, 94, 0.13);
+  border-color: rgba(34, 197, 94, 0.35);
+  color: #4ade80;
+}
+
+.hud-goddess-market-pill--bear {
+  background: rgba(244, 63, 94, 0.13);
+  border-color: rgba(244, 63, 94, 0.38);
+  color: #fb7185;
 }
 
 /* --- Army Draft Split Layout & Budget Bar --- */

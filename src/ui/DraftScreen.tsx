@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { validateDraft } from '../core';
+import { getGoddessMarketModifier, validateDraft } from '../core';
 import type { Faction, UnitClass } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { getPresetFor } from '../state/presets';
@@ -196,6 +196,27 @@ export const DraftScreen: React.FC = () => {
 
         <div className="screen-scroll">
           <div className="goddess-pick-wrap">
+            {(() => {
+              const isNeutralMode =
+                gameState.rules.neutralMarketMode ||
+                gameState.lockedMarketState.source === 'neutral_mode';
+              return (
+                <div className="goddess-market-legend" data-testid="goddess-market-legend">
+                  <span className="goddess-market-legend-title">
+                    {isNeutralMode
+                      ? 'NEUTRAL MARKET MODE · Stock Modifiers Disabled (0/0)'
+                      : `LIVE STOCK IMPACT · ${gameState.lockedMarketState.market_date}`}
+                  </span>
+                  <div className="goddess-market-legend-tiers tnum">
+                    <span className="pill pill-bull">≥+3% · +2/+2 +1H</span>
+                    <span className="pill pill-bull">≥+0.75% · +1/+1</span>
+                    <span className="pill pill-flat">±0.74% · 0/0</span>
+                    <span className="pill pill-bear">≤-0.75% · -1/-1</span>
+                    <span className="pill pill-bear">≤-3% · -2/-2</span>
+                  </div>
+                </div>
+              );
+            })()}
             <div className="goddess-pick-deck">
               {data.goddesses.goddesses.map((g) => {
                 const meta = FACTION_META[g.faction];
@@ -208,6 +229,18 @@ export const DraftScreen: React.FC = () => {
                 const stats = isHyper ? g.hyperscale_stats : g.human_stats;
                 const snap = gameState.lockedMarketState.tickers[meta.key as keyof typeof gameState.lockedMarketState.tickers];
                 const buff = getBuffTierDisplay(snap.buff_tier);
+                const marketMod = getGoddessMarketModifier(gameState.lockedMarketState, g.faction);
+                const deltaTone = marketMod.atk > 0 ? 'bull' : marketMod.atk < 0 ? 'bear' : 'flat';
+                const formatDelta = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '+0');
+                const effectiveAtk = Math.max(0, stats.atk + marketMod.atk);
+                const effectiveDef = Math.max(0, stats.def + marketMod.def);
+                const priceStr = snap.close > 0 ? `$${snap.close.toFixed(2)}` : 'NEUTRAL';
+                const impactSummary =
+                  marketMod.atk > 0
+                    ? `+${marketMod.atk} ATK · +${marketMod.def} DEF`
+                    : marketMod.atk < 0
+                      ? `${marketMod.atk} ATK · ${marketMod.def} DEF`
+                      : '0 ATK · 0 DEF';
                 const isSelected = selectedGoddessId === g.id;
 
                 return (
@@ -248,11 +281,48 @@ export const DraftScreen: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="stat-mini-grid tnum">
+                      <div
+                        className={`goddess-market-strip goddess-market-strip--${deltaTone}`}
+                        data-testid={`goddess-market-impact-${meta.key}`}
+                        title={`${g.ticker} ${priceStr} (${formatSignedPct(snap.daily_change_pct)} today, 5D ${formatSignedPct(snap.trend_5d_pct)}) — ${buff.label}: ${impactSummary}${marketMod.startingHype > 0 ? ' (+1 Starting Hype on Turn 1)' : ''}`}
+                      >
+                        <div className="goddess-market-strip-row">
+                          <span className="goddess-market-price tnum">{priceStr}</span>
+                          <span className="goddess-market-tier">{buff.label}</span>
+                        </div>
+                        <div className="goddess-market-strip-row">
+                          <span className="goddess-market-effect tnum">{impactSummary}</span>
+                          {marketMod.startingHype > 0 && (
+                            <span className="goddess-market-hype-chip tnum">+1H START</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="stat-mini-grid stat-mini-grid--goddess tnum">
                         <div className="stat-mini-cell"><span className="text-muted">HP</span><strong>{stats.hp}</strong></div>
-                        <div className="stat-mini-cell"><span className="text-muted">ATK</span><strong>{stats.atk}</strong></div>
-                        <div className="stat-mini-cell"><span className="text-muted">DEF</span><strong>{stats.def}</strong></div>
                         <div className="stat-mini-cell"><span className="text-muted">MOV</span><strong>{stats.mov}</strong></div>
+                        <div
+                          className={`stat-mini-cell stat-mini-cell--market is-${deltaTone}`}
+                          data-testid={`goddess-stat-atk-${meta.key}`}
+                          title={`Base ${stats.atk} ${formatDelta(marketMod.atk)} (${g.ticker} ${buff.label}) = ${effectiveAtk} effective ATK`}
+                        >
+                          <span className="text-muted">ATK</span>
+                          <span className="stat-val-with-delta">
+                            <strong>{stats.atk}</strong>
+                            <span className={`stat-delta stat-delta--${deltaTone}`}>{formatDelta(marketMod.atk)}</span>
+                          </span>
+                        </div>
+                        <div
+                          className={`stat-mini-cell stat-mini-cell--market is-${deltaTone}`}
+                          data-testid={`goddess-stat-def-${meta.key}`}
+                          title={`Base ${stats.def} ${formatDelta(marketMod.def)} (${g.ticker} ${buff.label}) = ${effectiveDef} effective DEF`}
+                        >
+                          <span className="text-muted">DEF</span>
+                          <span className="stat-val-with-delta">
+                            <strong>{stats.def}</strong>
+                            <span className={`stat-delta stat-delta--${deltaTone}`}>{formatDelta(marketMod.def)}</span>
+                          </span>
+                        </div>
                         <div className="stat-mini-cell"><span className="text-muted">LDR</span><strong>{stats.leadership}</strong></div>
                         <div className="stat-mini-cell"><span className="text-muted">BRV</span><strong>{stats.bravery}</strong></div>
                       </div>

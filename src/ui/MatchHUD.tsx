@@ -17,6 +17,7 @@ import {
   getEffectiveGoddessSkillCost,
   getEffectiveMov,
   getFlankForUnitPos,
+  getGoddessMarketModifier,
   getLiveUnitCount,
   getUnitSignatureOrExecSkillId,
   getSkillDefLookupInfo,
@@ -43,6 +44,8 @@ import {
   IconSoundOn,
   TeamBadge,
   UnitSwatch,
+  formatSignedPct,
+  getBuffTierDisplay,
   normalizeUnitClassLabel,
   resolveSpritePath,
 } from './uiIcons';
@@ -495,6 +498,24 @@ export const MatchHUD: React.FC = () => {
                 <div className="goddess-sub">
                   {facMeta.ticker} · {commandGoddess.isHyperscale ? facMeta.hyperForm : 'Human Form'}
                 </div>
+                {(() => {
+                  const mMod = getGoddessMarketModifier(gameState.lockedMarketState, commandGoddess.faction);
+                  const mBuff = getBuffTierDisplay(mMod.buffTier);
+                  const mTone = mMod.atk > 0 ? 'bull' : mMod.atk < 0 ? 'bear' : 'flat';
+                  const atkStr = mMod.atk > 0 ? `+${mMod.atk}` : `${mMod.atk}`;
+                  const defStr = mMod.def > 0 ? `+${mMod.def}` : `${mMod.def}`;
+                  return (
+                    <div
+                      className={`hud-goddess-market-pill hud-goddess-market-pill--${mTone} tnum`}
+                      data-testid="hud-goddess-market-mod"
+                      title={`${mMod.symbol} ${formatSignedPct(mMod.dailyChangePct)} (${mBuff.label}): ${atkStr} ATK / ${defStr} DEF${mMod.startingHype > 0 ? ' · +1 Starting Hype' : ''}`}
+                    >
+                      <span>{mMod.symbol} {formatSignedPct(mMod.dailyChangePct)}</span>
+                      <span>·</span>
+                      <span>{atkStr}/{defStr}</span>
+                    </div>
+                  );
+                })()}
                 <div className="tnum font-mono" style={{ fontSize: 'var(--type-micro)', marginTop: 3 }}>
                   HP {commandGoddess.hp}/{commandGoddess.maxHp}
                 </div>

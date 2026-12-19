@@ -5,11 +5,11 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { FACTION_LIST } from '../core';
+import { FACTION_LIST, getGoddessMarketModifier } from '../core';
 import type { AnyUnitDef, Faction, UnitClass } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { TickerRibbon } from './TickerRibbon';
-import { FACTION_META, UnitSwatch, formatCost, resolveSpritePath } from './uiIcons';
+import { FACTION_META, UnitSwatch, formatCost, formatSignedPct, getBuffTierDisplay, resolveSpritePath } from './uiIcons';
 
 type CodexCategory = 'ALL' | 'goddess' | 'executive' | 'signature' | 'base' | 'token';
 
@@ -330,14 +330,62 @@ export const CodexScreen: React.FC = () => {
             </div>
 
             {'human_stats' in selDef ? (
-              <div className="stat-mini-grid tnum">
-                <div className="stat-mini-cell"><span className="text-muted">HP</span><strong>{selDef.human_stats.hp}</strong></div>
-                <div className="stat-mini-cell"><span className="text-muted">ATK</span><strong>{selDef.human_stats.atk}</strong></div>
-                <div className="stat-mini-cell"><span className="text-muted">DEF</span><strong>{selDef.human_stats.def}</strong></div>
-                <div className="stat-mini-cell"><span className="text-muted">MOV</span><strong>{selDef.human_stats.mov}</strong></div>
-                <div className="stat-mini-cell"><span className="text-muted">LDR</span><strong>{selDef.human_stats.leadership}</strong></div>
-                <div className="stat-mini-cell"><span className="text-muted">BRV</span><strong>{selDef.human_stats.bravery}</strong></div>
-              </div>
+              (() => {
+                const mState = marketFeed?.state ?? null;
+                const meta = FACTION_META[selDef.faction];
+                const marketMod = mState ? getGoddessMarketModifier(mState, selDef.faction) : null;
+                const snap = mState ? mState.tickers[meta.key as keyof typeof mState.tickers] : null;
+                const buff = snap ? getBuffTierDisplay(snap.buff_tier) : null;
+                const deltaTone = !marketMod ? 'flat' : marketMod.atk > 0 ? 'bull' : marketMod.atk < 0 ? 'bear' : 'flat';
+                const fmtD = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '+0');
+                const impactSummary = !marketMod
+                  ? '0 ATK · 0 DEF'
+                  : marketMod.atk > 0
+                    ? `+${marketMod.atk} ATK · +${marketMod.def} DEF`
+                    : marketMod.atk < 0
+                      ? `${marketMod.atk} ATK · ${marketMod.def} DEF`
+                      : '0 ATK · 0 DEF';
+                return (
+                  <>
+                    <div className="stat-mini-grid stat-mini-grid--goddess tnum">
+                      <div className="stat-mini-cell"><span className="text-muted">HP</span><strong>{selDef.human_stats.hp}</strong></div>
+                      <div className="stat-mini-cell"><span className="text-muted">MOV</span><strong>{selDef.human_stats.mov}</strong></div>
+                      <div className={`stat-mini-cell stat-mini-cell--market is-${deltaTone}`}>
+                        <span className="text-muted">ATK</span>
+                        <span className="stat-val-with-delta">
+                          <strong>{selDef.human_stats.atk}</strong>
+                          {marketMod && <span className={`stat-delta stat-delta--${deltaTone}`}>{fmtD(marketMod.atk)}</span>}
+                        </span>
+                      </div>
+                      <div className={`stat-mini-cell stat-mini-cell--market is-${deltaTone}`}>
+                        <span className="text-muted">DEF</span>
+                        <span className="stat-val-with-delta">
+                          <strong>{selDef.human_stats.def}</strong>
+                          {marketMod && <span className={`stat-delta stat-delta--${deltaTone}`}>{fmtD(marketMod.def)}</span>}
+                        </span>
+                      </div>
+                      <div className="stat-mini-cell"><span className="text-muted">LDR</span><strong>{selDef.human_stats.leadership}</strong></div>
+                      <div className="stat-mini-cell"><span className="text-muted">BRV</span><strong>{selDef.human_stats.bravery}</strong></div>
+                    </div>
+                    {marketMod && snap && buff && (
+                      <div className={`goddess-market-strip goddess-market-strip--${deltaTone}`}>
+                        <div className="goddess-market-strip-row">
+                          <span className="goddess-market-price tnum">
+                            {selDef.ticker} {snap.close > 0 ? `$${snap.close.toFixed(2)}` : 'NEUTRAL'} ({formatSignedPct(snap.daily_change_pct)})
+                          </span>
+                          <span className="goddess-market-tier">{buff.label}</span>
+                        </div>
+                        <div className="goddess-market-strip-row">
+                          <span className="goddess-market-effect tnum">{impactSummary}</span>
+                          {marketMod.startingHype > 0 && (
+                            <span className="goddess-market-hype-chip tnum">+1H START</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()
             ) : (
               <div className="stat-mini-grid tnum">
                 <div className="stat-mini-cell"><span className="text-muted">HP</span><strong>{selDef.hp}</strong></div>
