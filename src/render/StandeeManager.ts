@@ -26,12 +26,17 @@ import type {
   UnitClass,
   UnitInstance,
 } from '../core/types';
+import {
+  getDecodedBattleImage,
+  loadDecodedBattleImage,
+} from '../ui/battle/spritePreload';
 import { tileToWorld } from './TerrainBuilder';
 import {
   RENDER_TEAM_COLORS,
   STANDEE_BASE_COLORS,
   STANDEE_BEVEL_COLORS,
   type BoardViewer,
+  type PrewarmStats,
 } from './types';
 
 export function computeLiveModelCount(
@@ -204,9 +209,16 @@ export class StandeeManager {
   private readonly spriteTexCache = new Map<string, THREE.Texture>();
   private readonly fallbackTexCache = new Map<UnitClass, THREE.CanvasTexture>();
   private readonly pendingLoads = new Set<string>();
+  private readonly failedLoadAttempts = new Map<string, number>();
+  private readonly trackedSpriteKeys = new Set<string>();
   private readonly maxAnisotropy: number;
 
   private spriteIndex: SpriteIndex | null = null;
+  private lastGameState: GameState | null = null;
+  private lastMatchId: string | null = null;
+  private fallbackRenders = 0;
+  private disposed = false;
+  private cachedPickMeshes: THREE.Object3D[] | null = null;
   private visuals = new Map<string, UnitVisual>();
   private moveAnims = new Map<string, MoveAnimState>();
   private lungeAnims = new Map<string, LungeAnimState>();
@@ -222,6 +234,7 @@ export class StandeeManager {
   private getElevation: (x: number, y: number) => number;
   private reducedMotion = false;
   private onImpactShake?: (intensity: number, durationSec: number) => void;
+  private onTextureReady?: (tex: THREE.Texture) => void;
 
   // Shared geometries & textures
   private readonly shadowTex: THREE.CanvasTexture;
@@ -244,11 +257,13 @@ export class StandeeManager {
   constructor(
     maxAnisotropy: number,
     getElevation: (x: number, y: number) => number,
-    onImpactShake?: (intensity: number, durationSec: number) => void
+    onImpactShake?: (intensity: number, durationSec: number) => void,
+    onTextureReady?: (tex: THREE.Texture) => void
   ) {
     this.maxAnisotropy = Math.min(Math.max(1, maxAnisotropy), 8);
     this.getElevation = getElevation;
     this.onImpactShake = onImpactShake;
+    this.onTextureReady = onTextureReady;
 
     this.discShadowGeo.rotateX(-Math.PI / 2);
     this.sigShadowGeo.rotateX(-Math.PI / 2);
@@ -274,18 +289,100 @@ export class StandeeManager {
   public setSpriteIndex(index: SpriteIndex | null): void {
     if (this.spriteIndex === index) return;
     this.spriteIndex = index;
+    this.failedLoadAttempts.clear();
     // Refresh textures on existing visuals
     for (const v of this.visuals.values()) {
       v.spriteKeyLoaded = '';
     }
+    if (this.spriteIndex && this.lastGameState) {
+      this.prewarmMatchTextures(this.lastGameState);
+    }
+  }
+
+  /**
+   * Eagerly kicks off WebGL texture prewarming for ALL units in the match
+   * (including fogged/hidden enemies and undeployed draft rosters), Goddess
+   * Hyperscale standees, and Metty's Mini-Daemon token (`MET-TOK-1`) so
+   * Forecast of War reveals, transforms, and summons never flash placeholders.
+   */
+  public prewarmMatchTextures(gameState: GameState | null): void {
+    if (!gameState || !this.spriteIndex || this.disposed) return;
+
+    const sprites = this.spriteIndex.sprites;
+    let hasMetty = false;
+
+    const warmDefId = (defId: string | null | undefined, forceHyperscale = false) => {
+      if (!defId) return;
+      if (defId === 'MET-GOD-1' || defId.startsWith('MET-')) {
+        hasMetty = true;
+      }
+      const entry = sprites[defId];
+      if (!entry) return;
+      if (entry.idle) {
+        this.prewarmTextureKey(entry.idle);
+      }
+      if ((forceHyperscale || entry.hyperscaleIdle) && entry.hyperscaleIdle) {
+        this.prewarmTextureKey(entry.hyperscaleIdle);
+      }
+    };
+
+    if (gameState.units) {
+      for (const unit of Object.values(gameState.units)) {
+        if (!unit) continue;
+        if (unit.faction === 'Metty') {
+          hasMetty = true;
+        }
+        warmDefId(unit.defId, unit.unitClass === 'Goddess');
+      }
+    }
+
+    if (gameState.players) {
+      for (const player of Object.values(gameState.players)) {
+        if (!player) continue;
+        if (player.faction === 'Metty' || player.goddessId === 'MET-GOD-1') {
+          hasMetty = true;
+        }
+        warmDefId(player.goddessId, true);
+        if (Array.isArray(player.draftUnitIds)) {
+          for (const defId of player.draftUnitIds) {
+            warmDefId(defId, false);
+          }
+        }
+      }
+    }
+
+    if (hasMetty) {
+      warmDefId('MET-TOK-1', false);
+    }
+  }
+
+  public getPrewarmStats(): PrewarmStats {
+    let loadedKeys = 0;
+    let pendingKeys = 0;
+    for (const key of this.trackedSpriteKeys) {
+      if (this.spriteTexCache.has(key)) {
+        loadedKeys += 1;
+      } else if (this.pendingLoads.has(key)) {
+        pendingKeys += 1;
+      }
+    }
+    return {
+      trackedKeys: this.trackedSpriteKeys.size,
+      loadedKeys,
+      pendingKeys,
+      fallbackRenders: this.fallbackRenders,
+    };
   }
 
   public getPickMeshes(): THREE.Object3D[] {
-    const out: THREE.Object3D[] = [];
-    for (const v of this.visuals.values()) {
-      out.push(v.hitCollider);
+    if (!this.cachedPickMeshes) {
+      const out: THREE.Object3D[] = [];
+      for (const v of this.visuals.values()) {
+        out.push(v.hitCollider);
+      }
+      this.cachedPickMeshes = out;
     }
-    return out;
+    return this.cachedPickMeshes;
   }
 
   public getStandeeStats(): Array<{
@@ -325,11 +422,27 @@ export class StandeeManager {
     const { gameState, cols, rows, viewerPlayer, selectedUnitId, visibleUnitIds } = params;
     this.cols = cols;
     this.rows = rows;
+    this.lastGameState = gameState;
 
     if (!gameState) {
       this.clearAllUnits();
+      this.lastMatchId = null;
+      this.trackedSpriteKeys.clear();
+      this.failedLoadAttempts.clear();
+      this.fallbackRenders = 0;
       return;
     }
+
+    const matchId = gameState.matchId ?? '__default__';
+    if (this.lastMatchId !== null && this.lastMatchId !== matchId) {
+      this.trackedSpriteKeys.clear();
+      this.failedLoadAttempts.clear();
+      this.fallbackRenders = 0;
+    }
+    this.lastMatchId = matchId;
+
+    // Eagerly prewarm ALL match unit textures BEFORE visibleUnitIds fog filtering!
+    this.prewarmMatchTextures(gameState);
 
     const activeIds = new Set<string>();
     const activePlayer = gameState.activePlayer;
@@ -359,6 +472,7 @@ export class StandeeManager {
         if (vis) this.removeUnitVisual(unit.instanceId);
         vis = this.createUnitVisual(unit, isHiddenEnemy);
         this.visuals.set(unit.instanceId, vis);
+        this.cachedPickMeshes = null;
       }
 
       // Compute anchor center position
@@ -395,8 +509,8 @@ export class StandeeManager {
       // Refresh cutout sprite texture if needed (always 1 pre-composed cutout plane per unit)
       const desiredSpriteKey = this.resolveSpriteKey(unit, isHiddenEnemy);
       if (vis.spriteKeyLoaded !== desiredSpriteKey || vis.modelMeshes.length !== 1) {
-        this.rebuildModelCluster(vis, unit, isHiddenEnemy, desiredSpriteKey);
         vis.spriteKeyLoaded = desiredSpriteKey;
+        this.rebuildModelCluster(vis, unit, isHiddenEnemy, desiredSpriteKey);
       }
 
       // Dim acted units gently (preserve base hue clarity and active hit recoil flashes)
@@ -722,7 +836,7 @@ export class StandeeManager {
     if (unit.unitClass === 'Goddess') {
       const hyperKey = this.spriteIndex?.sprites?.[unit.defId]?.hyperscaleIdle;
       if (hyperKey) {
-        this.getTextureForKey(hyperKey, unit.unitClass);
+        this.prewarmTextureKey(hyperKey);
       }
     }
 
@@ -739,48 +853,124 @@ export class StandeeManager {
     return entry.idle ?? `__FALLBACK__:${unit.unitClass}`;
   }
 
+  private createTextureFromImage(img: HTMLImageElement): THREE.Texture {
+    const tex = new THREE.Texture(img);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = this.maxAnisotropy;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  private applyLoadedTextureToVisuals(key: string, tex: THREE.Texture): void {
+    for (const v of this.visuals.values()) {
+      if (v.spriteKeyLoaded === key) {
+        for (const mesh of v.modelMeshes) {
+          const mat = mesh.material as THREE.MeshBasicMaterial;
+          mat.map = tex;
+          mat.needsUpdate = true;
+        }
+      }
+    }
+  }
+
+  private prewarmTextureKey(key: string): void {
+    if (!key || key === '__TWODRIVE_HIDDEN__' || key.startsWith('__FALLBACK__:')) {
+      return;
+    }
+    this.ensureTextureLoading(key);
+  }
+
+  private ensureTextureLoading(key: string): THREE.Texture | null {
+    if (this.disposed) return null;
+    this.trackedSpriteKeys.add(key);
+
+    const cached = this.spriteTexCache.get(key);
+    if (cached) return cached;
+
+    // Zero-double-fetch fast path: reuse already-decoded HTMLImageElement synchronously!
+    const decodedImg = getDecodedBattleImage(key);
+    if (decodedImg) {
+      const tex = this.createTextureFromImage(decodedImg);
+      this.spriteTexCache.set(key, tex);
+      this.pendingLoads.delete(key);
+      this.failedLoadAttempts.delete(key);
+      this.onTextureReady?.(tex);
+      this.applyLoadedTextureToVisuals(key, tex);
+      return tex;
+    }
+
+    const attempts = this.failedLoadAttempts.get(key) ?? 0;
+    if (attempts >= 3) {
+      return null;
+    }
+
+    if (!this.pendingLoads.has(key)) {
+      this.pendingLoads.add(key);
+      if (typeof Image !== 'undefined') {
+        // Pass timeoutMs = 0 (untimed) so main-thread WebGL shader compiles never falsely fail prewarming!
+        void loadDecodedBattleImage(key, 0).then((img) => {
+          if (this.disposed) return;
+          this.pendingLoads.delete(key);
+          if (!img) {
+            this.failedLoadAttempts.set(key, (this.failedLoadAttempts.get(key) ?? 0) + 1);
+            return;
+          }
+          this.failedLoadAttempts.delete(key);
+          let tex = this.spriteTexCache.get(key);
+          if (!tex) {
+            tex = this.createTextureFromImage(img);
+            this.spriteTexCache.set(key, tex);
+            this.onTextureReady?.(tex);
+          }
+          this.applyLoadedTextureToVisuals(key, tex);
+        });
+      } else {
+        this.texLoader.load(
+          assetUrl(key),
+          (tex) => {
+            if (this.disposed) {
+              tex.dispose();
+              return;
+            }
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = this.maxAnisotropy;
+            tex.generateMipmaps = true;
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            this.spriteTexCache.set(key, tex);
+            this.pendingLoads.delete(key);
+            this.failedLoadAttempts.delete(key);
+            this.onTextureReady?.(tex);
+            this.applyLoadedTextureToVisuals(key, tex);
+          },
+          undefined,
+          () => {
+            this.pendingLoads.delete(key);
+            this.failedLoadAttempts.set(key, (this.failedLoadAttempts.get(key) ?? 0) + 1);
+          }
+        );
+      }
+    }
+
+    return null;
+  }
+
   private getTextureForKey(key: string, unitClass: UnitClass): THREE.Texture {
     if (key === '__TWODRIVE_HIDDEN__') {
       return this.hiddenCutoutTex;
     }
     if (key.startsWith('__FALLBACK__:')) {
+      this.fallbackRenders += 1;
       return this.getFallbackBadgeTex(unitClass);
     }
 
-    const cached = this.spriteTexCache.get(key);
-    if (cached) return cached;
+    const loaded = this.ensureTextureLoading(key);
+    if (loaded) return loaded;
 
-    if (!this.pendingLoads.has(key)) {
-      this.pendingLoads.add(key);
-      this.texLoader.load(
-        assetUrl(key),
-        (tex) => {
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = this.maxAnisotropy;
-          tex.generateMipmaps = true;
-          tex.minFilter = THREE.LinearMipmapLinearFilter;
-          tex.magFilter = THREE.LinearFilter;
-          this.spriteTexCache.set(key, tex);
-          this.pendingLoads.delete(key);
-          // Apply texture to all standees referencing this sprite key
-          for (const v of this.visuals.values()) {
-            if (v.spriteKeyLoaded === key) {
-              for (const mesh of v.modelMeshes) {
-                const mat = mesh.material as THREE.MeshBasicMaterial;
-                mat.map = tex;
-                mat.needsUpdate = true;
-              }
-            }
-          }
-        },
-        undefined,
-        () => {
-          this.pendingLoads.delete(key);
-          this.spriteTexCache.set(key, this.getFallbackBadgeTex(unitClass));
-        }
-      );
-    }
-
+    this.fallbackRenders += 1;
     return this.getFallbackBadgeTex(unitClass);
   }
 
@@ -1364,72 +1554,77 @@ export class StandeeManager {
     }
 
     // Move hop animations
-    for (const [id, anim] of Array.from(this.moveAnims.entries())) {
-      const vis = this.visuals.get(id);
-      if (!vis) {
-        this.moveAnims.delete(id);
-        continue;
-      }
-      anim.elapsed += clampedDt;
-      const u = Math.min(1, anim.elapsed / anim.duration);
-      const segs = anim.points.length - 1;
-      const scaled = u * segs;
-      const idx = Math.min(segs - 1, Math.floor(scaled));
-      const localT = scaled - idx;
-      const p0 = anim.points[idx];
-      const p1 = anim.points[idx + 1];
-      const hopY = Math.sin(localT * Math.PI) * 0.34;
-      vis.root.position.set(
-        THREE.MathUtils.lerp(p0.x, p1.x, localT),
-        THREE.MathUtils.lerp(p0.y, p1.y, localT) + hopY,
-        THREE.MathUtils.lerp(p0.z, p1.z, localT)
-      );
-      if (u >= 1) {
-        this.moveAnims.delete(id);
-        vis.root.position.set(vis.worldX, vis.worldY, vis.worldZ);
+    if (this.moveAnims.size > 0) {
+      for (const [id, anim] of this.moveAnims) {
+        const vis = this.visuals.get(id);
+        if (!vis) {
+          this.moveAnims.delete(id);
+          continue;
+        }
+        anim.elapsed += clampedDt;
+        const u = Math.min(1, anim.elapsed / anim.duration);
+        const segs = anim.points.length - 1;
+        const scaled = u * segs;
+        const idx = Math.min(segs - 1, Math.floor(scaled));
+        const localT = scaled - idx;
+        const p0 = anim.points[idx];
+        const p1 = anim.points[idx + 1];
+        const hopY = Math.sin(localT * Math.PI) * 0.34;
+        vis.root.position.set(
+          THREE.MathUtils.lerp(p0.x, p1.x, localT),
+          THREE.MathUtils.lerp(p0.y, p1.y, localT) + hopY,
+          THREE.MathUtils.lerp(p0.z, p1.z, localT)
+        );
+        if (u >= 1) {
+          this.moveAnims.delete(id);
+          vis.root.position.set(vis.worldX, vis.worldY, vis.worldZ);
+        }
       }
     }
 
     // Attacker anticipation windup + directional lunge animations
-    for (const [id, anim] of Array.from(this.lungeAnims.entries())) {
-      const vis = this.visuals.get(id);
-      if (!vis) {
-        this.lungeAnims.delete(id);
-        continue;
-      }
-      anim.elapsed += clampedDt;
-      const u = Math.min(1, anim.elapsed / anim.duration);
-      let thrust = 0;
-      let hop = 0;
-      if (u < 0.24) {
-        // Anticipation pullback
-        const p = u / 0.24;
-        thrust = -Math.sin(p * Math.PI * 0.5) * 0.2;
-      } else if (u < 0.54) {
-        // Explosive strike lunge / missile kick
-        const p = (u - 0.24) / 0.3;
-        const maxThrust = anim.isMissile ? 0.28 : 0.62;
-        thrust = THREE.MathUtils.lerp(-0.2, maxThrust, Math.sin(p * Math.PI * 0.5));
-        hop = Math.sin(p * Math.PI) * (anim.isMissile ? 0.12 : 0.22);
-      } else {
-        // Crisp damped settle
-        const p = (u - 0.54) / 0.46;
-        const maxThrust = anim.isMissile ? 0.28 : 0.62;
-        thrust = maxThrust * Math.pow(1 - p, 2);
-      }
-      vis.root.position.set(
-        vis.worldX + anim.dirX * thrust,
-        vis.worldY + hop,
-        vis.worldZ + anim.dirZ * thrust
-      );
-      if (u >= 1) {
-        this.lungeAnims.delete(id);
-        vis.root.position.set(vis.worldX, vis.worldY, vis.worldZ);
+    if (this.lungeAnims.size > 0) {
+      for (const [id, anim] of this.lungeAnims) {
+        const vis = this.visuals.get(id);
+        if (!vis) {
+          this.lungeAnims.delete(id);
+          continue;
+        }
+        anim.elapsed += clampedDt;
+        const u = Math.min(1, anim.elapsed / anim.duration);
+        let thrust = 0;
+        let hop = 0;
+        if (u < 0.24) {
+          // Anticipation pullback
+          const p = u / 0.24;
+          thrust = -Math.sin(p * Math.PI * 0.5) * 0.2;
+        } else if (u < 0.54) {
+          // Explosive strike lunge / missile kick
+          const p = (u - 0.24) / 0.3;
+          const maxThrust = anim.isMissile ? 0.28 : 0.62;
+          thrust = THREE.MathUtils.lerp(-0.2, maxThrust, Math.sin(p * Math.PI * 0.5));
+          hop = Math.sin(p * Math.PI) * (anim.isMissile ? 0.12 : 0.22);
+        } else {
+          // Crisp damped settle
+          const p = (u - 0.54) / 0.46;
+          const maxThrust = anim.isMissile ? 0.28 : 0.62;
+          thrust = maxThrust * Math.pow(1 - p, 2);
+        }
+        vis.root.position.set(
+          vis.worldX + anim.dirX * thrust,
+          vis.worldY + hop,
+          vis.worldZ + anim.dirZ * thrust
+        );
+        if (u >= 1) {
+          this.lungeAnims.delete(id);
+          vis.root.position.set(vis.worldX, vis.worldY, vis.worldZ);
+        }
       }
     }
 
     // Defender hit recoil + white/red emissive flash pulse
-    for (const [id, anim] of Array.from(this.recoilAnims.entries())) {
+    if (this.recoilAnims.size > 0) {
+      for (const [id, anim] of this.recoilAnims) {
       const vis = this.visuals.get(id);
       if (!vis) {
         this.recoilAnims.delete(id);
@@ -1462,6 +1657,7 @@ export class StandeeManager {
           const mat = m.material as THREE.MeshBasicMaterial;
           mat.color.setHex(restore);
         }
+      }
       }
     }
 
@@ -1718,6 +1914,7 @@ export class StandeeManager {
     });
     vis.badgeTex.dispose();
     this.visuals.delete(id);
+    this.cachedPickMeshes = null;
     this.moveAnims.delete(id);
     this.lungeAnims.delete(id);
     this.recoilAnims.delete(id);
@@ -1730,6 +1927,9 @@ export class StandeeManager {
   }
 
   public dispose(): void {
+    this.disposed = true;
+    this.lastGameState = null;
+    this.lastMatchId = null;
     this.clearAllUnits();
     for (const p of this.projectiles) {
       this.fxGroup.remove(p.group);
@@ -1761,6 +1961,9 @@ export class StandeeManager {
 
     for (const tex of this.spriteTexCache.values()) tex.dispose();
     this.spriteTexCache.clear();
+    this.pendingLoads.clear();
+    this.failedLoadAttempts.clear();
+    this.trackedSpriteKeys.clear();
     for (const tex of this.fallbackTexCache.values()) tex.dispose();
     this.fallbackTexCache.clear();
 

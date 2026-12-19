@@ -13,8 +13,10 @@ import type { UiModeOverride } from '../state/gameStore';
 
 export const SettingsDrawer: React.FC = () => {
   const {
+    screen,
     activeDrawer,
     closeAllDrawers,
+    leaveMatchToTitle,
     prefs,
     updatePrefs,
     isMobile,
@@ -39,6 +41,23 @@ export const SettingsDrawer: React.FC = () => {
 
   const content = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {screen === 'match' && (
+        <section>
+          <div className="rail-section-title" style={{ marginBottom: 6 }}>
+            Active Match
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm btn-danger btn-touch"
+            data-testid="settings-return-title-btn"
+            style={{ width: '100%' }}
+            onClick={leaveMatchToTitle}
+          >
+            ← Return to Title
+          </button>
+        </section>
+      )}
+
       {/* Layout & QA */}
       <section>
         <div className="rail-section-title" style={{ marginBottom: 6 }}>
@@ -76,6 +95,7 @@ export const SettingsDrawer: React.FC = () => {
           <button
             type="button"
             role="switch"
+            aria-label="Show Tile Coords"
             aria-checked={prefs.showCoords}
             className={`toggle-switch ${prefs.showCoords ? 'is-on' : ''}`}
             onClick={() => updatePrefs({ showCoords: !prefs.showCoords })}
@@ -86,6 +106,7 @@ export const SettingsDrawer: React.FC = () => {
           <button
             type="button"
             role="switch"
+            aria-label="Show Flank Dividers"
             aria-checked={prefs.showFlankDividers}
             className={`toggle-switch ${prefs.showFlankDividers ? 'is-on' : ''}`}
             onClick={() => updatePrefs({ showFlankDividers: !prefs.showFlankDividers })}

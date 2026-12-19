@@ -110,25 +110,45 @@ function unitInitials(name: string): string {
   return name.slice(0, 2).toUpperCase() || '??';
 }
 
-export function BattleClashModal({
+function getClashPreloadList(current: BattleClashData): Array<string | null | undefined> {
+  const backdropRel =
+    current.mapBackdrop ??
+    (current.mapId ? `assets/maps/${current.mapId}_${current.isNight ? 'night' : 'day'}.webp` : null);
+  return [
+    current.attacker.idleSprite,
+    current.attacker.attackSprite,
+    current.defender.idleSprite,
+    current.defender.reactionSprite,
+    backdropRel,
+  ];
+}
+
+export function BattleClashModal(props: BattleClashModalProps) {
+  const { data } = props;
+  if (!data) return null;
+  const clashKey =
+    data.id ??
+    `${data.attacker.id}:${data.defender.id}:${data.defender.hpBefore}:${data.defender.hpAfter}:${data.damage}:${data.isCrit}`;
+  return <BattleClashModalInner key={clashKey} {...props} data={data} clashKey={clashKey} />;
+}
+
+function BattleClashModalInner({
   data,
+  clashKey,
   speed = 'normal',
   reducedMotion,
   onComplete,
   onSkip,
-}: BattleClashModalProps) {
-  const clashKey = useMemo(() => {
-    if (!data) return null;
-    return (
-      data.id ??
-      `${data.attacker.id}:${data.defender.id}:${data.defender.hpBefore}:${data.defender.hpAfter}:${data.damage}:${data.isCrit}`
-    );
-  }, [data]);
+}: BattleClashModalProps & { data: BattleClashData; clashKey: string }) {
+  const initialWarm = useMemo(
+    () => getClashPreloadList(data).every((rel) => isBattleImageDecoded(rel)),
+    [data]
+  );
 
-  const [phase, setPhase] = useState<ClashPhase>('loading');
+  const [phase, setPhase] = useState<ClashPhase>(() => (initialWarm ? 'enter' : 'loading'));
   const [showLoadingHint, setShowLoadingHint] = useState(false);
-  const [displayedHp, setDisplayedHp] = useState<number>(data?.defender.hpBefore ?? 0);
-  const [barHp, setBarHp] = useState<number>(data?.defender.hpBefore ?? 0);
+  const [displayedHp, setDisplayedHp] = useState<number>(data.defender.hpBefore);
+  const [barHp, setBarHp] = useState<number>(data.defender.hpBefore);
   const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
   const doneRef = useRef(false);
   const timersRef = useRef<number[]>([]);
@@ -180,17 +200,7 @@ export function BattleClashModal({
       return;
     }
 
-    const backdropRel =
-      current.mapBackdrop ??
-      (current.mapId ? `assets/maps/${current.mapId}_${current.isNight ? 'night' : 'day'}.webp` : null);
-    const preloadList = [
-      current.attacker.idleSprite,
-      current.attacker.attackSprite,
-      current.defender.idleSprite,
-      current.defender.reactionSprite,
-      backdropRel,
-    ];
-
+    const preloadList = getClashPreloadList(current);
     const alreadyWarm = preloadList.every((rel) => isBattleImageDecoded(rel));
     if (!alreadyWarm) {
       setPhase('loading');
@@ -461,8 +471,8 @@ export function BattleClashModal({
           </div>
           {chips.length > 0 && (
             <div className="bt-clash-modifiers">
-              {chips.slice(0, 4).map((chip) => (
-                <span key={chip} className="bt-mod-chip" data-tone={getModTone(chip)}>
+              {chips.slice(0, 4).map((chip, idx) => (
+                <span key={`${chip}-${idx}`} className="bt-mod-chip" data-tone={getModTone(chip)}>
                   {chip}
                 </span>
               ))}

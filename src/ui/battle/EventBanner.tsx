@@ -296,6 +296,7 @@ export function EventBanner({
 
     return (
       <div
+        key={bannerKey ?? 'endgame'}
         className="bt-scope bt-banner-layer"
         data-faction={factionKey}
         data-blocking="true"
@@ -357,6 +358,7 @@ export function EventBanner({
 
   return (
     <div
+      key={bannerKey ?? 'banner'}
       className="bt-scope bt-banner-layer"
       data-faction={factionKey}
       data-placement={isCompactTop ? 'top' : 'center'}
@@ -409,8 +411,8 @@ export function EventBanner({
 
         {copy.chips.length > 0 && (
           <div className="bt-event-chips">
-            {copy.chips.map((chip) => (
-              <span key={chip} className="bt-event-chip bt-tnum">
+            {copy.chips.map((chip, idx) => (
+              <span key={`${chip}-${idx}`} className="bt-event-chip bt-tnum">
                 {chip}
               </span>
             ))}

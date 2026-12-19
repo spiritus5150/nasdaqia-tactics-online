@@ -181,7 +181,7 @@ export const TitleScreen: React.FC = () => {
               type="button"
               className="mode-card"
               onClick={() => {
-                setSetupConfig({ mode: 'draft', tier: 'medium_ranked' });
+                setSetupConfig({ mode: 'draft', tier: 'medium_ranked', mapId: 'medium_ipo_trading_floor' });
                 setSetupModalOpen(true);
               }}
             >

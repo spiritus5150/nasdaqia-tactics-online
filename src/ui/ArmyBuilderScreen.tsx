@@ -32,12 +32,13 @@ export const ArmyBuilderScreen: React.FC = () => {
   const [importText, setImportText] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
 
-  if (!data) return null;
-
-  const tierCfg = data.config.match_tiers[tier];
-  const analytics = useMemo(() => analyzeArmyRoster(unitIds, data), [data, unitIds]);
+  const analytics = useMemo(
+    () => (data ? analyzeArmyRoster(unitIds, data) : null),
+    [data, unitIds]
+  );
 
   const catalog = useMemo(() => {
+    if (!data) return [];
     const base = data.units.units.filter((u) => u.faction === faction);
     const execs = data.executives.executives.filter((e) => e.faction === faction);
     const sigs = data.signatures.signatures.filter((s) => s.faction === faction);
@@ -56,22 +57,28 @@ export const ArmyBuilderScreen: React.FC = () => {
     let sigs = 0;
     let fodder = 0;
     let maxCopy = 0;
-    for (const [id, cnt] of copyMap.entries()) {
-      if (cnt > maxCopy) maxCopy = cnt;
-      const u = data.unitsById[id];
-      const ex = data.executivesById[id];
-      const sig = data.signaturesById[id];
-      if (u) {
-        squads += cnt;
-        if (u.class === 'Death Fodder') fodder += cnt;
-      } else if (ex) {
-        execs += cnt;
-      } else if (sig) {
-        sigs += cnt;
+    if (data) {
+      for (const [id, cnt] of copyMap.entries()) {
+        if (cnt > maxCopy) maxCopy = cnt;
+        const u = data.unitsById[id];
+        const ex = data.executivesById[id];
+        const sig = data.signaturesById[id];
+        if (u) {
+          squads += cnt;
+          if (u.class === 'Death Fodder') fodder += cnt;
+        } else if (ex) {
+          execs += cnt;
+        } else if (sig) {
+          sigs += cnt;
+        }
       }
     }
     return { squads, execs, sigs, fodder, maxCopy };
   }, [copyMap, data]);
+
+  if (!data || !analytics) return null;
+
+  const tierCfg = data.config.match_tiers[tier];
 
   const maxBucket = Math.max(1, ...analytics.costBuckets);
   const isOverBudget = analytics.totalCost > tierCfg.funding_cap_usd;

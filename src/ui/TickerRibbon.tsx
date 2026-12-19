@@ -4,7 +4,7 @@
  * + Stale/Neutral fallback indicator. Click any ticker for 5-day trend & match-lock popover.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { FactionKey, MarketState, TickerSymbol } from '../core';
 import { getBuffTierDisplay, getVixDisplay, formatSignedPct } from './uiIcons';
 
@@ -27,12 +27,33 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
   placement = 'top',
   locked = false,
 }) => {
+  const ribbonRef = useRef<HTMLElement | null>(null);
   const [popover, setPopover] = useState<{
     sym: TickerSymbol | '^VIX';
     x: number;
     y: number;
     lines: string[];
   } | null>(null);
+
+  useEffect(() => {
+    if (!popover) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (ribbonRef.current && target && ribbonRef.current.contains(target)) return;
+      setPopover(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPopover(null);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [popover]);
 
   const items = useMemo(() => {
     if (!marketState) return [];
@@ -69,9 +90,10 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
     lines: string[]
   ) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = Math.min(window.innerWidth - 332, Math.max(8, rect.left));
+    const maxW = Math.min(320, window.innerWidth - 16);
+    const x = Math.min(Math.max(8, window.innerWidth - maxW - 8), Math.max(8, rect.left));
     const rawY = placement === 'bottom' ? rect.top - 124 : rect.bottom + 6;
-    const y = Math.min(window.innerHeight - 140, Math.max(8, rawY));
+    const y = Math.min(Math.max(8, window.innerHeight - 140), Math.max(8, rawY));
     setPopover((prev) => (prev && prev.sym === sym ? null : { sym, x, y, lines }));
   };
 
@@ -123,6 +145,7 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
 
   return (
     <section
+      ref={ribbonRef}
       className={`ticker-ribbon ${placement === 'bottom' ? 'ticker-ribbon--bottom' : ''}`}
       aria-label="Live Stock Ticker"
     >

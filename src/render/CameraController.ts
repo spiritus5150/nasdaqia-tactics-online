@@ -55,6 +55,22 @@ export class CameraController {
   private shakeDuration = 0;
   private reducedMotion = false;
 
+  // Cached fitBounds state + zero-allocation scratch objects
+  private readonly fitTestCam: THREE.PerspectiveCamera;
+  private readonly fitCorners: THREE.Vector3[] = Array.from(
+    { length: 8 },
+    () => new THREE.Vector3()
+  );
+  private readonly fitProjected = new THREE.Vector3();
+  private lastFitYaw = Number.NaN;
+  private lastFitPitch = Number.NaN;
+  private lastFitCols = -1;
+  private lastFitRows = -1;
+  private lastFitW = -1;
+  private lastFitH = -1;
+  private lastFitPreset: CameraPreset | null = null;
+  private transformDirty = true;
+
   // Pointer & multi-touch state
   private activePointers = new Map<number, { x: number; y: number; startX: number; startY: number }>();
   private dragMode: 'none' | 'pan' | 'orbit' | 'pinch' = 'none';
@@ -76,6 +92,7 @@ export class CameraController {
     this.domElement = domElement;
     this.callbacks = callbacks;
     this.camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.25, 220);
+    this.fitTestCam = this.camera.clone();
 
     this.boundPointerDown = this.handlePointerDown.bind(this);
     this.boundPointerMove = this.handlePointerMove.bind(this);
@@ -116,6 +133,8 @@ export class CameraController {
         this.zoom = this.desiredZoom;
         this.target.copy(this.desiredTarget);
         this.syncCameraTransform(false);
+      } else {
+        this.transformDirty = true;
       }
     }
   }
@@ -125,6 +144,8 @@ export class CameraController {
     this.viewportH = Math.max(1, height);
     this.camera.aspect = this.viewportW / this.viewportH;
     this.camera.updateProjectionMatrix();
+    this.fitTestCam.aspect = this.camera.aspect;
+    this.fitTestCam.updateProjectionMatrix();
     this.recomputeFitDistance(this.desiredYaw, this.desiredPitch);
     this.syncCameraTransform(true);
   }
@@ -144,6 +165,8 @@ export class CameraController {
       this.zoom = this.desiredZoom;
       this.target.copy(this.desiredTarget);
       this.syncCameraTransform(false);
+    } else {
+      this.transformDirty = true;
     }
   }
 
@@ -163,6 +186,8 @@ export class CameraController {
       this.target.copy(this.desiredTarget);
       this.zoom = this.desiredZoom;
       this.syncCameraTransform(false);
+    } else {
+      this.transformDirty = true;
     }
   }
 
@@ -171,6 +196,7 @@ export class CameraController {
     this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
     this.shakeDuration = Math.max(0.05, durationSec);
     this.shakeTimer = this.shakeDuration;
+    this.transformDirty = true;
   }
 
   public getYaw(): number {
@@ -195,27 +221,61 @@ export class CameraController {
 
   public update(dt: number): void {
     const clampedDt = Math.min(Math.max(dt, 0), 0.1);
+    const eps = 1e-5;
+    let moved = false;
+
     if (this.reducedMotion) {
-      this.yaw = this.desiredYaw;
-      this.pitch = this.desiredPitch;
-      this.zoom = this.desiredZoom;
-      this.target.copy(this.desiredTarget);
+      if (
+        this.yaw !== this.desiredYaw ||
+        this.pitch !== this.desiredPitch ||
+        this.zoom !== this.desiredZoom ||
+        !this.target.equals(this.desiredTarget)
+      ) {
+        this.yaw = this.desiredYaw;
+        this.pitch = this.desiredPitch;
+        this.zoom = this.desiredZoom;
+        this.target.copy(this.desiredTarget);
+        moved = true;
+      }
     } else {
       const alpha = 1 - Math.exp(-9.5 * clampedDt);
-      this.yaw = THREE.MathUtils.lerp(this.yaw, this.desiredYaw, alpha);
-      this.pitch = THREE.MathUtils.lerp(this.pitch, this.desiredPitch, alpha);
-      this.zoom = THREE.MathUtils.lerp(this.zoom, this.desiredZoom, alpha);
-      this.target.lerp(this.desiredTarget, alpha);
+      if (Math.abs(this.yaw - this.desiredYaw) > eps) {
+        this.yaw = THREE.MathUtils.lerp(this.yaw, this.desiredYaw, alpha);
+        if (Math.abs(this.yaw - this.desiredYaw) <= eps) this.yaw = this.desiredYaw;
+        moved = true;
+      }
+      if (Math.abs(this.pitch - this.desiredPitch) > eps) {
+        this.pitch = THREE.MathUtils.lerp(this.pitch, this.desiredPitch, alpha);
+        if (Math.abs(this.pitch - this.desiredPitch) <= eps) this.pitch = this.desiredPitch;
+        moved = true;
+      }
+      if (Math.abs(this.zoom - this.desiredZoom) > eps) {
+        this.zoom = THREE.MathUtils.lerp(this.zoom, this.desiredZoom, alpha);
+        if (Math.abs(this.zoom - this.desiredZoom) <= eps) this.zoom = this.desiredZoom;
+        moved = true;
+      }
+      if (this.target.distanceToSquared(this.desiredTarget) > eps * eps) {
+        this.target.lerp(this.desiredTarget, alpha);
+        if (this.target.distanceToSquared(this.desiredTarget) <= eps * eps) {
+          this.target.copy(this.desiredTarget);
+        }
+        moved = true;
+      }
     }
 
-    // Recompute fit distance smoothly for live pitch/yaw drags
-    this.recomputeFitDistance(this.yaw, this.pitch);
+    // Recompute fit distance only when yaw/pitch/grid/viewport/preset actually changed
+    if (moved || this.transformDirty) {
+      this.recomputeFitDistance(this.yaw, this.pitch);
+    }
 
-    if (this.shakeTimer > 0) {
+    const wasShaking = this.shakeTimer > 0;
+    if (wasShaking) {
       this.shakeTimer = Math.max(0, this.shakeTimer - clampedDt);
     }
 
-    this.syncCameraTransform(true);
+    if (moved || wasShaking || this.transformDirty) {
+      this.syncCameraTransform(true);
+    }
   }
 
   /**
@@ -224,24 +284,45 @@ export class CameraController {
    * stay completely inside `paddingFactor` of NDC [-1, 1] across every viewport.
    */
   private recomputeFitDistance(yaw: number, pitch: number): void {
+    if (
+      this.lastFitCols === this.cols &&
+      this.lastFitRows === this.rows &&
+      this.lastFitW === this.viewportW &&
+      this.lastFitH === this.viewportH &&
+      this.lastFitPreset === this.preset &&
+      Math.abs(this.lastFitYaw - yaw) < 1e-4 &&
+      Math.abs(this.lastFitPitch - pitch) < 1e-4
+    ) {
+      return;
+    }
+
+    this.lastFitCols = this.cols;
+    this.lastFitRows = this.rows;
+    this.lastFitW = this.viewportW;
+    this.lastFitH = this.viewportH;
+    this.lastFitPreset = this.preset;
+    this.lastFitYaw = yaw;
+    this.lastFitPitch = pitch;
+    this.transformDirty = true;
+
     const cfg = CAMERA_PRESETS[this.preset];
     const halfW = this.cols / 2 + SLAB_MARGIN;
     const halfH = this.rows / 2 + SLAB_MARGIN;
     const isEye = pitch > 0.85;
     const pad = this.viewportW < 520 ? Math.min(cfg.paddingFactor, 0.94) : cfg.paddingFactor;
+    const northHeadroom = isEye ? 1.05 : 0.45;
 
-    const corners: THREE.Vector3[] = [
-      new THREE.Vector3(-halfW, 0, -halfH),
-      new THREE.Vector3(halfW, 0, -halfH),
-      new THREE.Vector3(-halfW, 0, halfH),
-      new THREE.Vector3(halfW, 0, halfH),
-      // Slight bottom bevel clearance so extruded skirt never clips
-      new THREE.Vector3(-halfW, -0.52, halfH),
-      new THREE.Vector3(halfW, -0.52, halfH),
-      // Modest headroom above north row so standees remain clear in eye-level
-      new THREE.Vector3(-halfW, isEye ? 1.05 : 0.45, -halfH),
-      new THREE.Vector3(halfW, isEye ? 1.05 : 0.45, -halfH),
-    ];
+    const corners = this.fitCorners;
+    corners[0].set(-halfW, 0, -halfH);
+    corners[1].set(halfW, 0, -halfH);
+    corners[2].set(-halfW, 0, halfH);
+    corners[3].set(halfW, 0, halfH);
+    // Slight bottom bevel clearance so extruded skirt never clips
+    corners[4].set(-halfW, -0.52, halfH);
+    corners[5].set(halfW, -0.52, halfH);
+    // Modest headroom above north row so standees remain clear in eye-level
+    corners[6].set(-halfW, northHeadroom, -halfH);
+    corners[7].set(halfW, northHeadroom, -halfH);
 
     const sinY = Math.sin(yaw);
     const cosY = Math.cos(yaw);
@@ -249,8 +330,8 @@ export class CameraController {
     const cosP = Math.cos(pitch);
     const targetZ = this.preset === 'eye_level' ? -this.rows * 0.04 : 0;
 
-    const testCam = this.camera.clone();
-    const projected = new THREE.Vector3();
+    const testCam = this.fitTestCam;
+    const projected = this.fitProjected;
 
     const fitsAt = (dist: number): boolean => {
       testCam.position.set(
@@ -288,6 +369,7 @@ export class CameraController {
   }
 
   private syncCameraTransform(allowShake: boolean): void {
+    this.transformDirty = false;
     const dist = this.baseFitDistance / Math.max(MIN_ZOOM, this.zoom);
     const sinY = Math.sin(this.yaw);
     const cosY = Math.cos(this.yaw);

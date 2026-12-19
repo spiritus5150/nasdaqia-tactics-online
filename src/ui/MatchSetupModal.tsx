@@ -171,7 +171,7 @@ export const MatchSetupModal: React.FC = () => {
                   ? assetUrl(thumbMode === 'day' ? theme.dayBackdrop : theme.nightBackdrop)
                   : '';
                 const track = musicByMap[m.map_id];
-                const isSelected = setupConfig.mapId === m.map_id;
+                const isSelected = (selectedMap?.map_id ?? setupConfig.mapId) === m.map_id;
                 return (
                   <button
                     key={m.map_id}

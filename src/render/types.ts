@@ -210,6 +210,13 @@ export interface BoardCanvasProps {
   onWebGLError?: (error: Error | string) => void;
 }
 
+export interface PrewarmStats {
+  trackedKeys: number;
+  loadedKeys: number;
+  pendingKeys: number;
+  fallbackRenders: number;
+}
+
 export interface BoardCanvasHandle {
   resetCamera(): void;
   focusTile(x: number, y: number): void;
@@ -218,6 +225,8 @@ export interface BoardCanvasHandle {
   triggerMoveAnim(unitId: string, path: readonly GridPos[]): void;
   /** Projects a grid tile top-center into container-local CSS px (for Forecast / tutorial coach anchoring). */
   projectTileToScreen(x: number, y: number): ScreenPoint | null;
+  /** Returns live GPU standee texture prewarm counters for QA / diagnostics. */
+  getPrewarmStats(): PrewarmStats;
 }
 
 export interface BoardSceneCallbacks {

@@ -450,12 +450,88 @@ export class TerrainBuilder {
   private reducedMotion = false;
   private lowFx = false;
 
-  // Dynamic overlay signature to avoid unnecessary rebuilds
-  private lastOverlaySig = '';
+  // Independently-keyed overlay sub-groups & persistent shared resources (zero rebuilds on hover!)
+  private readonly tileOverlaysGroup = new THREE.Group();
+  private readonly pathOverlayGroup = new THREE.Group();
+  private readonly overlayPadGeo = new THREE.PlaneGeometry(1, 1);
+  private readonly overlayDeployP1Mat = new THREE.MeshBasicMaterial({
+    color: RENDER_TEAM_COLORS.p1,
+    transparent: true,
+    opacity: 0.2,
+    depthWrite: false,
+  });
+  private readonly overlayDeployP2Mat = new THREE.MeshBasicMaterial({
+    color: RENDER_TEAM_COLORS.p2,
+    transparent: true,
+    opacity: 0.2,
+    depthWrite: false,
+  });
+  private readonly overlayReachMat = new THREE.MeshBasicMaterial({
+    color: '#38bdf8',
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+  });
+  private readonly overlayReachFlankMat = new THREE.MeshBasicMaterial({
+    color: '#f59e0b',
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+  });
+  private readonly overlayAttackMat = new THREE.MeshBasicMaterial({
+    color: '#ff4d6a',
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  private readonly pathTubeMat = new THREE.MeshBasicMaterial({
+    color: '#fde047',
+    transparent: true,
+    opacity: 0.86,
+    depthWrite: false,
+  });
+  private readonly pathArrowGeo = new THREE.ConeGeometry(0.16, 0.28, 4);
+  private readonly pathArrowMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+  private readonly hoverBracketGeo = new THREE.PlaneGeometry(0.94, 0.94);
+  private hoverBracketTex: THREE.CanvasTexture | null = null;
+  private hoverBracketMat: THREE.MeshBasicMaterial | null = null;
+  private hoverBracketMesh: THREE.Mesh | null = null;
+  private readonly deployGhost1x1Geo = new THREE.CylinderGeometry(0.38, 0.4, 0.09, 24);
+  private readonly deployGhost2x2Geo = new THREE.BoxGeometry(1.74, 0.1, 1.74);
+  private readonly deployGhostMat = new THREE.MeshBasicMaterial({
+    color: '#38bdf8',
+    transparent: true,
+    opacity: 0.48,
+    depthWrite: false,
+  });
+  private readonly deployGhost1x1Mesh: THREE.Mesh;
+  private readonly deployGhost2x2Mesh: THREE.Mesh;
+
+  private lastTileOverlaysSig = '';
+  private lastPathOverlaySig = '';
+  private disposed = false;
   private sharedResources: Array<{ dispose: () => void }> = [];
 
   constructor(maxAnisotropy = 4) {
     this.maxAnisotropy = Math.min(Math.max(1, maxAnisotropy), 8);
+    this.overlayPadGeo.rotateX(-Math.PI / 2);
+    this.pathArrowGeo.rotateX(Math.PI / 2);
+    this.hoverBracketGeo.rotateX(-Math.PI / 2);
+
+    this.deployGhost1x1Mesh = new THREE.Mesh(this.deployGhost1x1Geo, this.deployGhostMat);
+    this.deployGhost1x1Mesh.renderOrder = 19;
+    this.deployGhost1x1Mesh.visible = false;
+    this.deployGhost2x2Mesh = new THREE.Mesh(this.deployGhost2x2Geo, this.deployGhostMat);
+    this.deployGhost2x2Mesh.renderOrder = 19;
+    this.deployGhost2x2Mesh.visible = false;
+
+    this.overlayGroup.add(
+      this.tileOverlaysGroup,
+      this.pathOverlayGroup,
+      this.deployGhost1x1Mesh,
+      this.deployGhost2x2Mesh
+    );
+
     this.group.add(this.slabGroup);
     this.group.add(this.terrainGroup);
     this.group.add(this.flankGroup);
@@ -553,7 +629,8 @@ export class TerrainBuilder {
     this.buildPickPlane(cols, rows);
     this.syncExchangeOwners(gameState, map);
     this.syncFlankStates(gameState, map);
-    this.lastOverlaySig = '';
+    this.lastTileOverlaysSig = '';
+    this.lastPathOverlaySig = '';
   }
 
   private buildEffectiveGrid(
@@ -601,6 +678,7 @@ export class TerrainBuilder {
     // to [0.68..1.0] so material.color drives exact calibrated day/night hexes
     // without dark tex_plain_dark/tex_road/tex_foundry squaring to near-black.
     const tex = this.texLoader.load(assetUrl(relPath), (loaded) => {
+      if (this.disposed) return;
       const img = loaded.image as HTMLImageElement | HTMLCanvasElement | undefined;
       if (!img || typeof document === 'undefined') return;
       const w = (img as HTMLImageElement).naturalWidth || (img as HTMLCanvasElement).width || 0;
@@ -1101,7 +1179,7 @@ export class TerrainBuilder {
       color: biome.groveFoliageA,
       roughness: biome.groveHolo ? 0.28 : 0.84,
       metalness: biome.groveHolo ? 0.35 : 0.04,
-      emissive: biome.groveHolo ? new THREE.Color(biome.groveFoliageA) : undefined,
+      ...(biome.groveHolo ? { emissive: new THREE.Color(biome.groveFoliageA) } : {}),
       emissiveIntensity: biome.groveHolo ? (isNight ? 0.85 : 0.45) : 0,
       transparent: biome.groveHolo,
       opacity: biome.groveHolo ? 0.88 : 1,
@@ -1111,7 +1189,7 @@ export class TerrainBuilder {
       color: biome.groveFoliageB,
       roughness: biome.groveHolo ? 0.3 : 0.88,
       metalness: biome.groveHolo ? 0.3 : 0.04,
-      emissive: biome.groveHolo ? new THREE.Color(biome.groveFoliageB) : undefined,
+      ...(biome.groveHolo ? { emissive: new THREE.Color(biome.groveFoliageB) } : {}),
       emissiveIntensity: biome.groveHolo ? (isNight ? 0.75 : 0.4) : 0,
       transparent: biome.groveHolo,
       opacity: biome.groveHolo ? 0.85 : 1,
@@ -2028,7 +2106,7 @@ export class TerrainBuilder {
       map: tex,
       roughness: 0.6,
       metalness: 0.45,
-      emissive: biome.moltenVents ? new THREE.Color('#ea580c') : undefined,
+      ...(biome.moltenVents ? { emissive: new THREE.Color('#ea580c') } : {}),
       emissiveIntensity: biome.moltenVents ? 0.55 : 0,
     });
     const wispGeo = new THREE.SphereGeometry(0.13, 8, 8);
@@ -2404,9 +2482,9 @@ export class TerrainBuilder {
   }
 
   /**
-   * Rebuilds strictly interior translucent overlays for deploy zones,
+   * Updates strictly interior translucent overlays for deploy zones,
    * reachable moves, attackable targets, hover bracket, path arrows, and
-   * pending deploy ghost preview.
+   * pending deploy ghost preview without rebuilding static layers on hover.
    */
   public updateOverlays(params: {
     reachableTiles: readonly (GridPos | ReachableTileRef)[];
@@ -2427,152 +2505,141 @@ export class TerrainBuilder {
       viewerPlayer,
     } = params;
 
-    const sig = JSON.stringify({
-      r: reachableTiles.map((t) => `${t.x},${t.y}${'crossesFlank' in t && t.crossesFlank ? '!' : ''}`),
-      a: attackableTiles.map((t) => `${t.x},${t.y}`),
-      d: deployZones.map((t) => `${t.x},${t.y}`),
-      h: hoveredTile ? `${hoveredTile.x},${hoveredTile.y}` : null,
-      p: previewPath.map((t) => `${t.x},${t.y}`),
-      g: pendingDeployUnit ? `${pendingDeployUnit.defId}:${pendingDeployUnit.footprint}:${pendingDeployUnit.owner}` : null,
-      v: viewerPlayer,
-      k: this.builtKey,
-    });
-    if (sig === this.lastOverlaySig) return;
-    this.lastOverlaySig = sig;
-
-    this.clearOverlays();
-
-    const makeInteriorPad = (
-      x: number,
-      y: number,
-      color: string,
-      opacity: number,
-      scale = 0.78,
-      yBias = 0.026
-    ) => {
-      const geo = new THREE.PlaneGeometry(scale, scale);
-      geo.rotateX(-Math.PI / 2);
-      const mat = new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity,
-        depthWrite: false,
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      const { wx, wz } = tileToWorld(x, y, this.cols, this.rows);
-      mesh.position.set(wx, this.getTileElevation(x, y) + yBias, wz);
-      mesh.renderOrder = 10;
-      this.overlayGroup.add(mesh);
-      mesh.userData.disposeGeo = true;
-      mesh.userData.disposeMat = true;
-    };
-
-    // Deploy zones (interior translucent tint)
-    const deployColor = viewerPlayer === 'p2' ? RENDER_TEAM_COLORS.p2 : RENDER_TEAM_COLORS.p1;
-    for (const dt of deployZones) {
-      makeInteriorPad(dt.x, dt.y, deployColor, 0.2, 0.82, 0.02);
+    // 1. Tile highlight pads (deploy / reachable / attackable) — only rebuild when these change!
+    let tileSig = `${this.builtKey}|${viewerPlayer}|D:${deployZones.length}`;
+    for (let i = 0; i < deployZones.length; i++) {
+      tileSig += `;${deployZones[i].x},${deployZones[i].y}`;
+    }
+    tileSig += `|R:${reachableTiles.length}`;
+    for (let i = 0; i < reachableTiles.length; i++) {
+      const rt = reachableTiles[i];
+      tileSig += `;${rt.x},${rt.y}${'crossesFlank' in rt && rt.crossesFlank ? '!' : ''}`;
+    }
+    tileSig += `|A:${attackableTiles.length}`;
+    for (let i = 0; i < attackableTiles.length; i++) {
+      tileSig += `;${attackableTiles[i].x},${attackableTiles[i].y}`;
     }
 
-    // Reachable move tiles (interior translucent teal/indigo; amber if crosses flank)
-    for (const rt of reachableTiles) {
-      const crosses = 'crossesFlank' in rt && Boolean(rt.crossesFlank);
-      makeInteriorPad(rt.x, rt.y, crosses ? '#f59e0b' : '#38bdf8', crosses ? 0.28 : 0.24, 0.76, 0.028);
+    if (tileSig !== this.lastTileOverlaysSig) {
+      this.lastTileOverlaysSig = tileSig;
+      this.clearGroupMeshes(this.tileOverlaysGroup);
+
+      const addInteriorPad = (
+        x: number,
+        y: number,
+        mat: THREE.MeshBasicMaterial,
+        scale: number,
+        yBias: number
+      ) => {
+        const mesh = new THREE.Mesh(this.overlayPadGeo, mat);
+        mesh.scale.set(scale, 1, scale);
+        const { wx, wz } = tileToWorld(x, y, this.cols, this.rows);
+        mesh.position.set(wx, this.getTileElevation(x, y) + yBias, wz);
+        mesh.renderOrder = 10;
+        this.tileOverlaysGroup.add(mesh);
+      };
+
+      const deployMat =
+        viewerPlayer === 'p2' ? this.overlayDeployP2Mat : this.overlayDeployP1Mat;
+      for (const dt of deployZones) {
+        addInteriorPad(dt.x, dt.y, deployMat, 0.82, 0.02);
+      }
+
+      for (const rt of reachableTiles) {
+        const crosses = 'crossesFlank' in rt && Boolean(rt.crossesFlank);
+        addInteriorPad(
+          rt.x,
+          rt.y,
+          crosses ? this.overlayReachFlankMat : this.overlayReachMat,
+          0.76,
+          0.028
+        );
+      }
+
+      for (const at of attackableTiles) {
+        addInteriorPad(at.x, at.y, this.overlayAttackMat, 0.8, 0.032);
+      }
     }
 
-    // Attackable targets (interior coral-crimson pad)
-    for (const at of attackableTiles) {
-      makeInteriorPad(at.x, at.y, '#ff4d6a', 0.34, 0.8, 0.032);
+    // 2. Preview path ribbon + directional arrow chevron — only rebuild when path changes!
+    let pathSig = `${this.builtKey}|P:${previewPath.length}`;
+    for (let i = 0; i < previewPath.length; i++) {
+      pathSig += `;${previewPath[i].x},${previewPath[i].y}`;
     }
 
-    // Preview path ribbon + directional arrow chevron
-    if (previewPath.length >= 2) {
-      const points = previewPath.map((p) => {
-        const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
-        return new THREE.Vector3(wx, this.getTileElevation(p.x, p.y) + 0.06, wz);
-      });
-      const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.15);
-      const tubeGeo = new THREE.TubeGeometry(curve, previewPath.length * 8, 0.065, 6, false);
-      const tubeMat = new THREE.MeshBasicMaterial({
-        color: '#fde047',
-        transparent: true,
-        opacity: 0.86,
-        depthWrite: false,
-      });
-      const tube = new THREE.Mesh(tubeGeo, tubeMat);
-      tube.renderOrder = 15;
-      tube.userData.disposeGeo = true;
-      tube.userData.disposeMat = true;
-      this.overlayGroup.add(tube);
+    if (pathSig !== this.lastPathOverlaySig) {
+      this.lastPathOverlaySig = pathSig;
+      this.clearGroupMeshes(this.pathOverlayGroup);
 
-      const last = previewPath[previewPath.length - 1];
-      const prev = previewPath[previewPath.length - 2];
-      const { wx: lx, wz: lz } = tileToWorld(last.x, last.y, this.cols, this.rows);
-      const arrowGeo = new THREE.ConeGeometry(0.16, 0.28, 4);
-      arrowGeo.rotateX(Math.PI / 2);
-      const arrowMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
-      const arrow = new THREE.Mesh(arrowGeo, arrowMat);
-      arrow.position.set(lx, this.getTileElevation(last.x, last.y) + 0.075, lz);
-      arrow.rotation.y = Math.atan2(last.x - prev.x, last.y - prev.y);
-      arrow.renderOrder = 16;
-      arrow.userData.disposeGeo = true;
-      arrow.userData.disposeMat = true;
-      this.overlayGroup.add(arrow);
+      if (previewPath.length >= 2) {
+        const points = previewPath.map((p) => {
+          const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+          return new THREE.Vector3(wx, this.getTileElevation(p.x, p.y) + 0.06, wz);
+        });
+        const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.15);
+        const tubeGeo = new THREE.TubeGeometry(curve, previewPath.length * 8, 0.065, 6, false);
+        const tube = new THREE.Mesh(tubeGeo, this.pathTubeMat);
+        tube.renderOrder = 15;
+        tube.userData.disposeGeo = true;
+        this.pathOverlayGroup.add(tube);
+
+        const last = previewPath[previewPath.length - 1];
+        const prev = previewPath[previewPath.length - 2];
+        const { wx: lx, wz: lz } = tileToWorld(last.x, last.y, this.cols, this.rows);
+        const arrow = new THREE.Mesh(this.pathArrowGeo, this.pathArrowMat);
+        arrow.position.set(lx, this.getTileElevation(last.x, last.y) + 0.075, lz);
+        arrow.rotation.y = Math.atan2(last.x - prev.x, last.y - prev.y);
+        arrow.renderOrder = 16;
+        this.pathOverlayGroup.add(arrow);
+      }
     }
 
-    // Hover corner-bracket indicator
-    if (
+    // 3. Persistent hover corner-bracket + pending deploy ghost (zero allocations on hover!)
+    const validHover =
       hoveredTile &&
       hoveredTile.x >= 0 &&
       hoveredTile.y >= 0 &&
       hoveredTile.x < this.cols &&
-      hoveredTile.y < this.rows
-    ) {
-      const { wx, wz } = tileToWorld(hoveredTile.x, hoveredTile.y, this.cols, this.rows);
-      const hy = this.getTileElevation(hoveredTile.x, hoveredTile.y) + 0.042;
-      const bracketTex = this.createTransientHoverTex();
-      const bGeo = new THREE.PlaneGeometry(0.94, 0.94);
-      bGeo.rotateX(-Math.PI / 2);
-      const bMat = new THREE.MeshBasicMaterial({
-        map: bracketTex,
-        transparent: true,
-        opacity: 0.9,
-        depthWrite: false,
-      });
-      const bMesh = new THREE.Mesh(bGeo, bMat);
-      bMesh.position.set(wx, hy, wz);
-      bMesh.renderOrder = 18;
-      bMesh.userData.disposeGeo = true;
-      bMesh.userData.disposeMat = true;
-      bMesh.userData.disposeMap = true;
-      this.overlayGroup.add(bMesh);
+      hoveredTile.y < this.rows;
 
-      // Pending deploy ghost base
+    if (validHover && hoveredTile) {
+      const hoverMesh = this.ensureHoverBracketMesh();
+      const { wx, wz } = tileToWorld(hoveredTile.x, hoveredTile.y, this.cols, this.rows);
+      const tileElev = this.getTileElevation(hoveredTile.x, hoveredTile.y);
+      hoverMesh.position.set(wx, tileElev + 0.042, wz);
+      hoverMesh.visible = true;
+
       if (pendingDeployUnit) {
         const is2x2 = pendingDeployUnit.footprint === '2x2';
         const gColor = STANDEE_BASE_COLORS[pendingDeployUnit.unitClass] ?? '#38bdf8';
+        this.deployGhostMat.color.set(gColor);
         const gx = is2x2 ? hoveredTile.x + 0.5 : hoveredTile.x;
         const gy = is2x2 ? hoveredTile.y + 0.5 : hoveredTile.y;
         const { wx: gwx, wz: gwz } = tileToWorld(gx, gy, this.cols, this.rows);
-        const gGeo = is2x2
-          ? new THREE.BoxGeometry(1.74, 0.1, 1.74)
-          : new THREE.CylinderGeometry(0.38, 0.4, 0.09, 24);
-        const gMat = new THREE.MeshBasicMaterial({
-          color: gColor,
-          transparent: true,
-          opacity: 0.48,
-          depthWrite: false,
-        });
-        const ghost = new THREE.Mesh(gGeo, gMat);
-        ghost.position.set(gwx, this.getTileElevation(hoveredTile.x, hoveredTile.y) + 0.07, gwz);
-        ghost.renderOrder = 19;
-        ghost.userData.disposeGeo = true;
-        ghost.userData.disposeMat = true;
-        this.overlayGroup.add(ghost);
+        if (is2x2) {
+          this.deployGhost2x2Mesh.position.set(gwx, tileElev + 0.07, gwz);
+          this.deployGhost2x2Mesh.visible = true;
+          this.deployGhost1x1Mesh.visible = false;
+        } else {
+          this.deployGhost1x1Mesh.position.set(gwx, tileElev + 0.07, gwz);
+          this.deployGhost1x1Mesh.visible = true;
+          this.deployGhost2x2Mesh.visible = false;
+        }
+      } else {
+        this.deployGhost1x1Mesh.visible = false;
+        this.deployGhost2x2Mesh.visible = false;
       }
+    } else {
+      if (this.hoverBracketMesh) {
+        this.hoverBracketMesh.visible = false;
+      }
+      this.deployGhost1x1Mesh.visible = false;
+      this.deployGhost2x2Mesh.visible = false;
     }
   }
 
-  private createTransientHoverTex(): THREE.CanvasTexture {
+  private ensureHoverBracketMesh(): THREE.Mesh {
+    if (this.hoverBracketMesh) return this.hoverBracketMesh;
     const c = document.createElement('canvas');
     c.width = 128;
     c.height = 128;
@@ -2590,10 +2657,23 @@ export class TerrainBuilder {
       ctx.moveTo(128 - pad - len, 128 - pad); ctx.lineTo(128 - pad, 128 - pad); ctx.lineTo(128 - pad, 128 - pad - len);
       ctx.stroke();
     }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.needsUpdate = true;
-    return t;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(this.hoverBracketGeo, mat);
+    mesh.renderOrder = 18;
+    mesh.visible = false;
+    this.hoverBracketTex = tex;
+    this.hoverBracketMat = mat;
+    this.hoverBracketMesh = mesh;
+    this.overlayGroup.add(mesh);
+    return mesh;
   }
 
   public update(elapsed: number): void {
@@ -2681,10 +2761,10 @@ export class TerrainBuilder {
     }
   }
 
-  private clearOverlays(): void {
-    while (this.overlayGroup.children.length > 0) {
-      const child = this.overlayGroup.children[0] as THREE.Mesh;
-      this.overlayGroup.remove(child);
+  private clearGroupMeshes(group: THREE.Group): void {
+    while (group.children.length > 0) {
+      const child = group.children[0] as THREE.Mesh;
+      group.remove(child);
       if (child.userData.disposeGeo && child.geometry) child.geometry.dispose();
       if (child.userData.disposeMat && child.material) {
         const mat = child.material as THREE.MeshBasicMaterial;
@@ -2692,6 +2772,16 @@ export class TerrainBuilder {
         mat.dispose();
       }
     }
+  }
+
+  private clearOverlays(): void {
+    this.clearGroupMeshes(this.tileOverlaysGroup);
+    this.clearGroupMeshes(this.pathOverlayGroup);
+    if (this.hoverBracketMesh) this.hoverBracketMesh.visible = false;
+    this.deployGhost1x1Mesh.visible = false;
+    this.deployGhost2x2Mesh.visible = false;
+    this.lastTileOverlaysSig = '';
+    this.lastPathOverlaySig = '';
   }
 
   private clearTerrain(): void {
@@ -2724,7 +2814,26 @@ export class TerrainBuilder {
   }
 
   public dispose(): void {
+    this.disposed = true;
     this.clearTerrain();
+    this.overlayPadGeo.dispose();
+    this.overlayDeployP1Mat.dispose();
+    this.overlayDeployP2Mat.dispose();
+    this.overlayReachMat.dispose();
+    this.overlayReachFlankMat.dispose();
+    this.overlayAttackMat.dispose();
+    this.pathTubeMat.dispose();
+    this.pathArrowGeo.dispose();
+    this.pathArrowMat.dispose();
+    this.hoverBracketGeo.dispose();
+    this.hoverBracketMat?.dispose();
+    this.hoverBracketTex?.dispose();
+    this.hoverBracketMat = null;
+    this.hoverBracketTex = null;
+    this.hoverBracketMesh = null;
+    this.deployGhost1x1Geo.dispose();
+    this.deployGhost2x2Geo.dispose();
+    this.deployGhostMat.dispose();
     for (const tex of this.textureCache.values()) {
       tex.dispose();
     }

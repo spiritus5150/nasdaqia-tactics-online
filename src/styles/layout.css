@@ -835,6 +835,9 @@
   pointer-events: auto;
   width: 100%;
   max-width: min(calc(100% - 12px), 480px);
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 12px;
   border-radius: var(--radius-md);
   background: rgba(10, 17, 32, 0.96);
@@ -846,6 +849,7 @@
   flex-direction: column;
   gap: 7px;
   color: var(--text-primary);
+  animation: fadeSlideDown 150ms var(--ease-snap);
 }
 
 .skill-preview-card.is-blocked {
@@ -930,6 +934,9 @@
 .propilot-modal-bar {
   pointer-events: auto;
   max-width: min(94%, 440px);
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 12px;
   border-radius: var(--radius-md);
   background: linear-gradient(135deg, #0f1b38, #172554);
@@ -938,6 +945,16 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  animation: fadeSlideDown 160ms var(--ease-snap);
+}
+
+.is-landscape .board-top-overlays {
+  top: calc(36px + var(--safe-top));
+}
+
+.is-landscape .skill-preview-card,
+.is-landscape .propilot-modal-bar {
+  max-height: calc(100dvh - 52px);
 }
 
 /* Desktop Unit Inspector Dock (#unit-dock: 78px expanded / 28px collapsed, 0px overflow) */

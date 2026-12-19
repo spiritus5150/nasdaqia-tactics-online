@@ -50,19 +50,49 @@ function resolveMiniSkillSfx(data: HyperscaleCutInData): { cue: string; volume?:
   return { cue: 'sfx_cutin_ultimate', volume: 0.72 };
 }
 
-export function HyperscaleCutIn({
+function getCutInPreloadList(current: HyperscaleCutInData): Array<string | null | undefined> {
+  const fk = FACTION_TO_KEY[current.faction];
+  const preloadList: Array<string | null | undefined> = [];
+  if (current.mode === 'hyperscale' || current.mode === 'revert') {
+    preloadList.push(
+      current.humanSprite ?? `assets/sprites/goddess_${fk}_human.webp`,
+      current.hyperSprite ?? `assets/sprites/goddess_${fk}_hyper.webp`
+    );
+  } else if (current.mode === 'ultimate') {
+    preloadList.push(current.cutinSprite ?? `assets/sprites/cutin_${fk}.webp`);
+  } else {
+    const miniRel =
+      current.attackSprite ??
+      (current.actorDefId ? `assets/sprites/atk_${current.actorDefId}.webp` : null);
+    preloadList.push(miniRel);
+    if (current.actorDefId) {
+      preloadList.push(`assets/sprites/${current.actorDefId}.webp`);
+    }
+  }
+  return preloadList;
+}
+
+export function HyperscaleCutIn(props: HyperscaleCutInProps) {
+  const { data } = props;
+  if (!data) return null;
+  const cutInKey = data.id ?? `${data.mode}:${data.faction}:${data.skillId ?? data.title}:${data.actorName}`;
+  return <HyperscaleCutInInner key={cutInKey} {...props} data={data} cutInKey={cutInKey} />;
+}
+
+function HyperscaleCutInInner({
   data,
+  cutInKey,
   speed = 'normal',
   reducedMotion,
   onComplete,
   onSkip,
-}: HyperscaleCutInProps) {
-  const cutInKey = useMemo(() => {
-    if (!data) return null;
-    return data.id ?? `${data.mode}:${data.faction}:${data.skillId ?? data.title}:${data.actorName}`;
-  }, [data]);
+}: HyperscaleCutInProps & { data: HyperscaleCutInData; cutInKey: string }) {
+  const initialWarm = useMemo(
+    () => getCutInPreloadList(data).every((rel) => isBattleImageDecoded(rel)),
+    [data]
+  );
 
-  const [phase, setPhase] = useState<CutInPhase>('loading');
+  const [phase, setPhase] = useState<CutInPhase>(() => (initialWarm ? 'enter' : 'loading'));
   const [showLoadingHint, setShowLoadingHint] = useState(false);
   const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
   const doneRef = useRef(false);
@@ -123,25 +153,7 @@ export function HyperscaleCutIn({
       return;
     }
 
-    const fk = FACTION_TO_KEY[current.faction];
-    const preloadList: Array<string | null | undefined> = [];
-    if (current.mode === 'hyperscale' || current.mode === 'revert') {
-      preloadList.push(
-        current.humanSprite ?? `assets/sprites/goddess_${fk}_human.webp`,
-        current.hyperSprite ?? `assets/sprites/goddess_${fk}_hyper.webp`
-      );
-    } else if (current.mode === 'ultimate') {
-      preloadList.push(current.cutinSprite ?? `assets/sprites/cutin_${fk}.webp`);
-    } else {
-      const miniRel =
-        current.attackSprite ??
-        (current.actorDefId ? `assets/sprites/atk_${current.actorDefId}.webp` : null);
-      preloadList.push(miniRel);
-      if (current.actorDefId) {
-        preloadList.push(`assets/sprites/${current.actorDefId}.webp`);
-      }
-    }
-
+    const preloadList = getCutInPreloadList(current);
     const alreadyWarm = preloadList.every((rel) => isBattleImageDecoded(rel));
     if (!alreadyWarm) {
       setPhase('loading');
@@ -335,7 +347,7 @@ export function HyperscaleCutIn({
             <div className="bt-hyper-chips">
               {chips.map((chip, idx) => (
                 <span
-                  key={chip}
+                  key={`${chip}-${idx}`}
                   className="bt-hyper-chip"
                   style={{ animationDelay: `${idx * 65}ms` }}
                 >

@@ -1779,7 +1779,7 @@
 .privacy-curtain {
   position: fixed;
   inset: 0;
-  z-index: var(--z-banner);
+  z-index: 98;
   background: radial-gradient(circle at 50% 42%, rgba(19, 28, 46, 0.96), rgba(5, 8, 15, 0.99) 72%);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);

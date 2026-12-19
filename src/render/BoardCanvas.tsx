@@ -18,6 +18,10 @@ import {
 import { assetUrl } from '../core/dataLoader';
 import { isUnitActiveOnBoard } from '../core/movement';
 import type { GridPos, SpriteIndex, TileType, UnitInstance } from '../core/types';
+import {
+  getDecodedBattleImage,
+  loadDecodedBattleImage,
+} from '../ui/battle/spritePreload';
 import { BoardScene } from './BoardScene';
 import { computeLiveModelCount } from './StandeeManager';
 import {
@@ -28,6 +32,7 @@ import {
   type BoardCanvasHandle,
   type BoardCanvasProps,
   type BoardSceneState,
+  type PrewarmStats,
   type ScreenPoint,
 } from './types';
 
@@ -115,6 +120,11 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
   const fallbackPopupsRef = useRef<FallbackPopup[]>([]);
   const fallbackPointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const fallbackImageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const fallbackPrewarmTrackedRef = useRef<Set<string>>(new Set());
+  const fallbackPrewarmLoadedRef = useRef<Set<string>>(new Set());
+  const fallbackPrewarmPendingRef = useRef<Set<string>>(new Set());
+  const fallbackPrewarmFallbacksRef = useRef<number>(0);
+  const fallbackMatchIdRef = useRef<string | null>(null);
   const fallbackReadyFiredRef = useRef(false);
   const callbacksRef = useRef({
     onTileClick,
@@ -217,6 +227,46 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     ]
   );
 
+  const getLivePrewarmStats = useCallback((): PrewarmStats => {
+    if (!useFallback2D && sceneRef.current) {
+      return sceneRef.current.getPrewarmStats();
+    }
+    const tracked = fallbackPrewarmTrackedRef.current;
+    const loaded = fallbackPrewarmLoadedRef.current;
+    const pending = fallbackPrewarmPendingRef.current;
+    let loadedKeys = 0;
+    let pendingKeys = 0;
+    for (const key of tracked) {
+      if (loaded.has(key) || getDecodedBattleImage(key)) {
+        loadedKeys += 1;
+      } else if (pending.has(key)) {
+        pendingKeys += 1;
+      }
+    }
+    return {
+      trackedKeys: tracked.size,
+      loadedKeys,
+      pendingKeys,
+      fallbackRenders: fallbackPrewarmFallbacksRef.current,
+    };
+  }, [useFallback2D]);
+
+  const getLivePrewarmStatsRef = useRef(getLivePrewarmStats);
+  getLivePrewarmStatsRef.current = getLivePrewarmStats;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    Object.defineProperty(window, '__NASDAQIA_PREWARM_STATS__', {
+      configurable: true,
+      enumerable: true,
+      get: () => getLivePrewarmStatsRef.current(),
+    });
+    return () => {
+      delete (window as unknown as { __NASDAQIA_PREWARM_STATS__?: unknown })
+        .__NASDAQIA_PREWARM_STATS__;
+    };
+  }, []);
+
   const publishStandeeStats = useCallback(
     (
       stats: Array<{
@@ -291,22 +341,97 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
   // ---------------------------------------------------------------------------
   // 2D `<canvas>` Headless / No-WebGL Graceful Isometric Fallback Renderer
   // ---------------------------------------------------------------------------
-  const getCachedImage = useCallback((relPath: string): HTMLImageElement | null => {
+  const getCachedImage = useCallback((relPath: string, trackPrewarm = false): HTMLImageElement | null => {
     if (!relPath) return null;
+    if (trackPrewarm) {
+      fallbackPrewarmTrackedRef.current.add(relPath);
+    }
+    const decoded = getDecodedBattleImage(relPath);
+    if (decoded) {
+      if (trackPrewarm) {
+        fallbackPrewarmLoadedRef.current.add(relPath);
+        fallbackPrewarmPendingRef.current.delete(relPath);
+      }
+      return decoded;
+    }
     const url = assetUrl(relPath);
     const cache = fallbackImageCacheRef.current;
     const existing = cache.get(url);
-    if (existing) return existing.complete && existing.naturalWidth > 0 ? existing : null;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.src = url;
-    img.onload = () => {
-      // Trigger redraw on load via custom event on fallback canvas
-      fallbackCanvasRef.current?.dispatchEvent(new Event('assetready'));
-    };
-    cache.set(url, img);
+    if (existing) {
+      if (existing.complete && existing.naturalWidth > 0) {
+        if (trackPrewarm) {
+          fallbackPrewarmLoadedRef.current.add(relPath);
+          fallbackPrewarmPendingRef.current.delete(relPath);
+        }
+        return existing;
+      }
+      return null;
+    }
+    if (trackPrewarm) {
+      fallbackPrewarmPendingRef.current.add(relPath);
+    }
+    void loadDecodedBattleImage(relPath, 0).then((img) => {
+      if (trackPrewarm) {
+        fallbackPrewarmPendingRef.current.delete(relPath);
+      }
+      if (img) {
+        cache.set(url, img);
+        if (trackPrewarm) {
+          fallbackPrewarmLoadedRef.current.add(relPath);
+        }
+        fallbackCanvasRef.current?.dispatchEvent(new Event('assetready'));
+      }
+    });
     return null;
   }, []);
+
+  // Eagerly prewarm ALL match sprites (including fogged enemies, Goddess hyperscaleIdle, MET-TOK-1) in 2D fallback
+  useEffect(() => {
+    if (!useFallback2D) return;
+    if (!gameState) {
+      fallbackMatchIdRef.current = null;
+      fallbackPrewarmTrackedRef.current.clear();
+      fallbackPrewarmFallbacksRef.current = 0;
+      return;
+    }
+    const matchId = gameState.matchId ?? '__default__';
+    if (fallbackMatchIdRef.current !== null && fallbackMatchIdRef.current !== matchId) {
+      fallbackPrewarmTrackedRef.current.clear();
+      fallbackPrewarmFallbacksRef.current = 0;
+    }
+    fallbackMatchIdRef.current = matchId;
+    if (!effectiveSpriteIndex) return;
+
+    const sprites = effectiveSpriteIndex.sprites;
+    let hasMetty = false;
+    const warmDef = (defId: string | null | undefined, forceHyper = false) => {
+      if (!defId) return;
+      if (defId === 'MET-GOD-1' || defId.startsWith('MET-')) hasMetty = true;
+      const entry = sprites[defId];
+      if (!entry) return;
+      if (entry.idle) getCachedImage(entry.idle, true);
+      if ((forceHyper || entry.hyperscaleIdle) && entry.hyperscaleIdle) {
+        getCachedImage(entry.hyperscaleIdle, true);
+      }
+    };
+
+    for (const u of Object.values(gameState.units ?? {})) {
+      if (!u) continue;
+      if (u.faction === 'Metty') hasMetty = true;
+      warmDef(u.defId, u.unitClass === 'Goddess');
+    }
+    if (gameState.players) {
+      for (const p of Object.values(gameState.players)) {
+        if (!p) continue;
+        if (p.faction === 'Metty' || p.goddessId === 'MET-GOD-1') hasMetty = true;
+        warmDef(p.goddessId, true);
+        for (const defId of p.draftUnitIds ?? []) warmDef(defId, false);
+      }
+    }
+    if (hasMetty) {
+      warmDef('MET-TOK-1', false);
+    }
+  }, [useFallback2D, gameState, effectiveSpriteIndex, getCachedImage]);
 
   const drawFallback2D = useCallback(() => {
     const canvas = fallbackCanvasRef.current;
@@ -766,12 +891,15 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         // Sprite cutout thumbnail if loaded, otherwise crisp class initial silhouette
         const entry = effectiveSpriteIndex?.sprites?.[u.defId];
         const spritePath = u.isHyperscale && entry?.hyperscaleIdle ? entry.hyperscaleIdle : entry?.idle;
-        const img = spritePath ? getCachedImage(spritePath) : null;
+        const img = spritePath ? getCachedImage(spritePath, true) : null;
         const isTwoDriveHidden = u.hiddenByTwoDrive && !u.revealedByPaidHype && u.owner !== viewerPlayer;
         if (img && !isTwoDriveHidden) {
           const sz = tileW * (is2x2 ? 1.75 : 1.06);
           ctx.drawImage(img, cx - sz / 2, cy - sz * 0.85, sz, sz);
         } else {
+          if (!isTwoDriveHidden) {
+            fallbackPrewarmFallbacksRef.current += 1;
+          }
           ctx.fillStyle = u.unitClass === 'Signature' ? '#f8fafc' : '#05080f';
           ctx.font = `800 ${Math.max(8, Math.round(tileW * (is2x2 ? 0.42 : 0.28)))}px "Chakra Petch", sans-serif`;
           ctx.textAlign = 'center';
@@ -860,6 +988,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     effectiveSpriteIndex,
     showFlankDividers,
     getCachedImage,
+    publishStandeeStats,
   ]);
 
   useEffect(() => {
@@ -919,8 +1048,9 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         }
         return sceneRef.current?.projectTileToScreen(x, y) ?? null;
       },
+      getPrewarmStats: () => getLivePrewarmStats(),
     }),
-    [useFallback2D, drawFallback2D]
+    [useFallback2D, drawFallback2D, getLivePrewarmStats]
   );
 
   // Fallback pointer handlers (with 9px tap-slop deadzone)

@@ -24,6 +24,7 @@ import {
   type BoardSceneState,
   type CameraPreset,
   type MapThemeEntry,
+  type PrewarmStats,
   type ScreenPoint,
 } from './types';
 import { WeatherShaders } from './WeatherShaders';
@@ -336,12 +337,14 @@ export class BoardScene {
   private readonly resizeObserver: ResizeObserver;
 
   // Full-bleed backdrop quad
+  private readonly fallbackBgTex: THREE.CanvasTexture;
   private readonly bgMat: THREE.ShaderMaterial;
   private readonly bgMesh: THREE.Mesh;
   private currentBackdropUrl = '';
   private currentBackdropAspect = 16 / 9;
 
   // Horizon parallax plane behind row 0 (visible especially in Eye-Level mode!)
+  private readonly fallbackHorizonTex: THREE.CanvasTexture;
   private horizonGroup = new THREE.Group();
   private horizonMat: THREE.ShaderMaterial;
   private horizonMesh: THREE.Mesh | null = null;
@@ -367,6 +370,17 @@ export class BoardScene {
   private isNight = true;
   private lastPreset: CameraPreset;
   private lastHoveredKey = '';
+  private lastThemeKey = '';
+  private lastStandeeGameState: BoardSceneState['gameState'] = null;
+  private lastStandeeActionSeq: number | undefined = undefined;
+  private lastStandeeStateHash: string | undefined = undefined;
+  private lastStandeeCols = -1;
+  private lastStandeeRows = -1;
+  private lastStandeeViewer: BoardSceneState['viewerPlayer'] | null = null;
+  private lastStandeeSelectedId: string | null | undefined = undefined;
+  private lastStandeeVisView: BoardSceneState['visibilityView'] | undefined = undefined;
+  private lastStandeeSpriteIndex: BoardSceneState['spriteIndex'] | undefined = undefined;
+  private readonly tempProjVec = new THREE.Vector3();
   private contextLostHandler: (e: Event) => void;
   private readyFired = false;
 
@@ -409,11 +423,12 @@ export class BoardScene {
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy?.() ?? 4;
 
     // 1. Seamless Full-Bleed Diorama Backdrop Shader Quad
+    this.fallbackBgTex = this.makeFallbackBackdropTex('#18243b', '#0d1526');
     this.bgMat = new THREE.ShaderMaterial({
       depthTest: false,
       depthWrite: false,
       uniforms: {
-        uTex: { value: this.makeFallbackBackdropTex('#18243b', '#0d1526') },
+        uTex: { value: this.fallbackBgTex },
         uHasTex: { value: 0.0 },
         uViewportAspect: { value: 16 / 9 },
         uTexAspect: { value: 16 / 9 },
@@ -491,11 +506,12 @@ export class BoardScene {
     this.flashMesh.renderOrder = 999;
 
     // 2. Horizon Parallax Backdrop Wall behind Row 0 (zero empty dark void in Eye-Level!)
+    this.fallbackHorizonTex = this.makeFallbackBackdropTex('#22324f', '#0d1526');
     this.horizonMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: {
-        uTex: { value: this.makeFallbackBackdropTex('#22324f', '#0d1526') },
+        uTex: { value: this.fallbackHorizonTex },
         uHasTex: { value: 0.0 },
         uHorizonColor: { value: new THREE.Color('#22324f') },
         uFogColor: { value: new THREE.Color('#18243b') },
@@ -557,7 +573,15 @@ export class BoardScene {
     this.standeeManager = new StandeeManager(
       maxAniso,
       (x, y) => this.terrainBuilder.getTileElevation(x, y),
-      (intensity, duration) => this.cameraController.addShake(intensity, duration)
+      (intensity, duration) => this.cameraController.addShake(intensity, duration),
+      (tex) => {
+        if (this.disposed) return;
+        try {
+          this.renderer.initTexture(tex);
+        } catch {
+          // Ignore headless/mock WebGL contexts where initTexture is unavailable
+        }
+      }
     );
     this.fogOverlay = new FogOverlay();
     this.weatherShaders = new WeatherShaders();
@@ -687,17 +711,40 @@ export class BoardScene {
     });
 
     this.standeeManager.setSpriteIndex(next.spriteIndex);
-    const visibleUnitSet = next.visibilityView?.fogOfWarActive
-      ? new Set(next.visibilityView.visibleUnitIds)
-      : null;
-    this.standeeManager.syncUnits({
-      gameState: next.gameState,
-      cols,
-      rows,
-      viewerPlayer: next.viewerPlayer,
-      selectedUnitId: next.selectedUnitId,
-      visibleUnitIds: visibleUnitSet,
-    });
+    const standeeUnchanged =
+      next.gameState === this.lastStandeeGameState &&
+      next.gameState?.actionSeq === this.lastStandeeActionSeq &&
+      next.gameState?.stateHash === this.lastStandeeStateHash &&
+      cols === this.lastStandeeCols &&
+      rows === this.lastStandeeRows &&
+      next.viewerPlayer === this.lastStandeeViewer &&
+      next.selectedUnitId === this.lastStandeeSelectedId &&
+      next.visibilityView === this.lastStandeeVisView &&
+      next.spriteIndex === this.lastStandeeSpriteIndex;
+
+    if (!standeeUnchanged) {
+      this.lastStandeeGameState = next.gameState;
+      this.lastStandeeActionSeq = next.gameState?.actionSeq;
+      this.lastStandeeStateHash = next.gameState?.stateHash;
+      this.lastStandeeCols = cols;
+      this.lastStandeeRows = rows;
+      this.lastStandeeViewer = next.viewerPlayer;
+      this.lastStandeeSelectedId = next.selectedUnitId;
+      this.lastStandeeVisView = next.visibilityView;
+      this.lastStandeeSpriteIndex = next.spriteIndex;
+
+      const visibleUnitSet = next.visibilityView?.fogOfWarActive
+        ? new Set(next.visibilityView.visibleUnitIds)
+        : null;
+      this.standeeManager.syncUnits({
+        gameState: next.gameState,
+        cols,
+        rows,
+        viewerPlayer: next.viewerPlayer,
+        selectedUnitId: next.selectedUnitId,
+        visibleUnitIds: visibleUnitSet,
+      });
+    }
 
     this.fogOverlay.configure(cols, rows);
     this.fogOverlay.updateVisibility(next.visibilityView);
@@ -725,6 +772,10 @@ export class BoardScene {
     return this.standeeManager.getStandeeStats();
   }
 
+  public getPrewarmStats(): PrewarmStats {
+    return this.standeeManager.getPrewarmStats();
+  }
+
   private applyLightingAndTheme(
     theme: MapThemeEntry | null,
     mapId: string,
@@ -732,13 +783,21 @@ export class BoardScene {
     isNight: boolean,
     vixRegime: VixRegime
   ): void {
-    const profile = MAP_ATMOSPHERE_PROFILES[mapId] ?? DEFAULT_ATMOSPHERE;
+    const relPath = theme ? (isNight ? theme.nightBackdrop : theme.dayBackdrop) : '';
     const horizonHex = isNight
       ? theme?.horizonColorNight ?? theme?.horizonColor ?? '#1a2846'
       : theme?.horizonColorDay ?? theme?.horizonColor ?? '#b9cde0';
     const fogHex = isNight
       ? theme?.fogColorNight ?? theme?.fogColor ?? '#111a2c'
       : theme?.fogColorDay ?? theme?.fogColor ?? '#c6d4e0';
+
+    const themeKey = `${mapId}|${rows}|${isNight ? 'N' : 'D'}|${vixRegime}|${horizonHex}|${fogHex}|${relPath}`;
+    if (themeKey === this.lastThemeKey) {
+      return;
+    }
+    this.lastThemeKey = themeKey;
+
+    const profile = MAP_ATMOSPHERE_PROFILES[mapId] ?? DEFAULT_ATMOSPHERE;
 
     this.bgMat.uniforms.uTopColor.value.set(horizonHex);
     this.bgMat.uniforms.uBottomColor.value.set(isNight ? '#0d1526' : fogHex);
@@ -781,7 +840,6 @@ export class BoardScene {
     );
 
     // Load map backdrop WebP (`dayBackdrop` or `nightBackdrop`) via `assetUrl(...)`
-    const relPath = theme ? (isNight ? theme.nightBackdrop : theme.dayBackdrop) : '';
     const targetUrl = relPath ? assetUrl(relPath) : '';
     if (targetUrl !== this.currentBackdropUrl) {
       this.currentBackdropUrl = targetUrl;
@@ -935,7 +993,7 @@ export class BoardScene {
     const rows = this.state.map?.def.rows ?? this.state.gameState?.rows ?? 14;
     const { wx, wz } = tileToWorld(x, y, cols, rows);
     const wy = this.terrainBuilder.getTileElevation(x, y) + 0.35;
-    return this.cameraController.projectWorldToScreen(new THREE.Vector3(wx, wy, wz));
+    return this.cameraController.projectWorldToScreen(this.tempProjVec.set(wx, wy, wz));
   }
 
   private loop = (now: number): void => {
@@ -1020,9 +1078,11 @@ export class BoardScene {
 
     this.bgMesh.geometry.dispose();
     this.bgMat.dispose();
+    this.fallbackBgTex.dispose();
     this.flashOverlayMat.dispose();
     this.horizonMesh?.geometry.dispose();
     this.horizonMat.dispose();
+    this.fallbackHorizonTex.dispose();
 
     for (const tex of this.backdropCache.values()) {
       tex.dispose();

@@ -24,6 +24,7 @@ export const EnterExchangeScreen: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
       if (e.key !== 'Enter' && e.key !== ' ') return;
       const tag = (e.target as HTMLElement | null)?.tagName?.toUpperCase();
       if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'TEXTAREA') {

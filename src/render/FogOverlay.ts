@@ -22,12 +22,15 @@ export class FogOverlay {
   private rows = 0;
   private active = false;
   private reducedMotion = false;
+  private lastVisibilityRef: VisibilityView | null | undefined = undefined;
+  private lastReducedMotion = false;
 
   public configure(cols: number, rows: number): void {
     if (this.cols === cols && this.rows === rows && this.mesh) {
       return;
     }
     this.disposeMesh();
+    this.lastVisibilityRef = undefined;
     this.cols = Math.max(1, cols);
     this.rows = Math.max(1, rows);
 
@@ -126,6 +129,11 @@ export class FogOverlay {
 
   public updateVisibility(view: VisibilityView | null): void {
     if (!this.mesh || !this.targetData || !this.visData || !this.visTexture) return;
+    if (view === this.lastVisibilityRef && this.reducedMotion === this.lastReducedMotion) {
+      return;
+    }
+    this.lastVisibilityRef = view;
+    this.lastReducedMotion = this.reducedMotion;
     if (!view || !view.fogOfWarActive) {
       this.active = false;
       if (this.reducedMotion) {

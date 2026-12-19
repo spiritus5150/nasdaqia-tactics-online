@@ -384,8 +384,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const [audioMuted, setAudioMuted] = useState<boolean>(() => audioEngine.muted);
   const [hasEnteredExchange, setHasEnteredExchange] = useState(false);
+  const hasEnteredExchangeRef = useRef(false);
+  const startingMatchRef = useRef(false);
 
   const enterExchange = useCallback((opts?: { muted?: boolean }) => {
+    if (hasEnteredExchangeRef.current) return;
+    hasEnteredExchangeRef.current = true;
     if (opts?.muted) {
       audioEngine.setMuted(true);
     }
@@ -438,6 +442,14 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [privacyCurtainOpen, setPrivacyCurtainOpen] = useState(false);
   const [aiThinking, setAiThinking] = useState(false);
 
+  const selectedUnitIdRef = useRef<string | null>(null);
+  selectedUnitIdRef.current = selectedUnitId;
+  const targetingSkillRef = useRef<TargetingSkillState | null>(null);
+  targetingSkillRef.current = targetingSkill;
+  const hoveredTileRef = useRef<GridPos | null>(null);
+  hoveredTileRef.current = hoveredTile;
+  const prewarmedKeyRef = useRef<string>('');
+
   const theaterSeqRef = useRef(1);
   const [clashQueue, setClashQueue] = useState<BattleClashData[]>([]);
   const [cutInQueue, setCutInQueue] = useState<HyperscaleCutInData[]>([]);
@@ -448,10 +460,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const dismissedCutInIdsRef = useRef<Set<string>>(new Set());
   const dismissedBannerIdsRef = useRef<Set<string>>(new Set());
 
-  // Priority gate: Cut-In > Battle Clash > Event Banner (so lethal clash finishes before VICTORY/DEFEAT!)
-  const activeCutIn = cutInQueue[0] ?? null;
-  const activeClash = activeCutIn ? null : (clashQueue[0] ?? null);
-  const activeBanner = activeCutIn || activeClash ? null : (bannerQueue[0] ?? null);
+  // Priority gate: Privacy Curtain > Cut-In > Battle Clash > Event Banner (so lethal clash finishes before VICTORY/DEFEAT!)
+  const activeCutIn = privacyCurtainOpen ? null : (cutInQueue[0] ?? null);
+  const activeClash = privacyCurtainOpen || activeCutIn ? null : (clashQueue[0] ?? null);
+  const activeBanner = privacyCurtainOpen || activeCutIn || activeClash ? null : (bannerQueue[0] ?? null);
 
   const activeClashRef = useRef<BattleClashData | null>(null);
   activeClashRef.current = activeClash;
@@ -476,6 +488,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (item.kind === 'VICTORY' || item.kind === 'DEFEAT') {
         return [{ ...item, id }];
       }
+      // Don't enqueue transient mid-match banners on top of a pending endgame overlay
+      if (prev.some((b) => b.kind === 'VICTORY' || b.kind === 'DEFEAT')) {
+        return prev;
+      }
       if (
         item.kind === 'TURN_START' &&
         item.turnNumber !== undefined &&
@@ -483,9 +499,29 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ) {
         return prev;
       }
+      // Deduplicate identical transient banners already queued (e.g., AI Boom/Bust or repeated passive triggers)
+      if (
+        prev.some(
+          (b) =>
+            b.kind === item.kind &&
+            b.title === item.title &&
+            b.owner === item.owner &&
+            b.round === item.round
+        )
+      ) {
+        return prev;
+      }
       // Keep backlog bounded during rapid actions while preserving endgame cards
-      return [...prev.slice(-7), { ...item, id }];
+      return [...prev.slice(-5), { ...item, id }];
     });
+  }, []);
+
+  const clearTransientBanners = useCallback(() => {
+    setBannerQueue((prev) => prev.filter((b) => b.kind === 'VICTORY' || b.kind === 'DEFEAT'));
+  }, []);
+
+  const dismissBannersByKind = useCallback((kind: EventBannerData['kind']) => {
+    setBannerQueue((prev) => prev.filter((b) => b.kind !== kind));
   }, []);
 
   const clearTheaterQueues = useCallback(() => {
@@ -535,17 +571,63 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeqRef = useRef(1);
+  const toastTimersRef = useRef<Map<number, number>>(new Map());
   const dailyChallengeRef = useRef<DailyChallenge | null>(null);
 
   const gameStateRef = useRef<GameState | null>(null);
   gameStateRef.current = gameState;
 
+  const clearToasts = useCallback(() => {
+    for (const timerId of toastTimersRef.current.values()) {
+      window.clearTimeout(timerId);
+    }
+    toastTimersRef.current.clear();
+    setToasts([]);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      for (const timerId of toastTimersRef.current.values()) {
+        window.clearTimeout(timerId);
+      }
+      toastTimersRef.current.clear();
+    };
+  }, []);
+
   const pushToast = useCallback((text: string, kind: ToastItem['kind'] = 'info') => {
+    const cleanText = text.trim();
+    if (!cleanText) return;
     const id = toastSeqRef.current++;
-    setToasts((prev) => [...prev.slice(-3), { id, text, kind }]);
-    window.setTimeout(() => {
+    setToasts((prev) => {
+      const kept: ToastItem[] = [];
+      for (const t of prev) {
+        if (t.text === cleanText && t.kind === kind) {
+          const oldTimer = toastTimersRef.current.get(t.id);
+          if (oldTimer !== undefined) {
+            window.clearTimeout(oldTimer);
+            toastTimersRef.current.delete(t.id);
+          }
+        } else {
+          kept.push(t);
+        }
+      }
+      // Keep at most 3 simultaneous toasts; cancel timers for any evicted older ones
+      const overflowCount = Math.max(0, kept.length - 2);
+      for (let i = 0; i < overflowCount; i++) {
+        const evicted = kept[i];
+        const evictedTimer = toastTimersRef.current.get(evicted.id);
+        if (evictedTimer !== undefined) {
+          window.clearTimeout(evictedTimer);
+          toastTimersRef.current.delete(evicted.id);
+        }
+      }
+      return [...kept.slice(-2), { id, text: cleanText, kind }];
+    });
+    const timerId = window.setTimeout(() => {
+      toastTimersRef.current.delete(id);
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 2900);
+    toastTimersRef.current.set(id, timerId);
   }, []);
 
   // --- Bootstrap Canonical Data, Map Themes, Sprite Index, Market Feed & Audio ---
@@ -679,6 +761,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (next !== null) {
         audioEngine.playSfx('sfx_ui_drawer_open');
         setUnitSheetState(0);
+        if (hoveredTileRef.current !== null) {
+          hoveredTileRef.current = null;
+          setHoveredTileState(null);
+          setHoveredScreenPos(null);
+        }
       } else {
         audioEngine.playSfx('sfx_ui_drawer_close');
       }
@@ -711,8 +798,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const setHoveredTile = useCallback(
     (pos: GridPos | null, screenPos?: { x: number; y: number } | null) => {
+      const prevTile = hoveredTileRef.current;
+      const sameTile =
+        (prevTile === null && pos === null) ||
+        (prevTile !== null && pos !== null && prevTile.x === pos.x && prevTile.y === pos.y);
+      if (sameTile) {
+        // Skip per-pixel re-renders while cursor moves within the same tile
+        return;
+      }
+      hoveredTileRef.current = pos;
       setHoveredTileState(pos);
-      setHoveredScreenPos(screenPos ?? null);
+      setHoveredScreenPos(
+        pos && screenPos ? { x: Math.round(screenPos.x), y: Math.round(screenPos.y) } : null
+      );
     },
     []
   );
@@ -721,6 +819,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const seq = boardEventSeqRef.current++;
     setBoardEvents((prev) => [...prev.slice(-31), { ...evt, seq }]);
   }, []);
+
+  // Ensure sprites prewarm immediately whenever units exist in DEPLOY/PLAYING (including Tutorial & spawned tokens)
+  useEffect(() => {
+    if (!spriteIndex || !gameState) return;
+    if (gameState.phase !== 'DEPLOY' && gameState.phase !== 'PLAYING') return;
+    const units = Object.values(gameState.units);
+    if (units.length === 0) return;
+    const uniqueDefs = Array.from(new Set(units.map((u) => u.defId))).sort();
+    const key = `${gameState.matchId}:${uniqueDefs.join(',')}`;
+    if (prewarmedKeyRef.current === key) return;
+    prewarmedKeyRef.current = key;
+    prewarmMatchSprites(units, spriteIndex);
+  }, [gameState, spriteIndex]);
 
   // --- Process Battle Events for Theater Overlays & Audio ---
   const processEvents = useCallback(
@@ -1202,8 +1313,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             title: `MONETIZED FLANK → ${flankLabel}`,
             subtitle: evt.message,
           });
-          if (isSkip) audioEngine.playSfx('sfx_hype_gain');
-          pushToast(evt.message, 'bull');
+          if (isSkip) {
+            audioEngine.playSfx('sfx_hype_gain');
+            pushToast(evt.message, 'bull');
+          }
         } else if (evt.type === 'UNIT_STOLEN' || evt.type === 'UNIT_HIJACKED') {
           audioEngine.playSfx('sfx_skill_steal_hijack');
           const p = evt.pos ?? unitPos(evt.targetId);
@@ -1419,6 +1532,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       if (prev.phase === 'DEPLOY' && res.state.phase === 'PLAYING') {
         setPendingDeployUnitId(null);
+        setHoveredTile(null, null);
         prewarmMatchSprites(Object.values(res.state.units), spriteIndex);
         const expectedTrack = resolveMapMusicTrackId(res.state.mapId, res.state.closingBellActive);
         if (audioEngine.getCurrentTrackId() !== expectedTrack) {
@@ -1440,6 +1554,73 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         });
       }
 
+      // Reconcile selected unit & active skill preview so they never stay stuck on dead/hidden/moved units
+      const effectiveViewer: PlayerId =
+        matchMode === 'hotseat' && res.state.phase === 'PLAYING'
+          ? res.state.activePlayer
+          : viewerPlayer;
+
+      if (selectedUnitIdRef.current) {
+        const sel = res.state.units[selectedUnitIdRef.current];
+        const stillValid =
+          Boolean(sel) &&
+          (res.state.phase === 'DEPLOY' ||
+            (isUnitActiveOnBoard(sel) &&
+              (sel.owner === effectiveViewer ||
+                !res.state.rules.fogOfWarActive ||
+                isUnitVisibleToPlayer(res.state, effectiveViewer, sel))));
+        if (!stillValid) {
+          setSelectedUnitId(null);
+          setUnitSheetState(0);
+        }
+      }
+
+      if (targetingSkillRef.current) {
+        const curTarget = targetingSkillRef.current;
+        const shouldClear =
+          res.state.phase !== 'PLAYING' ||
+          res.state.activePlayer !== prev.activePlayer ||
+          action.type === 'END_TURN' ||
+          action.type === 'UNDO_MOVE' ||
+          action.type === 'MOVE' ||
+          action.type === 'ATTACK' ||
+          (action.type === 'USE_SKILL' &&
+            action.actorId === curTarget.actorId &&
+            action.skillId === curTarget.skillId) ||
+          (action.type === 'SUNSET_UNIT' && action.unitId === curTarget.actorId);
+
+        if (shouldClear) {
+          setTargetingSkill(null);
+        } else {
+          const updatedActor = res.state.units[curTarget.actorId];
+          if (!updatedActor || !isUnitActiveOnBoard(updatedActor)) {
+            setTargetingSkill(null);
+          } else {
+            const isMyTurnNow =
+              matchMode === 'hotseat'
+                ? updatedActor.owner === res.state.activePlayer
+                : res.state.activePlayer === effectiveViewer && updatedActor.owner === effectiveViewer;
+            const refreshed = buildSkillPreview(
+              res.state,
+              data,
+              updatedActor,
+              curTarget.skillId,
+              isMyTurnNow,
+              effectiveViewer
+            );
+            setTargetingSkill(
+              curTarget.selectedTargets
+                ? { ...refreshed, selectedTargets: curTarget.selectedTargets }
+                : refreshed
+            );
+          }
+        }
+      }
+
+      if (action.type === 'END_TURN' || action.type === 'UNDO_MOVE' || res.state.phase === 'FINISHED') {
+        setHoveredTile(null, null);
+      }
+
       // Hotseat privacy curtain when turn swaps between humans
       if (
         matchMode === 'hotseat' &&
@@ -1451,109 +1632,129 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setSelectedUnitId(null);
         setUnitSheetState(0);
         setTargetingSkill(null);
+        setHoveredTile(null, null);
         setPrivacyCurtainOpen(true);
       }
 
       processEvents(prev, res.state, res.events, action);
       return { ok: true };
     },
-    [data, enqueueBanner, matchMode, prefs.vignetteSpeed, processEvents, pushToast, spriteIndex, viewerPlayer]
+    [data, enqueueBanner, matchMode, prefs.vignetteSpeed, processEvents, pushToast, setHoveredTile, spriteIndex, viewerPlayer]
   );
 
   // --- Start Match Helper ---
   const startMatch = useCallback(
     async (override?: Partial<MatchSetupConfig>) => {
-      if (!data) return;
-      const merged: MatchSetupConfig = { ...setupConfig, ...override };
-      const feedSnapshot =
-        marketFeed?.state ??
-        (await loadMarketState()).state;
+      if (!data || startingMatchRef.current) return;
+      startingMatchRef.current = true;
+      try {
+        const merged: MatchSetupConfig = { ...setupConfig, ...override };
+        const feedSnapshot =
+          marketFeed?.state ??
+          (await loadMarketState()).state;
 
-      let cfg: MatchSetupConfig = merged;
-      let seed =
-        ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1;
-      let activeChallenge: DailyChallenge | null = null;
+        let cfg: MatchSetupConfig = merged;
+        let seed =
+          ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1;
+        let activeChallenge: DailyChallenge | null = null;
 
-      if (merged.mode === 'daily') {
-        activeChallenge = createDailyChallenge(feedSnapshot, data);
-        seed = activeChallenge.seed;
-        cfg = {
-          ...merged,
-          mode: 'daily',
-          tier: activeChallenge.tier,
-          mapId: activeChallenge.mapId,
-          difficulty: activeChallenge.difficulty,
-          marketMode: activeChallenge.fogOfWarActive ? 'fow' : 'open',
-          enableV11Terrain: activeChallenge.enableV11Terrain,
-          enableVixHazards: activeChallenge.enableVixHazards,
-          neutralMarketMode: false,
-        };
-      }
-      dailyChallengeRef.current = activeChallenge;
-      setSetupConfigState(cfg);
+        if (merged.mode === 'daily') {
+          activeChallenge = createDailyChallenge(feedSnapshot, data);
+          seed = activeChallenge.seed;
+          cfg = {
+            ...merged,
+            mode: 'daily',
+            tier: activeChallenge.tier,
+            mapId: activeChallenge.mapId,
+            difficulty: activeChallenge.difficulty,
+            marketMode: activeChallenge.fogOfWarActive ? 'fow' : 'open',
+            enableV11Terrain: activeChallenge.enableV11Terrain,
+            enableVixHazards: activeChallenge.enableVixHazards,
+            neutralMarketMode: false,
+          };
+        }
 
-      const mapDef = await ensureMapLoaded(cfg.mapId);
-      if (!mapDef) {
-        pushToast(`Failed to load map "${cfg.mapId}"`, 'error');
-        return;
-      }
+        // Guarantee mapId belongs to the selected tier (prevents mismatch after Tutorial -> Custom Draft)
+        const mapEntry = data.mapIndex.maps.find((m) => m.map_id === cfg.mapId);
+        if (!mapEntry || mapEntry.tier !== cfg.tier) {
+          const fallbackForTier = data.mapIndex.maps.find((m) => m.tier === cfg.tier);
+          if (fallbackForTier) {
+            cfg = { ...cfg, mapId: fallbackForTier.map_id };
+          }
+        }
 
-      const fogActive =
-        cfg.marketMode === 'fow'
-          ? true
-          : cfg.marketMode === 'open'
-            ? false
-            : feedSnapshot.fog_of_war_active;
+        dailyChallengeRef.current = activeChallenge;
+        setSetupConfigState(cfg);
 
-      const initial = createInitialState({
-        data,
-        mapDef,
-        matchSeed: seed,
-        marketState: feedSnapshot,
-        matchId: `nto_${cfg.mode}_${seed.toString(36)}`,
-        rules: {
-          tier: cfg.tier,
-          mapId: cfg.mapId,
+        const mapDef = await ensureMapLoaded(cfg.mapId);
+        if (!mapDef) {
+          pushToast(`Failed to load map "${cfg.mapId}"`, 'error');
+          return;
+        }
+
+        const fogActive =
+          cfg.marketMode === 'fow'
+            ? true
+            : cfg.marketMode === 'open'
+              ? false
+              : feedSnapshot.fog_of_war_active;
+
+        const initial = createInitialState({
+          data,
+          mapDef,
+          matchSeed: seed,
+          marketState: feedSnapshot,
+          matchId: `nto_${cfg.mode}_${seed.toString(36)}`,
+          rules: {
+            tier: cfg.tier,
+            mapId: cfg.mapId,
+            enableV11Terrain: cfg.enableV11Terrain,
+            enableVixHazards: cfg.enableVixHazards,
+            fogOfWarActive: fogActive,
+            neutralMarketMode: cfg.neutralMarketMode,
+            isRanked: cfg.mode === 'online',
+            allowUndoMove: true,
+          },
+        });
+
+        const parsed = parseMapGrid(mapDef, {
           enableV11Terrain: cfg.enableV11Terrain,
           enableVixHazards: cfg.enableVixHazards,
-          fogOfWarActive: fogActive,
-          neutralMarketMode: cfg.neutralMarketMode,
-          isRanked: cfg.mode === 'online',
-          allowUndoMove: true,
-        },
-      });
+          vixRegime: prefs.vixRegimeOverride ?? feedSnapshot.vix.regime,
+        });
 
-      const parsed = parseMapGrid(mapDef, {
-        enableV11Terrain: cfg.enableV11Terrain,
-        enableVixHazards: cfg.enableVixHazards,
-        vixRegime: prefs.vixRegimeOverride ?? feedSnapshot.vix.regime,
-      });
-
-      replayActionsRef.current = [];
-      setMatchMode(cfg.mode);
-      setGameState(initial);
-      gameStateRef.current = initial;
-      setParsedMap(parsed);
-      setViewerPlayer('p1');
-      setHotseatDraftPlayer('p1');
-      setSelectedUnitId(null);
-      setHoveredTileState(null);
-      setTargetingSkill(null);
-      setUnitSheetState(0);
-      setActiveDrawer(null);
-      setSetupModalOpen(false);
-      setOnlineModalOpen(false);
-      clearTheaterQueues();
-      setBoardEvents([]);
-      setPrivacyCurtainOpen(false);
-      setTutorialStep(cfg.mode === 'tutorial' ? 0 : null);
-      setScreen('draft');
-      audioEngine.playSfx('sfx_ui_confirm');
-      if (activeChallenge) {
-        pushToast(`${activeChallenge.title} — ${activeChallenge.modifierFlavor}`, 'bull');
+        replayActionsRef.current = [];
+        prewarmedKeyRef.current = '';
+        clearToasts();
+        setMatchMode(cfg.mode);
+        setGameState(initial);
+        gameStateRef.current = initial;
+        setParsedMap(parsed);
+        setViewerPlayer('p1');
+        setHotseatDraftPlayer('p1');
+        setSelectedUnitId(null);
+        setHoveredTile(null, null);
+        setPendingDeployUnitId(null);
+        setTargetingSkill(null);
+        setUnitSheetState(0);
+        setActiveDrawer(null);
+        setSetupModalOpen(false);
+        setOnlineModalOpen(false);
+        setAiThinking(false);
+        clearTheaterQueues();
+        setBoardEvents([]);
+        setPrivacyCurtainOpen(false);
+        setTutorialStep(cfg.mode === 'tutorial' ? 0 : null);
+        setScreen('draft');
+        audioEngine.playSfx('sfx_ui_confirm');
+        if (activeChallenge) {
+          pushToast(`${activeChallenge.title} — ${activeChallenge.modifierFlavor}`, 'bull');
+        }
+      } finally {
+        startingMatchRef.current = false;
       }
     },
-    [clearTheaterQueues, data, ensureMapLoaded, marketFeed, prefs.vixRegimeOverride, pushToast, setupConfig]
+    [clearTheaterQueues, clearToasts, data, ensureMapLoaded, marketFeed, prefs.vixRegimeOverride, pushToast, setHoveredTile, setupConfig]
   );
 
   const startQuickSkirmish = useCallback(async () => {
@@ -1566,93 +1767,114 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [startMatch]);
 
   const startTutorialMatch = useCallback(async () => {
-    if (!data) return;
-    const mapDef = await ensureMapLoaded('small_silicon_strip');
-    if (!mapDef) return;
-    const feedSnapshot = marketFeed?.state ?? (await loadMarketState()).state;
-    const initial = createInitialState({
-      data,
-      mapDef,
-      matchSeed: 20261219,
-      marketState: feedSnapshot,
-      matchId: 'nto_tutorial_small',
-      rules: {
-        tier: 'small',
-        mapId: 'small_silicon_strip',
-        enableV11Terrain: true,
-        enableVixHazards: false,
-        fogOfWarActive: false,
-        neutralMarketMode: true,
-        allowUndoMove: true,
-      },
-    });
-    const parsed = parseMapGrid(mapDef, { enableV11Terrain: true, enableVixHazards: false });
-    replayActionsRef.current = [];
-    clearTheaterQueues();
-    setBoardEvents([]);
-    setMatchMode('tutorial');
-    setSetupConfigState((prev) => ({ ...prev, mode: 'tutorial', tier: 'small', mapId: 'small_silicon_strip' }));
-    setGameState(initial);
-    gameStateRef.current = initial;
-    setParsedMap(parsed);
-    setViewerPlayer('p1');
-    setTutorialStep(0);
-    setSelectedUnitId(null);
-    setTargetingSkill(null);
-    setActiveDrawer(null);
-    setScreen('match');
+    if (!data || startingMatchRef.current) return;
+    startingMatchRef.current = true;
+    try {
+      const mapDef = await ensureMapLoaded('small_silicon_strip');
+      if (!mapDef) return;
+      const feedSnapshot = marketFeed?.state ?? (await loadMarketState()).state;
+      const initial = createInitialState({
+        data,
+        mapDef,
+        matchSeed: 20261219,
+        marketState: feedSnapshot,
+        matchId: 'nto_tutorial_small',
+        rules: {
+          tier: 'small',
+          mapId: 'small_silicon_strip',
+          enableV11Terrain: true,
+          enableVixHazards: false,
+          fogOfWarActive: false,
+          neutralMarketMode: true,
+          allowUndoMove: true,
+        },
+      });
+      const parsed = parseMapGrid(mapDef, { enableV11Terrain: true, enableVixHazards: false });
+      replayActionsRef.current = [];
+      prewarmedKeyRef.current = '';
+      clearTheaterQueues();
+      clearToasts();
+      setBoardEvents([]);
+      setMatchMode('tutorial');
+      setSetupConfigState((prev) => ({ ...prev, mode: 'tutorial', tier: 'small', mapId: 'small_silicon_strip' }));
+      setGameState(initial);
+      gameStateRef.current = initial;
+      setParsedMap(parsed);
+      setViewerPlayer('p1');
+      setTutorialStep(0);
+      setSelectedUnitId(null);
+      setHoveredTile(null, null);
+      setPendingDeployUnitId(null);
+      setUnitSheetState(0);
+      setTargetingSkill(null);
+      setActiveDrawer(null);
+      setSetupModalOpen(false);
+      setOnlineModalOpen(false);
+      setPrivacyCurtainOpen(false);
+      setAiThinking(false);
+      setScreen('match');
 
-    // Fast-track Appla vs Micro $24 preset and deploy automatically
-    const ai = getAIController();
-    const p1G = data.goddessesByFaction.Appla.id;
-    const p2G = data.goddessesByFaction.Micro.id;
-    let st = applyAction(initial, { type: 'PICK_GODDESS', player: 'p1', goddessId: p1G }, data).state;
-    st = applyAction(st, { type: 'PICK_GODDESS', player: 'p2', goddessId: p2G }, data).state;
-    st = applyAction(st, { type: 'SUBMIT_DRAFT', player: 'p1', unitIds: getPresetFor('Appla', 'small').unitIds }, data).state;
-    st = applyAction(st, { type: 'SUBMIT_DRAFT', player: 'p2', unitIds: getPresetFor('Micro', 'small').unitIds }, data).state;
-    for (const p of ai.deployUnits(st, 'p1', data, 'easy')) {
-      const r = applyAction(st, { type: 'PLACE_UNIT', player: 'p1', ...p }, data);
-      if (r.ok) st = r.state;
+      // Fast-track Appla vs Micro $24 preset and deploy automatically
+      const ai = getAIController();
+      const p1G = data.goddessesByFaction.Appla.id;
+      const p2G = data.goddessesByFaction.Micro.id;
+      let st = applyAction(initial, { type: 'PICK_GODDESS', player: 'p1', goddessId: p1G }, data).state;
+      st = applyAction(st, { type: 'PICK_GODDESS', player: 'p2', goddessId: p2G }, data).state;
+      st = applyAction(st, { type: 'SUBMIT_DRAFT', player: 'p1', unitIds: getPresetFor('Appla', 'small').unitIds }, data).state;
+      st = applyAction(st, { type: 'SUBMIT_DRAFT', player: 'p2', unitIds: getPresetFor('Micro', 'small').unitIds }, data).state;
+      for (const p of ai.deployUnits(st, 'p1', data, 'easy')) {
+        const r = applyAction(st, { type: 'PLACE_UNIT', player: 'p1', ...p }, data);
+        if (r.ok) st = r.state;
+      }
+      for (const p of ai.deployUnits(st, 'p2', data, 'easy')) {
+        const r = applyAction(st, { type: 'PLACE_UNIT', player: 'p2', ...p }, data);
+        if (r.ok) st = r.state;
+      }
+      const r1 = applyAction(st, { type: 'CONFIRM_DEPLOY', player: 'p1' }, data);
+      if (r1.ok) st = r1.state;
+      const r2 = applyAction(st, { type: 'CONFIRM_DEPLOY', player: 'p2' }, data);
+      if (r2.ok) st = r2.state;
+      setGameState(st);
+      gameStateRef.current = st;
+      prewarmMatchSprites(Object.values(st.units), spriteIndex);
+      void audioEngine.playMapMusic('small_silicon_strip', false, false);
+      audioEngine.playSfx('sfx_tutorial_step');
+      enqueueBanner({
+        kind: 'OPENING_BELL',
+        title: 'TUTORIAL MATCH — SILICON STRIP',
+        subtitle: 'SMALL $24 · OPEN MARKET · FOLLOW THE COACH CARD',
+      });
+    } finally {
+      startingMatchRef.current = false;
     }
-    for (const p of ai.deployUnits(st, 'p2', data, 'easy')) {
-      const r = applyAction(st, { type: 'PLACE_UNIT', player: 'p2', ...p }, data);
-      if (r.ok) st = r.state;
-    }
-    const r1 = applyAction(st, { type: 'CONFIRM_DEPLOY', player: 'p1' }, data);
-    if (r1.ok) st = r1.state;
-    const r2 = applyAction(st, { type: 'CONFIRM_DEPLOY', player: 'p2' }, data);
-    if (r2.ok) st = r2.state;
-    setGameState(st);
-    gameStateRef.current = st;
-    void audioEngine.playMapMusic('small_silicon_strip', false, false);
-    audioEngine.playSfx('sfx_tutorial_step');
-    enqueueBanner({
-      kind: 'OPENING_BELL',
-      title: 'TUTORIAL MATCH — SILICON STRIP',
-      subtitle: 'SMALL $24 · OPEN MARKET · FOLLOW THE COACH CARD',
-    });
-  }, [clearTheaterQueues, data, enqueueBanner, ensureMapLoaded, marketFeed]);
+  }, [clearTheaterQueues, clearToasts, data, enqueueBanner, ensureMapLoaded, marketFeed, setHoveredTile, spriteIndex]);
 
   const leaveMatchToTitle = useCallback(() => {
     setScreen('title');
     setGameState(null);
     gameStateRef.current = null;
+    prewarmedKeyRef.current = '';
     setParsedMap(null);
     setSelectedUnitId(null);
+    setHoveredTile(null, null);
+    setPendingDeployUnitId(null);
+    setUnitSheetState(0);
     setTargetingSkill(null);
     setActiveDrawer(null);
+    setAiThinking(false);
     clearTheaterQueues();
+    clearToasts();
     setBoardEvents([]);
     setTutorialStep(null);
     setPrivacyCurtainOpen(false);
     dailyChallengeRef.current = null;
     void audioEngine.playMusic('mus_title_lobby', { fadeMs: 500 });
-  }, [clearTheaterQueues]);
+  }, [clearTheaterQueues, clearToasts, setHoveredTile]);
 
   // --- Draft & Deploy Flow Wrappers ---
   const submitBlindGoddessPick = useCallback(
     (goddessId: string, draftPlayer: PlayerId = 'p1') => {
-      if (!data || !gameStateRef.current) return;
+      if (!data || !gameStateRef.current || gameStateRef.current.phase !== 'GODDESS_PICK') return;
       audioEngine.playSfx('sfx_ui_draft_pick');
       const res = dispatchAction({ type: 'PICK_GODDESS', player: draftPlayer, goddessId });
       if (!res.ok) return;
@@ -1681,7 +1903,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const submitArmyDraft = useCallback(
     (unitIds: string[], draftPlayer: PlayerId = 'p1') => {
-      if (!data || !gameStateRef.current) return;
+      if (!data || !gameStateRef.current || gameStateRef.current.phase !== 'ARMY_DRAFT') return;
       const res = dispatchAction({ type: 'SUBMIT_DRAFT', player: draftPlayer, unitIds });
       if (!res.ok) return;
       audioEngine.playSfx('sfx_deploy_lock');
@@ -1730,7 +1952,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const autoDeployCurrentPlayer = useCallback(() => {
-    if (!data || !gameStateRef.current) return;
+    if (!data || !gameStateRef.current || gameStateRef.current.phase !== 'DEPLOY') return;
     const p = matchMode === 'hotseat' ? viewerPlayer : 'p1';
     const placements = getAIController().deployUnits(
       gameStateRef.current,
@@ -1750,11 +1972,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [data, dispatchAction, matchMode, pushToast, setupConfig.difficulty, viewerPlayer]);
 
   const confirmDeployment = useCallback(() => {
-    if (!gameStateRef.current) return;
+    if (!gameStateRef.current || gameStateRef.current.phase !== 'DEPLOY') return;
     const p = matchMode === 'hotseat' ? viewerPlayer : 'p1';
     const res = dispatchAction({ type: 'CONFIRM_DEPLOY', player: p });
     if (!res.ok) return;
     audioEngine.playSfx('sfx_deploy_lock');
+    setHoveredTile(null, null);
     if (matchMode === 'hotseat') {
       const nextSt = gameStateRef.current;
       if (nextSt.phase === 'DEPLOY') {
@@ -1771,7 +1994,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setPrivacyCurtainOpen(true);
       }
     }
-  }, [dispatchAction, matchMode, viewerPlayer]);
+  }, [dispatchAction, matchMode, setHoveredTile, viewerPlayer]);
 
   // --- Computed Board Tactical Overlays ---
   const selectedUnit: UnitInstance | null = useMemo(() => {
@@ -1923,21 +2146,38 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return out;
   }, [gameState, matchMode, viewerPlayer]);
 
+  // --- Brief reading beat after AI clash/cut-in queues drain ---
+  const overlayBusy =
+    activeClash !== null ||
+    clashQueue.length > 0 ||
+    activeCutIn !== null ||
+    cutInQueue.length > 0;
+
   // Zero-Click Combat Forecast on hover over attackable enemy
   const activeForecast = useMemo<CombatForecast | null>(() => {
     if (
       !gameState ||
       !data ||
       !selectedUnit ||
+      !selectedUnit.alive ||
+      !isUnitActiveOnBoard(selectedUnit) ||
+      selectedUnit.hasAttackedThisTurn ||
+      selectedUnit.hasActivatedThisTurn ||
       !hoveredTile ||
       gameState.phase !== 'PLAYING' ||
       targetingSkill !== null ||
+      overlayBusy ||
+      privacyCurtainOpen ||
+      activeDrawer !== null ||
+      helpOpen ||
+      activeBanner?.kind === 'VICTORY' ||
+      activeBanner?.kind === 'DEFEAT' ||
       selectedUnit.owner !== gameState.activePlayer
     ) {
       return null;
     }
     const target = Object.values(gameState.units).find((u) => {
-      if (!u.alive || u.owner === selectedUnit.owner) return false;
+      if (!u.alive || !isUnitActiveOnBoard(u) || u.owner === selectedUnit.owner) return false;
       if (
         gameState.rules.fogOfWarActive &&
         !isUnitVisibleToPlayer(gameState, viewerPlayer, u)
@@ -1956,7 +2196,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
     if (!target) return null;
     return forecastCombat(gameState, selectedUnit.instanceId, target.instanceId);
-  }, [gameState, data, selectedUnit, hoveredTile, targetingSkill, viewerPlayer]);
+  }, [
+    activeBanner?.kind,
+    activeDrawer,
+    data,
+    gameState,
+    helpOpen,
+    hoveredTile,
+    overlayBusy,
+    privacyCurtainOpen,
+    selectedUnit,
+    targetingSkill,
+    viewerPlayer,
+  ]);
 
   // --- Board Interaction Handlers ---
   const handleUnitClick = useCallback(
@@ -2094,6 +2346,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         });
         if (res.ok) {
           setSelectedUnitId(null);
+          setHoveredTile(null, null);
           if (isMobile) setUnitSheetState(0);
         }
         return;
@@ -2101,14 +2354,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       // Otherwise select / inspect unit
       setSelectedUnitId(unitId);
-      setHoveredTileState(pos);
+      if (!isMobile) {
+        hoveredTileRef.current = pos;
+        setHoveredTileState(pos);
+      } else {
+        setHoveredTile(null, null);
+      }
       audioEngine.playSfx('sfx_unit_select');
       if (isMobile) {
         setActiveDrawer(null);
         setUnitSheetState(1);
       }
     },
-    [attackableTargetIds, dispatchAction, isMobile, matchMode, pushToast, selectedUnitId, targetingSkill, viewerPlayer]
+    [attackableTargetIds, dispatchAction, isMobile, matchMode, pushToast, selectedUnitId, setHoveredTile, targetingSkill, viewerPlayer]
   );
 
   const handleTileClick = useCallback(
@@ -2191,9 +2449,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // Empty tile tap deselects & auto-dismisses mobile unit sheet
       setSelectedUnitId(null);
       setTargetingSkill(null);
-      if (isMobile) setUnitSheetState(0);
+      if (isMobile) {
+        setUnitSheetState(0);
+        setHoveredTile(null, null);
+      }
     },
-    [dispatchAction, isMobile, matchMode, pendingDeployUnitId, pushToast, reachableMoves, selectedUnitId, targetingSkill, viewerPlayer]
+    [dispatchAction, isMobile, matchMode, pendingDeployUnitId, pushToast, reachableMoves, selectedUnitId, setHoveredTile, targetingSkill, viewerPlayer]
   );
 
   // --- Action Shortcuts ---
@@ -2217,15 +2478,20 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (matchMode !== 'hotseat' && st.activePlayer !== viewerPlayer) return;
     setSelectedUnitId(null);
     setTargetingSkill(null);
+    setHoveredTile(null, null);
     if (isMobile) setUnitSheetState(0);
+    // Drop stale transient banners from the ending turn before new turn-start banners enqueue
+    clearTransientBanners();
     dispatchAction({ type: 'END_TURN', player: st.activePlayer });
-  }, [dispatchAction, isMobile, matchMode, viewerPlayer]);
+  }, [clearTransientBanners, dispatchAction, isMobile, matchMode, setHoveredTile, viewerPlayer]);
 
   const triggerUndoMove = useCallback(() => {
     const st = gameStateRef.current;
     if (!st || !st.pendingUndo || st.pendingUndo.locked) return;
+    clearTransientBanners();
+    setHoveredTile(null, null);
     dispatchAction({ type: 'UNDO_MOVE', player: st.activePlayer });
-  }, [dispatchAction]);
+  }, [clearTransientBanners, dispatchAction, setHoveredTile]);
 
   const triggerHyperscale = useCallback(() => {
     const st = gameStateRef.current;
@@ -2304,6 +2570,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const resolveProPilotChoice = useCallback(
     (payUnitIds: string[], bulkBuyout = false) => {
       if (!gameStateRef.current) return;
+      dismissBannersByKind('PROPILOT_ALERT');
       dispatchAction({
         type: 'RESOLVE_PROPILOT',
         player: gameStateRef.current.activePlayer,
@@ -2311,7 +2578,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         bulkBuyout,
       });
     },
-    [dispatchAction]
+    [dismissBannersByKind, dispatchAction]
   );
 
   const triggerRevealTwoDrive = useCallback(
@@ -2343,13 +2610,6 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!st || st.phase === 'FINISHED') return;
     dispatchAction({ type: 'FORFEIT', player: matchMode === 'hotseat' ? st.activePlayer : viewerPlayer });
   }, [dispatchAction, matchMode, viewerPlayer]);
-
-  // --- Brief reading beat after AI clash/cut-in queues drain ---
-  const overlayBusy =
-    activeClash !== null ||
-    clashQueue.length > 0 ||
-    activeCutIn !== null ||
-    cutInQueue.length > 0;
 
   useEffect(() => {
     const wasBusy = prevOverlayBusyRef.current;
@@ -2425,10 +2685,15 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // --- Global Keyboard Shortcuts ---
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!hasEnteredExchange) return;
       const target = e.target as HTMLElement | null;
-      const inInput =
+      const inInput = Boolean(
         target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+      );
 
       if (e.key === 'Escape') {
         if (activeClash) {
@@ -2461,7 +2726,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         return;
       }
 
-      if (inInput) return;
+      if (inInput || e.repeat) return;
 
       if (e.key === '?') {
         e.preventDefault();
@@ -2498,14 +2763,22 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } else if (e.key === 'u' || e.key === 'U') {
         triggerUndoMove();
       } else if (e.key === 'Tab') {
-        if (!helpOpen && !activeDrawer) {
+        if (!helpOpen && !activeDrawer && !setupModalOpen && !onlineModalOpen && !privacyCurtainOpen) {
           e.preventDefault();
           cycleNextReadyUnit();
         }
       } else if (e.key === ' ' || e.key === 'e' || e.key === 'E') {
+        const curSt = gameStateRef.current;
+        const hasProPilot = Boolean(
+          curSt && curSt.players[curSt.activePlayer]?.proPilotPromptPending
+        );
         if (
           !helpOpen &&
           !activeDrawer &&
+          !setupModalOpen &&
+          !onlineModalOpen &&
+          !targetingSkill &&
+          !hasProPilot &&
           !overlayBusy &&
           !aiPostOverlayCooldown &&
           activeBanner?.kind !== 'VICTORY' &&
@@ -2529,6 +2802,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     cycleNextReadyUnit,
     dismissClash,
     dismissCutIn,
+    hasEnteredExchange,
     helpOpen,
     isMobile,
     onlineModalOpen,
@@ -2561,114 +2835,214 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setTutorialStep(null);
   }, []);
 
-  const value: GameStoreValue = {
-    ready,
-    loadError,
-    data,
-    mapThemes,
-    spriteIndex,
-    marketFeed,
-    mapsById,
-    ensureMapLoaded,
-    hasEnteredExchange,
-    enterExchange,
-    screen,
-    setScreen,
-    setupModalOpen,
-    setSetupModalOpen,
-    onlineModalOpen,
-    setOnlineModalOpen,
-    helpOpen,
-    setHelpOpen,
-    activeDrawer,
-    openDrawer,
-    closeAllDrawers,
-    prefs,
-    updatePrefs,
-    cycleUiMode,
-    isMobile,
-    isLandscape,
-    viewportSize,
-    audioMuted,
-    toggleMute,
-    setupConfig,
-    setSetupConfig,
-    startMatch,
-    startQuickSkirmish,
-    startTutorialMatch,
-    startDailyChallenge,
-    leaveMatchToTitle,
-    matchMode,
-    gameState,
-    parsedMap,
-    viewerPlayer,
-    activeReplayToView,
-    setActiveReplayToView,
-    currentReplayLog,
-    cameraPreset,
-    setCameraPreset,
-    selectedUnitId,
-    setSelectedUnitId,
-    hoveredTile,
-    hoveredScreenPos,
-    setHoveredTile,
-    pendingDeployUnitId,
-    setPendingDeployUnitId,
-    targetingSkill,
-    setTargetingSkill,
-    unitSheetState,
-    setUnitSheetState,
-    unitDockCollapsed,
-    setUnitDockCollapsed,
-    rightRailOpen,
-    setRightRailOpen,
-    rightRailTab,
-    setRightRailTab,
-    privacyCurtainOpen,
-    dismissPrivacyCurtain: () => setPrivacyCurtainOpen(false),
-    aiThinking,
-    reachableMoves,
-    attackableTargetIds,
-    attackableTiles,
-    skillTargetTiles,
-    deployZones,
-    activeForecast,
-    boardEvents,
-    dispatchAction,
-    handleTileClick,
-    handleUnitClick,
-    submitBlindGoddessPick,
-    submitArmyDraft,
-    autoDeployCurrentPlayer,
-    confirmDeployment,
-    cycleNextReadyUnit,
-    triggerEndTurn,
-    triggerUndoMove,
-    triggerHyperscale,
-    triggerSkillButton,
-    confirmPreviewedSkill,
-    castFlankSkill,
-    resolveProPilotChoice,
-    triggerRevealTwoDrive,
-    triggerSunsetUnit,
-    triggerForfeit,
-    activeClash,
-    dismissClash,
-    activeCutIn,
-    dismissCutIn,
-    activeBanner,
-    dismissBanner,
-    tutorialStep,
-    advanceTutorial,
-    prevTutorial,
-    skipTutorial,
-    hotseatDraftPlayer,
-    setHotseatDraftPlayer,
-    onlineRoomCode,
-    setOnlineRoomCode,
-    toasts,
-    pushToast,
-  };
+  const dismissPrivacyCurtain = useCallback(() => {
+    setPrivacyCurtainOpen(false);
+  }, []);
+
+  const value = useMemo<GameStoreValue>(
+    () => ({
+      ready,
+      loadError,
+      data,
+      mapThemes,
+      spriteIndex,
+      marketFeed,
+      mapsById,
+      ensureMapLoaded,
+      hasEnteredExchange,
+      enterExchange,
+      screen,
+      setScreen,
+      setupModalOpen,
+      setSetupModalOpen,
+      onlineModalOpen,
+      setOnlineModalOpen,
+      helpOpen,
+      setHelpOpen,
+      activeDrawer,
+      openDrawer,
+      closeAllDrawers,
+      prefs,
+      updatePrefs,
+      cycleUiMode,
+      isMobile,
+      isLandscape,
+      viewportSize,
+      audioMuted,
+      toggleMute,
+      setupConfig,
+      setSetupConfig,
+      startMatch,
+      startQuickSkirmish,
+      startTutorialMatch,
+      startDailyChallenge,
+      leaveMatchToTitle,
+      matchMode,
+      gameState,
+      parsedMap,
+      viewerPlayer,
+      activeReplayToView,
+      setActiveReplayToView,
+      currentReplayLog,
+      cameraPreset,
+      setCameraPreset,
+      selectedUnitId,
+      setSelectedUnitId,
+      hoveredTile,
+      hoveredScreenPos,
+      setHoveredTile,
+      pendingDeployUnitId,
+      setPendingDeployUnitId,
+      targetingSkill,
+      setTargetingSkill,
+      unitSheetState,
+      setUnitSheetState,
+      unitDockCollapsed,
+      setUnitDockCollapsed,
+      rightRailOpen,
+      setRightRailOpen,
+      rightRailTab,
+      setRightRailTab,
+      privacyCurtainOpen,
+      dismissPrivacyCurtain,
+      aiThinking,
+      reachableMoves,
+      attackableTargetIds,
+      attackableTiles,
+      skillTargetTiles,
+      deployZones,
+      activeForecast,
+      boardEvents,
+      dispatchAction,
+      handleTileClick,
+      handleUnitClick,
+      submitBlindGoddessPick,
+      submitArmyDraft,
+      autoDeployCurrentPlayer,
+      confirmDeployment,
+      cycleNextReadyUnit,
+      triggerEndTurn,
+      triggerUndoMove,
+      triggerHyperscale,
+      triggerSkillButton,
+      confirmPreviewedSkill,
+      castFlankSkill,
+      resolveProPilotChoice,
+      triggerRevealTwoDrive,
+      triggerSunsetUnit,
+      triggerForfeit,
+      activeClash,
+      dismissClash,
+      activeCutIn,
+      dismissCutIn,
+      activeBanner,
+      dismissBanner,
+      tutorialStep,
+      advanceTutorial,
+      prevTutorial,
+      skipTutorial,
+      hotseatDraftPlayer,
+      setHotseatDraftPlayer,
+      onlineRoomCode,
+      setOnlineRoomCode,
+      toasts,
+      pushToast,
+    }),
+    [
+      ready,
+      loadError,
+      data,
+      mapThemes,
+      spriteIndex,
+      marketFeed,
+      mapsById,
+      ensureMapLoaded,
+      hasEnteredExchange,
+      enterExchange,
+      screen,
+      setupModalOpen,
+      onlineModalOpen,
+      helpOpen,
+      activeDrawer,
+      openDrawer,
+      closeAllDrawers,
+      prefs,
+      updatePrefs,
+      cycleUiMode,
+      isMobile,
+      isLandscape,
+      viewportSize,
+      audioMuted,
+      toggleMute,
+      setupConfig,
+      setSetupConfig,
+      startMatch,
+      startQuickSkirmish,
+      startTutorialMatch,
+      startDailyChallenge,
+      leaveMatchToTitle,
+      matchMode,
+      gameState,
+      parsedMap,
+      viewerPlayer,
+      activeReplayToView,
+      currentReplayLog,
+      cameraPreset,
+      setCameraPreset,
+      selectedUnitId,
+      hoveredTile,
+      hoveredScreenPos,
+      setHoveredTile,
+      pendingDeployUnitId,
+      targetingSkill,
+      unitSheetState,
+      unitDockCollapsed,
+      rightRailOpen,
+      rightRailTab,
+      privacyCurtainOpen,
+      dismissPrivacyCurtain,
+      aiThinking,
+      reachableMoves,
+      attackableTargetIds,
+      attackableTiles,
+      skillTargetTiles,
+      deployZones,
+      activeForecast,
+      boardEvents,
+      dispatchAction,
+      handleTileClick,
+      handleUnitClick,
+      submitBlindGoddessPick,
+      submitArmyDraft,
+      autoDeployCurrentPlayer,
+      confirmDeployment,
+      cycleNextReadyUnit,
+      triggerEndTurn,
+      triggerUndoMove,
+      triggerHyperscale,
+      triggerSkillButton,
+      confirmPreviewedSkill,
+      castFlankSkill,
+      resolveProPilotChoice,
+      triggerRevealTwoDrive,
+      triggerSunsetUnit,
+      triggerForfeit,
+      activeClash,
+      dismissClash,
+      activeCutIn,
+      dismissCutIn,
+      activeBanner,
+      dismissBanner,
+      tutorialStep,
+      advanceTutorial,
+      prevTutorial,
+      skipTutorial,
+      hotseatDraftPlayer,
+      onlineRoomCode,
+      toasts,
+      pushToast,
+    ]
+  );
 
   return React.createElement(GameStoreContext.Provider, { value }, children);
 };

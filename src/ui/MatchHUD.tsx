@@ -199,21 +199,13 @@ export const MatchHUD: React.FC = () => {
     return base;
   }, [gameState, viewerPlayer]);
 
-  if (!gameState || !data) return null;
+  const selectedUnit = useMemo<UnitInstance | null>(() => {
+    if (!gameState || !selectedUnitId) return null;
+    return gameState.units[selectedUnitId] ?? null;
+  }, [gameState, selectedUnitId]);
 
-  const activePlayer = gameState.activePlayer;
-  const activePs = gameState.players[activePlayer];
-  const viewerPs = gameState.players[viewerPlayer];
-  const commandPs = matchMode === 'hotseat' ? activePs : viewerPs;
-  const commandGoddess = findPlayerGoddess(gameState, commandPs.id);
-  const commandGoddessDef = commandGoddess ? data.goddessesById[commandGoddess.defId] : null;
-  const facMeta = commandGoddess ? FACTION_META[commandGoddess.faction] : null;
-
-  const selectedUnit = selectedUnitId ? gameState.units[selectedUnitId] ?? null : null;
-  const selectedEffStats = selectedUnit ? computeEffectiveStats(gameState, selectedUnit) : null;
-  const selectedEffMov = selectedUnit ? getEffectiveMov(gameState, selectedUnit) : null;
   const selectedUnitPassive = useMemo<{ name: string; description: string } | null>(() => {
-    if (!selectedUnit) return null;
+    if (!data || !selectedUnit) return null;
     if (selectedUnit.roleCategory === 'goddess') {
       const g = data.goddessesById[selectedUnit.defId];
       return g ? { name: g.passive.name, description: g.passive.description } : null;
@@ -240,6 +232,59 @@ export const MatchHUD: React.FC = () => {
     return null;
   }, [data, selectedUnit]);
 
+  const pendingDeployUnit = useMemo<UnitInstance | null>(() => {
+    if (!gameState || gameState.phase !== 'DEPLOY' || !pendingDeployUnitId) return null;
+    return gameState.units[pendingDeployUnitId] ?? null;
+  }, [gameState, pendingDeployUnitId]);
+
+  const boardReachableTiles = useMemo(() => {
+    if (targetingSkill) {
+      return skillTargetTiles.allyTiles.map((p) => ({
+        x: p.x,
+        y: p.y,
+        crossesFlank: false,
+        cost: 0,
+      }));
+    }
+    return reachableMoves.map((m) => ({
+      x: m.x,
+      y: m.y,
+      crossesFlank: m.crossesFlank,
+      cost: m.cost,
+    }));
+  }, [reachableMoves, skillTargetTiles.allyTiles, targetingSkill]);
+
+  const boardAttackableTiles = useMemo(
+    () => (targetingSkill ? skillTargetTiles.enemyTiles : attackableTiles),
+    [attackableTiles, skillTargetTiles.enemyTiles, targetingSkill]
+  );
+
+  const boardPendingDeployUnit = useMemo(() => {
+    if (!pendingDeployUnit) return null;
+    return {
+      unitId: pendingDeployUnit.instanceId,
+      defId: pendingDeployUnit.defId,
+      unitClass: pendingDeployUnit.unitClass,
+      footprint: pendingDeployUnit.footprint,
+      owner: pendingDeployUnit.owner,
+      name: pendingDeployUnit.name,
+      faction: pendingDeployUnit.faction,
+    };
+  }, [pendingDeployUnit]);
+
+  if (!gameState || !data) return null;
+
+  const activePlayer = gameState.activePlayer;
+  const activePs = gameState.players[activePlayer];
+  const viewerPs = gameState.players[viewerPlayer];
+  const commandPs = matchMode === 'hotseat' ? activePs : viewerPs;
+  const commandGoddess = findPlayerGoddess(gameState, commandPs.id);
+  const commandGoddessDef = commandGoddess ? data.goddessesById[commandGoddess.defId] : null;
+  const facMeta = commandGoddess ? FACTION_META[commandGoddess.faction] : null;
+
+  const selectedEffStats = selectedUnit ? computeEffectiveStats(gameState, selectedUnit) : null;
+  const selectedEffMov = selectedUnit ? getEffectiveMov(gameState, selectedUnit) : null;
+
   const selectedTileType = selectedUnit
     ? gameState.tiles[selectedUnit.y]?.[selectedUnit.x] ?? 'plain'
     : 'plain';
@@ -247,11 +292,6 @@ export const MatchHUD: React.FC = () => {
 
   const p1Ex = gameState.exchangePoints.filter((e) => e.owner === 'p1').length;
   const p2Ex = gameState.exchangePoints.filter((e) => e.owner === 'p2').length;
-
-  const pendingDeployUnit =
-    gameState.phase === 'DEPLOY' && pendingDeployUnitId
-      ? gameState.units[pendingDeployUnitId] ?? null
-      : null;
 
   const myUnitsForDeploy = Object.values(gameState.units).filter(
     (u) => u.owner === (matchMode === 'hotseat' ? viewerPlayer : 'p1')
@@ -279,6 +319,15 @@ export const MatchHUD: React.FC = () => {
     : 'Undo last move (U)';
 
   const roundRemainingBell = Math.max(0, gameState.roundCap - gameState.round + 1);
+  const forecastDefender = activeForecast ? gameState.units[activeForecast.targetId] ?? null : null;
+  const showForecastCard = Boolean(
+    activeForecast &&
+      selectedUnit &&
+      selectedUnit.alive &&
+      forecastDefender &&
+      forecastDefender.alive &&
+      hoveredTile
+  );
 
   const renderStatValue = (base: number, eff: number) => {
     const rounded = Math.round(eff);
@@ -304,43 +353,17 @@ export const MatchHUD: React.FC = () => {
       enableV11Terrain={gameState.rules.enableV11Terrain}
       selectedUnitId={selectedUnitId}
       hoveredTile={hoveredTile}
-      reachableTiles={
-        targetingSkill
-          ? skillTargetTiles.allyTiles.map((p) => ({
-              x: p.x,
-              y: p.y,
-              crossesFlank: false,
-              cost: 0,
-            }))
-          : reachableMoves.map((m) => ({
-              x: m.x,
-              y: m.y,
-              crossesFlank: m.crossesFlank,
-              cost: m.cost,
-            }))
-      }
-      attackableTiles={targetingSkill ? skillTargetTiles.enemyTiles : attackableTiles}
+      reachableTiles={boardReachableTiles}
+      attackableTiles={boardAttackableTiles}
       deployZones={deployZones}
-      pendingDeployUnit={
-        pendingDeployUnit
-          ? {
-              unitId: pendingDeployUnit.instanceId,
-              defId: pendingDeployUnit.defId,
-              unitClass: pendingDeployUnit.unitClass,
-              footprint: pendingDeployUnit.footprint,
-              owner: pendingDeployUnit.owner,
-              name: pendingDeployUnit.name,
-              faction: pendingDeployUnit.faction,
-            }
-          : null
-      }
+      pendingDeployUnit={boardPendingDeployUnit}
       visibilityView={visibilityView}
       spriteIndex={spriteIndex}
       showCoords={prefs.showCoords}
       showFlankDividers={prefs.showFlankDividers}
       reducedMotion={prefs.reducedMotion}
       onTileClick={handleTileClick}
-      onTileHover={(pos, screenPos) => setHoveredTile(pos, screenPos)}
+      onTileHover={setHoveredTile}
       onUnitClick={handleUnitClick}
       onCameraPresetChange={setCameraPreset}
     />
@@ -732,19 +755,21 @@ export const MatchHUD: React.FC = () => {
   // --- Shared Board Overlays (#hud-flanks, #deploy-banner strictly BELOW it, Targeting & ProPilot) ---
   const boardTopOverlays = (
     <div className="board-top-overlays">
-      <div id="hud-flanks" className="tnum">
-        <span className={`flank-seg ${isAlphaMatch && gameState.monetizedFlank === 0 ? 'is-monetized' : ''}`}>
-          W: {activePs.flankCp[0]} CP {isAlphaMatch && gameState.monetizedFlank === 0 && '$'}
-        </span>
-        <span className="flank-seg-sep">|</span>
-        <span className={`flank-seg ${isAlphaMatch && gameState.monetizedFlank === 1 ? 'is-monetized' : ''}`}>
-          C: {activePs.flankCp[1]} CP {isAlphaMatch && gameState.monetizedFlank === 1 && '$'}
-        </span>
-        <span className="flank-seg-sep">|</span>
-        <span className={`flank-seg ${isAlphaMatch && gameState.monetizedFlank === 2 ? 'is-monetized' : ''}`}>
-          E: {activePs.flankCp[2]} CP {isAlphaMatch && gameState.monetizedFlank === 2 && '$'}
-        </span>
-      </div>
+      {!(isMobile && isLandscape) && (
+        <div id="hud-flanks" className="tnum">
+          <span className={`flank-seg ${isAlphaMatch && gameState.monetizedFlank === 0 ? 'is-monetized' : ''}`}>
+            W: {activePs.flankCp[0]} CP {isAlphaMatch && gameState.monetizedFlank === 0 && '$'}
+          </span>
+          <span className="flank-seg-sep">|</span>
+          <span className={`flank-seg ${isAlphaMatch && gameState.monetizedFlank === 1 ? 'is-monetized' : ''}`}>
+            C: {activePs.flankCp[1]} CP {isAlphaMatch && gameState.monetizedFlank === 1 && '$'}
+          </span>
+          <span className="flank-seg-sep">|</span>
+          <span className={`flank-seg ${isAlphaMatch && gameState.monetizedFlank === 2 ? 'is-monetized' : ''}`}>
+            E: {activePs.flankCp[2]} CP {isAlphaMatch && gameState.monetizedFlank === 2 && '$'}
+          </span>
+        </div>
+      )}
 
       {/* #deploy-banner strictly mounted BELOW #hud-flanks */}
       {gameState.phase === 'DEPLOY' && (
@@ -1096,7 +1121,11 @@ export const MatchHUD: React.FC = () => {
   if (isMobile && isLandscape) {
     return (
       <div className="match-shell is-landscape">
-        <main className="mobile-landscape-field" aria-label="Tactical Board">
+        <main
+          className="mobile-landscape-field"
+          aria-label="Tactical Board"
+          onPointerLeave={() => setHoveredTile(null, null)}
+        >
           {boardCanvasEl}
           <div className="landscape-status-pill tnum">
             <span className={activePlayer === 'p1' ? 'text-p1' : 'text-p2'}>
@@ -1260,11 +1289,11 @@ export const MatchHUD: React.FC = () => {
           </div>
         )}
 
-        {activeForecast && selectedUnit && hoveredTile && (
+        {showForecastCard && activeForecast && selectedUnit && forecastDefender && (
           <CombatForecastCard
             forecast={activeForecast}
             attacker={selectedUnit}
-            defender={gameState.units[activeForecast.targetId]}
+            defender={forecastDefender}
             anchorPos={hoveredScreenPos}
           />
         )}
@@ -1310,7 +1339,11 @@ export const MatchHUD: React.FC = () => {
           </div>
         </header>
 
-        <main className="mobile-board-stage" aria-label="Tactical Board">
+        <main
+          className="mobile-board-stage"
+          aria-label="Tactical Board"
+          onPointerLeave={() => setHoveredTile(null, null)}
+        >
           {boardCanvasEl}
           {boardTopOverlays}
 
@@ -1494,11 +1527,11 @@ export const MatchHUD: React.FC = () => {
           </div>
         )}
 
-        {activeForecast && selectedUnit && (
+        {showForecastCard && activeForecast && selectedUnit && forecastDefender && (
           <CombatForecastCard
             forecast={activeForecast}
             attacker={selectedUnit}
-            defender={gameState.units[activeForecast.targetId]}
+            defender={forecastDefender}
             anchorPos={hoveredScreenPos}
           />
         )}
@@ -1670,7 +1703,10 @@ export const MatchHUD: React.FC = () => {
 
       {/* Center Stage */}
       <main className="hud-center-stage" aria-label="Tactical Board">
-        <div className="board-canvas-wrap">
+        <div
+          className="board-canvas-wrap"
+          onPointerLeave={() => setHoveredTile(null, null)}
+        >
           {boardCanvasEl}
           {boardTopOverlays}
         </div>
@@ -1868,11 +1904,11 @@ export const MatchHUD: React.FC = () => {
       </div>
 
       {/* Zero-Click Combat Forecast Card */}
-      {activeForecast && selectedUnit && (
+      {showForecastCard && activeForecast && selectedUnit && forecastDefender && (
         <CombatForecastCard
           forecast={activeForecast}
           attacker={selectedUnit}
-          defender={gameState.units[activeForecast.targetId]}
+          defender={forecastDefender}
           anchorPos={hoveredScreenPos}
         />
       )}

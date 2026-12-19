@@ -43,15 +43,17 @@ export class WeatherShaders {
   }
 
   public setState(regime: VixRegime, isNight: boolean, weatherAccent: string): void {
-    const changedRegime = this.regime !== regime;
+    if (
+      this.regime === regime &&
+      this.isNight === isNight &&
+      this.weatherAccent === weatherAccent
+    ) {
+      return;
+    }
     this.regime = regime;
     this.isNight = isNight;
     this.weatherAccent = weatherAccent;
-    if (changedRegime) {
-      this.applyVisualStyling();
-    } else {
-      this.applyVisualStyling();
-    }
+    this.applyVisualStyling();
   }
 
   public setReducedMotion(reduced: boolean): void {

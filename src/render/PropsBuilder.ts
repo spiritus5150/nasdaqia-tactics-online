@@ -145,9 +145,12 @@ export class PropsBuilder {
     lowFx: boolean;
   }): void {
     const { mapId, cols, rows, isNight, lowFx } = params;
+    const key = `${mapId}|${cols}x${rows}|${isNight ? 'N' : 'D'}`;
+    if (key === this.builtKey) {
+      this.setLowFx(lowFx);
+      return;
+    }
     this.lowFx = lowFx;
-    const key = `${mapId}|${cols}x${rows}|${isNight ? 'N' : 'D'}|${lowFx ? 'LFX' : 'SFX'}`;
-    if (key === this.builtKey) return;
     this.builtKey = key;
 
     this.clear();
@@ -336,13 +339,13 @@ export class PropsBuilder {
         color,
         roughness: opts?.roughness ?? 0.68,
         metalness: opts?.metalness ?? 0.16,
-        emissive: opts?.emissive ? new THREE.Color(opts.emissive) : undefined,
+        ...(opts?.emissive ? { emissive: new THREE.Color(opts.emissive) } : {}),
         emissiveIntensity: opts?.emissiveIntensity ?? 0,
         transparent: opts?.transparent ?? false,
         opacity: opts?.opacity ?? 1,
         flatShading: opts?.flatShading ?? false,
         side: opts?.side ?? THREE.FrontSide,
-        map: opts?.map,
+        ...(opts?.map ? { map: opts.map } : {}),
       })
     );
   }
@@ -364,7 +367,7 @@ export class PropsBuilder {
         color,
         transparent: opts?.transparent ?? false,
         opacity: opts?.opacity ?? 1,
-        map: opts?.map,
+        ...(opts?.map ? { map: opts.map } : {}),
         depthWrite: opts?.depthWrite ?? true,
         blending: opts?.blending ?? THREE.NormalBlending,
         side: opts?.side ?? THREE.FrontSide,

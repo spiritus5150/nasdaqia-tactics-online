@@ -83,14 +83,10 @@ export const DraftScreen: React.FC = () => {
 
   const savedArmies = useMemo(() => loadSavedArmies(), [gameState?.phase, draftPlayer]);
 
-  if (!data || !gameState || !activeTierCfg) return null;
-
-  const ps = gameState.players[draftPlayer];
-  const isGoddessPickPhase = gameState.phase === 'GODDESS_PICK';
-
-  const chosenFaction: Faction = ps.faction ?? 'Appla';
+  const chosenFaction: Faction = gameState?.players[draftPlayer].faction ?? 'Appla';
 
   const catalog = useMemo(() => {
+    if (!data) return [];
     const base = data.units.units;
     const execs = data.executives.executives;
     const sigs = data.signatures.signatures;
@@ -109,6 +105,7 @@ export const DraftScreen: React.FC = () => {
   }, [allFactions, chosenFaction, classFilter, data, search]);
 
   const draftValidation = useMemo(() => {
+    if (!data || !gameState) return { ok: false, message: '' };
     return validateDraft(gameState, draftPlayer, draftIds, data);
   }, [data, draftIds, draftPlayer, gameState]);
 
@@ -120,21 +117,23 @@ export const DraftScreen: React.FC = () => {
     let fodder = 0;
     const copyMap = new Map<string, number>();
 
-    for (const id of draftIds) {
-      copyMap.set(id, (copyMap.get(id) ?? 0) + 1);
-      const u = data.unitsById[id];
-      const ex = data.executivesById[id];
-      const sig = data.signaturesById[id];
-      if (u) {
-        spent += u.cost;
-        squads++;
-        if (u.class === 'Death Fodder') fodder++;
-      } else if (ex) {
-        spent += ex.cost;
-        execs++;
-      } else if (sig) {
-        spent += sig.cost;
-        sigs++;
+    if (data) {
+      for (const id of draftIds) {
+        copyMap.set(id, (copyMap.get(id) ?? 0) + 1);
+        const u = data.unitsById[id];
+        const ex = data.executivesById[id];
+        const sig = data.signaturesById[id];
+        if (u) {
+          spent += u.cost;
+          squads++;
+          if (u.class === 'Death Fodder') fodder++;
+        } else if (ex) {
+          spent += ex.cost;
+          execs++;
+        } else if (sig) {
+          spent += sig.cost;
+          sigs++;
+        }
       }
     }
     return {
@@ -146,6 +145,10 @@ export const DraftScreen: React.FC = () => {
       copyMap,
     };
   }, [data, draftIds]);
+
+  if (!data || !gameState || !activeTierCfg) return null;
+
+  const isGoddessPickPhase = gameState.phase === 'GODDESS_PICK';
 
   const addUnit = (id: string) => setDraftIds((prev) => [...prev, id]);
   const removeOneUnit = (id: string) => {

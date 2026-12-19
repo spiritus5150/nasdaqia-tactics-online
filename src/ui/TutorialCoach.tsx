@@ -7,8 +7,25 @@ import { useGameStore } from '../state/gameStore';
 import { TUTORIAL_STEPS } from '../state/tutorialSteps';
 
 export const TutorialCoach: React.FC = () => {
-  const { tutorialStep, advanceTutorial, prevTutorial, skipTutorial, screen } = useGameStore();
-  if (screen !== 'match' || tutorialStep === null) return null;
+  const {
+    tutorialStep,
+    advanceTutorial,
+    prevTutorial,
+    skipTutorial,
+    screen,
+    helpOpen,
+    activeDrawer,
+    privacyCurtainOpen,
+  } = useGameStore();
+  if (
+    screen !== 'match' ||
+    tutorialStep === null ||
+    helpOpen ||
+    activeDrawer !== null ||
+    privacyCurtainOpen
+  ) {
+    return null;
+  }
 
   const step = TUTORIAL_STEPS[tutorialStep];
   if (!step) return null;
