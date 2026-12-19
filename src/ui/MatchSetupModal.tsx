@@ -4,7 +4,7 @@
  * AI difficulty, market visibility mode, v1.1+ terrain toggle, VIX Hazards, Neutral Market.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
 import type { MusicTrackEntry } from '../audio/AudioEngine';
 import { assetUrl } from '../core';
@@ -35,6 +35,7 @@ export const MatchSetupModal: React.FC = () => {
     startMatch,
   } = useGameStore();
 
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   const [thumbMode, setThumbMode] = useState<'day' | 'night'>('day');
   const [tracks, setTracks] = useState<MusicTrackEntry[]>(() => audioEngine.getMusicTracks());
 
@@ -45,10 +46,22 @@ export const MatchSetupModal: React.FC = () => {
     });
   }, [setupModalOpen]);
 
+  useEffect(() => {
+    if (!setupModalOpen) return;
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = 0;
+    }
+  }, [setupModalOpen, setupConfig.tier]);
+
   const mapsInTier = useMemo(() => {
     if (!data) return [];
     return data.mapIndex.maps.filter((m) => m.tier === setupConfig.tier);
   }, [data, setupConfig.tier]);
+
+  const selectedMap = useMemo(() => {
+    if (!data) return null;
+    return data.mapIndex.maps.find((m) => m.map_id === setupConfig.mapId) ?? mapsInTier[0] ?? null;
+  }, [data, setupConfig.mapId, mapsInTier]);
 
   const musicByMap = useMemo(() => {
     const out: Record<string, { genre: string; hasChoir: boolean; bpm: number; title: string }> = {};
@@ -68,6 +81,9 @@ export const MatchSetupModal: React.FC = () => {
       tier,
       mapId: firstMap ? firstMap.map_id : setupConfig.mapId,
     });
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = 0;
+    }
   };
 
   return (
@@ -101,7 +117,7 @@ export const MatchSetupModal: React.FC = () => {
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="modal-body" ref={bodyRef}>
           {/* Tier Selector */}
           <div>
             <div className="rail-section-title" style={{ marginBottom: 6 }}>
@@ -300,13 +316,25 @@ export const MatchSetupModal: React.FC = () => {
           </div>
         </div>
 
-        <div className="modal-footer" style={{ flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-touch" onClick={() => setSetupModalOpen(false)}>
-            Cancel
-          </button>
-          <button type="button" className="btn btn-cta btn-touch" onClick={() => void startMatch()}>
-            Enter Blind Pick ▶
-          </button>
+        <div className="modal-footer modal-footer--split">
+          {selectedMap && (
+            <div className="modal-footer-hint" title={`Arena: ${selectedMap.name}`}>
+              Arena: <strong className="text-primary">{selectedMap.name}</strong>
+            </div>
+          )}
+          <div className="modal-footer-actions">
+            <button type="button" className="btn btn-touch" onClick={() => setSetupModalOpen(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-cta btn-touch"
+              style={{ minHeight: 44 }}
+              onClick={() => void startMatch()}
+            >
+              Enter Blind Pick ▶
+            </button>
+          </div>
         </div>
       </div>
     </div>

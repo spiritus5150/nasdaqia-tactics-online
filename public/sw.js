@@ -1,7 +1,7 @@
 // Nasdaqia Tactics Online — Lightweight offline shell Service Worker
 // Respects relative scope so it works on both localhost (/) and GitHub Pages (/nasdaqia-tactics-online/).
 
-const CACHE_NAME = 'nasdaqia-shell-v1';
+const CACHE_NAME = 'nasdaqia-shell-v2';
 
 const resolveScopeUrl = (relPath) => new URL(relPath, self.registration.scope).toString();
 
@@ -9,6 +9,10 @@ const SHELL_PATHS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './favicon.ico',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png',
   './data/game_config.json',
   './data/units.json',
   './data/signatures.json',

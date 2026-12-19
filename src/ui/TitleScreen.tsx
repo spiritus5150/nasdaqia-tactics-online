@@ -56,7 +56,34 @@ export const TitleScreen: React.FC = () => {
                 <span>DIVISION 6 // SILENT NIGHTS</span>
                 <span className="pill pill-hype">LIVE MARKET META</span>
               </div>
-              <h1 className="title-wordmark">NASDAQIA</h1>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 'clamp(10px, 1.5vw, 14px)',
+                  maxWidth: '100%',
+                  minWidth: 0,
+                }}
+              >
+                <img
+                  src={assetUrl('icon-192.png')}
+                  alt="Nasdaqia Logo"
+                  width={56}
+                  height={56}
+                  style={{
+                    width: 'clamp(42px, 5.2vw, 56px)',
+                    height: 'clamp(42px, 5.2vw, 56px)',
+                    flexShrink: 0,
+                    display: 'block',
+                    borderRadius: 12,
+                    border: '1px solid rgba(255, 255, 255, 0.16)',
+                    boxShadow: '0 8px 22px rgba(11, 45, 82, 0.65)',
+                    objectFit: 'cover',
+                    backgroundColor: '#0B2D52',
+                  }}
+                />
+                <h1 className="title-wordmark">NASDAQIA</h1>
+              </div>
               <div className="title-subtag">TACTICS ONLINE // v1.1</div>
             </header>
 
