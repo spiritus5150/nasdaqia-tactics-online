@@ -1,11 +1,9 @@
 {
   "schema_version": "1.1.0",
-  "updated_at_iso": "2026-12-18T17:20:00-08:00",
+  "updated_at_iso": "2026-12-20T10:47:11-05:00",
   "market_date": "2026-12-18",
-  "source": "scheduled_push",
+  "source": "github_actions_cron",
   "is_market_holiday": false,
-  "market_session": "weekend_closed",
-  "fog_of_war_active": true,
   "stale_after_hours": 78,
   "vix": {
     "close": 17.39,
@@ -25,7 +23,7 @@
     "micro": {
       "symbol": "MSFT",
       "close": 452.15,
-      "prev_close": 439.20,
+      "prev_close": 439.2,
       "daily_change_pct": 2.95,
       "trend_5d_pct": 2.78,
       "buff_tier": "green_day"
@@ -41,7 +39,7 @@
     "metty": {
       "symbol": "META",
       "close": 712.46,
-      "prev_close": 703.80,
+      "prev_close": 703.8,
       "daily_change_pct": 1.23,
       "trend_5d_pct": 3.65,
       "buff_tier": "green_day"
@@ -50,7 +48,7 @@
       "symbol": "NVDA",
       "close": 141.22,
       "prev_close": 137.77,
-      "daily_change_pct": 2.50,
+      "daily_change_pct": 2.5,
       "trend_5d_pct": 10.73,
       "buff_tier": "green_day"
     }
@@ -61,5 +59,7 @@
     "daily_change_pct": 0.0,
     "trend_5d_pct": 0.0,
     "buff_tier": "neutral_day"
-  }
+  },
+  "market_session": "weekend_closed",
+  "fog_of_war_active": true
 }
