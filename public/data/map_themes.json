@@ -36,6 +36,18 @@
         "tech_park_lots",
         "billboards"
       ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "frame_edge_flank",
+        "prop_hq_tower_a",
+        "prop_hq_tower_b",
+        "prop_ticker_pylon",
+        "prop_ev_shuttle",
+        "prop_ev_charger",
+        "prop_hedge_bench",
+        "prop_retaining_wall",
+        "prop_streetlight"
+      ],
       "weatherAccent": "sun_motes",
       "accentColor": "#14b8a6"
     },
@@ -64,6 +76,14 @@
         "liquid_cooled_server_aisles",
         "cable_trays",
         "chilled_water_pipes"
+      ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "frame_edge_flank",
+        "prop_ticker_pylon",
+        "prop_ev_charger",
+        "prop_retaining_wall",
+        "prop_streetlight"
       ],
       "weatherAccent": "cooling_mist",
       "accentColor": "#0ea5e9"
@@ -95,6 +115,15 @@
         "extension_cords",
         "cul_de_sac"
       ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "frame_edge_flank",
+        "prop_ev_shuttle",
+        "prop_ev_charger",
+        "prop_hedge_bench",
+        "prop_retaining_wall",
+        "prop_streetlight"
+      ],
       "weatherAccent": "dust_motes",
       "accentColor": "#f59e0b"
     },
@@ -123,6 +152,14 @@
         "curved_led_tickers",
         "spectator_galleries",
         "golden_opening_bell"
+      ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "frame_edge_flank",
+        "prop_ticker_pylon",
+        "prop_retaining_wall",
+        "prop_hedge_bench",
+        "prop_streetlight"
       ],
       "weatherAccent": "ticker_confetti",
       "accentColor": "#fbbf24"
@@ -153,6 +190,15 @@
         "holographic_gavels",
         "subpoena_stacks"
       ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "frame_edge_flank",
+        "prop_hq_tower_a",
+        "prop_hq_tower_b",
+        "prop_ticker_pylon",
+        "prop_retaining_wall",
+        "prop_streetlight"
+      ],
       "weatherAccent": "canyon_mist",
       "accentColor": "#d97706"
     },
@@ -182,6 +228,15 @@
         "campus_bikes",
         "cypress_courtyards",
         "glass_curtain_walls"
+      ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "frame_edge_flank",
+        "prop_hq_tower_b",
+        "prop_hedge_bench",
+        "prop_ev_shuttle",
+        "prop_ev_charger",
+        "prop_streetlight"
       ],
       "weatherAccent": "cloud_drift",
       "accentColor": "#10b981"
@@ -215,6 +270,15 @@
         "holiday_bell_arch",
         "winter_lanterns"
       ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "frame_edge_flank",
+        "xmas_prop_hq_tower",
+        "xmas_prop_plaza_tree",
+        "xmas_prop_arch_gate",
+        "xmas_prop_streetlight",
+        "xmas_prop_snowbank"
+      ],
       "weatherAccent": "holiday_snow",
       "accentColor": "#f59e0b"
     },
@@ -244,6 +308,16 @@
         "charging_bull_statue",
         "ticker_tape",
         "town_cars"
+      ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "frame_edge_flank",
+        "prop_hq_tower_a",
+        "prop_hq_tower_b",
+        "prop_ticker_pylon",
+        "prop_ev_shuttle",
+        "prop_retaining_wall",
+        "prop_streetlight"
       ],
       "weatherAccent": "canyon_rain_streaks",
       "accentColor": "#eab308"
@@ -275,6 +349,15 @@
         "wafer_monorails",
         "volcanic_vents"
       ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "frame_edge_flank",
+        "prop_hq_tower_b",
+        "prop_ticker_pylon",
+        "prop_ev_charger",
+        "prop_retaining_wall",
+        "prop_streetlight"
+      ],
       "weatherAccent": "volcanic_steam",
       "accentColor": "#f97316"
     },
@@ -304,6 +387,14 @@
         "floating_breakrooms",
         "avatar_statues",
         "infinity_arches"
+      ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "frame_edge_flank",
+        "prop_hq_tower_b",
+        "prop_ticker_pylon",
+        "prop_ev_shuttle",
+        "prop_streetlight"
       ],
       "weatherAccent": "glitch_wire_motes",
       "accentColor": "#e879f9"

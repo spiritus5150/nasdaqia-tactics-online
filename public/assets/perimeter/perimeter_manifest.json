@@ -1,0 +1,340 @@
+{
+  "pack_name": "nasdaqia-blender-perimeter-v1.0",
+  "source_blender_version": "3.4.1",
+  "render_engine": "Cycles CPU (adaptive, Filmic Medium High Contrast)",
+  "camera_angles": {
+    "iso_25d": {
+      "type": "ORTHO",
+      "azimuth_deg": 45,
+      "elevation_deg": 34
+    },
+    "topdown": {
+      "type": "ORTHO",
+      "rotation_deg": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "asset_count": 15,
+  "standard_count": 10,
+  "christmas_count": 5,
+  "assets": {
+    "prop_hq_tower_a": {
+      "asset_id": "prop_hq_tower_a",
+      "display_name": "HQ Tower A",
+      "category": "skyline",
+      "theme": "standard_corporate",
+      "iso_25d": "iso_25d/prop_hq_tower_a.webp",
+      "topdown": "topdown/prop_hq_tower_a.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.72
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "prop_hq_tower_b": {
+      "asset_id": "prop_hq_tower_b",
+      "display_name": "HQ Tower B",
+      "category": "skyline",
+      "theme": "standard_corporate",
+      "iso_25d": "iso_25d/prop_hq_tower_b.webp",
+      "topdown": "topdown/prop_hq_tower_b.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.7
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "prop_ticker_pylon": {
+      "asset_id": "prop_ticker_pylon",
+      "display_name": "Ticker Pylon",
+      "category": "signage",
+      "theme": "standard_corporate",
+      "iso_25d": "iso_25d/prop_ticker_pylon.webp",
+      "topdown": "topdown/prop_ticker_pylon.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.74
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "prop_streetlight": {
+      "asset_id": "prop_streetlight",
+      "display_name": "Streetlight",
+      "category": "lighting",
+      "theme": "standard_corporate",
+      "iso_25d": "iso_25d/prop_streetlight.webp",
+      "topdown": "topdown/prop_streetlight.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.78
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "prop_retaining_wall": {
+      "asset_id": "prop_retaining_wall",
+      "display_name": "Retaining Wall",
+      "category": "barrier",
+      "theme": "standard_corporate",
+      "iso_25d": "iso_25d/prop_retaining_wall.webp",
+      "topdown": "topdown/prop_retaining_wall.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.62
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "prop_hedge_bench": {
+      "asset_id": "prop_hedge_bench",
+      "display_name": "Hedge & Bench",
+      "category": "courtyard",
+      "theme": "standard_corporate",
+      "iso_25d": "iso_25d/prop_hedge_bench.webp",
+      "topdown": "topdown/prop_hedge_bench.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.6
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "prop_ev_shuttle": {
+      "asset_id": "prop_ev_shuttle",
+      "display_name": "EV Shuttle Pod",
+      "category": "vehicle",
+      "theme": "standard_corporate",
+      "iso_25d": "iso_25d/prop_ev_shuttle.webp",
+      "topdown": "topdown/prop_ev_shuttle.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.62
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "prop_ev_charger": {
+      "asset_id": "prop_ev_charger",
+      "display_name": "EV Chargers",
+      "category": "vehicle",
+      "theme": "standard_corporate",
+      "iso_25d": "iso_25d/prop_ev_charger.webp",
+      "topdown": "topdown/prop_ev_charger.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.64
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "frame_corner": {
+      "asset_id": "frame_corner",
+      "display_name": "Frame Corner",
+      "category": "board_frame",
+      "theme": "standard_corporate",
+      "iso_25d": "iso_25d/frame_corner.webp",
+      "topdown": "topdown/frame_corner.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "frame_edge_flank": {
+      "asset_id": "frame_edge_flank",
+      "display_name": "Frame Edge Rim",
+      "category": "board_frame",
+      "theme": "standard_corporate",
+      "iso_25d": "iso_25d/frame_edge_flank.webp",
+      "topdown": "topdown/frame_edge_flank.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "xmas_prop_plaza_tree": {
+      "asset_id": "xmas_prop_plaza_tree",
+      "display_name": "Plaza Tree",
+      "category": "holiday_hero",
+      "theme": "christmas_holiday",
+      "iso_25d": "iso_25d/xmas_prop_plaza_tree.webp",
+      "topdown": "topdown/xmas_prop_plaza_tree.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.74
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": "prop_hedge_bench"
+    },
+    "xmas_prop_hq_tower": {
+      "asset_id": "xmas_prop_hq_tower",
+      "display_name": "Snowy HQ Tower",
+      "category": "skyline",
+      "theme": "christmas_holiday",
+      "iso_25d": "iso_25d/xmas_prop_hq_tower.webp",
+      "topdown": "topdown/xmas_prop_hq_tower.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.72
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": "prop_hq_tower_a"
+    },
+    "xmas_prop_streetlight": {
+      "asset_id": "xmas_prop_streetlight",
+      "display_name": "Garland Lamppost",
+      "category": "lighting",
+      "theme": "christmas_holiday",
+      "iso_25d": "iso_25d/xmas_prop_streetlight.webp",
+      "topdown": "topdown/xmas_prop_streetlight.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.78
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": "prop_streetlight"
+    },
+    "xmas_prop_snowbank": {
+      "asset_id": "xmas_prop_snowbank",
+      "display_name": "Snowbank Drift",
+      "category": "margin",
+      "theme": "christmas_holiday",
+      "iso_25d": "iso_25d/xmas_prop_snowbank.webp",
+      "topdown": "topdown/xmas_prop_snowbank.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.56
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "xmas_prop_arch_gate": {
+      "asset_id": "xmas_prop_arch_gate",
+      "display_name": "Holiday Arch Gate",
+      "category": "gate",
+      "theme": "christmas_holiday",
+      "iso_25d": "iso_25d/xmas_prop_arch_gate.webp",
+      "topdown": "topdown/xmas_prop_arch_gate.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.68
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    }
+  }
+}

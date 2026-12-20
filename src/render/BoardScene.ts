@@ -595,20 +595,21 @@ export class BoardScene {
         }
       },
     });
+    const initGpuTex = (tex: THREE.Texture) => {
+      if (this.disposed) return;
+      try {
+        this.renderer.initTexture(tex);
+      } catch {
+        // Ignore headless/mock WebGL contexts where initTexture is unavailable
+      }
+    };
     this.terrainBuilder = new TerrainBuilder(maxAniso);
-    this.propsBuilder = new PropsBuilder(maxAniso);
+    this.propsBuilder = new PropsBuilder(maxAniso, initGpuTex);
     this.standeeManager = new StandeeManager(
       maxAniso,
       (x, y) => this.terrainBuilder.getTileElevation(x, y),
       (intensity, duration) => this.cameraController.addShake(intensity, duration),
-      (tex) => {
-        if (this.disposed) return;
-        try {
-          this.renderer.initTexture(tex);
-        } catch {
-          // Ignore headless/mock WebGL contexts where initTexture is unavailable
-        }
-      }
+      initGpuTex
     );
     this.fogOverlay = new FogOverlay();
     this.weatherShaders = new WeatherShaders();
@@ -1044,7 +1045,7 @@ export class BoardScene {
       this.horizonMesh.visible = horizonAlpha > 0.01;
     }
 
-    this.propsBuilder.update(dt, this.elapsed);
+    this.propsBuilder.update(dt, this.elapsed, yaw, pitch);
     this.terrainBuilder.update(this.elapsed);
     this.standeeManager.update(dt, this.elapsed, yaw, pitch);
     this.fogOverlay.update(dt, this.elapsed);

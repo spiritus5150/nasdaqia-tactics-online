@@ -95,6 +95,7 @@ export interface MapThemeEntry {
   nightPlainB: string;
   surfaceTexture: string;
   perimeterProps: string[];
+  blenderPerimeterAssets?: string[];
   weatherAccent: string;
   accentColor?: string;
   tileSet?: 'production' | 'christmas';

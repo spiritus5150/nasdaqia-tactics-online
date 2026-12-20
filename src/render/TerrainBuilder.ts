@@ -844,6 +844,86 @@ export class TerrainBuilder {
     makeRail(collarThick, rows + 0.04, -cols / 2 - collarThick / 2 - 0.01, 0);
     makeRail(collarThick, rows + 0.04, cols / 2 + collarThick / 2 + 0.01, 0);
 
+    // Blender Cycles beveled brass-inlay modular edge rails (`frame_edge_flank.webp`)
+    // Exact opaque bbox (35,180,476,331) with 2px inset so zero alpha fringe shows
+    const edgeFrameTex = this.loadBlenderTileTexture('assets/perimeter/topdown/frame_edge_flank.webp');
+    const cornerFrameTex = this.loadBlenderTileTexture('assets/perimeter/topdown/frame_corner.webp');
+    const frameTint =
+      biome.mapId === 'medium_holiday_exchange'
+        ? isNight
+          ? '#d6e4f7'
+          : '#f4f8ff'
+        : isNight
+          ? '#ccd8eb'
+          : '#ffffff';
+
+    const createCroppedPlane = (
+      pw: number,
+      pd: number,
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number
+    ): THREE.PlaneGeometry => {
+      const geo = new THREE.PlaneGeometry(pw, pd);
+      const uv = geo.attributes.uv as THREE.BufferAttribute;
+      const uMin = x0 / 512;
+      const uMax = x1 / 512;
+      const vTop = 1 - y0 / 512;
+      const vBot = 1 - y1 / 512;
+      uv.setXY(0, uMin, vTop);
+      uv.setXY(1, uMax, vTop);
+      uv.setXY(2, uMin, vBot);
+      uv.setXY(3, uMax, vBot);
+      uv.needsUpdate = true;
+      geo.rotateX(-Math.PI / 2);
+      return geo;
+    };
+
+    const edgePlateGeo = createCroppedPlane(1.0, collarThick, 37, 182, 474, 329);
+    const edgePlateMat = new THREE.MeshStandardMaterial({
+      map: edgeFrameTex,
+      color: frameTint,
+      roughness: 0.44,
+      metalness: 0.34,
+    });
+    const edgeCount = cols * 2 + rows * 2;
+    const edgeInst = new THREE.InstancedMesh(edgePlateGeo, edgePlateMat, edgeCount);
+    edgeInst.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    let ei = 0;
+    const railOffsetZ = rows / 2 + collarThick / 2 + 0.01;
+    const railOffsetX = cols / 2 + collarThick / 2 + 0.01;
+    for (let x = 0; x < cols; x++) {
+      const wx = x + 0.5 - cols / 2;
+      // South rail (rotY = 0 -> brass inlay along outer South lip)
+      dummy.position.set(wx, 0.025, railOffsetZ);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      edgeInst.setMatrixAt(ei++, dummy.matrix);
+      // North rail (rotY = PI -> brass inlay along outer North lip)
+      dummy.position.set(wx, 0.025, -railOffsetZ);
+      dummy.rotation.set(0, Math.PI, 0);
+      dummy.updateMatrix();
+      edgeInst.setMatrixAt(ei++, dummy.matrix);
+    }
+    for (let y = 0; y < rows; y++) {
+      const wz = y + 0.5 - rows / 2;
+      // East rail (rotY = +PI/2 -> brass inlay along outer East lip)
+      dummy.position.set(railOffsetX, 0.025, wz);
+      dummy.rotation.set(0, Math.PI / 2, 0);
+      dummy.updateMatrix();
+      edgeInst.setMatrixAt(ei++, dummy.matrix);
+      // West rail (rotY = -PI/2 -> brass inlay along outer West lip)
+      dummy.position.set(-railOffsetX, 0.025, wz);
+      dummy.rotation.set(0, -Math.PI / 2, 0);
+      dummy.updateMatrix();
+      edgeInst.setMatrixAt(ei++, dummy.matrix);
+    }
+    edgeInst.instanceMatrix.needsUpdate = true;
+    this.slabGroup.add(edgeInst);
+    this.sharedResources.push(edgePlateGeo, edgePlateMat);
+
     // Glowing biome perimeter LED inlay strip recessed along outer collar rim (bloom-ready!)
     const ledMat = new THREE.MeshBasicMaterial({
       color: biome.ledAccent,
@@ -856,16 +936,16 @@ export class TerrainBuilder {
     const ledGeoV = new THREE.BoxGeometry(0.042, 0.02, rows + 0.62);
     this.sharedResources.push(ledGeoH, ledGeoV);
     const ledN = new THREE.Mesh(ledGeoH, ledMat);
-    ledN.position.set(0, 0.026, -rows / 2 - 0.33);
+    ledN.position.set(0, 0.029, -rows / 2 - 0.33);
     const ledS = new THREE.Mesh(ledGeoH, ledMat);
-    ledS.position.set(0, 0.026, rows / 2 + 0.33);
+    ledS.position.set(0, 0.029, rows / 2 + 0.33);
     const ledW = new THREE.Mesh(ledGeoV, ledMat);
-    ledW.position.set(-cols / 2 - 0.33, 0.026, 0);
+    ledW.position.set(-cols / 2 - 0.33, 0.029, 0);
     const ledE = new THREE.Mesh(ledGeoV, ledMat);
-    ledE.position.set(cols / 2 + 0.33, 0.026, 0);
+    ledE.position.set(cols / 2 + 0.33, 0.029, 0);
     this.slabGroup.add(ledN, ledS, ledW, ledE);
 
-    // Biome-accented brushed corner bracket caps
+    // Biome-accented brushed corner bracket caps topped w/ Blender Cycles `frame_corner.webp`
     const capGeo = new THREE.BoxGeometry(0.46, 0.118, 0.46);
     const capMat = new THREE.MeshStandardMaterial({
       color: biome.cornerCapColor,
@@ -874,18 +954,30 @@ export class TerrainBuilder {
       emissive: new THREE.Color(biome.ledAccent),
       emissiveIntensity: isNight ? 0.28 : 0.1,
     });
-    this.sharedResources.push(capGeo, capMat);
+    const cornerPlateGeo = createCroppedPlane(0.46, 0.46, 77, 77, 434, 434);
+    const cornerPlateMat = new THREE.MeshStandardMaterial({
+      map: cornerFrameTex,
+      color: frameTint,
+      roughness: 0.38,
+      metalness: 0.42,
+    });
+    this.sharedResources.push(capGeo, capMat, cornerPlateGeo, cornerPlateMat);
     const cx = cols / 2 + 0.18;
     const cz = rows / 2 + 0.18;
-    for (const [sx, sz] of [
-      [-cx, -cz],
-      [cx, -cz],
-      [-cx, cz],
-      [cx, cz],
-    ]) {
+    const cornerSpecs: Array<[number, number, number]> = [
+      [-cx, cz, 0], // SW corner (bolt at outer SW)
+      [cx, cz, Math.PI / 2], // SE corner
+      [cx, -cz, Math.PI], // NE corner
+      [-cx, -cz, -Math.PI / 2], // NW corner
+    ];
+    for (const [sx, sz, rotY] of cornerSpecs) {
       const cap = new THREE.Mesh(capGeo, capMat);
       cap.position.set(sx, -0.02, sz);
-      this.slabGroup.add(cap);
+      const plate = new THREE.Mesh(cornerPlateGeo, cornerPlateMat);
+      plate.position.set(sx, 0.042, sz);
+      plate.rotation.y = rotY;
+      plate.receiveShadow = true;
+      this.slabGroup.add(cap, plate);
     }
 
     // Subtle North/South orientation accent strip on slab bevel (P2 Rose North, P1 Cyan South)
@@ -903,9 +995,9 @@ export class TerrainBuilder {
       toneMapped: false,
     });
     const northStrip = new THREE.Mesh(stripGeo, p2Mat);
-    northStrip.position.set(0, 0.03, -rows / 2 - 0.16);
+    northStrip.position.set(0, 0.032, -rows / 2 - 0.16);
     const southStrip = new THREE.Mesh(stripGeo, p1Mat);
-    southStrip.position.set(0, 0.03, rows / 2 + 0.16);
+    southStrip.position.set(0, 0.032, rows / 2 + 0.16);
     this.slabGroup.add(northStrip, southStrip);
     this.sharedResources.push(stripGeo, p2Mat, p1Mat);
   }
