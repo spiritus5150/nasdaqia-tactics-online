@@ -1,0 +1,106 @@
+name: Update Nasdaqia Market State
+
+on:
+  schedule:
+    # Mon-Fri right after US market open (covers both EDT & EST year-round; --skip-if-unchanged avoids duplicate commits)
+    - cron: '35 13 * * 1-5'
+    - cron: '35 14 * * 1-5'
+    # Mon-Fri right after US market close (covers both EDT & EST year-round)
+    - cron: '15 20 * * 1-5'
+    - cron: '15 21 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Market session mode override'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - open
+          - close
+      force_refresh:
+        description: 'Force rewrite and redeploy even if prices/session are unchanged'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: nasdaqia-market-state
+  cancel-in-progress: false
+
+jobs:
+  update-market-state:
+    name: Fetch & Validate market_state.json
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+      commit_sha: ${{ steps.commit.outputs.commit_sha }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip --quiet
+          pip install --quiet yfinance jsonschema tzdata
+
+      - name: Fetch and validate market_state.json
+        env:
+          MODE: ${{ github.event.inputs.mode || 'auto' }}
+          FORCE_REFRESH: ${{ github.event.inputs.force_refresh || 'false' }}
+        run: |
+          mkdir -p public/data
+          EXTRA_FLAGS="--skip-if-unchanged"
+          if [ "${FORCE_REFRESH}" = "true" ]; then
+            EXTRA_FLAGS=""
+          fi
+          python3 scripts/fetch_market.py \
+            --mode "${MODE}" \
+            --output public/data/market_state.json \
+            --schema public/data/market_state.schema.json \
+            ${EXTRA_FLAGS}
+
+      - name: Commit and push only if changed
+        id: commit
+        run: |
+          if git diff --quiet public/data/market_state.json && [ -z "$(git ls-files --others --exclude-standard public/data/market_state.json)" ]; then
+            echo "No changes to public/data/market_state.json — skipping commit and redeploy."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          MARKET_DATE=$(python3 -c "import json; print(json.load(open('public/data/market_state.json'))['market_date'])")
+          MARKET_SESSION=$(python3 -c "import json; print(json.load(open('public/data/market_state.json'))['market_session'])")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/market_state.json
+          git commit -m "chore(market): update market_state.json for ${MARKET_DATE} (${MARKET_SESSION}) [skip ci]"
+          git push origin main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  deploy-pages:
+    name: Redeploy GitHub Pages
+    needs: update-market-state
+    if: needs.update-market-state.outputs.changed == 'true'
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      ref: ${{ needs.update-market-state.outputs.commit_sha }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

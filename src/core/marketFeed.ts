@@ -457,6 +457,9 @@ export function lockMarketState(
   return deepFreeze(cloned) as MarketState;
 }
 
+/** Alias matching the Market Bridge kit's `lockMatchMarketSnapshot` helper name. */
+export const lockMatchMarketSnapshot = lockMarketState;
+
 // ---------------------------------------------------------------------------
 // Single-Fetch Loader + `localStorage` Cache
 // ---------------------------------------------------------------------------
@@ -477,8 +480,11 @@ export interface MarketFeedOptions {
   storage?: StorageLike | null;
 }
 
+export type MarketFeedStatus = 'live' | 'cached' | 'stale_fallback' | 'offline_fallback';
+
 export interface MarketFeedResult {
   state: MarketState;
+  status: MarketFeedStatus;
   isStale: boolean;
   isFallback: boolean;
   usedCache: boolean;
@@ -573,6 +579,7 @@ export async function loadMarketState(
     const fallback = buildNeutralMarketState(now, { source: 'fallback_defaults' });
     return {
       state: fallback,
+      status: 'offline_fallback',
       isStale: false,
       isFallback: true,
       usedCache: false,
@@ -586,6 +593,7 @@ export async function loadMarketState(
     const fallback = applyFallbackDefaultsToSnapshot(candidate, now);
     return {
       state: fallback,
+      status: 'stale_fallback',
       isStale: true,
       isFallback: true,
       usedCache,
@@ -596,6 +604,7 @@ export async function loadMarketState(
 
   return {
     state: candidate,
+    status: usedCache ? 'cached' : 'live',
     isStale: false,
     isFallback: false,
     usedCache,

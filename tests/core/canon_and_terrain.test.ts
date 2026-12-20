@@ -472,6 +472,7 @@ describe('Canon-vs-Prototype regressions, v1.1+ terrain, marketFeed, FoW, packet
         storage,
         fetchFn: async () => new Response(JSON.stringify(snap), { status: 200 }),
       });
+      expect(freshLoad.status).toBe('live');
       expect(freshLoad.isStale).toBe(false);
       expect(freshLoad.statusLabel).toContain('HOLIDAY CARRYOVER');
       expect(storage.raw.has(MARKET_STORAGE_KEY)).toBe(true);
@@ -485,6 +486,7 @@ describe('Canon-vs-Prototype regressions, v1.1+ terrain, marketFeed, FoW, packet
           throw new Error('offline');
         },
       });
+      expect(cachedLoad.status).toBe('cached');
       expect(cachedLoad.usedCache).toBe(true);
       expect(cachedLoad.isStale).toBe(false);
 
@@ -496,11 +498,24 @@ describe('Canon-vs-Prototype regressions, v1.1+ terrain, marketFeed, FoW, packet
           throw new Error('offline');
         },
       });
+      expect(staleLoad.status).toBe('stale_fallback');
       expect(staleLoad.isStale).toBe(true);
       expect(staleLoad.isFallback).toBe(true);
       expect(staleLoad.statusLabel).toBe(NEUTRAL_FEED_BADGE);
       expect(staleLoad.state.tickers.nivi.buff_tier).toBe('neutral_day');
       expect(staleLoad.state.vix.close).toBe(18.0);
+
+      // Offline with empty storage -> offline_fallback
+      const offlineLoad = await loadMarketState({
+        now: new Date(updated.getTime() + 2 * 3_600_000),
+        storage: makeMemoryStorage(),
+        fetchFn: async () => {
+          throw new Error('offline');
+        },
+      });
+      expect(offlineLoad.status).toBe('offline_fallback');
+      expect(offlineLoad.isFallback).toBe(true);
+      expect(offlineLoad.isStale).toBe(false);
     });
 
     it('checks DST-safe market hours and freezes lockedMarketState against mid-match mutation', () => {

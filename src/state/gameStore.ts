@@ -575,6 +575,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [mapThemes, setMapThemes] = useState<MapThemesFile | null>(null);
   const [spriteIndex, setSpriteIndex] = useState<SpriteIndex | null>(null);
   const [marketFeed, setMarketFeed] = useState<MarketFeedResult | null>(null);
+  const lastMarketFetchAtRef = useRef<number>(0);
   const [mapsById, setMapsById] = useState<Record<string, MapDef>>({});
 
   const [prefs, setPrefs] = useState<UiPrefs>(() => loadUiPrefs());
@@ -1281,6 +1282,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setMapThemes(themesRes);
         setSpriteIndex(spritesRes);
         setMarketFeed(market);
+        lastMarketFetchAtRef.current = Date.now();
         if (rankCfgRes && Array.isArray(rankCfgRes.tiers) && rankCfgRes.tracks?.paper && rankCfgRes.tracks?.trading) {
           setRankingConfig(rankCfgRes);
         }
@@ -1316,6 +1318,58 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubAudio();
     };
   }, []);
+
+  // Background market feed auto-refresh (never mutates active match's frozen lockedMarketState)
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    let alive = true;
+    let inFlight = false;
+    const VISIBILITY_THROTTLE_MS = 15 * 60 * 1000;
+    const POLL_INTERVAL_MS = 30 * 60 * 1000;
+
+    const refreshMarket = async () => {
+      if (inFlight || !alive) return;
+      inFlight = true;
+      try {
+        const fresh = await loadMarketState();
+        if (!alive) return;
+        lastMarketFetchAtRef.current = Date.now();
+        setMarketFeed((prev) => {
+          if (
+            prev &&
+            prev.state.updated_at_iso === fresh.state.updated_at_iso &&
+            prev.status === fresh.status &&
+            prev.statusLabel === fresh.statusLabel
+          ) {
+            return prev;
+          }
+          return fresh;
+        });
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastMarketFetchAtRef.current >= VISIBILITY_THROTTLE_MS) {
+        void refreshMarket();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && screen !== 'match') {
+        void refreshMarket();
+      }
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(intervalId);
+    };
+  }, [screen]);
 
   // --- Unified Responsive Class Resolver (.is-desktop / .is-mobile + QA flags) ---
   useEffect(() => {
