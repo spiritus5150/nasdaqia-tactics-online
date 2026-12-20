@@ -1,0 +1,659 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection `users_private` (ID: `{userId}` = Firebase Auth UID) ->
+//     uid: string (required, immutable, == userId, 1..128)
+//     email: string (required, empty or valid email <= 320, PII)
+//     traderHandle: string (required, 2..24, ^[A-Za-z0-9 _.-]+$)
+//     hasCustomHandle: bool (required)
+//     rankStateJson: string (required, <= 16000)
+//     careerStatsJson: string (required, <= 16000)
+//     savedArmiesJson: string (required, <= 32000)
+//     createdAt: timestamp (required, immutable, == request.time on create)
+//     updatedAt: timestamp (required, == request.time on create/update)
+// - Collection `leaderboard` (ID: `{userId}` = Firebase Auth UID, strictly PII-free) ->
+//     uid: string (required, immutable, == userId, 1..128)
+//     traderHandle: string (required, 2..24, ^[A-Za-z0-9 _.-]+$)
+//     paperShares: int (required, 0..10000, matches paperTierId)
+//     paperTierId: string (required, RankTierId enum)
+//     paperWins, paperLosses, paperGames: int (required, 0..100000, paperGames >= paperWins + paperLosses)
+//     paperStreak: int (required, -1000..1000)
+//     tradingShares: int (required, 0..10000, matches tradingTierId, == 1000 on create)
+//     tradingTierId: string (required, RankTierId enum)
+//     tradingInPlacement: bool (required, == (tradingGames < 5))
+//     tradingWins, tradingLosses, tradingGames: int (required, 0..100000, tradingGames >= tradingWins + tradingLosses)
+//     tradingStreak: int (required, -1000..1000)
+//     favoriteGoddess: string (required, '' or Faction enum)
+//     totalMatches: int (required, 0..200000, >= paperGames + tradingGames)
+//     lastTradingTicketId: string (required, <= 128, '' on create)
+//     updatedAt: timestamp (required, == request.time on create/update)
+// - Collection `ranked_queue` (ID: `{ticketId}`, strictly PII-free) ->
+//     ticketId: string (required, immutable, == ticketId, 1..128)
+//     playlistId: string (required, immutable, small|medium_ranked|large)
+//     status: string (required, waiting|matched|pending_outcome|cancelled|completed)
+//     hostUid: string (required, immutable, 1..128)
+//     hostHandle: string (required, immutable, 2..24)
+//     hostShares: int (required, immutable, 0..10000, matches leaderboard tradingShares on create)
+//     guestUid: string (required, '' on create, 0..128)
+//     guestHandle: string (required, '' on create, '' or valid handle)
+//     guestShares: int (required, 0 on create, 0..10000, matches leaderboard tradingShares on claim)
+//     roomCode: string (required, immutable, 4-char non-ambiguous uppercase)
+//     mapId: string (required, immutable, 1..64)
+//     matchSeed: int (required, immutable, 0..2147483647)
+//     pendingClaimBy: string (required, '' on create, 0..128)
+//     pendingWinnerUid: string (required, '' on create, 0..128)
+//     winnerUid: string (required, '' on create, 0..128)
+//     endReason: string (required, ''|forfeit|confirmed)
+//     hostTradingClaimed: bool (required, false on create, one-time true flip after completed)
+//     guestTradingClaimed: bool (required, false on create, one-time true flip after completed)
+//     createdAt: timestamp (required, immutable, == request.time on create)
+//     updatedAt: timestamp (required, == request.time on create/update)
+//
+// Access Matrix:
+// - `users_private/{userId}`:
+//     get, delete: owner (`request.auth.uid == userId`)
+//     list: denied (`false`)
+//     create: owner + `uid == userId` + server timestamps + `isValidUserPrivate`
+//     update: owner + server timestamp + `isValidUserPrivate` + immutable `['uid', 'createdAt']`
+// - `leaderboard/{userId}`:
+//     get, list: any authenticated user (PII-free)
+//     create: owner + `uid == userId` + server timestamp + initial Trading defaults + bounded Paper migration
+//     update:
+//       (A) owner Profile & Paper Trading sync (Trading PvP fields strictly immutable, bounded Paper delta)
+//       (B) owner two-party confirmed Live Trading PvP update (atomic writeBatch coupled to completed `/ranked_queue/{ticketId}` one-time claim)
+//     delete: denied (`false`)
+// - `ranked_queue/{ticketId}`:
+//     get, list: authenticated user for waiting tickets or own host/guest tickets
+//     create: authenticated host (`hostUid == request.auth.uid`, `status == 'waiting'`, empty guest/outcome fields, server timestamps, verified hostShares)
+//     update: pre-gated state-machine transitions (seat claim, host cancel, self-forfeit, propose outcome, confirm outcome, reject outcome, one-time trading claim flag)
+//     delete: denied (`false`)
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidOptionalEmail(email) {
+      return email is string
+        && (email == ''
+          || (email.size() <= 320
+            && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$")));
+    }
+
+    function isValidTraderHandle(handle) {
+      return handle is string
+        && handle.size() >= 2
+        && handle.size() <= 24
+        && handle.matches("^[A-Za-z0-9 _.-]+$");
+    }
+
+    function isValidRankTierId(tierId) {
+      return tierId is string
+        && tierId in [
+          'retail',
+          'day_trader',
+          'analyst',
+          'associate',
+          'portfolio_manager',
+          'hedge_fund',
+          'market_maker'
+        ];
+    }
+
+    function tierMatchesShares(shares, tierId) {
+      return (tierId == 'retail' && shares >= 0 && shares <= 999)
+        || (tierId == 'day_trader' && shares >= 1000 && shares <= 1199)
+        || (tierId == 'analyst' && shares >= 1200 && shares <= 1399)
+        || (tierId == 'associate' && shares >= 1400 && shares <= 1599)
+        || (tierId == 'portfolio_manager' && shares >= 1600 && shares <= 1799)
+        || (tierId == 'hedge_fund' && shares >= 1800 && shares <= 1999)
+        || (tierId == 'market_maker' && shares >= 2000 && shares <= 10000);
+    }
+
+    function isValidFavoriteGoddess(goddess) {
+      return goddess is string
+        && goddess in ['', 'Appla', 'Micro', 'Alpha', 'Metty', 'Nivi'];
+    }
+
+    function isValidPlaylistId(playlistId) {
+      return playlistId is string
+        && playlistId in ['small', 'medium_ranked', 'large'];
+    }
+
+    function isValidQueueStatus(status) {
+      return status is string
+        && status in ['waiting', 'matched', 'pending_outcome', 'cancelled', 'completed'];
+    }
+
+    function isValidEndReason(reason) {
+      return reason is string
+        && reason in ['', 'forfeit', 'confirmed'];
+    }
+
+    function isValidRoomCode(code) {
+      return code is string
+        && code.size() == 4
+        && code.matches("^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$");
+    }
+
+    function matchesPlayerTradingShares(shares) {
+      return (exists(/databases/$(database)/documents/leaderboard/$(request.auth.uid))
+          && shares == get(/databases/$(database)/documents/leaderboard/$(request.auth.uid)).data.tradingShares)
+        || (!exists(/databases/$(database)/documents/leaderboard/$(request.auth.uid))
+          && shares == 1000);
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'traderHandle',
+          'hasCustomHandle',
+          'rankStateJson',
+          'careerStatsJson',
+          'savedArmiesJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'traderHandle',
+          'hasCustomHandle',
+          'rankStateJson',
+          'careerStatsJson',
+          'savedArmiesJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && isValidOptionalEmail(data.email)
+        && isValidTraderHandle(data.traderHandle)
+        && data.hasCustomHandle is bool
+        && data.rankStateJson is string
+        && data.rankStateJson.size() <= 16000
+        && data.careerStatsJson is string
+        && data.careerStatsJson.size() <= 16000
+        && data.savedArmiesJson is string
+        && data.savedArmiesJson.size() <= 32000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid',
+          'traderHandle',
+          'paperShares',
+          'paperTierId',
+          'paperWins',
+          'paperLosses',
+          'paperGames',
+          'paperStreak',
+          'tradingShares',
+          'tradingTierId',
+          'tradingInPlacement',
+          'tradingWins',
+          'tradingLosses',
+          'tradingGames',
+          'tradingStreak',
+          'favoriteGoddess',
+          'totalMatches',
+          'lastTradingTicketId',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'traderHandle',
+          'paperShares',
+          'paperTierId',
+          'paperWins',
+          'paperLosses',
+          'paperGames',
+          'paperStreak',
+          'tradingShares',
+          'tradingTierId',
+          'tradingInPlacement',
+          'tradingWins',
+          'tradingLosses',
+          'tradingGames',
+          'tradingStreak',
+          'favoriteGoddess',
+          'totalMatches',
+          'lastTradingTicketId',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && isValidTraderHandle(data.traderHandle)
+        && data.paperShares is int
+        && data.paperShares >= 0
+        && data.paperShares <= 10000
+        && isValidRankTierId(data.paperTierId)
+        && tierMatchesShares(data.paperShares, data.paperTierId)
+        && data.paperWins is int
+        && data.paperWins >= 0
+        && data.paperWins <= 100000
+        && data.paperLosses is int
+        && data.paperLosses >= 0
+        && data.paperLosses <= 100000
+        && data.paperGames is int
+        && data.paperGames >= 0
+        && data.paperGames <= 100000
+        && data.paperGames >= data.paperWins + data.paperLosses
+        && data.paperStreak is int
+        && data.paperStreak >= -1000
+        && data.paperStreak <= 1000
+        && data.tradingShares is int
+        && data.tradingShares >= 0
+        && data.tradingShares <= 10000
+        && isValidRankTierId(data.tradingTierId)
+        && tierMatchesShares(data.tradingShares, data.tradingTierId)
+        && data.tradingInPlacement is bool
+        && data.tradingWins is int
+        && data.tradingWins >= 0
+        && data.tradingWins <= 100000
+        && data.tradingLosses is int
+        && data.tradingLosses >= 0
+        && data.tradingLosses <= 100000
+        && data.tradingGames is int
+        && data.tradingGames >= 0
+        && data.tradingGames <= 100000
+        && data.tradingGames >= data.tradingWins + data.tradingLosses
+        && data.tradingInPlacement == (data.tradingGames < 5)
+        && data.tradingStreak is int
+        && data.tradingStreak >= -1000
+        && data.tradingStreak <= 1000
+        && isValidFavoriteGoddess(data.favoriteGoddess)
+        && data.totalMatches is int
+        && data.totalMatches >= 0
+        && data.totalMatches <= 200000
+        && data.totalMatches >= data.paperGames + data.tradingGames
+        && data.lastTradingTicketId is string
+        && data.lastTradingTicketId.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaperSyncDelta(prev, next) {
+      return next.paperGames >= prev.paperGames
+        && next.paperWins >= prev.paperWins
+        && next.paperLosses >= prev.paperLosses
+        && next.totalMatches >= prev.totalMatches
+        && (next.paperGames - prev.paperGames) >= (next.paperWins - prev.paperWins) + (next.paperLosses - prev.paperLosses)
+        && next.paperStreak <= next.paperWins
+        && next.paperStreak >= -next.paperLosses
+        && ((next.paperGames == prev.paperGames
+            && next.paperShares == prev.paperShares
+            && next.paperStreak == prev.paperStreak)
+          || (next.paperGames > prev.paperGames
+            && next.paperShares - prev.paperShares <= (next.paperGames - prev.paperGames) * 32
+            && prev.paperShares - next.paperShares <= (next.paperGames - prev.paperGames) * 32));
+    }
+
+    function isValidConfirmedTradingUpdate(ticketId) {
+      let beforeTicket = get(/databases/$(database)/documents/ranked_queue/$(ticketId)).data;
+      let afterTicket = getAfter(/databases/$(database)/documents/ranked_queue/$(ticketId)).data;
+      return beforeTicket.status == 'completed'
+        && afterTicket.status == 'completed'
+        && ((beforeTicket.hostUid == request.auth.uid
+            && beforeTicket.hostTradingClaimed == false
+            && afterTicket.hostTradingClaimed == true)
+          || (beforeTicket.guestUid == request.auth.uid
+            && beforeTicket.guestTradingClaimed == false
+            && afterTicket.guestTradingClaimed == true))
+        && request.resource.data.tradingGames == resource.data.tradingGames + 1
+        && request.resource.data.totalMatches >= resource.data.totalMatches
+        && request.resource.data.totalMatches <= resource.data.totalMatches + 1
+        && ((beforeTicket.winnerUid == request.auth.uid
+            && request.resource.data.tradingWins == resource.data.tradingWins + 1
+            && request.resource.data.tradingLosses == resource.data.tradingLosses
+            && request.resource.data.tradingShares >= resource.data.tradingShares
+            && request.resource.data.tradingShares <= resource.data.tradingShares + 40
+            && ((resource.data.tradingStreak > 0
+                && request.resource.data.tradingStreak == resource.data.tradingStreak + 1)
+              || (resource.data.tradingStreak <= 0
+                && request.resource.data.tradingStreak == 1)))
+          || (beforeTicket.winnerUid != ''
+            && beforeTicket.winnerUid != request.auth.uid
+            && request.resource.data.tradingWins == resource.data.tradingWins
+            && request.resource.data.tradingLosses == resource.data.tradingLosses + 1
+            && request.resource.data.tradingShares <= resource.data.tradingShares
+            && request.resource.data.tradingShares >= resource.data.tradingShares - 40
+            && ((resource.data.tradingStreak < 0
+                && request.resource.data.tradingStreak == resource.data.tradingStreak - 1)
+              || (resource.data.tradingStreak >= 0
+                && request.resource.data.tradingStreak == -1))));
+    }
+
+    function isValidQueueTicket(data) {
+      return data.keys().hasAll([
+          'ticketId',
+          'playlistId',
+          'status',
+          'hostUid',
+          'hostHandle',
+          'hostShares',
+          'guestUid',
+          'guestHandle',
+          'guestShares',
+          'roomCode',
+          'mapId',
+          'matchSeed',
+          'pendingClaimBy',
+          'pendingWinnerUid',
+          'winnerUid',
+          'endReason',
+          'hostTradingClaimed',
+          'guestTradingClaimed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ticketId',
+          'playlistId',
+          'status',
+          'hostUid',
+          'hostHandle',
+          'hostShares',
+          'guestUid',
+          'guestHandle',
+          'guestShares',
+          'roomCode',
+          'mapId',
+          'matchSeed',
+          'pendingClaimBy',
+          'pendingWinnerUid',
+          'winnerUid',
+          'endReason',
+          'hostTradingClaimed',
+          'guestTradingClaimed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ticketId is string
+        && data.ticketId.size() >= 1
+        && data.ticketId.size() <= 128
+        && isValidPlaylistId(data.playlistId)
+        && isValidQueueStatus(data.status)
+        && data.hostUid is string
+        && data.hostUid.size() >= 1
+        && data.hostUid.size() <= 128
+        && isValidTraderHandle(data.hostHandle)
+        && data.hostShares is int
+        && data.hostShares >= 0
+        && data.hostShares <= 10000
+        && data.guestUid is string
+        && data.guestUid.size() <= 128
+        && data.guestHandle is string
+        && (data.guestHandle == '' || isValidTraderHandle(data.guestHandle))
+        && data.guestShares is int
+        && data.guestShares >= 0
+        && data.guestShares <= 10000
+        && isValidRoomCode(data.roomCode)
+        && data.mapId is string
+        && data.mapId.size() >= 1
+        && data.mapId.size() <= 64
+        && data.matchSeed is int
+        && data.matchSeed >= 0
+        && data.matchSeed <= 2147483647
+        && data.pendingClaimBy is string
+        && data.pendingClaimBy.size() <= 128
+        && data.pendingWinnerUid is string
+        && data.pendingWinnerUid.size() <= 128
+        && data.winnerUid is string
+        && data.winnerUid.size() <= 128
+        && isValidEndReason(data.endReason)
+        && data.hostTradingClaimed is bool
+        && data.guestTradingClaimed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users_private/{userId} {
+      allow get, delete: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidUserPrivate(request.resource.data);
+      allow update: if isOwner(userId)
+        && request.resource.data.updatedAt == request.time
+        && isValidUserPrivate(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'createdAt']);
+    }
+
+    match /leaderboard/{userId} {
+      allow get, list: if isAuthenticated();
+      allow delete: if false;
+
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && isValidLeaderboardEntry(request.resource.data)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.tradingShares == 1000
+        && request.resource.data.tradingTierId == 'day_trader'
+        && request.resource.data.tradingInPlacement == true
+        && request.resource.data.tradingWins == 0
+        && request.resource.data.tradingLosses == 0
+        && request.resource.data.tradingGames == 0
+        && request.resource.data.tradingStreak == 0
+        && request.resource.data.lastTradingTicketId == ''
+        && request.resource.data.paperShares <= 3000
+        && request.resource.data.paperGames <= 10000
+        && request.resource.data.paperStreak <= request.resource.data.paperWins
+        && request.resource.data.paperStreak >= -request.resource.data.paperLosses;
+
+      // Rule A: Profile & Paper Trading sync (Trading PvP fields strictly immutable)
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged([
+          'uid',
+          'tradingShares',
+          'tradingTierId',
+          'tradingInPlacement',
+          'tradingWins',
+          'tradingLosses',
+          'tradingGames',
+          'tradingStreak',
+          'lastTradingTicketId'
+        ])
+        && isValidLeaderboardEntry(request.resource.data)
+        && request.resource.data.updatedAt == request.time
+        && isValidPaperSyncDelta(resource.data, request.resource.data);
+
+      // Rule B: Two-party confirmed Live Trading PvP update coupled to completed ticket
+      allow update: if isOwner(userId)
+        && request.resource.data.lastTradingTicketId != ''
+        && request.resource.data.lastTradingTicketId != resource.data.lastTradingTicketId
+        && areImmutableFieldsUnchanged([
+          'uid',
+          'paperShares',
+          'paperTierId',
+          'paperWins',
+          'paperLosses',
+          'paperGames',
+          'paperStreak'
+        ])
+        && isValidLeaderboardEntry(request.resource.data)
+        && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/ranked_queue/$(request.resource.data.lastTradingTicketId))
+        && isValidConfirmedTradingUpdate(request.resource.data.lastTradingTicketId);
+    }
+
+    match /ranked_queue/{ticketId} {
+      allow get, list: if isAuthenticated()
+        && (resource.data.status == 'waiting'
+          || resource.data.hostUid == request.auth.uid
+          || resource.data.guestUid == request.auth.uid);
+
+      allow delete: if false;
+
+      allow create: if isAuthenticated()
+        && isValidQueueTicket(request.resource.data)
+        && request.resource.data.ticketId == ticketId
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.guestUid == ''
+        && request.resource.data.guestHandle == ''
+        && request.resource.data.guestShares == 0
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinnerUid == ''
+        && request.resource.data.winnerUid == ''
+        && request.resource.data.endReason == ''
+        && request.resource.data.hostTradingClaimed == false
+        && request.resource.data.guestTradingClaimed == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && matchesPlayerTradingShares(request.resource.data.hostShares);
+
+      // Seat claim by non-host guest
+      allow update: if isAuthenticated()
+        && request.resource.data.updatedAt == request.time
+        && isValidQueueTicket(request.resource.data)
+        && resource.data.status == 'waiting'
+        && request.resource.data.status == 'matched'
+        && resource.data.guestUid == ''
+        && request.auth.uid != resource.data.hostUid
+        && request.resource.data.guestUid == request.auth.uid
+        && isValidTraderHandle(request.resource.data.guestHandle)
+        && matchesPlayerTradingShares(request.resource.data.guestShares)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'guestUid',
+          'guestHandle',
+          'guestShares',
+          'updatedAt'
+        ]);
+
+      // Host cancel while waiting
+      allow update: if isAuthenticated()
+        && request.resource.data.updatedAt == request.time
+        && isValidQueueTicket(request.resource.data)
+        && resource.data.status == 'waiting'
+        && resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'updatedAt'
+        ]);
+
+      // Self-forfeit by host or guest
+      allow update: if isAuthenticated()
+        && request.resource.data.updatedAt == request.time
+        && isValidQueueTicket(request.resource.data)
+        && resource.data.status in ['matched', 'pending_outcome']
+        && (resource.data.hostUid == request.auth.uid
+          || resource.data.guestUid == request.auth.uid)
+        && request.resource.data.status == 'completed'
+        && request.resource.data.endReason == 'forfeit'
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinnerUid == ''
+        && ((request.auth.uid == resource.data.hostUid
+            && request.resource.data.winnerUid == resource.data.guestUid)
+          || (request.auth.uid == resource.data.guestUid
+            && request.resource.data.winnerUid == resource.data.hostUid))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'winnerUid',
+          'endReason',
+          'pendingClaimBy',
+          'pendingWinnerUid',
+          'updatedAt'
+        ]);
+
+      // Propose outcome by host or guest
+      allow update: if isAuthenticated()
+        && request.resource.data.updatedAt == request.time
+        && isValidQueueTicket(request.resource.data)
+        && resource.data.status == 'matched'
+        && (resource.data.hostUid == request.auth.uid
+          || resource.data.guestUid == request.auth.uid)
+        && request.resource.data.status == 'pending_outcome'
+        && request.resource.data.pendingClaimBy == request.auth.uid
+        && request.resource.data.pendingWinnerUid in [resource.data.hostUid, resource.data.guestUid]
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'pendingClaimBy',
+          'pendingWinnerUid',
+          'updatedAt'
+        ]);
+
+      // Confirm outcome by the other participant
+      allow update: if isAuthenticated()
+        && request.resource.data.updatedAt == request.time
+        && isValidQueueTicket(request.resource.data)
+        && resource.data.status == 'pending_outcome'
+        && (resource.data.hostUid == request.auth.uid
+          || resource.data.guestUid == request.auth.uid)
+        && resource.data.pendingClaimBy != request.auth.uid
+        && request.resource.data.status == 'completed'
+        && request.resource.data.winnerUid == resource.data.pendingWinnerUid
+        && request.resource.data.endReason == 'confirmed'
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinnerUid == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'winnerUid',
+          'endReason',
+          'pendingClaimBy',
+          'pendingWinnerUid',
+          'updatedAt'
+        ]);
+
+      // Reject outcome by the other participant
+      allow update: if isAuthenticated()
+        && request.resource.data.updatedAt == request.time
+        && isValidQueueTicket(request.resource.data)
+        && resource.data.status == 'pending_outcome'
+        && (resource.data.hostUid == request.auth.uid
+          || resource.data.guestUid == request.auth.uid)
+        && resource.data.pendingClaimBy != request.auth.uid
+        && request.resource.data.status == 'matched'
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinnerUid == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'pendingClaimBy',
+          'pendingWinnerUid',
+          'updatedAt'
+        ]);
+
+      // One-time atomic leaderboard claim flag
+      allow update: if isAuthenticated()
+        && request.resource.data.updatedAt == request.time
+        && isValidQueueTicket(request.resource.data)
+        && resource.data.status == 'completed'
+        && ((resource.data.hostUid == request.auth.uid
+            && resource.data.hostTradingClaimed == false
+            && request.resource.data.hostTradingClaimed == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'hostTradingClaimed',
+              'updatedAt'
+            ]))
+          || (resource.data.guestUid == request.auth.uid
+            && resource.data.guestTradingClaimed == false
+            && request.resource.data.guestTradingClaimed == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'guestTradingClaimed',
+              'updatedAt'
+            ])));
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

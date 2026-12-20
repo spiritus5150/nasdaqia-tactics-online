@@ -9,6 +9,7 @@ import {
   HyperscaleCutIn,
 } from './ui/battle';
 import { GameStoreProvider, useGameStore } from './state/gameStore';
+import { AccountModal } from './ui/AccountModal';
 import { ArmyBuilderScreen } from './ui/ArmyBuilderScreen';
 import { CodexScreen } from './ui/CodexScreen';
 import { DraftScreen } from './ui/DraftScreen';
@@ -122,6 +123,7 @@ const AppContent: React.FC = () => {
       <OnlineLobbyModal />
       <RankingsModal />
       <RankedPlaylistModal />
+      <AccountModal />
       <SettingsDrawer />
       <HelpModal />
       <PrivacyCurtain />

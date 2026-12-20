@@ -1,11 +1,11 @@
 /**
- * Nasdaqia Tactics Online v1.7 — Ranked Playlists Modal
+ * Nasdaqia Tactics Online v1.8 — Ranked Playlists & Live Matchmaking Modal
  *
  * Dual-track Ranked Playlist selector:
  * - Paper Trading (`paper`): Ranked Skirmish vs. randomly rolled, Share-scaled AI across
  *   Small-Cap ($24), Mid-Cap ($48), and Large-Cap ($72) map pools.
- * - Trading Rank (`trading`): Ranked Online Matchmaking (Coming Soon) pairing players
- *   by Trading Rank across Small-Cap, Mid-Cap, and Large-Cap playlists.
+ * - Trading Rank (`trading`): Live Ranked Online Matchmaking pairing players by Trading Rank
+ *   across Small-Cap, Mid-Cap, and Large-Cap playlists via Firestore + PeerJS.
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -15,6 +15,18 @@ import {
   type MatchTierId,
 } from '../core';
 import { useGameStore } from '../state/gameStore';
+
+function formatElapsed(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return `${mins}:${String(rem).padStart(2, '0')}`;
+}
+
+function formatSearchWindow(windowShares: number): string {
+  if (windowShares >= 10000) return 'Any Rank';
+  return `±${windowShares.toLocaleString('en-US')} Shares`;
+}
 
 export const RankedPlaylistModal: React.FC = () => {
   const {
@@ -27,6 +39,11 @@ export const RankedPlaylistModal: React.FC = () => {
     paperRankBadge,
     tradingRankBadge,
     startRankedSkirmish,
+    authUser,
+    authLoading,
+    rankedQueueState,
+    startRankedOnlineQueue,
+    cancelRankedOnlineQueue,
   } = useGameStore();
 
   const [selectedTier, setSelectedTier] = useState<MatchTierId>('medium_ranked');
@@ -74,6 +91,12 @@ export const RankedPlaylistModal: React.FC = () => {
         ? `${aiPool[0].opponent.label} (${aiPool[0].opponent.shares.toLocaleString('en-US')})`
         : 'Auto-Scaled AI';
 
+  const isSearching = !isPaper && rankedQueueState.status === 'searching';
+  const isMatchedOrConnecting =
+    !isPaper &&
+    (rankedQueueState.status === 'matched' || rankedQueueState.status === 'connecting');
+  const queueBusy = isSearching || isMatchedOrConnecting;
+
   return (
     <div
       className="modal-backdrop"
@@ -100,8 +123,8 @@ export const RankedPlaylistModal: React.FC = () => {
               {isPaper ? (
                 <span className="pill pill-indigo">PAPER TRADING · SIM</span>
               ) : (
-                <span className="pill pill-warn" data-testid="ranked-online-soon-pill">
-                  COMING SOON
+                <span className="pill pill-bull" data-testid="ranked-online-live-pill">
+                  LIVE MATCHMAKING
                 </span>
               )}
             </div>
@@ -152,7 +175,7 @@ export const RankedPlaylistModal: React.FC = () => {
             </span>
           </button>
 
-          {/* Track-Specific Callout */}
+          {/* Track-Specific Callout / Live Matchmaking Queue Panel */}
           {isPaper ? (
             <div className="ranked-playlist-callout" data-testid="ranked-skirmish-ai-bracket">
               <div className="ranked-playlist-callout-row">
@@ -169,18 +192,98 @@ export const RankedPlaylistModal: React.FC = () => {
             </div>
           ) : (
             <div
-              className="ranked-playlist-callout ranked-playlist-callout--soon"
-              data-testid="ranked-online-coming-soon"
+              className={`ranked-playlist-callout ranked-queue-status ${
+                isSearching
+                  ? 'is-searching'
+                  : isMatchedOrConnecting
+                    ? 'is-matched'
+                    : rankedQueueState.status === 'error'
+                      ? 'is-error'
+                      : 'is-live'
+              }`}
+              data-testid="ranked-online-queue-panel"
             >
-              <div className="ranked-playlist-callout-row">
-                <strong className="font-display" style={{ fontSize: '0.9rem', color: 'var(--hype-primary)' }}>
-                  SKILL-BASED MATCHMAKING — COMING SOON
-                </strong>
-                <span className="pill pill-hype">TRADING RANK ONLY</span>
-              </div>
-              <div className="text-secondary" style={{ fontSize: 'var(--type-micro)', lineHeight: 1.45 }}>
-                Ranked Online will pair you quickly with players near your <strong>Trading Rank (LIVE)</strong> Shares. Players can only rank up Trading Rank in these Ranked Playlists — private <strong>Open Lobby</strong> rooms remain casual and unranked.
-              </div>
+              {isSearching ? (
+                <>
+                  <div className="ranked-playlist-callout-row">
+                    <div className="ranked-queue-status-head">
+                      <span className="ranked-queue-pulse" aria-hidden="true" />
+                      <strong className="font-display" style={{ fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                        SEARCHING FOR OPPONENT…
+                      </strong>
+                    </div>
+                    <div className="ranked-queue-metrics font-mono tnum">
+                      <span className="pill pill-hype">
+                        {formatElapsed(rankedQueueState.elapsedSec)}
+                      </span>
+                      <span className="pill pill-flat">
+                        {formatSearchWindow(rankedQueueState.searchWindow)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="ranked-queue-search-foot">
+                    <span className="text-secondary" style={{ fontSize: 'var(--type-micro)', lineHeight: 1.4 }}>
+                      Scanning Trading Rank queue — search window widens automatically at 15s, 30s, and 45s.
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-touch text-danger"
+                      data-testid="ranked-online-cancel-btn"
+                      onClick={() => void cancelRankedOnlineQueue()}
+                    >
+                      Cancel Queue
+                    </button>
+                  </div>
+                </>
+              ) : isMatchedOrConnecting ? (
+                <>
+                  <div className="ranked-playlist-callout-row">
+                    <div className="ranked-queue-status-head">
+                      <span className="ranked-queue-pulse is-bull" aria-hidden="true" />
+                      <strong className="font-display" style={{ fontSize: '0.92rem', color: '#4ade80' }}>
+                        MATCH FOUND · CONNECTING PEERJS ROOM…
+                      </strong>
+                    </div>
+                    {rankedQueueState.roomCode && (
+                      <span className="pill pill-bull font-mono">
+                        ROOM {rankedQueueState.roomCode}
+                      </span>
+                    )}
+                  </div>
+                  <div className="ranked-queue-opponent font-mono tnum">
+                    <span>
+                      Opponent:{' '}
+                      <strong className="text-primary">
+                        @{rankedQueueState.opponentHandle ?? 'Trader'}
+                      </strong>
+                    </span>
+                    {rankedQueueState.opponentShares !== null && (
+                      <span className="text-secondary">
+                        {rankedQueueState.opponentShares.toLocaleString('en-US')} Shares
+                      </span>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="ranked-playlist-callout-row">
+                    <strong className="font-display" style={{ fontSize: '0.9rem', color: '#4ade80' }}>
+                      SKILL-BASED MATCHMAKING · LIVE
+                    </strong>
+                    <span className="pill pill-hype">TRADING RANK ONLY</span>
+                  </div>
+                  <div className="text-secondary" style={{ fontSize: 'var(--type-micro)', lineHeight: 1.45 }}>
+                    Fast queue pairing by <strong>Trading Rank (LIVE)</strong> Shares across{' '}
+                    <strong>Small-Cap</strong>, <strong>Mid-Cap</strong>, and <strong>Large-Cap</strong>{' '}
+                    playlists. Private <strong>Open Lobby</strong> rooms remain casual and unranked.
+                  </div>
+                  {rankedQueueState.status === 'error' && rankedQueueState.error && (
+                    <div className="account-alert account-alert--error" role="alert" style={{ marginTop: 4 }}>
+                      <span>{rankedQueueState.error}</span>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
 
@@ -202,6 +305,7 @@ export const RankedPlaylistModal: React.FC = () => {
                     type="button"
                     data-testid={`ranked-playlist-${pl.id}`}
                     aria-pressed={isSelected}
+                    disabled={queueBusy}
                     className={`ranked-playlist-tile ${isSelected ? 'is-selected' : ''}`}
                     onClick={() => setSelectedTier(pl.id)}
                   >
@@ -248,15 +352,28 @@ export const RankedPlaylistModal: React.FC = () => {
             >
               Queue Ranked Skirmish ▶
             </button>
+          ) : isSearching ? (
+            <button
+              type="button"
+              className="btn btn-sm btn-touch text-danger"
+              data-testid="ranked-online-queue-btn"
+              onClick={() => void cancelRankedOnlineQueue()}
+            >
+              Cancel Queue
+            </button>
           ) : (
             <button
               type="button"
               className="btn btn-hype btn-touch"
-              data-testid="ranked-online-soon-btn"
-              disabled
-              style={{ opacity: 0.55, cursor: 'not-allowed' }}
+              data-testid="ranked-online-queue-btn"
+              disabled={isMatchedOrConnecting || authLoading}
+              onClick={() => void startRankedOnlineQueue(selectedTier)}
             >
-              Find Ranked Match (Coming Soon)
+              {isMatchedOrConnecting
+                ? 'Connecting…'
+                : !authUser
+                  ? 'Sign In to Queue ⚡'
+                  : 'Find Ranked Match ⚡'}
             </button>
           )}
         </div>

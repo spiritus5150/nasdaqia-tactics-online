@@ -1,0 +1,316 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Owner-only private player profile storing email, trader handle, and serialized local/cloud state blobs.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Player email address (PII, owner-only)."
+        },
+        "traderHandle": {
+          "type": "string",
+          "description": "Publicly chosen trader handle (2-24 chars, ^[A-Za-z0-9 _.-]+$)."
+        },
+        "hasCustomHandle": {
+          "type": "boolean",
+          "description": "Whether the player has explicitly customized their trader handle."
+        },
+        "rankStateJson": {
+          "type": "string",
+          "description": "Serialized PlayerRankState JSON blob (max 16000 chars)."
+        },
+        "careerStatsJson": {
+          "type": "string",
+          "description": "Serialized PlayerCareerStats JSON blob (max 16000 chars)."
+        },
+        "savedArmiesJson": {
+          "type": "string",
+          "description": "Serialized SavedArmy[] JSON blob (max 32000 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the profile was created (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of the last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "traderHandle",
+        "hasCustomHandle",
+        "rankStateJson",
+        "careerStatsJson",
+        "savedArmiesJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "PII-free public ranking record for Paper Trading and Live Trading leaderboards.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "traderHandle": {
+          "type": "string",
+          "description": "Display trader handle (2-24 chars, ^[A-Za-z0-9 _.-]+$)."
+        },
+        "paperShares": {
+          "type": "integer",
+          "description": "Paper Trading Shares rating (0..10000)."
+        },
+        "paperTierId": {
+          "type": "string",
+          "enum": [
+            "retail",
+            "day_trader",
+            "analyst",
+            "associate",
+            "portfolio_manager",
+            "hedge_fund",
+            "market_maker"
+          ],
+          "description": "Paper Trading rank tier identifier."
+        },
+        "paperWins": {
+          "type": "integer",
+          "description": "Paper Trading total wins (0..100000)."
+        },
+        "paperLosses": {
+          "type": "integer",
+          "description": "Paper Trading total losses (0..100000)."
+        },
+        "paperGames": {
+          "type": "integer",
+          "description": "Paper Trading total games played (0..100000)."
+        },
+        "paperStreak": {
+          "type": "integer",
+          "description": "Current Paper Trading win/loss streak (-1000..1000)."
+        },
+        "tradingShares": {
+          "type": "integer",
+          "description": "Live Trading PvP Shares rating (0..10000)."
+        },
+        "tradingTierId": {
+          "type": "string",
+          "enum": [
+            "retail",
+            "day_trader",
+            "analyst",
+            "associate",
+            "portfolio_manager",
+            "hedge_fund",
+            "market_maker"
+          ],
+          "description": "Live Trading rank tier identifier."
+        },
+        "tradingInPlacement": {
+          "type": "boolean",
+          "description": "Whether the player is still in IPO placement matches (tradingGames < 5)."
+        },
+        "tradingWins": {
+          "type": "integer",
+          "description": "Live Trading total wins (0..100000)."
+        },
+        "tradingLosses": {
+          "type": "integer",
+          "description": "Live Trading total losses (0..100000)."
+        },
+        "tradingGames": {
+          "type": "integer",
+          "description": "Live Trading total games played (0..100000)."
+        },
+        "tradingStreak": {
+          "type": "integer",
+          "description": "Current Live Trading win/loss streak (-1000..1000)."
+        },
+        "favoriteGoddess": {
+          "type": "string",
+          "enum": ["", "Appla", "Micro", "Alpha", "Metty", "Nivi"],
+          "description": "Most-played Goddess faction, or empty string if none."
+        },
+        "totalMatches": {
+          "type": "integer",
+          "description": "Total career matches across modes (0..200000)."
+        },
+        "lastTradingTicketId": {
+          "type": "string",
+          "description": "Last completed ranked_queue ticket ID claimed for Live Trading PvP updates."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of the last leaderboard sync."
+        }
+      },
+      "required": [
+        "uid",
+        "traderHandle",
+        "paperShares",
+        "paperTierId",
+        "paperWins",
+        "paperLosses",
+        "paperGames",
+        "paperStreak",
+        "tradingShares",
+        "tradingTierId",
+        "tradingInPlacement",
+        "tradingWins",
+        "tradingLosses",
+        "tradingGames",
+        "tradingStreak",
+        "favoriteGoddess",
+        "totalMatches",
+        "lastTradingTicketId",
+        "updatedAt"
+      ]
+    },
+    "RankedQueueTicket": {
+      "title": "RankedQueueTicket",
+      "description": "PII-free ranked PvP matchmaking ticket coordinating PeerJS room pairing and two-party confirmed match outcomes.",
+      "type": "object",
+      "properties": {
+        "ticketId": {
+          "type": "string",
+          "description": "Firestore document ID for this queue ticket."
+        },
+        "playlistId": {
+          "type": "string",
+          "enum": ["small", "medium_ranked", "large"],
+          "description": "Ranked playlist tier."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "matched", "pending_outcome", "cancelled", "completed"],
+          "description": "Ticket lifecycle state."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "UID of the player who opened the waiting ticket."
+        },
+        "hostHandle": {
+          "type": "string",
+          "description": "Sanitized trader handle of the host."
+        },
+        "hostShares": {
+          "type": "integer",
+          "description": "Host Trading Shares at queue time (0..10000)."
+        },
+        "guestUid": {
+          "type": "string",
+          "description": "UID of the guest who claimed the ticket, or empty string while waiting."
+        },
+        "guestHandle": {
+          "type": "string",
+          "description": "Sanitized trader handle of the guest, or empty string while waiting."
+        },
+        "guestShares": {
+          "type": "integer",
+          "description": "Guest Trading Shares at match time (0..10000, 0 while waiting)."
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "4-character uppercase non-ambiguous PeerJS room code."
+        },
+        "mapId": {
+          "type": "string",
+          "description": "Selected map identifier for the match."
+        },
+        "matchSeed": {
+          "type": "integer",
+          "description": "Deterministic integer RNG seed for the match."
+        },
+        "pendingClaimBy": {
+          "type": "string",
+          "description": "UID of participant who proposed the pending match outcome, or empty string."
+        },
+        "pendingWinnerUid": {
+          "type": "string",
+          "description": "Proposed winner UID awaiting opponent confirmation, or empty string."
+        },
+        "winnerUid": {
+          "type": "string",
+          "description": "Confirmed or forfeit winner UID once completed, or empty string."
+        },
+        "endReason": {
+          "type": "string",
+          "enum": ["", "forfeit", "confirmed"],
+          "description": "How the match outcome was finalized."
+        },
+        "hostTradingClaimed": {
+          "type": "boolean",
+          "description": "Whether the host has atomically claimed their Live Trading leaderboard update."
+        },
+        "guestTradingClaimed": {
+          "type": "boolean",
+          "description": "Whether the guest has atomically claimed their Live Trading leaderboard update."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the ticket was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the ticket was last updated."
+        }
+      },
+      "required": [
+        "ticketId",
+        "playlistId",
+        "status",
+        "hostUid",
+        "hostHandle",
+        "hostShares",
+        "guestUid",
+        "guestHandle",
+        "guestShares",
+        "roomCode",
+        "mapId",
+        "matchSeed",
+        "pendingClaimBy",
+        "pendingWinnerUid",
+        "winnerUid",
+        "endReason",
+        "hostTradingClaimed",
+        "guestTradingClaimed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "databaseId": "nasdaqia-tactics-db",
+    "collections": {
+      "/users_private/{uid}": {
+        "schema": "UserPrivateProfile",
+        "description": "Owner-only private player profile and serialized save blobs."
+      },
+      "/leaderboard/{uid}": {
+        "schema": "LeaderboardEntry",
+        "description": "PII-free authenticated-readable leaderboard entries."
+      },
+      "/ranked_queue/{ticketId}": {
+        "schema": "RankedQueueTicket",
+        "description": "PII-free ranked PvP matchmaking queue tickets with two-party outcome confirmation."
+      }
+    }
+  }
+}

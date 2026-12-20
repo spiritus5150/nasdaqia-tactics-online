@@ -23,7 +23,7 @@ import { TickerRibbon } from './TickerRibbon';
 import { FACTION_META, UnitSwatch, formatCost, resolveSpritePath } from './uiIcons';
 
 export const ArmyBuilderScreen: React.FC = () => {
-  const { data, spriteIndex, marketFeed, setScreen, pushToast } = useGameStore();
+  const { data, spriteIndex, marketFeed, setScreen, pushToast, syncSavedArmiesNow } = useGameStore();
   const [savedList, setSavedList] = useState<SavedArmy[]>(() => loadSavedArmies());
   const [faction, setFaction] = useState<Faction>('Appla');
   const [tier, setTier] = useState<MatchTierId>('medium_ranked');
@@ -87,6 +87,7 @@ export const ArmyBuilderScreen: React.FC = () => {
   const handleSave = () => {
     const next = upsertSavedArmy({ name: rosterName.trim() || 'Untitled Deck', faction, tier, unitIds });
     setSavedList(next);
+    void syncSavedArmiesNow();
     pushToast(`Saved "${rosterName.trim() || 'Untitled Deck'}" (${formatCost(analytics.totalCost)})`, 'bull');
   };
 
@@ -113,6 +114,7 @@ export const ArmyBuilderScreen: React.FC = () => {
     setFaction(decoded.faction);
     setTier(decoded.tier);
     setUnitIds(decoded.unitIds);
+    void syncSavedArmiesNow();
     pushToast(`Imported "${decoded.name}"!`, 'bull');
   };
 
@@ -340,7 +342,10 @@ export const ArmyBuilderScreen: React.FC = () => {
                       style={{ minHeight: 28, minWidth: 28, padding: '0 6px' }}
                       aria-label={`Delete ${a.name}`}
                       title={`Delete ${a.name}`}
-                      onClick={() => setSavedList(deleteSavedArmy(a.id))}
+                      onClick={() => {
+                        setSavedList(deleteSavedArmy(a.id));
+                        void syncSavedArmiesNow();
+                      }}
                     >
                       ×
                     </button>

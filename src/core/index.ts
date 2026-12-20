@@ -13,3 +13,4 @@ export * from './skills';
 export * from './packets';
 export * from './engine';
 export * from './rankingEngine';
+export * from './careerStats';

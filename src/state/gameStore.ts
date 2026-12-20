@@ -12,6 +12,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
 import { audioEngine, resolveMapMusicTrackId } from '../audio/AudioEngine';
 import {
   DEFAULT_RANKING_CONFIG,
@@ -22,12 +23,16 @@ import {
   assetUrl,
   computeEffectiveStats,
   computeStateHash,
+  createEmptyCareerStats,
   createInitialState,
+  createPlayerRankState,
   encodeActionPacket,
   ensureCurrentQuarterSeason,
   findPlayerGoddess,
   forecastCombat,
   getAttackableTargets,
+  getCurrentQuarterSeasonId,
+  getFavoriteGoddess,
   getFlankForUnitPos,
   getLegalMoves,
   getRankBadgeMeta,
@@ -38,15 +43,23 @@ import {
   isUnitActiveOnBoard,
   isUnitVisibleToPlayer,
   loadCanonicalData,
+  loadCareerStats,
   loadMap,
   loadMarketState,
   loadRankState,
+  mergeCareerStats,
+  mergeRankStates,
+  normalizeCareerStats,
   packetToHex,
   parseMapGrid,
+  recordCareerMatch,
   recordPaperMatch,
   recordTradingMatch,
+  sanitizeTraderHandle,
+  saveCareerStats,
   saveRankState,
   selectScaledRankedAi,
+  validateTraderHandle,
 } from '../core';
 import type {
   Action,
@@ -62,6 +75,7 @@ import type {
   MatchRankSummary,
   MatchTierId,
   ParsedMap,
+  PlayerCareerStats,
   PlayerId,
   PlayerRankState,
   RankBadgeMeta,
@@ -73,6 +87,23 @@ import type {
   UnitInstance,
   VixRegime,
 } from '../core';
+import {
+  auth,
+  claimTradingLeaderboardUpdate,
+  fetchCloudProfile,
+  fetchTopLeaderboard,
+  joinOrCreateRankedQueue,
+  reportRankedMatchOutcome,
+  saveCloudProfile,
+  signInWithGooglePopup,
+  signOutFirebase,
+  syncLeaderboardEntry,
+} from '../firebase';
+import type {
+  LeaderboardEntry,
+  RankedQueueHandle,
+  RankedQueueTicket,
+} from '../firebase';
 import type { CameraPreset, DayNightMode, MapThemesFile } from '../render/types';
 import type {
   BattleClashData,
@@ -90,8 +121,16 @@ import { getAIController } from './aiBridge';
 import type { AIDifficulty } from './aiBridge';
 import { getPresetFor } from './presets';
 import { saveReplayToHistory } from './replayStore';
+import {
+  loadSavedArmies,
+  mergeAndPersistSavedArmies,
+  parseSavedArmiesJson,
+} from './savedArmies';
+import type { SavedArmy } from './savedArmies';
 import { ALPHA_ACTIVE_SUNSET_ID, buildSkillPreview } from './skillPreview';
 import type { TargetingSkillState } from './skillPreview';
+import { createTransport } from './transportBridge';
+import type { NetTransport } from './transportBridge';
 import { TUTORIAL_STEPS } from './tutorialSteps';
 import { FACTION_META } from '../ui/uiIcons';
 
@@ -222,6 +261,108 @@ function resolveIsMobile(override: UiModeOverride): boolean {
   return narrow || (coarse && noHover);
 }
 
+export interface AuthUserSummary {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
+}
+
+export interface RankedQueueState {
+  status: 'idle' | 'searching' | 'matched' | 'connecting' | 'error';
+  playlistId: MatchTierId | null;
+  elapsedSec: number;
+  searchWindow: number;
+  opponentHandle: string | null;
+  opponentShares: number | null;
+  roomCode: string | null;
+  error: string | null;
+}
+
+interface RankedOnlineMatchContext {
+  opponentUid: string;
+  opponentHandle: string;
+  opponentShares: number;
+  ticketId: string;
+  role: 'host' | 'guest';
+}
+
+const TRADER_HANDLE_STORAGE_KEY = 'nasdaqia_trader_handle_v1';
+
+const IDLE_RANKED_QUEUE_STATE: RankedQueueState = {
+  status: 'idle',
+  playlistId: null,
+  elapsedSec: 0,
+  searchWindow: 250,
+  opponentHandle: null,
+  opponentShares: null,
+  roomCode: null,
+  error: null,
+};
+
+function computeRankedSearchWindow(elapsedSec: number): number {
+  if (elapsedSec >= 45) return 10000;
+  if (elapsedSec >= 30) return 1000;
+  if (elapsedSec >= 15) return 500;
+  return 250;
+}
+
+function loadLocalTraderHandle(): string {
+  if (typeof window === 'undefined' || !window.localStorage) return 'Trader';
+  try {
+    const raw = window.localStorage.getItem(TRADER_HANDLE_STORAGE_KEY);
+    if (!raw) return 'Trader';
+    return sanitizeTraderHandle(raw);
+  } catch {
+    return 'Trader';
+  }
+}
+
+function saveLocalTraderHandle(handle: string): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(TRADER_HANDLE_STORAGE_KEY, sanitizeTraderHandle(handle));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function parseCloudRankState(json: string, cfg: RankingConfig): PlayerRankState | null {
+  if (typeof json !== 'string' || !json.trim()) return null;
+  try {
+    const parsed = JSON.parse(json) as Partial<PlayerRankState>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.paper || !parsed.trading) return null;
+    const base = createPlayerRankState(getCurrentQuarterSeasonId(), cfg);
+    return {
+      version: parsed.version ?? base.version,
+      seasonId: parsed.seasonId ?? base.seasonId,
+      paper: {
+        ...base.paper,
+        ...parsed.paper,
+      },
+      trading: {
+        ...base.trading,
+        ...parsed.trading,
+        recentOpponents: Array.isArray(parsed.trading.recentOpponents)
+          ? parsed.trading.recentOpponents
+          : [],
+      },
+      seasonHistory: Array.isArray(parsed.seasonHistory) ? parsed.seasonHistory : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function parseCloudCareerStats(json: string): PlayerCareerStats {
+  if (typeof json !== 'string' || !json.trim()) return createEmptyCareerStats();
+  try {
+    return normalizeCareerStats(JSON.parse(json));
+  } catch {
+    return createEmptyCareerStats();
+  }
+}
+
 export interface BoardVisualEvent {
   seq: number;
   kind: 'move' | 'attack' | 'popup';
@@ -260,6 +401,8 @@ export interface GameStoreValue {
   rankedPlaylistModalTrack: RankingTrackId | null;
   openRankedPlaylist: (track: RankingTrackId) => void;
   closeRankedPlaylist: () => void;
+  accountModalOpen: boolean;
+  setAccountModalOpen: (open: boolean) => void;
   helpOpen: boolean;
   setHelpOpen: (open: boolean) => void;
   activeDrawer: ActiveDrawer;
@@ -273,6 +416,27 @@ export interface GameStoreValue {
   tradingRankBadge: RankBadgeMeta;
   lastMatchRankSummary: MatchRankSummary | null;
   activeRankedMatchMeta: ActiveRankedMatchMeta | null;
+
+  // Cloud Account, Career Stats, Global Leaderboards & Ranked Online Matchmaking (v1.8)
+  authUser: AuthUserSummary | null;
+  authLoading: boolean;
+  authError: string | null;
+  authPopupFallbackUrl: string | null;
+  traderHandle: string;
+  needsHandleSetup: boolean;
+  careerStats: PlayerCareerStats;
+  leaderboardPaper: LeaderboardEntry[];
+  leaderboardTrading: LeaderboardEntry[];
+  leaderboardLoading: boolean;
+  leaderboardError: string | null;
+  signInWithGoogle: () => Promise<boolean>;
+  signOutUser: () => Promise<void>;
+  saveTraderHandle: (rawHandle: string) => Promise<{ ok: boolean; error?: string }>;
+  refreshLeaderboards: () => Promise<void>;
+  syncSavedArmiesNow: () => Promise<void>;
+  rankedQueueState: RankedQueueState;
+  startRankedOnlineQueue: (tier: MatchTierId) => Promise<void>;
+  cancelRankedOnlineQueue: () => Promise<void>;
 
   // Responsive & QA prefs
   prefs: UiPrefs;
@@ -449,6 +613,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [onlineModalOpen, setOnlineModalOpen] = useState(false);
   const [rankingsModalOpen, setRankingsModalOpen] = useState(false);
   const [rankedPlaylistModalTrack, setRankedPlaylistModalTrack] = useState<RankingTrackId | null>(null);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
 
@@ -456,6 +621,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setSetupModalOpen(false);
     setOnlineModalOpen(false);
     setRankingsModalOpen(false);
+    setAccountModalOpen(false);
     setRankedPlaylistModalTrack(track);
   }, []);
 
@@ -479,6 +645,35 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const rankingConfigRef = useRef<RankingConfig>(rankingConfig);
   rankingConfigRef.current = rankingConfig;
   const recordedRankMatchIdRef = useRef<string | null>(null);
+  const recordedCareerMatchIdRef = useRef<string | null>(null);
+  const hyperscalesThisMatchRef = useRef<number>(0);
+
+  // Cloud Account, Career Stats, Global Leaderboards & Ranked Online Matchmaking (v1.8)
+  const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authPopupFallbackUrl, setAuthPopupFallbackUrl] = useState<string | null>(null);
+  const [traderHandle, setTraderHandle] = useState<string>(() => loadLocalTraderHandle());
+  const [needsHandleSetup, setNeedsHandleSetup] = useState<boolean>(false);
+  const [careerStats, setCareerStats] = useState<PlayerCareerStats>(() => loadCareerStats());
+  const [leaderboardPaper, setLeaderboardPaper] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardTrading, setLeaderboardTrading] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState<boolean>(false);
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
+  const [rankedQueueState, setRankedQueueState] = useState<RankedQueueState>(IDLE_RANKED_QUEUE_STATE);
+
+  const authUserRef = useRef<AuthUserSummary | null>(authUser);
+  authUserRef.current = authUser;
+  const traderHandleRef = useRef<string>(traderHandle);
+  traderHandleRef.current = traderHandle;
+  const hasCustomHandleRef = useRef<boolean>(false);
+  const careerStatsRef = useRef<PlayerCareerStats>(careerStats);
+  careerStatsRef.current = careerStats;
+  const authSyncSeqRef = useRef<number>(0);
+  const rankedOnlineMatchRef = useRef<RankedOnlineMatchContext | null>(null);
+  const rankedQueueHandleRef = useRef<RankedQueueHandle | null>(null);
+  const rankedQueueTimerRef = useRef<number | null>(null);
+  const rankedTransportRef = useRef<NetTransport | null>(null);
 
   const paperRankBadge = useMemo(
     () => getRankBadgeMeta(rankState.paper, 'paper', rankingConfig),
@@ -500,6 +695,18 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
     }
   }, [rankState.seasonId, paperRankBadge, tradingRankBadge, lastMatchRankSummary, activeRankedMatchMeta]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __NASDAQIA_AUTH_STATE__?: unknown }).__NASDAQIA_AUTH_STATE__ = {
+        signedIn: authUser !== null,
+        traderHandle,
+        firebaseReady: true,
+        queueStatus: rankedQueueState.status,
+        careerMatches: careerStats.totalMatches,
+      };
+    }
+  }, [authUser, traderHandle, rankedQueueState.status, careerStats.totalMatches]);
 
   const [setupConfig, setSetupConfigState] = useState<MatchSetupConfig>({
     mode: 'skirmish',
@@ -722,6 +929,330 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }, 2900);
     toastTimersRef.current.set(id, timerId);
   }, []);
+
+  // --- Firebase Auth, Cross-Device Cloud Sync & Global Leaderboards (v1.8) ---
+  const syncCloudProgress = useCallback(
+    async (opts: {
+      user: AuthUserSummary;
+      rank: PlayerRankState;
+      career: PlayerCareerStats;
+      handle: string;
+      hasCustomHandle: boolean;
+      armies?: readonly SavedArmy[];
+      createIfMissing?: boolean;
+    }): Promise<void> => {
+      const { user, rank, career, handle, hasCustomHandle } = opts;
+      const cfg = rankingConfigRef.current;
+      const armiesList = opts.armies ?? loadSavedArmies();
+      const safeHandle = sanitizeTraderHandle(handle);
+
+      const paperBadge = getRankBadgeMeta(rank.paper, 'paper', cfg);
+      const tradingBadge = getRankBadgeMeta(rank.trading, 'trading', cfg);
+      const favoriteGoddess = getFavoriteGoddess(career);
+
+      await saveCloudProfile(
+        user.uid,
+        {
+          uid: user.uid,
+          email: user.email ?? '',
+          traderHandle: safeHandle,
+          hasCustomHandle,
+          rankStateJson: JSON.stringify(rank),
+          careerStatsJson: JSON.stringify(career),
+          savedArmiesJson: JSON.stringify(armiesList),
+        },
+        opts.createIfMissing ?? true
+      );
+
+      await syncLeaderboardEntry(user.uid, {
+        uid: user.uid,
+        traderHandle: safeHandle,
+        paperShares: rank.paper.shares,
+        paperTierId: paperBadge.tierId,
+        paperWins: rank.paper.wins,
+        paperLosses: rank.paper.losses,
+        paperGames: rank.paper.gamesPlayed,
+        paperStreak: rank.paper.streak,
+        tradingShares: rank.trading.shares,
+        tradingTierId: tradingBadge.tierId,
+        tradingInPlacement: tradingBadge.inPlacement,
+        tradingWins: rank.trading.wins,
+        tradingLosses: rank.trading.losses,
+        tradingGames: rank.trading.gamesPlayed,
+        tradingStreak: rank.trading.streak,
+        favoriteGoddess,
+        totalMatches: career.totalMatches,
+      });
+    },
+    []
+  );
+
+  const refreshLeaderboards = useCallback(async (): Promise<void> => {
+    setLeaderboardLoading(true);
+    setLeaderboardError(null);
+    try {
+      const [paper, trading] = await Promise.all([
+        fetchTopLeaderboard('paper', 50),
+        fetchTopLeaderboard('trading', 50),
+      ]);
+      setLeaderboardPaper(paper);
+      setLeaderboardTrading(trading);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to load leaderboards.';
+      setLeaderboardError(msg);
+    } finally {
+      setLeaderboardLoading(false);
+    }
+  }, []);
+
+  const stopRankedQueueTimer = useCallback(() => {
+    if (rankedQueueTimerRef.current !== null) {
+      window.clearInterval(rankedQueueTimerRef.current);
+      rankedQueueTimerRef.current = null;
+    }
+  }, []);
+
+  const cancelRankedOnlineQueue = useCallback(async (): Promise<void> => {
+    stopRankedQueueTimer();
+    const handle = rankedQueueHandleRef.current;
+    rankedQueueHandleRef.current = null;
+    if (handle) {
+      try {
+        await handle.cancel();
+      } catch {
+        // Best-effort ticket cancellation
+      }
+    }
+    if (rankedTransportRef.current) {
+      try {
+        rankedTransportRef.current.disconnect();
+      } catch {
+        // Best-effort PeerJS teardown
+      }
+      rankedTransportRef.current = null;
+    }
+    rankedOnlineMatchRef.current = null;
+    setRankedQueueState(IDLE_RANKED_QUEUE_STATE);
+  }, [stopRankedQueueTimer]);
+
+  useEffect(() => {
+    return () => {
+      stopRankedQueueTimer();
+      const handle = rankedQueueHandleRef.current;
+      rankedQueueHandleRef.current = null;
+      if (handle) {
+        void handle.cancel().catch(() => {});
+      }
+      if (rankedTransportRef.current) {
+        try {
+          rankedTransportRef.current.disconnect();
+        } catch {
+          // Ignore unmount teardown errors
+        }
+        rankedTransportRef.current = null;
+      }
+    };
+  }, [stopRankedQueueTimer]);
+
+  useEffect(() => {
+    let alive = true;
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      const seq = ++authSyncSeqRef.current;
+      if (!fbUser) {
+        authUserRef.current = null;
+        hasCustomHandleRef.current = false;
+        setAuthUser(null);
+        setAuthLoading(false);
+        setNeedsHandleSetup(false);
+        return;
+      }
+
+      const summary: AuthUserSummary = {
+        uid: fbUser.uid,
+        email: fbUser.email ?? null,
+        displayName: fbUser.displayName ?? null,
+        photoURL: fbUser.photoURL ?? null,
+      };
+      authUserRef.current = summary;
+      setAuthUser(summary);
+      setAuthError(null);
+      setAuthPopupFallbackUrl(null);
+      setAuthLoading(false);
+
+      void (async () => {
+        try {
+          const cloud = await fetchCloudProfile(summary.uid);
+          if (!alive || authSyncSeqRef.current !== seq) return;
+
+          const cfg = rankingConfigRef.current;
+          const localRank = ensureCurrentQuarterSeason(rankStateRef.current, new Date(), cfg).state;
+          const cloudRank = cloud ? parseCloudRankState(cloud.rankStateJson, cfg) : null;
+          const mergedRank = cloudRank
+            ? ensureCurrentQuarterSeason(mergeRankStates(localRank, cloudRank), new Date(), cfg).state
+            : localRank;
+
+          const localCareer = careerStatsRef.current;
+          const cloudCareer = cloud ? parseCloudCareerStats(cloud.careerStatsJson) : null;
+          const mergedCareer = cloudCareer
+            ? mergeCareerStats(localCareer, cloudCareer)
+            : localCareer;
+
+          const cloudArmies = cloud ? parseSavedArmiesJson(cloud.savedArmiesJson) : [];
+          const mergedArmies = mergeAndPersistSavedArmies(cloudArmies);
+
+          rankStateRef.current = mergedRank;
+          setRankState(mergedRank);
+          saveRankState(mergedRank);
+
+          careerStatsRef.current = mergedCareer;
+          setCareerStats(mergedCareer);
+          saveCareerStats(mergedCareer);
+
+          const hasCustom = Boolean(cloud?.hasCustomHandle);
+          const resolvedHandle = hasCustom && cloud
+            ? sanitizeTraderHandle(cloud.traderHandle)
+            : sanitizeTraderHandle(summary.displayName || cloud?.traderHandle || 'Trader');
+
+          traderHandleRef.current = resolvedHandle;
+          hasCustomHandleRef.current = hasCustom;
+          setTraderHandle(resolvedHandle);
+          saveLocalTraderHandle(resolvedHandle);
+          setNeedsHandleSetup(!hasCustom);
+
+          await syncCloudProgress({
+            user: summary,
+            rank: mergedRank,
+            career: mergedCareer,
+            handle: resolvedHandle,
+            hasCustomHandle: hasCustom,
+            armies: mergedArmies,
+            createIfMissing: true,
+          });
+
+          if (!alive || authSyncSeqRef.current !== seq) return;
+          void refreshLeaderboards();
+        } catch (err) {
+          if (!alive || authSyncSeqRef.current !== seq) return;
+          const msg = err instanceof Error ? err.message : 'Cloud profile sync failed.';
+          setAuthError(msg);
+          pushToast('Cloud sync unavailable — playing with local profile.', 'warn');
+        }
+      })();
+    });
+
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
+  }, [pushToast, refreshLeaderboards, syncCloudProgress]);
+
+  const signInWithGoogle = useCallback(async (): Promise<boolean> => {
+    setAuthError(null);
+    setAuthPopupFallbackUrl(null);
+    try {
+      const res = await signInWithGooglePopup();
+      if (res.user) {
+        const summary: AuthUserSummary = {
+          uid: res.user.uid,
+          email: res.user.email ?? null,
+          displayName: res.user.displayName ?? null,
+          photoURL: res.user.photoURL ?? null,
+        };
+        authUserRef.current = summary;
+        setAuthUser(summary);
+        setAuthLoading(false);
+        return true;
+      }
+      if (res.error) {
+        setAuthError(res.error);
+        pushToast(res.error, 'warn');
+      }
+      if (res.needsStandaloneLink && res.standaloneUrl) {
+        setAuthPopupFallbackUrl(res.standaloneUrl);
+      }
+      return false;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Google Sign-In failed.';
+      setAuthError(msg);
+      pushToast(msg, 'error');
+      return false;
+    }
+  }, [pushToast]);
+
+  const signOutUser = useCallback(async (): Promise<void> => {
+    await cancelRankedOnlineQueue();
+    try {
+      await signOutFirebase();
+      authUserRef.current = null;
+      hasCustomHandleRef.current = false;
+      setAuthUser(null);
+      setAuthError(null);
+      setAuthPopupFallbackUrl(null);
+      setNeedsHandleSetup(false);
+      pushToast('Signed out of Nasdaqia Cloud.', 'info');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Sign-out failed.';
+      setAuthError(msg);
+      pushToast(msg, 'error');
+    }
+  }, [cancelRankedOnlineQueue, pushToast]);
+
+  const saveTraderHandle = useCallback(
+    async (rawHandle: string): Promise<{ ok: boolean; error?: string }> => {
+      const validation = validateTraderHandle(rawHandle);
+      if (!validation.ok) {
+        return { ok: false, error: validation.error };
+      }
+
+      const nextHandle = validation.handle;
+      traderHandleRef.current = nextHandle;
+      hasCustomHandleRef.current = true;
+      setTraderHandle(nextHandle);
+      saveLocalTraderHandle(nextHandle);
+      setNeedsHandleSetup(false);
+
+      const user = authUserRef.current;
+      if (user) {
+        try {
+          await syncCloudProgress({
+            user,
+            rank: rankStateRef.current,
+            career: careerStatsRef.current,
+            handle: nextHandle,
+            hasCustomHandle: true,
+          });
+          setAuthError(null);
+          void refreshLeaderboards();
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Failed to save handle to cloud.';
+          setAuthError(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      pushToast(`Trader handle saved: ${nextHandle}`, 'bull');
+      return { ok: true };
+    },
+    [pushToast, refreshLeaderboards, syncCloudProgress]
+  );
+
+  const syncSavedArmiesNow = useCallback(async (): Promise<void> => {
+    const user = authUserRef.current;
+    if (!user) return;
+    try {
+      await syncCloudProgress({
+        user,
+        rank: rankStateRef.current,
+        career: careerStatsRef.current,
+        handle: traderHandleRef.current,
+        hasCustomHandle: hasCustomHandleRef.current,
+        armies: loadSavedArmies(),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to sync saved armies.';
+      setAuthError(msg);
+    }
+  }, [syncCloudProgress]);
 
   // --- Bootstrap Canonical Data, Map Themes, Sprite Index, Market Feed & Audio ---
   useEffect(() => {
@@ -1139,6 +1670,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           });
         } else if (evt.type === 'HYPERSCALE_TRANSFORM') {
           const g = nextState.units[evt.actorId ?? ''];
+          if (g && g.owner === viewerPlayer) {
+            hyperscalesThisMatchRef.current += 1;
+          }
           if (g && !isSkip) {
             const meta = FACTION_META[g.faction];
             enqueueCutIn({
@@ -1522,6 +2056,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           let bannerRankSummary: EventBannerRankSummary | undefined;
           const isPaperMode = matchMode === 'ranked_skirmish';
           const isTradingMode = matchMode === 'ranked_online';
+          const matchedOnlineOpp = rankedOnlineMatchRef.current;
+
           if ((isPaperMode || isTradingMode) && recordedRankMatchIdRef.current !== nextState.matchId) {
             recordedRankMatchIdRef.current = nextState.matchId;
             const cfg = rankingConfigRef.current;
@@ -1541,8 +2077,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               : recordTradingMatch(
                   currentRank,
                   {
-                    opponentId: onlineRoomCode ?? 'p2p_peer',
-                    opponentShares: cfg.tracks.trading.startingShares,
+                    opponentId: matchedOnlineOpp?.opponentUid ?? onlineRoomCode ?? 'p2p_peer',
+                    opponentShares:
+                      matchedOnlineOpp?.opponentShares ?? cfg.tracks.trading.startingShares,
                     result: matchOutcome,
                     turnCount: nextState.round,
                     mapTier: nextState.rules.tier,
@@ -1554,6 +2091,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             setRankState(recorded.state);
             saveRankState(recorded.state);
             setLastMatchRankSummary(recorded.summary);
+
+            if (isTradingMode && rankedQueueHandleRef.current) {
+              rankedQueueHandleRef.current = null;
+            }
 
             const badge = recorded.summary.badge;
             bannerRankSummary = {
@@ -1578,6 +2119,101 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               nextTierName: badge.progress.nextTier?.name ?? null,
               sharesToNext: badge.progress.sharesToNext,
             };
+          }
+
+          if (recordedCareerMatchIdRef.current !== nextState.matchId) {
+            recordedCareerMatchIdRef.current = nextState.matchId;
+            const viewerGoddess = findPlayerGoddess(nextState, viewerPlayer);
+            const oppPlayer: PlayerId = viewerPlayer === 'p1' ? 'p2' : 'p1';
+            const oppGoddess = findPlayerGoddess(nextState, oppPlayer);
+            const viewerFaction = viewerGoddess?.faction ?? 'Appla';
+            const oppFaction = oppGoddess?.faction ?? 'Micro';
+            const viewerExchanges = nextState.exchangePoints.filter(
+              (ep) => ep.owner === viewerPlayer
+            ).length;
+            const nextCareer = recordCareerMatch(careerStatsRef.current, {
+              matchId: nextState.matchId,
+              mode: matchMode,
+              faction: viewerFaction,
+              opponentFaction: oppFaction,
+              result: viewerWon ? 'win' : 'loss',
+              rounds: nextState.round,
+              damageDealt: nextState.players[viewerPlayer]?.totalDamageDealt ?? 0,
+              exchangesCaptured: viewerExchanges,
+              hyperscales: hyperscalesThisMatchRef.current,
+            });
+            careerStatsRef.current = nextCareer;
+            setCareerStats(nextCareer);
+            saveCareerStats(nextCareer);
+
+            const signedInUser = authUserRef.current;
+            if (signedInUser) {
+              const latestRank = rankStateRef.current;
+              const latestHandle = traderHandleRef.current;
+              const latestHasCustom = hasCustomHandleRef.current;
+              const winnerReason = nextState.winner.reason;
+
+              void (async () => {
+                try {
+                  await syncCloudProgress({
+                    user: signedInUser,
+                    rank: latestRank,
+                    career: nextCareer,
+                    handle: latestHandle,
+                    hasCustomHandle: latestHasCustom,
+                  });
+                } catch {
+                  // Non-fatal: localStorage already holds updated rank and career stats
+                }
+
+                if (isTradingMode && matchedOnlineOpp) {
+                  try {
+                    const outcome = await reportRankedMatchOutcome(matchedOnlineOpp.ticketId, {
+                      myUid: signedInUser.uid,
+                      winnerUid: viewerWon ? signedInUser.uid : matchedOnlineOpp.opponentUid,
+                      isForfeit: winnerReason === 'FORFEIT' && !viewerWon,
+                    });
+                    if (outcome?.status === 'completed') {
+                      const cfg = rankingConfigRef.current;
+                      const paperBadge = getRankBadgeMeta(latestRank.paper, 'paper', cfg);
+                      const tradingBadge = getRankBadgeMeta(latestRank.trading, 'trading', cfg);
+                      await claimTradingLeaderboardUpdate({
+                        uid: signedInUser.uid,
+                        ticketId: matchedOnlineOpp.ticketId,
+                        role: matchedOnlineOpp.role,
+                        entryInput: {
+                          uid: signedInUser.uid,
+                          traderHandle: sanitizeTraderHandle(latestHandle),
+                          paperShares: latestRank.paper.shares,
+                          paperTierId: paperBadge.tierId,
+                          paperWins: latestRank.paper.wins,
+                          paperLosses: latestRank.paper.losses,
+                          paperGames: latestRank.paper.gamesPlayed,
+                          paperStreak: latestRank.paper.streak,
+                          tradingShares: latestRank.trading.shares,
+                          tradingTierId: tradingBadge.tierId,
+                          tradingInPlacement: tradingBadge.inPlacement,
+                          tradingWins: latestRank.trading.wins,
+                          tradingLosses: latestRank.trading.losses,
+                          tradingGames: latestRank.trading.gamesPlayed,
+                          tradingStreak: latestRank.trading.streak,
+                          favoriteGoddess: getFavoriteGoddess(nextCareer),
+                          totalMatches: nextCareer.totalMatches,
+                        },
+                      });
+                    }
+                  } catch {
+                    // Non-fatal: outcome confirmation or atomic claim can be retried
+                  }
+                }
+
+                try {
+                  await refreshLeaderboards();
+                } catch {
+                  // Ignore transient leaderboard refresh error
+                }
+              })();
+            }
           }
 
           enqueueBanner({
@@ -1615,8 +2251,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       prefs.dayNightMode,
       prefs.vignetteSpeed,
       pushToast,
+      refreshLeaderboards,
       setupConfig.difficulty,
       spriteIndex,
+      syncCloudProgress,
       viewerPlayer,
     ]
   );
@@ -1921,6 +2559,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         replayActionsRef.current = [];
         prewarmedKeyRef.current = '';
+        hyperscalesThisMatchRef.current = 0;
+        recordedCareerMatchIdRef.current = null;
+        if (cfg.mode !== 'ranked_online') {
+          rankedOnlineMatchRef.current = null;
+        }
         clearToasts();
         setMatchMode(cfg.mode);
         setGameState(initial);
@@ -1937,6 +2580,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setSetupModalOpen(false);
         setOnlineModalOpen(false);
         setRankingsModalOpen(false);
+        setAccountModalOpen(false);
         setRankedPlaylistModalTrack(null);
         setLastMatchRankSummary(null);
         setAiThinking(false);
@@ -1973,6 +2617,150 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [startMatch]
   );
 
+  const startRankedOnlineQueue = useCallback(
+    async (tier: MatchTierId): Promise<void> => {
+      if (!data) return;
+
+      let user = authUserRef.current;
+      if (!user) {
+        const signedIn = await signInWithGoogle();
+        user = authUserRef.current;
+        if (!signedIn || !user) {
+          setAccountModalOpen(true);
+          pushToast('Sign in with Google to enter Ranked Online matchmaking.', 'warn');
+          return;
+        }
+      }
+
+      await cancelRankedOnlineQueue();
+
+      const mapIdsForTier = data.mapIndex.maps
+        .filter((m) => m.tier === tier)
+        .map((m) => m.map_id);
+
+      setRankedQueueState({
+        status: 'searching',
+        playlistId: tier,
+        elapsedSec: 0,
+        searchWindow: computeRankedSearchWindow(0),
+        opponentHandle: null,
+        opponentShares: null,
+        roomCode: null,
+        error: null,
+      });
+
+      rankedQueueTimerRef.current = window.setInterval(() => {
+        setRankedQueueState((prev) => {
+          if (prev.status !== 'searching') return prev;
+          const nextElapsed = prev.elapsedSec + 1;
+          return {
+            ...prev,
+            elapsedSec: nextElapsed,
+            searchWindow: computeRankedSearchWindow(nextElapsed),
+          };
+        });
+      }, 1000);
+
+      try {
+        const handle = await joinOrCreateRankedQueue({
+          uid: user.uid,
+          traderHandle: traderHandleRef.current,
+          tradingShares: rankStateRef.current.trading.shares,
+          playlistId: tier,
+          mapIdsForTier,
+          onMatched: (ticket: RankedQueueTicket, role: 'host' | 'guest') => {
+            stopRankedQueueTimer();
+            const opponentUid = role === 'host' ? ticket.guestUid : ticket.hostUid;
+            const opponentHandle = role === 'host' ? ticket.guestHandle : ticket.hostHandle;
+            const opponentShares = role === 'host' ? ticket.guestShares : ticket.hostShares;
+
+            rankedOnlineMatchRef.current = {
+              opponentUid,
+              opponentHandle,
+              opponentShares,
+              ticketId: ticket.ticketId,
+              role,
+            };
+
+            setRankedQueueState((prev) => ({
+              ...prev,
+              status: 'matched',
+              playlistId: ticket.playlistId,
+              opponentHandle,
+              opponentShares,
+              roomCode: ticket.roomCode,
+              error: null,
+            }));
+
+            void (async () => {
+              try {
+                setRankedQueueState((prev) => ({
+                  ...prev,
+                  status: 'connecting',
+                  opponentHandle,
+                  opponentShares,
+                  roomCode: ticket.roomCode,
+                  error: null,
+                }));
+
+                const transport = createTransport();
+                rankedTransportRef.current = transport;
+                if (role === 'host') {
+                  await transport.createRoom(ticket.roomCode);
+                } else {
+                  await transport.joinRoom(ticket.roomCode);
+                }
+
+                setOnlineRoomCode(ticket.roomCode);
+                setRankedPlaylistModalTrack(null);
+                await startMatch({
+                  mode: 'ranked_online',
+                  tier: ticket.playlistId,
+                  mapId: ticket.mapId,
+                });
+                setRankedQueueState(IDLE_RANKED_QUEUE_STATE);
+                pushToast(
+                  `Matched vs ${opponentHandle} (${opponentShares.toLocaleString('en-US')} Shares) · Room ${ticket.roomCode}`,
+                  'bull'
+                );
+              } catch (err) {
+                const msg =
+                  err instanceof Error ? err.message : 'Failed to connect PeerJS room.';
+                setRankedQueueState((prev) => ({
+                  ...prev,
+                  status: 'error',
+                  error: msg,
+                }));
+                pushToast(`Ranked Online connection error: ${msg}`, 'error');
+              }
+            })();
+          },
+          onError: (err: Error) => {
+            stopRankedQueueTimer();
+            setRankedQueueState((prev) => ({
+              ...prev,
+              status: 'error',
+              error: err.message,
+            }));
+            pushToast(`Ranked queue error: ${err.message}`, 'error');
+          },
+        });
+        rankedQueueHandleRef.current = handle;
+      } catch (err) {
+        stopRankedQueueTimer();
+        const msg = err instanceof Error ? err.message : 'Failed to join Ranked Online queue.';
+        setRankedQueueState({
+          ...IDLE_RANKED_QUEUE_STATE,
+          status: 'error',
+          playlistId: tier,
+          error: msg,
+        });
+        pushToast(msg, 'error');
+      }
+    },
+    [cancelRankedOnlineQueue, data, pushToast, signInWithGoogle, startMatch, stopRankedQueueTimer]
+  );
+
   const startDailyChallenge = useCallback(async () => {
     await startMatch({ mode: 'daily' });
   }, [startMatch]);
@@ -2003,6 +2791,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const parsed = parseMapGrid(mapDef, { enableV11Terrain: true, enableVixHazards: false });
       replayActionsRef.current = [];
       prewarmedKeyRef.current = '';
+      hyperscalesThisMatchRef.current = 0;
+      recordedCareerMatchIdRef.current = null;
+      rankedOnlineMatchRef.current = null;
       clearTheaterQueues();
       clearToasts();
       setBoardEvents([]);
@@ -2022,6 +2813,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setSetupModalOpen(false);
       setOnlineModalOpen(false);
       setRankingsModalOpen(false);
+      setAccountModalOpen(false);
       setRankedPlaylistModalTrack(null);
       setActiveRankedMatchMeta(null);
       activeRankedMatchMetaRef.current = null;
@@ -2070,6 +2862,17 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setGameState(null);
     gameStateRef.current = null;
     prewarmedKeyRef.current = '';
+    hyperscalesThisMatchRef.current = 0;
+    recordedCareerMatchIdRef.current = null;
+    rankedOnlineMatchRef.current = null;
+    if (rankedTransportRef.current) {
+      try {
+        rankedTransportRef.current.disconnect();
+      } catch {
+        // Ignore teardown errors
+      }
+      rankedTransportRef.current = null;
+    }
     setParsedMap(null);
     setSelectedUnitId(null);
     setHoveredTile(null, null);
@@ -2944,6 +3747,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         if (setupModalOpen) setSetupModalOpen(false);
         if (onlineModalOpen) setOnlineModalOpen(false);
+        if (accountModalOpen) setAccountModalOpen(false);
         return;
       }
 
@@ -2984,7 +3788,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } else if (e.key === 'u' || e.key === 'U') {
         triggerUndoMove();
       } else if (e.key === 'Tab') {
-        if (!helpOpen && !activeDrawer && !setupModalOpen && !onlineModalOpen && !privacyCurtainOpen) {
+        if (!helpOpen && !activeDrawer && !setupModalOpen && !onlineModalOpen && !accountModalOpen && !privacyCurtainOpen) {
           e.preventDefault();
           cycleNextReadyUnit();
         }
@@ -2998,6 +3802,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           !activeDrawer &&
           !setupModalOpen &&
           !onlineModalOpen &&
+          !accountModalOpen &&
           !targetingSkill &&
           !hasProPilot &&
           !overlayBusy &&
@@ -3015,6 +3820,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    accountModalOpen,
     activeBanner,
     activeClash,
     activeCutIn,
@@ -3083,12 +3889,33 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       rankedPlaylistModalTrack,
       openRankedPlaylist,
       closeRankedPlaylist,
+      accountModalOpen,
+      setAccountModalOpen,
       rankingConfig,
       rankState,
       paperRankBadge,
       tradingRankBadge,
       lastMatchRankSummary,
       activeRankedMatchMeta,
+      authUser,
+      authLoading,
+      authError,
+      authPopupFallbackUrl,
+      traderHandle,
+      needsHandleSetup,
+      careerStats,
+      leaderboardPaper,
+      leaderboardTrading,
+      leaderboardLoading,
+      leaderboardError,
+      signInWithGoogle,
+      signOutUser,
+      saveTraderHandle,
+      refreshLeaderboards,
+      syncSavedArmiesNow,
+      rankedQueueState,
+      startRankedOnlineQueue,
+      cancelRankedOnlineQueue,
       helpOpen,
       setHelpOpen,
       activeDrawer,
@@ -3199,12 +4026,32 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       rankedPlaylistModalTrack,
       openRankedPlaylist,
       closeRankedPlaylist,
+      accountModalOpen,
       rankingConfig,
       rankState,
       paperRankBadge,
       tradingRankBadge,
       lastMatchRankSummary,
       activeRankedMatchMeta,
+      authUser,
+      authLoading,
+      authError,
+      authPopupFallbackUrl,
+      traderHandle,
+      needsHandleSetup,
+      careerStats,
+      leaderboardPaper,
+      leaderboardTrading,
+      leaderboardLoading,
+      leaderboardError,
+      signInWithGoogle,
+      signOutUser,
+      saveTraderHandle,
+      refreshLeaderboards,
+      syncSavedArmiesNow,
+      rankedQueueState,
+      startRankedOnlineQueue,
+      cancelRankedOnlineQueue,
       helpOpen,
       activeDrawer,
       openDrawer,

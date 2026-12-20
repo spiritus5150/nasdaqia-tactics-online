@@ -3,6 +3,7 @@
  * Stores up to 20 custom rosters under `nasdaqia_saved_armies_v1`.
  */
 
+import { mergeSavedArmies } from '../core';
 import type { CanonicalGameData, Faction, MatchTierId, UnitClass } from '../core';
 
 export const SAVED_ARMIES_STORAGE_KEY = 'nasdaqia_saved_armies_v1';
@@ -17,36 +18,74 @@ export interface SavedArmy {
   updatedAtIso: string;
 }
 
-export function loadSavedArmies(): SavedArmy[] {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
+function normalizeSavedArmiesArray(raw: unknown): SavedArmy[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SavedArmy[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const candidate = item as Partial<SavedArmy>;
+    if (
+      typeof candidate.id !== 'string' ||
+      !candidate.id.trim() ||
+      typeof candidate.name !== 'string' ||
+      !candidate.faction ||
+      !candidate.tier ||
+      !Array.isArray(candidate.unitIds)
+    ) {
+      continue;
+    }
+    out.push({
+      id: candidate.id.trim(),
+      name: candidate.name.trim() || `${candidate.faction} Roster`,
+      faction: candidate.faction,
+      tier: candidate.tier,
+      unitIds: candidate.unitIds.filter((u): u is string => typeof u === 'string'),
+      updatedAtIso:
+        typeof candidate.updatedAtIso === 'string' && candidate.updatedAtIso.trim()
+          ? candidate.updatedAtIso
+          : new Date(0).toISOString(),
+    });
+  }
+  return out.slice(0, MAX_SAVED_ARMIES);
+}
+
+export function parseSavedArmiesJson(json: string): SavedArmy[] {
+  if (typeof json !== 'string' || !json.trim()) return [];
   try {
-    const raw = window.localStorage.getItem(SAVED_ARMIES_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (a): a is SavedArmy =>
-        Boolean(a) &&
-        typeof a === 'object' &&
-        typeof (a as SavedArmy).id === 'string' &&
-        typeof (a as SavedArmy).name === 'string' &&
-        Array.isArray((a as SavedArmy).unitIds)
-    );
+    return normalizeSavedArmiesArray(JSON.parse(json));
   } catch {
     return [];
   }
 }
 
-export function saveArmiesList(armies: SavedArmy[]): void {
+export function loadSavedArmies(): SavedArmy[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_ARMIES_STORAGE_KEY);
+    if (!raw) return [];
+    return normalizeSavedArmiesArray(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+export function saveArmiesList(armies: readonly SavedArmy[]): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
+    const normalized = normalizeSavedArmiesArray(armies);
     window.localStorage.setItem(
       SAVED_ARMIES_STORAGE_KEY,
-      JSON.stringify(armies.slice(0, MAX_SAVED_ARMIES))
+      JSON.stringify(normalized.slice(0, MAX_SAVED_ARMIES))
     );
   } catch {
     // Ignore quota errors
   }
+}
+
+export function mergeAndPersistSavedArmies(cloudArmies: readonly SavedArmy[]): SavedArmy[] {
+  const merged = mergeSavedArmies(loadSavedArmies(), normalizeSavedArmiesArray(cloudArmies));
+  saveArmiesList(merged);
+  return merged;
 }
 
 export function upsertSavedArmy(army: Omit<SavedArmy, 'id' | 'updatedAtIso'> & { id?: string }): SavedArmy[] {

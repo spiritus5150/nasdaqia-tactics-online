@@ -145,8 +145,8 @@ def main() -> int:
                     failures.append(f"{vp_name}: Online card title mismatch: {m['modeTitles']}")
                 if not m["hasRankedSkirmishBtn"] or not m["hasRankedOnlineBtn"]:
                     failures.append(f"{vp_name}: missing ranked buttons: {m}")
-                if "SOON" not in m["rankedOnlineText"]:
-                    failures.append(f"{vp_name}: RANKED ONLINE button missing SOON chip: {m['rankedOnlineText']}")
+                if "SOON" in m["rankedOnlineText"].upper():
+                    failures.append(f"{vp_name}: RANKED ONLINE button still shows SOON chip: {m['rankedOnlineText']}")
 
                 if vp_name == "desktop_1440x900":
                     page.screenshot(path=str(OUT_DIR / "main_menu_desktop.png"))
@@ -162,26 +162,27 @@ def main() -> int:
                     page.keyboard.press("Escape")
                 ctx.close()
 
-            # 2. Desktop full flow: Ranked Online (Coming Soon), Casual Skirmish (Unranked), Ranked Skirmish (Ranked)
+            # 2. Desktop full flow: Ranked Online (Live), Casual Skirmish (Unranked), Ranked Skirmish (Ranked)
             ctx = browser.new_context(viewport={"width": 1440, "height": 900})
             page = ctx.new_page()
             attach_error_listeners(page)
             page.goto(url, wait_until="networkidle", timeout=30000)
             enter_exchange_if_gated(page)
 
-            # 2a. Ranked Online (Coming Soon) modal
+            # 2a. Ranked Online (Live Matchmaking) modal
             page.locator('[data-testid="btn-ranked-online"]').click()
             modal = page.locator('[data-testid="ranked-playlist-modal"]')
             modal.wait_for(state="visible", timeout=8000)
             time.sleep(0.2)
             ro_text = modal.inner_text()
-            soon_btn = page.locator('[data-testid="ranked-online-soon-btn"]')
+            live_pill = page.locator('[data-testid="ranked-online-live-pill"]')
+            queue_btn = page.locator('[data-testid="ranked-online-queue-btn"]')
             results["ranked_online"] = {
-                "has_coming_soon": "COMING SOON" in ro_text,
+                "has_live_pill": live_pill.is_visible(),
                 "has_small_cap": "Small-Cap" in ro_text,
                 "has_mid_cap": "Mid-Cap" in ro_text,
                 "has_large_cap": "Large-Cap" in ro_text,
-                "soon_btn_disabled": soon_btn.is_disabled(),
+                "queue_btn_enabled": queue_btn.is_enabled(),
             }
             for k, ok in results["ranked_online"].items():
                 if not ok:

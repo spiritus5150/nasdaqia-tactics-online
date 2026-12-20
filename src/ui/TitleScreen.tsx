@@ -23,10 +23,13 @@ export const TitleScreen: React.FC = () => {
     setSetupModalOpen,
     setOnlineModalOpen,
     setRankingsModalOpen,
+    setAccountModalOpen,
     openRankedPlaylist,
     rankState,
     paperRankBadge,
     tradingRankBadge,
+    authUser,
+    traderHandle,
     setScreen,
     openDrawer,
     audioMuted,
@@ -101,10 +104,10 @@ export const TitleScreen: React.FC = () => {
                 />
                 <h1 className="title-wordmark">NASDAQIA</h1>
               </div>
-              <div className="title-subtag">TACTICS ONLINE // v1.7</div>
+              <div className="title-subtag">TACTICS ONLINE // v1.8</div>
             </header>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', maxWidth: '100%' }}>
               <button
                 type="button"
                 className="btn btn-sm btn-touch title-rank-pill"
@@ -120,6 +123,23 @@ export const TitleScreen: React.FC = () => {
                   {activeRankBadge.shares.toLocaleString('en-US')}
                 </span>
                 <span className="title-rank-tag font-mono">{activeRankBadge.tag}</span>
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm btn-touch title-account-btn ${authUser ? 'is-signed-in' : ''}`}
+                data-testid="title-account-btn"
+                onClick={() => setAccountModalOpen(true)}
+                aria-label={authUser ? `Account @${traderHandle}` : 'Sign in with Google'}
+                title={authUser ? `Signed in as @${traderHandle} — Cloud Synced` : 'Sign in with Google for Cloud Sync & Leaderboards'}
+              >
+                {authUser ? (
+                  <>
+                    <span className="title-account-dot" aria-hidden="true" />
+                    <span className="title-account-handle font-mono">@{traderHandle}</span>
+                  </>
+                ) : (
+                  <span>Sign In</span>
+                )}
               </button>
               <button
                 type="button"
@@ -197,7 +217,7 @@ export const TitleScreen: React.FC = () => {
                 </div>
                 <div className="mode-card-title">Online</div>
                 <div className="mode-card-desc">
-                  Host a private PeerJS room (<code>?room=WXYZ</code>) or preview Ranked Online matchmaking playlists.
+                  Host a private PeerJS room (<code>?room=WXYZ</code>) or queue live skill-based Ranked Online matchmaking.
                 </div>
               </div>
               <div className="mode-card-actions">
@@ -215,8 +235,7 @@ export const TitleScreen: React.FC = () => {
                   data-testid="btn-ranked-online"
                   onClick={() => openRankedPlaylist('trading')}
                 >
-                  <span>RANKED ONLINE</span>
-                  <span className="btn-soon-chip">SOON</span>
+                  RANKED ONLINE ⚡
                 </button>
               </div>
             </div>
