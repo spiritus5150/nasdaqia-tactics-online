@@ -11,16 +11,26 @@
  * across 1440x900, 1280x720, 390x844, and 844x390.
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { assetUrl } from '../core';
 import { useGameStore } from '../state/gameStore';
+import { mountMenuSnow } from './menuSnow';
 import { TickerRibbon } from './TickerRibbon';
 
 export const EnterExchangeScreen: React.FC = () => {
-  const { mapThemes, marketFeed, onlineRoomCode, enterExchange } = useGameStore();
+  const { mapThemes, marketFeed, onlineRoomCode, enterExchange, prefs } = useGameStore();
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const heroBackdrop = assetUrl(mapThemes?.titleBackdrop ?? 'assets/maps/title_exchange_hero.webp');
   const officialLogo = assetUrl('nasdaqia-official-logo-1024.png');
+
+  useEffect(() => {
+    const snow = mountMenuSnow(containerRef.current, {
+      zIndex: 5,
+      reducedMotion: prefs.reducedMotion,
+    });
+    return () => snow.destroy();
+  }, [prefs.reducedMotion]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -38,7 +48,7 @@ export const EnterExchangeScreen: React.FC = () => {
   }, [enterExchange]);
 
   return (
-    <div className="enter-exchange-screen" data-testid="enter-exchange-screen">
+    <div ref={containerRef} className="enter-exchange-screen" data-testid="enter-exchange-screen">
       <TickerRibbon
         marketState={marketFeed?.state ?? null}
         isStale={marketFeed?.isStale}

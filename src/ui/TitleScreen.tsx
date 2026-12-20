@@ -4,14 +4,16 @@
  * `getBoundingClientRect().top >= 0` across 1280x720, 1440x900, 390x844, and 844x390.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
 import { assetUrl } from '../core';
 import { useGameStore } from '../state/gameStore';
+import { mountMenuSnow } from './menuSnow';
 import { TickerRibbon } from './TickerRibbon';
 import { IconGear, IconSoundOff, IconSoundOn } from './uiIcons';
 
 export const TitleScreen: React.FC = () => {
+  const containerRef = useRef<HTMLDivElement>(null);
   const {
     mapThemes,
     marketFeed,
@@ -46,6 +48,14 @@ export const TitleScreen: React.FC = () => {
   );
 
   useEffect(() => {
+    const snow = mountMenuSnow(containerRef.current, {
+      zIndex: 5,
+      reducedMotion: prefs.reducedMotion,
+    });
+    return () => snow.destroy();
+  }, [prefs.reducedMotion]);
+
+  useEffect(() => {
     return audioEngine.subscribe((snap) => {
       const tr = audioEngine.getCurrentTrack();
       setNowPlayingTitle(tr?.title ?? (snap.currentTrackId === 'mus_title_lobby' ? 'Opening Bell Lounge' : null));
@@ -53,7 +63,7 @@ export const TitleScreen: React.FC = () => {
   }, []);
 
   return (
-    <div className="title-screen">
+    <div ref={containerRef} className="title-screen">
       <TickerRibbon
         marketState={marketFeed?.state ?? null}
         isStale={marketFeed?.isStale}

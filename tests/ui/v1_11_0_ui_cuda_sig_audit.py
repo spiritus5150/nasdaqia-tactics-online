@@ -85,15 +85,47 @@ def assert_clean_screen(
         failures.append(f"{label}: banned emoji/symbols found: {', '.join(banned)}")
 
 
+def assert_snow_state(
+    page: Page, expected_active: bool, label: str, failures: list[str]
+) -> None:
+    info = page.evaluate(
+        """() => {
+          const c = document.querySelector('canvas.nasdaqia-menu-snow');
+          if (!c) return { count: 0 };
+          const st = window.getComputedStyle(c);
+          return {
+            count: document.querySelectorAll('canvas.nasdaqia-menu-snow').length,
+            width: c.width,
+            height: c.height,
+            pointerEvents: st.pointerEvents,
+            ariaHidden: c.getAttribute('aria-hidden'),
+          };
+        }"""
+    )
+    if expected_active:
+        if (
+            info.get("count") != 1
+            or info.get("width", 0) <= 0
+            or info.get("height", 0) <= 0
+            or info.get("pointerEvents") != "none"
+        ):
+            failures.append(f"{label}: expected active snow canvas, got {info}")
+    else:
+        if info.get("count", 0) != 0:
+            failures.append(f"{label}: expected snow canvas unmounted, got {info}")
+
+
 def enter_exchange(page: Page, label_prefix: str, report: dict[str, Any], failures: list[str]) -> None:
     btn = page.locator("[data-testid='enter-exchange-btn']")
     btn.wait_for(state="visible", timeout=15000)
-    time.sleep(0.2)
+    time.sleep(0.25)
     assert_clean_screen(page, f"{label_prefix}:enter_exchange", report, failures)
+    assert_snow_state(page, True, f"{label_prefix}:enter_exchange_snow", failures)
     btn.click()
     page.locator(".title-hero-card").wait_for(state="visible", timeout=10000)
-    time.sleep(0.25)
+    time.sleep(0.35)
     assert_clean_screen(page, f"{label_prefix}:title", report, failures)
+    assert_snow_state(page, True, f"{label_prefix}:title_snow", failures)
 
 
 def start_open_market_nivi_match(
@@ -229,6 +261,7 @@ def run_audit() -> int:
             page_d.locator("[data-testid='army-builder-unit-card-APP-EXC-1']").wait_for(state="visible", timeout=10000)
             time.sleep(0.2)
             assert_clean_screen(page_d, "desktop_1440:army_builder", report, failures)
+            assert_snow_state(page_d, False, "desktop_1440:army_builder_no_snow", failures)
             page_d.get_by_role("button", name="← Title").first.click()
             page_d.locator(".title-hero-card").wait_for(state="visible", timeout=8000)
 
@@ -240,8 +273,9 @@ def run_audit() -> int:
             page_d.get_by_role("button", name="← Title").first.click()
             page_d.locator(".title-hero-card").wait_for(state="visible", timeout=8000)
 
-            # Live Hotseat Match -> Nivi CUDA Lock preview
+            # Live Match -> Nivi CUDA Lock preview (snow must be unmounted during gameplay)
             start_open_market_nivi_match(page_d, "desktop_1440", report, failures)
+            assert_snow_state(page_d, False, "desktop_1440:match_no_snow", failures)
             verify_cuda_lock_preview(page_d, "desktop_1440", False, report, failures)
 
             # Settings Drawer inside match
