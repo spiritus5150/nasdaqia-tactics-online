@@ -172,7 +172,66 @@ def main() -> int:
                     page.screenshot(path=str(OUT_DIR / "main_menu_mobile.png"))
                 ctx.close()
 
-            # 2 & 3. Customize -> MatchSetupModal -> Launch Winter Bell Plaza (Christmas Board)
+            # 2. Verify Winter Bell Plaza appears in ALL Medium playlists (Quick Skirmish, Custom Draft, Ranked Skirmish, Ranked Online)
+            ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+            page = ctx.new_page()
+            attach_listeners(page)
+            page.goto(url, wait_until="networkidle", timeout=30000)
+            enter_exchange_if_gated(page)
+
+            # 2a. Quick Skirmish -> Medium Ranked
+            page.get_by_role("button", name="PLAY SKIRMISH").first.click()
+            page.locator(".modal-card").first.wait_for(state="visible", timeout=8000)
+            page.locator(".tier-picker-grid button").nth(1).click()
+            time.sleep(0.2)
+            qs_med_has_holiday = "Winter Bell Plaza" in page.locator(".modal-card").first.inner_text()
+            page.get_by_role("button", name="Cancel").click()
+            time.sleep(0.15)
+
+            # 2b. Custom Draft & Rules -> Medium Ranked
+            page.get_by_role("button", name="Custom Draft & Rules").first.click()
+            page.locator(".modal-card").first.wait_for(state="visible", timeout=8000)
+            time.sleep(0.2)
+            custom_med_has_holiday = "Winter Bell Plaza" in page.locator(".modal-card").first.inner_text()
+            page.get_by_role("button", name="Cancel").click()
+            time.sleep(0.15)
+
+            # 2c. Ranked Skirmish -> Mid-Cap
+            page.locator('[data-testid="btn-ranked-skirmish"]').click()
+            page.locator('[data-testid="ranked-playlist-modal"]').wait_for(state="visible", timeout=8000)
+            time.sleep(0.2)
+            rs_mid_has_holiday = "Winter Bell Plaza" in page.locator('[data-testid="ranked-playlist-medium_ranked"]').inner_text()
+            page.keyboard.press("Escape")
+            time.sleep(0.15)
+
+            # 2d. Ranked Online -> Mid-Cap
+            page.locator('[data-testid="btn-ranked-online"]').click()
+            page.locator('[data-testid="ranked-playlist-modal"]').wait_for(state="visible", timeout=8000)
+            time.sleep(0.2)
+            ro_mid_has_holiday = "Winter Bell Plaza" in page.locator('[data-testid="ranked-playlist-medium_ranked"]').inner_text()
+            page.keyboard.press("Escape")
+            time.sleep(0.15)
+
+            # 2e. CUSTOMIZE button on announcement
+            page.locator('[data-testid="btn-setup-holiday-board"]').click()
+            page.locator(".modal-card").first.wait_for(state="visible", timeout=8000)
+            time.sleep(0.25)
+            setup_text = page.locator(".modal-card").first.inner_text()
+            has_badge = page.locator('[data-testid="map-seasonal-badge"]').is_visible()
+            results["holiday_setup"] = {
+                "quick_skirmish_medium": qs_med_has_holiday,
+                "custom_draft_medium": custom_med_has_holiday,
+                "ranked_skirmish_midcap": rs_mid_has_holiday,
+                "ranked_online_midcap": ro_mid_has_holiday,
+                "has_winter_bell_plaza": "Winter Bell Plaza" in setup_text,
+                "has_seasonal_badge": has_badge,
+            }
+            for k, ok in results["holiday_setup"].items():
+                if not ok:
+                    failures.append(f"Holiday Medium playlist check failed: {k}")
+            ctx.close()
+
+            # 3. Direct click on PLAY HOLIDAY BOARD announcement CTA -> must launch Winter Bell Plaza!
             xmas_hits: list[str] = []
             ctx = browser.new_context(viewport={"width": 1440, "height": 900})
             page = ctx.new_page()
@@ -180,20 +239,19 @@ def main() -> int:
             page.goto(url, wait_until="networkidle", timeout=30000)
             enter_exchange_if_gated(page)
 
-            page.locator('[data-testid="btn-setup-holiday-board"]').click()
-            page.locator(".modal-card").first.wait_for(state="visible", timeout=8000)
-            time.sleep(0.3)
-            setup_text = page.locator(".modal-card").first.inner_text()
-            has_badge = page.locator('[data-testid="map-seasonal-badge"]').is_visible()
-            results["holiday_setup"] = {
-                "has_winter_bell_plaza": "Winter Bell Plaza" in setup_text,
-                "has_seasonal_badge": has_badge,
-            }
-            if not results["holiday_setup"]["has_winter_bell_plaza"] or not has_badge:
-                failures.append(f"MatchSetupModal holiday check failed: {results['holiday_setup']}")
+            page.locator('[data-testid="btn-play-holiday-board"]').click()
+            page.locator(".goddess-card").first.wait_for(state="visible", timeout=12000)
+            draft_header_text = page.locator(".screen-header-bar").first.inner_text()
+            has_draft_holiday_badge = page.locator('[data-testid="draft-holiday-badge"]').is_visible()
+            if "Winter Bell Plaza" not in draft_header_text or not has_draft_holiday_badge:
+                failures.append(
+                    f"Direct PLAY HOLIDAY BOARD did not open Winter Bell Plaza in DraftScreen: {draft_header_text!r}"
+                )
 
-            page.get_by_role("button", name="Enter Blind Pick").click()
             draft_and_deploy(page)
+            battle_log_text = page.locator("body").inner_text()
+            if "Winter Bell Plaza" not in battle_log_text:
+                failures.append("Winter Bell Plaza not shown in match battle log after PLAY HOLIDAY BOARD launch")
             set_lighting(page, "Day")
             time.sleep(0.5)
             page.screenshot(path=str(OUT_DIR / "christmas_board_day.png"))
@@ -203,6 +261,7 @@ def main() -> int:
 
             xmas_unique = sorted({Path(u).name for u in xmas_hits if "/christmas/" in u})
             results["christmas_board"] = {
+                "direct_cta_draft_badge": has_draft_holiday_badge,
                 "loaded_xmas_tiles": xmas_unique,
                 "xmas_tile_count": len(xmas_unique),
             }

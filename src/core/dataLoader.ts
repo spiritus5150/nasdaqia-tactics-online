@@ -132,7 +132,13 @@ async function fetchJson<T>(relPath: string, options?: LoadOptions): Promise<T> 
     }
 
     const fetcher = options?.fetchFn ?? globalThis.fetch;
-    const url = assetUrl(relPath);
+    const rawUrl = assetUrl(relPath);
+    const shouldBust =
+      !isNodeRuntime() &&
+      !options?.fetchFn &&
+      relPath.endsWith('.json') &&
+      !rawUrl.includes('?');
+    const url = shouldBust ? `${rawUrl}?v=1.12.1` : rawUrl;
     try {
       const res = await fetcher(url, {
         cache: options?.cacheMode ?? 'default',
@@ -192,7 +198,10 @@ export function loadTiles(options?: LoadOptions): Promise<TilesFile> {
 }
 
 export function loadMapIndex(options?: LoadOptions): Promise<MapIndexFile> {
-  return fetchJson<MapIndexFile>('data/maps/index.json', options);
+  return fetchJson<MapIndexFile>('data/maps/index.json', {
+    ...options,
+    cacheMode: options?.cacheMode ?? 'no-cache',
+  });
 }
 
 export function loadAssetManifest(options?: LoadOptions): Promise<AssetManifest> {

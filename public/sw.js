@@ -1,7 +1,7 @@
 // Nasdaqia Tactics Online — Lightweight offline shell Service Worker
 // Respects relative scope so it works on both localhost (/) and GitHub Pages (/nasdaqia-tactics-online/).
 
-const CACHE_NAME = 'nasdaqia-shell-v2';
+const CACHE_NAME = 'nasdaqia-shell-v3';
 
 const resolveScopeUrl = (relPath) => new URL(relPath, self.registration.scope).toString();
 
@@ -58,11 +58,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (!url.href.startsWith(self.registration.scope)) return;
 
-  // Always network-first for live market_state.json and HTML navigations
-  const isMarketState = url.pathname.endsWith('/data/market_state.json');
+  // Always network-first for all canonical/live /data/*.json manifests and HTML navigations
+  const isDataJson = url.pathname.includes('/data/') && url.pathname.endsWith('.json');
   const isNavigation = request.mode === 'navigate';
 
-  if (isMarketState || isNavigation) {
+  if (isDataJson || isNavigation) {
     event.respondWith(
       fetch(request)
         .then((res) => {

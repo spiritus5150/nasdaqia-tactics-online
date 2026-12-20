@@ -376,7 +376,7 @@ export class AudioEngine {
     this.manifestsPromise = (async () => {
       if (typeof fetch !== 'function') return;
       const [musicRes, sfxRes] = await Promise.allSettled([
-        fetch(assetUrl('data/music_manifest.json')).then(async (res) => {
+        fetch(assetUrl('data/music_manifest.json?v=1.12.1'), { cache: 'no-cache' }).then(async (res) => {
           if (!res.ok) throw new Error(`music_manifest HTTP ${res.status}`);
           return res.json() as Promise<unknown>;
         }),

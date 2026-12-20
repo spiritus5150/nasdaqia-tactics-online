@@ -293,7 +293,9 @@ export const RankedPlaylistModal: React.FC = () => {
             <div className="rail-section-title" style={{ marginBottom: 8 }}>
               <span>Select Cap Playlist</span>
               <span className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-                3-MAP ROTATION PER CAP
+                {mapsByTier.medium_ranked.length > 3
+                  ? 'HOLIDAY EVENT · 4 MAPS IN MID-CAP'
+                  : '3-MAP ROTATION PER CAP'}
               </span>
             </div>
             <div className="ranked-playlist-grid">
@@ -323,11 +325,27 @@ export const RankedPlaylistModal: React.FC = () => {
                     </div>
                     <div className="ranked-playlist-sub text-secondary">{pl.subtitle}</div>
                     <div className="ranked-playlist-maps font-mono">
-                      {mapNames.map((name) => (
-                        <span key={name} className="ranked-playlist-map-chip">
-                          {name}
-                        </span>
-                      ))}
+                      {mapNames.map((name) => {
+                        const isHolidayChip = name === 'Winter Bell Plaza';
+                        return (
+                          <span
+                            key={name}
+                            data-testid={isHolidayChip ? 'ranked-holiday-map-chip' : undefined}
+                            className={`ranked-playlist-map-chip ${isHolidayChip ? 'is-holiday' : ''}`}
+                            style={
+                              isHolidayChip
+                                ? {
+                                    borderColor: 'rgba(250, 204, 21, 0.55)',
+                                    color: '#fde047',
+                                    background: 'rgba(16, 42, 68, 0.72)',
+                                  }
+                                : undefined
+                            }
+                          >
+                            {name}
+                          </span>
+                        );
+                      })}
                     </div>
                   </button>
                 );

@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { getGoddessMarketModifier, validateDraft } from '../core';
+import { HOLIDAY_MAP_ID, getGoddessMarketModifier, validateDraft } from '../core';
 import type { Faction, UnitClass } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { getPresetFor } from '../state/presets';
@@ -150,6 +150,10 @@ export const DraftScreen: React.FC = () => {
   if (!data || !gameState || !activeTierCfg) return null;
 
   const isGoddessPickPhase = gameState.phase === 'GODDESS_PICK';
+  const isHolidayBoard = gameState.mapId === HOLIDAY_MAP_ID;
+  const activeMapName =
+    data.mapIndex.maps.find((m) => m.map_id === gameState.mapId)?.name ??
+    (isHolidayBoard ? 'Winter Bell Plaza' : gameState.mapId.replace(/_/g, ' '));
 
   const addUnit = (id: string) => setDraftIds((prev) => [...prev, id]);
   const removeOneUnit = (id: string) => {
@@ -188,8 +192,13 @@ export const DraftScreen: React.FC = () => {
             </h1>
             <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
               <span>
-                {gameState.rules.tier.replace('_', ' ').toUpperCase()} (${activeTierCfg.funding_cap_usd}) · {gameState.mapId.replace(/_/g, ' ')}
+                {gameState.rules.tier.replace('_', ' ').toUpperCase()} (${activeTierCfg.funding_cap_usd}) · {activeMapName}
               </span>
+              {isHolidayBoard && (
+                <span className="pill pill-hype" data-testid="draft-holiday-badge">
+                  HOLIDAY BOARD
+                </span>
+              )}
               {matchMode === 'ranked_skirmish' && activeRankedMatchMeta && (
                 <span className="pill pill-indigo tnum" data-testid="draft-ranked-skirmish-badge">
                   RANKED SKIRMISH · {activeRankedMatchMeta.playlistName.toUpperCase()} · VS {activeRankedMatchMeta.opponentLabel.toUpperCase()} ({activeRankedMatchMeta.opponentShares.toLocaleString('en-US')})
@@ -727,6 +736,16 @@ export const DraftScreen: React.FC = () => {
               {draftPlayer === 'p1' ? '▲ P1' : '▼ P2'}
             </span>
           </h1>
+          <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+            <span>
+              {gameState.rules.tier.replace('_', ' ').toUpperCase()} (${activeTierCfg.funding_cap_usd}) · {activeMapName}
+            </span>
+            {isHolidayBoard && (
+              <span className="pill pill-hype" data-testid="draft-holiday-badge">
+                HOLIDAY BOARD
+              </span>
+            )}
+          </div>
         </div>
         <button type="button" className="btn btn-sm btn-touch" onClick={leaveMatchToTitle}>
           ← Exit

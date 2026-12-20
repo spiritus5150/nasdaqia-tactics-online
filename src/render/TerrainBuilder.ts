@@ -920,7 +920,9 @@ export class TerrainBuilder {
     biome: MapBiomeStyle
   ): void {
     const tileSet: 'production' | 'christmas' =
-      mapTheme?.tileSet === 'christmas' ? 'christmas' : 'production';
+      mapTheme?.tileSet === 'christmas' || biome.mapId === 'medium_holiday_exchange'
+        ? 'christmas'
+        : 'production';
     const plainTex = this.resolveTileTexture('plain', tileSet);
     const roadTexBase = this.resolveTileTexture('road', tileSet);
 

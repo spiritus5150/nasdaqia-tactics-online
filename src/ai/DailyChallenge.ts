@@ -11,6 +11,7 @@ import {
   FACTION_LIST,
   FACTION_TO_KEY,
   createInitialState,
+  isMapAvailableNow,
   validateDraft,
 } from '../core';
 import type {
@@ -149,8 +150,11 @@ export function createDailyChallenge(
   ];
   const tier = tierCycle[seed % tierCycle.length];
 
-  // Canonical map from maps/index.json
-  const tierMaps = data.mapIndex.tiers[tier];
+  // Canonical map from maps/index.json filtered by seasonal availability for marketDate
+  const availableTierMaps = data.mapIndex.maps
+    .filter((m) => m.tier === tier && isMapAvailableNow(m, `${marketDate}T12:00:00Z`))
+    .map((m) => m.map_id);
+  const tierMaps = availableTierMaps.length > 0 ? availableTierMaps : data.mapIndex.tiers[tier];
   const mapId = tierMaps[(seed >>> 4) % tierMaps.length];
   const mapEntry = data.mapIndex.maps.find((m) => m.map_id === mapId);
   const mapName = mapEntry?.name ?? mapId;

@@ -17,6 +17,7 @@ import { audioEngine, resolveMapMusicTrackId } from '../audio/AudioEngine';
 import {
   DEFAULT_RANKING_CONFIG,
   FACTION_LIST,
+  HOLIDAY_MAP_ID,
   RANKED_PLAYLISTS,
   aiDifficultyToRankOpponent,
   applyAction,
@@ -42,6 +43,7 @@ import {
   isLockdownImmune,
   isMapAvailableNow,
   isNonEliteCheck,
+  isSnowSeason,
   isUnitActiveOnBoard,
   isUnitVisibleToPlayer,
   loadCanonicalData,
@@ -1264,7 +1266,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       try {
         const [canonical, themesRes, spritesRes, market, rankCfgRes] = await Promise.all([
           loadCanonicalData(),
-          fetch(assetUrl('data/map_themes.json')).then((r) => {
+          fetch(assetUrl('data/map_themes.json?v=1.12.1'), { cache: 'no-cache' }).then((r) => {
             if (!r.ok) throw new Error(`map_themes.json HTTP ${r.status}`);
             return r.json() as Promise<MapThemesFile>;
           }),
@@ -1289,10 +1291,17 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           setRankingConfig(rankCfgRes);
         }
 
-        // Preload default map def
-        const defaultMap = await loadMap('medium_ipo_trading_floor').catch(() => null);
-        if (alive && defaultMap) {
-          setMapsById((prev) => ({ ...prev, [defaultMap.map_id]: defaultMap }));
+        // Preload default map def (and limited-time Holiday Board during December)
+        const [defaultMap, holidayMap] = await Promise.all([
+          loadMap('medium_ipo_trading_floor').catch(() => null),
+          isSnowSeason() ? loadMap(HOLIDAY_MAP_ID).catch(() => null) : Promise.resolve(null),
+        ]);
+        if (alive && (defaultMap || holidayMap)) {
+          setMapsById((prev) => ({
+            ...prev,
+            ...(defaultMap ? { [defaultMap.map_id]: defaultMap } : {}),
+            ...(holidayMap ? { [holidayMap.map_id]: holidayMap } : {}),
+          }));
         }
 
         // Parse shareable ?room=WXYZ query parameter (subpath & alphabet safe)
@@ -2535,13 +2544,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const rankCfg = rankingConfigRef.current;
           const currentRank = ensureCurrentQuarterSeason(rankStateRef.current, new Date(), rankCfg).state;
           const rolled = selectScaledRankedAi(currentRank.paper.shares, rankCfg);
-          const tierMaps = data.mapIndex.maps.filter(
-            (m) => m.tier === merged.tier && isMapAvailableNow(m)
+          const tierMapIds = new Set(
+            data.mapIndex.maps
+              .filter((m) => m.tier === merged.tier && isMapAvailableNow(m))
+              .map((m) => m.map_id)
           );
-          const pickedMap =
-            tierMaps.length > 0
-              ? tierMaps[Math.floor(Math.random() * tierMaps.length)]
-              : data.mapIndex.maps.find((m) => isMapAvailableNow(m)) ?? data.mapIndex.maps[0];
+          if (merged.tier === 'medium_ranked' && isSnowSeason()) {
+            tierMapIds.add(HOLIDAY_MAP_ID);
+          }
+          const tierPool = Array.from(tierMapIds);
+          const pickedMapId =
+            tierPool.length > 0
+              ? tierPool[Math.floor(Math.random() * tierPool.length)]
+              : data.mapIndex.maps.find((m) => isMapAvailableNow(m))?.map_id ?? data.mapIndex.maps[0]?.map_id;
           const playlistDef = RANKED_PLAYLISTS.find((p) => p.id === merged.tier);
           rankedMeta = {
             track: 'paper',
@@ -2555,7 +2570,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             ...merged,
             mode: 'ranked_skirmish',
             tier: merged.tier,
-            mapId: pickedMap?.map_id ?? merged.mapId,
+            mapId: pickedMapId ?? merged.mapId,
             difficulty: rolled.difficulty,
             marketMode: 'auto',
             enableV11Terrain: true,
@@ -2565,8 +2580,13 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
 
         // Guarantee mapId belongs to the selected tier and is currently in season
+        const isRequestedHolidayInSeason =
+          cfg.mapId === HOLIDAY_MAP_ID && cfg.tier === 'medium_ranked' && isSnowSeason();
         const mapEntry = data.mapIndex.maps.find((m) => m.map_id === cfg.mapId);
-        if (!mapEntry || mapEntry.tier !== cfg.tier || !isMapAvailableNow(mapEntry)) {
+        if (
+          !isRequestedHolidayInSeason &&
+          (!mapEntry || mapEntry.tier !== cfg.tier || !isMapAvailableNow(mapEntry))
+        ) {
           const fallbackForTier = data.mapIndex.maps.find(
             (m) => m.tier === cfg.tier && isMapAvailableNow(m)
           );
@@ -2694,9 +2714,15 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       await cancelRankedOnlineQueue();
 
-      const mapIdsForTier = data.mapIndex.maps
-        .filter((m) => m.tier === tier && isMapAvailableNow(m))
-        .map((m) => m.map_id);
+      const tierMapSet = new Set(
+        data.mapIndex.maps
+          .filter((m) => m.tier === tier && isMapAvailableNow(m))
+          .map((m) => m.map_id)
+      );
+      if (tier === 'medium_ranked' && isSnowSeason()) {
+        tierMapSet.add(HOLIDAY_MAP_ID);
+      }
+      const mapIdsForTier = Array.from(tierMapSet);
 
       setRankedQueueState({
         status: 'searching',

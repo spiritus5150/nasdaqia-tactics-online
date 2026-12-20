@@ -352,7 +352,12 @@ export const MatchSetupModal: React.FC = () => {
               type="button"
               className="btn btn-cta btn-touch"
               style={{ minHeight: 44 }}
-              onClick={() => void startMatch()}
+              onClick={() =>
+                void startMatch({
+                  tier: setupConfig.tier,
+                  mapId: selectedMap?.map_id ?? setupConfig.mapId,
+                })
+              }
             >
               Enter Blind Pick
             </button>
