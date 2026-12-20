@@ -327,7 +327,7 @@ export const ArmyBuilderScreen: React.FC = () => {
         <div className="builder-inspector-footer">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 'var(--type-micro)' }}>
             <span className={`font-mono tnum ${locked || isMaxCopy ? 'text-warn' : 'text-muted'}`}>
-              {locked ? '🔒 Tier Locked' : `Copy ${cnt}/${maxCopies}`}
+              {locked ? 'Tier Locked' : `Copy ${cnt}/${maxCopies}`}
             </span>
             <span className={`font-mono tnum ${nextOverBudget && !locked && !isMaxCopy ? 'text-bear' : 'text-muted'}`}>
               After add: {formatCost(nextTotal)} / {formatCost(tierCfg.funding_cap_usd)}
@@ -426,7 +426,7 @@ export const ArmyBuilderScreen: React.FC = () => {
             title={unitIds.length === 0 ? 'Add at least 1 unit before saving' : 'Save roster to localStorage'}
             onClick={handleSave}
           >
-            💾 Save Roster
+            Save Roster
           </button>
           <button type="button" className="btn btn-sm btn-touch" onClick={() => setScreen('title')}>
             ← Title
@@ -522,7 +522,7 @@ export const ArmyBuilderScreen: React.FC = () => {
               {analytics.synergies.map((syn) => (
                 <div key={syn.label} style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 'var(--type-micro)' }}>
                   <span className={syn.ok ? 'text-bull' : 'text-warn'}>
-                    {syn.ok ? '✓' : '⚠'} {syn.label}
+                    {syn.ok ? 'OK' : 'WARN'} · {syn.label}
                   </span>
                   <span className="text-muted">{syn.hint}</span>
                 </div>
@@ -549,7 +549,7 @@ export const ArmyBuilderScreen: React.FC = () => {
                         pushToast(`Loaded preset "${p.name}"`, 'info');
                       }}
                     >
-                      ⚡ {p.name} ({p.tier === 'small' ? '$24' : p.tier === 'medium_ranked' ? '$48' : '$72'})
+                      {p.name} ({p.tier === 'small' ? '$24' : p.tier === 'medium_ranked' ? '$48' : '$72'})
                     </button>
                   );
                 })}
@@ -569,7 +569,7 @@ export const ArmyBuilderScreen: React.FC = () => {
                   disabled={unitIds.length === 0}
                   onClick={() => void handleExport()}
                 >
-                  {copiedCode ? '✓ Copied' : 'Export'}
+                  {copiedCode ? 'Copied' : 'Export'}
                 </button>
                 <button
                   type="button"
@@ -688,7 +688,7 @@ export const ArmyBuilderScreen: React.FC = () => {
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 'auto' }}>
                       <span className={`font-mono tnum ${locked || isMaxCopy ? 'text-warn' : 'text-muted'}`} style={{ fontSize: 'var(--type-micro)' }}>
-                        {locked ? '🔒 Tier Locked' : `Copy ${cnt}/${maxCopies}`}
+                        {locked ? 'Tier Locked' : `Copy ${cnt}/${maxCopies}`}
                       </span>
                       <div style={{ display: 'flex', gap: 4 }}>
                         {cnt > 0 && (

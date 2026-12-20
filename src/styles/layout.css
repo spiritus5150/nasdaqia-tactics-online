@@ -887,6 +887,32 @@
   line-height: 1.4;
 }
 
+.skill-preview-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: var(--radius-xs);
+  background: rgba(5, 8, 15, 0.55);
+  border: 1px solid var(--border-hairline);
+}
+
+.skill-preview-rule-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  min-width: 0;
+}
+
+.skill-preview-rule-row .pill {
+  flex-shrink: 0;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
 .skill-preview-meta {
   display: flex;
   flex-wrap: wrap;

@@ -25,6 +25,7 @@ import {
   hasAlphaInMatch,
   hasTrait,
   hasUnitOnTile,
+  isFootprintStraddlingFlankBorder,
   isUnitActiveOnBoard,
   validateMoveAction,
 } from './movement';
@@ -673,6 +674,10 @@ function isLegalDeployPos(
   const tiles = getFootprintTiles(x, y, unit.footprint);
   const anchorFlank = getFlankForX(x, state.flankColumns);
 
+  if (isFootprintStraddlingFlankBorder(state.flankColumns, x, unit.footprint)) {
+    return 'FLANK_BORDER_STRADDLE';
+  }
+
   for (const t of tiles) {
     if (t.x < 0 || t.y < 0 || t.x >= state.cols || t.y >= state.rows) {
       return 'OUT_OF_BOUNDS';
@@ -682,7 +687,7 @@ function isLegalDeployPos(
     }
     // 2x2 Signature must lie completely inside a single flank at deployment
     if (unit.footprint === '2x2' && getFlankForX(t.x, state.flankColumns) !== anchorFlank) {
-      return 'INVALID_ACTION';
+      return 'FLANK_BORDER_STRADDLE';
     }
     const tileType = getEffectiveTileType(state, t.x, t.y);
     if (tileType === 'river') return 'IMPASSABLE_RIVER';
@@ -985,7 +990,11 @@ export function applyAction(
       }
       const err = isLegalDeployPos(prevState, action.player, unit, action.x, action.y);
       if (err) {
-        return failAction(prevState, err, `Illegal deploy tile (${action.x},${action.y}): ${err}`);
+        const msg =
+          err === 'FLANK_BORDER_STRADDLE'
+            ? '2x2 Signatures cannot sit across flank borders — deploy fully inside one flank.'
+            : `Illegal deploy tile (${action.x},${action.y}): ${err}`;
+        return failAction(prevState, err, msg);
       }
       const draft = cloneGameState(prevState);
       const batch: BattleEvent[] = [];

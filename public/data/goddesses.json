@@ -407,7 +407,7 @@
           "hype_cost": 3,
           "hyperscale_hype_cost": 2,
           "disabled_during_closing_bell": false,
-          "description": "Freezes 1 target enemy unit for 1 turn (Lockdown Mode immune)."
+          "description": "Freezes 1 target enemy squad for 1 turn. Cannot target Goddesses, Signatures, Executives, or immune Elites (Lockdown Mode)."
         },
         {
           "id": "NIV-SKL-2",

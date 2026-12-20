@@ -21,6 +21,7 @@ import {
   aiDifficultyToRankOpponent,
   applyAction,
   assetUrl,
+  canCudaLockTarget,
   computeEffectiveStats,
   computeStateHash,
   createEmptyCareerStats,
@@ -3177,7 +3178,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             continue;
           }
         } else if (targetingSkill.skillId === 'NIV-SKL-1') {
-          if (isLockdownImmune(u)) continue;
+          if (!canCudaLockTarget(u)) continue;
         } else if (targetingSkill.skillId === 'MET-EXC-2-ACT') {
           if (!isNonEliteCheck(u) || isLockdownImmune(u)) continue;
         }

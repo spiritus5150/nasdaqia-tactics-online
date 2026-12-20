@@ -531,7 +531,7 @@ export const MatchHUD: React.FC = () => {
             {/* 12-Segment Hype Gauge */}
             <div className="hype-gauge-box">
               <div className="hype-label-row hype-value tnum">
-                <span className="text-hype">⚡ HYPE</span>
+                <span className="text-hype">HYPE</span>
                 <span className="text-hype">
                   {commandPs.hype} / 12{' '}
                   <span style={{ opacity: 0.78, fontSize: '0.85em' }}>
@@ -561,7 +561,7 @@ export const MatchHUD: React.FC = () => {
               disabled={!canHyperscale}
               onClick={triggerHyperscale}
             >
-              {commandGoddess.isHyperscale ? '⚡ HYPERSCALE ACTIVE' : '⚡ HYPERSCALE (10H · 0 CP)'}
+              {commandGoddess.isHyperscale ? 'HYPERSCALE ACTIVE' : 'HYPERSCALE (10H · 0 CP)'}
             </button>
           </div>
         </div>
@@ -573,7 +573,7 @@ export const MatchHUD: React.FC = () => {
           data-faction={facMeta.key}
         >
           <div className="goddess-passive-head">
-            <span className="goddess-passive-title">★ {commandGoddessDef.passive.name}</span>
+            <span className="goddess-passive-title">{commandGoddessDef.passive.name}</span>
             <span className="pill pill-indigo">PASSIVE</span>
           </div>
           <div className="goddess-passive-telemetry tnum">{renderPassiveTelemetry()}</div>
@@ -815,7 +815,7 @@ export const MatchHUD: React.FC = () => {
             Auto-Place
           </button>
           <button type="button" className="btn btn-sm btn-primary" onClick={confirmDeployment}>
-            Lock Deploy ✓
+            Lock Deploy
           </button>
         </div>
       )}
@@ -864,6 +864,22 @@ export const MatchHUD: React.FC = () => {
               {targetingSkill.description}
             </div>
 
+            {targetingSkill.targetRuleBadges && (
+              <div
+                className="skill-preview-rules"
+                data-testid="skill-preview-targeting-rules"
+              >
+                <div className="skill-preview-rule-row">
+                  <span className="pill pill-bull">CAN TARGET</span>
+                  <span>{targetingSkill.targetRuleBadges.canTarget}</span>
+                </div>
+                <div className="skill-preview-rule-row">
+                  <span className="pill pill-bear">IMMUNE / EXCLUDED</span>
+                  <span>{targetingSkill.targetRuleBadges.cannotTarget}</span>
+                </div>
+              </div>
+            )}
+
             <div className="skill-preview-meta tnum">
               <span>Actor: {targetingSkill.actorName}</span>
               {targetingSkill.discountNote && (
@@ -871,9 +887,15 @@ export const MatchHUD: React.FC = () => {
               )}
               {targetingSkill.timingNote && <span>· {targetingSkill.timingNote}</span>}
               {targetingSkill.validTargetCount !== undefined && targetingSkill.canCast && (
-                <span className="text-bull">
-                  · {targetingSkill.validTargetCount} valid target
+                <span className={targetingSkill.validTargetCount > 0 ? 'text-bull' : 'text-bear'}>
+                  · {targetingSkill.validTargetCount} eligible target
                   {targetingSkill.validTargetCount === 1 ? '' : 's'} highlighted
+                </span>
+              )}
+              {(targetingSkill.targetRuleBadges?.immuneEnemyCount ?? 0) > 0 && (
+                <span className="text-muted">
+                  · {targetingSkill.targetRuleBadges?.immuneEnemyCount} enemy unit
+                  {targetingSkill.targetRuleBadges?.immuneEnemyCount === 1 ? '' : 's'} immune/excluded
                 </span>
               )}
             </div>
@@ -1163,7 +1185,7 @@ export const MatchHUD: React.FC = () => {
               onClick={() => openDrawer('goddess')}
               title={`Hype ${commandPs.hype}/12 (Opp: ${oppPs.hype}/12)`}
             >
-              ⚡{commandPs.hype}/12
+              H {commandPs.hype}/12
             </button>
           </div>
           {(gameState.phase === 'DEPLOY' || targetingSkill !== null || (isMyTurn && activePs.proPilotPromptPending !== null)) &&
@@ -1272,7 +1294,7 @@ export const MatchHUD: React.FC = () => {
             disabled={!isMyTurn || gameState.phase !== 'PLAYING'}
             onClick={triggerEndTurn}
           >
-            {aiThinking ? 'AI TURN…' : 'END TURN ⏭'}
+            {aiThinking ? 'AI TURN…' : 'END TURN'}
           </button>
         </aside>
 
@@ -1344,7 +1366,7 @@ export const MatchHUD: React.FC = () => {
               onClick={() => openDrawer('goddess')}
               title={`Hype ${commandPs.hype}/12 (Opp: ${oppPs.hype}/12)`}
             >
-              ⚡{commandPs.hype}/12
+              H {commandPs.hype}/12
             </button>
             <span className="text-hype">${p1Ex}-{p2Ex}</span>
           </div>
@@ -1448,7 +1470,7 @@ export const MatchHUD: React.FC = () => {
                     )}
                     {selectedUnitPassive && (
                       <div className="goddess-passive-desc">
-                        <strong className="text-primary">★ {selectedUnitPassive.name}:</strong>{' '}
+                        <strong className="text-primary">{selectedUnitPassive.name}:</strong>{' '}
                         {selectedUnitPassive.description}
                       </div>
                     )}
@@ -1510,7 +1532,7 @@ export const MatchHUD: React.FC = () => {
             disabled={!isMyTurn || gameState.phase !== 'PLAYING'}
             onClick={triggerEndTurn}
           >
-            {aiThinking ? 'AI…' : 'END ⏭'}
+            {aiThinking ? 'AI…' : 'END'}
           </button>
         </nav>
 
@@ -1615,7 +1637,7 @@ export const MatchHUD: React.FC = () => {
               }
             }}
           >
-            <span>⚡ HYPE {commandPs.hype}/12</span>
+            <span>HYPE {commandPs.hype}/12</span>
             <span className="hud-hype-bar" aria-hidden="true">
               <span
                 className="hud-hype-bar-fill"
@@ -1629,7 +1651,7 @@ export const MatchHUD: React.FC = () => {
             ) : null}
           </button>
           <span className="hud-opp-hype tnum" title={`Opponent Hype: ${oppPs.hype}/12`}>
-            OPP ⚡{oppPs.hype}
+            OPP {oppPs.hype}H
           </span>
           {aiThinking && <span className="pill pill-indigo">AI…</span>}
         </div>
@@ -1790,7 +1812,7 @@ export const MatchHUD: React.FC = () => {
                       className="passive-chip is-hype"
                       title={`${selectedUnitPassive.name}: ${selectedUnitPassive.description}`}
                     >
-                      ★ {selectedUnitPassive.name}
+                      {selectedUnitPassive.name}
                     </span>
                   )}
                 </div>
@@ -1898,7 +1920,7 @@ export const MatchHUD: React.FC = () => {
             title={undoTooltip}
             onClick={triggerUndoMove}
           >
-            ↩ Undo Move (U)
+            Undo Move (U)
           </button>
           <button
             type="button"
@@ -1907,7 +1929,7 @@ export const MatchHUD: React.FC = () => {
             disabled={!isMyTurn || gameState.phase !== 'PLAYING'}
             onClick={triggerEndTurn}
           >
-            {aiThinking ? 'AI TURN…' : 'END TURN ⏭'}
+            {aiThinking ? 'AI TURN…' : 'END TURN'}
           </button>
         </div>
       </aside>

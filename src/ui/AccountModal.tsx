@@ -226,7 +226,7 @@ export const AccountModal: React.FC = () => {
               >
                 {needsHandleSetup && (
                   <div className="account-handle-banner font-mono">
-                    ★ Choose your public Trader Handle for Leaderboards
+                    Choose your public Trader Handle for Leaderboards
                   </div>
                 )}
                 <div className="rail-section-title" style={{ marginBottom: 6 }}>

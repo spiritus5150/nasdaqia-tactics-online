@@ -7,7 +7,7 @@
   "token_count": 1,
   "massive_unit_engine_rules": {
     "draft_and_cap": "Max 1 Signature Unit per army; unlocked in Medium ($48) and Large ($72) tiers. Always Single Entity (100% ATK until destroyed) and Unstealable (immune to Acquisition Binge & Page Two Banishment).",
-    "occupancy_and_movement": "Orthogonal 1 step at a time; all 4 destination tiles must be passable (cannot enter Rivers; entering any Grove/Rubble tile pays 2 MOV).",
+    "occupancy_and_movement": "Orthogonal 1 step at a time; all 4 destination tiles must be passable (cannot enter Rivers; entering any Grove/Rubble tile pays 2 MOV). 2x2 Signatures cannot sit straddling a flank border — they must stop flush on the flank edge or fully commit to crossing completely into the adjacent flank.",
     "targeting_and_control": "Can be attacked if any of its 4 tiles is in range; measures its own attack range from any of its 4 tiles; captures an Exchange Point if any of its 4 tiles lands on it."
   },
   "signatures": [

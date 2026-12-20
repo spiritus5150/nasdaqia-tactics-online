@@ -8,12 +8,14 @@ import {
   createGoddessInstance,
   createInitialState,
   evaluateMarketCloseTiebreaker,
+  findNearestOpenPassableTile,
   forecastCombat,
   getEffectiveGoddessSkillCost,
   getLegalMoves,
   getSquadModelInfo,
   hasAlphaInMatch,
   instantiateDraftedUnit,
+  isFootprintStraddlingFlankBorder,
   loadCanonicalData,
   loadMap,
   replayActions,
@@ -453,20 +455,144 @@ describe('Edge-case rules & TC-* verification matrix', () => {
       expect(fc.distance).toBe(1);
     });
 
-    it('TC-2X2-04: 2x2 unit landing with (6,8) on outer Exchange Point triggers sticky capture', () => {
+    it('TC-2X2-04: 2x2 unit landing with (8,8) on outer Exchange Point triggers sticky capture', () => {
       const state = makeSandboxState({ p1Faction: 'Appla', p2Faction: 'Nivi', plainBoard: true });
       state.exchangePoints = [
-        { id: 'XP_TEST', name: 'Test Pad', flank: 1, tiles: [{ x: 6, y: 8 }], owner: null, capturedAtTurn: null },
+        { id: 'XP_TEST', name: 'Test Pad', flank: 1, tiles: [{ x: 8, y: 8 }], owner: null, capturedAtTurn: null },
       ];
-      state.tiles[8][6] = 'exchange_point';
-      // Anchor at (4,7) -> occupy (4..5, 7..8); move 1 right -> anchor (5,7) occupies (6,8)
-      const sig = addUnit(state, 'p1', 'APP-SIG-1', 'rex', 4, 7);
+      state.tiles[8][8] = 'exchange_point';
+      // Anchor at (6,7) -> occupy (6..7, 7..8); move 1 right -> anchor (7,7) occupies (8,8)
+      const sig = addUnit(state, 'p1', 'APP-SIG-1', 'rex', 6, 7);
 
-      const res = applyAction(state, { type: 'MOVE', unitId: sig.instanceId, toX: 5, toY: 7 }, data);
+      const res = applyAction(state, { type: 'MOVE', unitId: sig.instanceId, toX: 7, toY: 7 }, data);
       expect(res.ok).toBe(true);
       if (res.ok) {
         expect(res.state.exchangePoints[0].owner).toBe('p1');
       }
+    });
+
+    it('TC-2X2-05: 2x2 Signature sitting on West flank edge (4,7) CANNOT stop straddling border at (5,7)', () => {
+      const state = makeSandboxState({ p1Faction: 'Metty', p2Faction: 'Nivi', plainBoard: true });
+      // Medium flankColumns: [[0,5], [6,11], [12,17]] -> x=5 straddles West(5) and Center(6)
+      const daemon = addUnit(state, 'p1', 'MET-SIG-1', 'daemon', 4, 7);
+
+      expect(isFootprintStraddlingFlankBorder(state.flankColumns, 4, '2x2')).toBe(false);
+      expect(isFootprintStraddlingFlankBorder(state.flankColumns, 5, '2x2')).toBe(true);
+      expect(isFootprintStraddlingFlankBorder(state.flankColumns, 6, '2x2')).toBe(false);
+
+      const check = validateMoveAction(state, daemon, 5, 7);
+      expect(check.ok).toBe(false);
+      expect(check.error).toBe('FLANK_BORDER_STRADDLE');
+
+      const moves = getLegalMoves(state, daemon.instanceId);
+      expect(moves.some((m) => m.x === 5 || m.x === 11)).toBe(false);
+    });
+
+    it('TC-2X2-06: Daemon (MOV 4) on West edge (4,7) fully commits across border to (6,7) for 4 MOV, and symmetrically (6,7) -> (4,7)', () => {
+      const state = makeSandboxState({ p1Faction: 'Metty', p2Faction: 'Nivi', plainBoard: true });
+      const daemon = addUnit(state, 'p1', 'MET-SIG-1', 'daemon', 4, 7);
+
+      const checkRight = validateMoveAction(state, daemon, 6, 7);
+      expect(checkRight.ok).toBe(true);
+      expect(checkRight.cost).toBe(4);
+      expect(checkRight.crossesFlank).toBe(true);
+      expect(checkRight.flanksEntered).toEqual([1]);
+      expect(checkRight.path).toEqual([
+        { x: 4, y: 7 },
+        { x: 5, y: 7 },
+        { x: 6, y: 7 },
+      ]);
+
+      // Symmetric crossing right-to-left from Center edge (6,7) -> West edge (4,7)
+      const state2 = makeSandboxState({ p1Faction: 'Metty', p2Faction: 'Nivi', plainBoard: true });
+      const daemon2 = addUnit(state2, 'p1', 'MET-SIG-1', 'daemon2', 6, 7);
+      const checkLeft = validateMoveAction(state2, daemon2, 4, 7);
+      expect(checkLeft.ok).toBe(true);
+      expect(checkLeft.cost).toBe(4);
+      expect(checkLeft.crossesFlank).toBe(true);
+      expect(checkLeft.flanksEntered).toEqual([0]);
+      expect(checkLeft.path).toEqual([
+        { x: 6, y: 7 },
+        { x: 5, y: 7 },
+        { x: 4, y: 7 },
+      ]);
+    });
+
+    it('TC-2X2-07: Alpha Bot (MOV 3, own toll waiver) on edge (4,7) commits across to (6,7) for 2 MOV with 1 MOV to spare', () => {
+      const state = makeSandboxState({ p1Faction: 'Alpha', p2Faction: 'Nivi', plainBoard: true });
+      const alphaBot = addUnit(state, 'p1', 'ALP-SIG-1', 'ab', 4, 7);
+
+      const cross = validateMoveAction(state, alphaBot, 6, 7);
+      expect(cross.ok).toBe(true);
+      expect(cross.cost).toBe(2);
+      expect(cross.crossesFlank).toBe(true);
+
+      // 1 MOV remaining reaches (7,7), (6,6), (6,8)
+      const further = validateMoveAction(state, alphaBot, 7, 7);
+      expect(further.ok).toBe(true);
+      expect(further.cost).toBe(3);
+
+      // Still never allowed to stop straddling
+      const straddle = validateMoveAction(state, alphaBot, 5, 7);
+      expect(straddle.ok).toBe(false);
+      expect(straddle.error).toBe('FLANK_BORDER_STRADDLE');
+    });
+
+    it('TC-2X2-08: Rex Studio (MOV 3) needs Road (+1 MOV) to commit across border, and is blocked by River or Bucky CUDA Lock-In', () => {
+      const state = makeSandboxState({ p1Faction: 'Appla', p2Faction: 'Nivi', plainBoard: true });
+      const rex = addUnit(state, 'p1', 'APP-SIG-1', 'rex', 4, 7);
+
+      // On plains (MOV 3 < 4), cannot cross to (6,7)
+      const noRoad = validateMoveAction(state, rex, 6, 7);
+      expect(noRoad.ok).toBe(false);
+      expect(noRoad.error).toBe('INSUFFICIENT_MOV');
+
+      // Starting on Road (MOV 3 + 1 = 4) CAN fully commit to (6,7)
+      state.tiles[7][4] = 'road';
+      const withRoad = validateMoveAction(state, rex, 6, 7);
+      expect(withRoad.ok).toBe(true);
+      expect(withRoad.cost).toBe(4);
+
+      // River on destination blocks full commit
+      state.tiles[7][7] = 'river';
+      const riverBlocked = validateMoveAction(state, rex, 6, 7);
+      expect(riverBlocked.ok).toBe(false);
+      expect(riverBlocked.error).toBe('IMPASSABLE_RIVER');
+
+      // Bucky in West flank strictly blocks crossing even with Road
+      state.tiles[7][7] = 'plain';
+      addUnit(state, 'p2', 'NIV-EXC-2', 'bucky', 1, 7);
+      const buckyBlocked = validateMoveAction(state, rex, 6, 7);
+      expect(buckyBlocked.ok).toBe(false);
+      expect(buckyBlocked.error).toBe('BLOCKED_BY_CUDA_LOCK_IN');
+    });
+
+    it('TC-2X2-09: findNearestOpenPassableTile and PLACE_UNIT deployment never place a 2x2 Signature straddling a flank border', () => {
+      const state = makeSandboxState({ p1Faction: 'Appla', p2Faction: 'Nivi', plainBoard: true });
+      const nearest = findNearestOpenPassableTile(state, { x: 5, y: 17 }, '2x2');
+      expect(nearest).not.toBeNull();
+      if (nearest) {
+        expect(isFootprintStraddlingFlankBorder(state.flankColumns, nearest.x, '2x2')).toBe(false);
+      }
+
+      // DEPLOY phase PLACE_UNIT rejects straddling x=5 with FLANK_BORDER_STRADDLE
+      state.phase = 'DEPLOY';
+      const rex = addUnit(state, 'p1', 'APP-SIG-1', 'rex_dep', 2, 17);
+      const badDeploy = applyAction(
+        state,
+        { type: 'PLACE_UNIT', player: 'p1', unitId: rex.instanceId, x: 5, y: 17 },
+        data
+      );
+      expect(badDeploy.ok).toBe(false);
+      if (!badDeploy.ok) {
+        expect(badDeploy.error).toBe('FLANK_BORDER_STRADDLE');
+      }
+      const edgeDeploy = applyAction(
+        state,
+        { type: 'PLACE_UNIT', player: 'p1', unitId: rex.instanceId, x: 4, y: 17 },
+        data
+      );
+      expect(edgeDeploy.ok).toBe(true);
     });
   });
 

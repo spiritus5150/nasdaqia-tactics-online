@@ -39,6 +39,7 @@ import {
   getVisibleState,
   hasTrait,
   hasUnitOnTile,
+  canCudaLockTarget,
   isActiveEffectPresent,
   isEliteOrLeader,
   isLockdownImmune,
@@ -1386,11 +1387,11 @@ function chooseSkillOrTransformAction(
           }
           case SKILL_IDS.CUDA_LOCK: {
             const target = enemies
-              .filter((e) => !isLockdownImmune(e) && !isUnitFrozen(e))
+              .filter((e) => canCudaLockTarget(e) && !isUnitFrozen(e))
               .sort((a, b) => getUnitValue(b) - getUnitValue(a))[0];
             if (
               target &&
-              (getUnitValue(target) >= 12 || isNiviBustDump) &&
+              (getUnitValue(target) >= 7 || isNiviBustDump) &&
               ps.hype >= cost + (isEliteDifficulty(difficulty) ? 1 : 0) &&
               canSpendHypeSafely(state, player, cost, isNiviBustDump)
             ) {

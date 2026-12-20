@@ -3,6 +3,8 @@ import {
   SKILL_IDS,
   applyAction,
   buildNeutralMarketState,
+  canCudaLockTarget,
+  checkCudaLockTarget,
   computeEffectiveStats,
   computeFlankCpForTurn,
   computeStateHash,
@@ -403,6 +405,68 @@ describe('Complete Ability Verification Suite — ALL Passives, Actives & Previe
       expect(r3.ok).toBe(true);
       if (!r3.ok) return;
       expect(computeEffectiveStats(r3.state, r3.state.units.n1).atk).toBe(ally.atk + 4);
+    });
+
+    it('Nivi CUDA Lock (NIV-SKL-1): rejects Goddess, Signature, Executive, and Lockdown Mode; targets Basic/Advanced/non-immune Elites; preview clarifies rules', () => {
+      const s = makeSandbox({ p1Faction: 'Nivi', p2Faction: 'Appla', p1Hype: 12 });
+      const basic = addUnit(s, 'p2', 'APP-SOL-1', 'e_basic', 2, 5);
+      const adv = addUnit(s, 'p2', 'APP-SOL-2', 'e_adv', 3, 5);
+      const eliteOk = addUnit(s, 'p2', 'APP-SOL-3', 'e_elite_ok', 4, 5);
+      const lockdown = addUnit(s, 'p2', 'APP-SPC-3', 'e_lockdown', 5, 5);
+      const exec = addUnit(s, 'p2', 'APP-EXC-1', 'e_exec', 7, 5);
+      const sig = addUnit(s, 'p2', 'APP-SIG-1', 'e_sig', 8, 4);
+      const goddess = s.units.p2_goddess;
+
+      expect(canCudaLockTarget(basic)).toBe(true);
+      expect(canCudaLockTarget(adv)).toBe(true);
+      expect(canCudaLockTarget(eliteOk)).toBe(true);
+      expect(canCudaLockTarget(lockdown)).toBe(false);
+      expect(canCudaLockTarget(exec)).toBe(false);
+      expect(canCudaLockTarget(sig)).toBe(false);
+      expect(canCudaLockTarget(goddess)).toBe(false);
+
+      expect(checkCudaLockTarget(goddess).error).toBe('INVALID_TARGET');
+      expect(checkCudaLockTarget(sig).error).toBe('INVALID_TARGET');
+      expect(checkCudaLockTarget(exec).error).toBe('INVALID_TARGET');
+      expect(checkCudaLockTarget(lockdown).error).toBe('LOCKDOWN_IMMUNE');
+
+      // Skill preview must report 3 eligible targets and 4 immune/excluded enemies
+      const preview = buildSkillPreview(s, data, s.units.p1_goddess, SKILL_IDS.CUDA_LOCK, true, 'p1');
+      expect(preview.canCast).toBe(true);
+      expect(preview.validTargetCount).toBe(3);
+      expect(preview.targetRuleBadges).toBeDefined();
+      expect(preview.targetRuleBadges?.canTarget).toContain('Elite');
+      expect(preview.targetRuleBadges?.cannotTarget).toContain('Goddesses');
+      expect(preview.targetRuleBadges?.cannotTarget).toContain('Signatures');
+      expect(preview.targetRuleBadges?.cannotTarget).toContain('Executives');
+      expect(preview.targetRuleBadges?.cannotTarget).toContain('Lockdown Mode');
+      expect(preview.targetRuleBadges?.immuneEnemyCount).toBe(4);
+
+      // Engine rejections
+      const rGod = applyAction(s, { type: 'USE_SKILL', actorId: 'p1_goddess', skillId: SKILL_IDS.CUDA_LOCK, targetUnitId: goddess.instanceId }, data);
+      expect(rGod.ok).toBe(false);
+      if (!rGod.ok) expect(rGod.error).toBe('INVALID_TARGET');
+
+      const rSig = applyAction(s, { type: 'USE_SKILL', actorId: 'p1_goddess', skillId: SKILL_IDS.CUDA_LOCK, targetUnitId: sig.instanceId }, data);
+      expect(rSig.ok).toBe(false);
+      if (!rSig.ok) expect(rSig.error).toBe('INVALID_TARGET');
+
+      const rExec = applyAction(s, { type: 'USE_SKILL', actorId: 'p1_goddess', skillId: SKILL_IDS.CUDA_LOCK, targetUnitId: exec.instanceId }, data);
+      expect(rExec.ok).toBe(false);
+      if (!rExec.ok) expect(rExec.error).toBe('INVALID_TARGET');
+
+      const rLock = applyAction(s, { type: 'USE_SKILL', actorId: 'p1_goddess', skillId: SKILL_IDS.CUDA_LOCK, targetUnitId: lockdown.instanceId }, data);
+      expect(rLock.ok).toBe(false);
+      if (!rLock.ok) expect(rLock.error).toBe('LOCKDOWN_IMMUNE');
+
+      // Succeeds on Basic, Advanced, and non-immune Elite squads
+      for (const okTarget of [basic, adv, eliteOk]) {
+        const res = applyAction(s, { type: 'USE_SKILL', actorId: 'p1_goddess', skillId: SKILL_IDS.CUDA_LOCK, targetUnitId: okTarget.instanceId }, data);
+        expect(res.ok).toBe(true);
+        if (res.ok) {
+          expect(isUnitFrozen(res.state.units[okTarget.instanceId])).toBe(true);
+        }
+      }
     });
   });
 

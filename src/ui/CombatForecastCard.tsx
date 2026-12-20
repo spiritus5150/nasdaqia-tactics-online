@@ -160,9 +160,9 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
             </strong>
           </span>
           {forecast.isLethal ? (
-            <span className="pill pill-danger">☠ LETHAL CHECK</span>
+            <span className="pill pill-danger">LETHAL CHECK</span>
           ) : forecast.critIsLethal ? (
-            <span className="pill pill-warn">⚡ CRIT LETHAL</span>
+            <span className="pill pill-warn">CRIT LETHAL</span>
           ) : (
             <span className="pill pill-bull">NO COUNTER</span>
           )}

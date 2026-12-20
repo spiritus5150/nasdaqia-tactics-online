@@ -203,14 +203,14 @@ export const JukeboxScreen: React.FC = () => {
                   Closing Bell (142)
                 </button>
                 <button type="button" className="btn btn-sm" onClick={() => audioEngine.stopMusic()}>
-                  ■ Stop
+                  Stop
                 </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${audioSnap.muted ? 'btn-danger' : ''}`}
                   onClick={() => audioEngine.toggleMute()}
                 >
-                  {audioSnap.muted ? '🔇 Muted' : '🔊 Mute'}
+                  {audioSnap.muted ? 'Muted' : 'Mute'}
                 </button>
               </div>
             </div>
@@ -263,7 +263,7 @@ export const JukeboxScreen: React.FC = () => {
               className={`btn btn-touch ${tab === 'music' ? 'btn-active' : ''}`}
               onClick={() => setTab('music')}
             >
-              🎵 Music Tracks ({tracks.length})
+              Music Tracks ({tracks.length})
             </button>
             <button
               type="button"
@@ -272,7 +272,7 @@ export const JukeboxScreen: React.FC = () => {
               className={`btn btn-touch ${tab === 'sfx' ? 'btn-active' : ''}`}
               onClick={() => setTab('sfx')}
             >
-              ⚡ SFX Cues ({cues.length})
+              SFX Cues ({cues.length})
             </button>
           </div>
 
@@ -312,7 +312,7 @@ export const JukeboxScreen: React.FC = () => {
                         }}
                         aria-label={`Play ${tr.title}`}
                       >
-                        {isPlaying ? <EqualizerBars paused={audioSnap.muted} /> : '▶'}
+                        {isPlaying ? <EqualizerBars paused={audioSnap.muted} /> : 'PLAY'}
                       </button>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
@@ -371,11 +371,11 @@ export const JukeboxScreen: React.FC = () => {
                           <button
                             type="button"
                             className="btn btn-sm btn-touch"
-                            style={{ minWidth: 38, minHeight: 38 }}
+                            style={{ minWidth: 52, minHeight: 38 }}
                             onClick={() => audioEngine.playSfx(cue.id)}
                             aria-label={`Play SFX ${cue.label}`}
                           >
-                            ▶
+                            PLAY
                           </button>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>

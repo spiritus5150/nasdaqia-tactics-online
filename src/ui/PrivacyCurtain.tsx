@@ -26,7 +26,7 @@ export const PrivacyCurtain: React.FC = () => {
           Board vision and concealed Forecast of War positions are hidden until you tap ready.
         </p>
         <button type="button" className="btn btn-cta btn-lg btn-touch" onClick={dismissPrivacyCurtain}>
-          Reveal {isP1 ? 'P1' : 'P2'} Board ▶
+          Reveal {isP1 ? 'P1' : 'P2'} Board
         </button>
       </div>
     </div>

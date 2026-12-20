@@ -259,6 +259,52 @@ export function isLockdownImmune(unit: UnitInstance): boolean {
   return unit.defId === 'APP-SPC-3';
 }
 
+export interface CudaLockTargetCheck {
+  ok: boolean;
+  error?: ActionErrorCode;
+  reason?: string;
+}
+
+/**
+ * Canonical targeting eligibility for Nivi's `CUDA Lock` (`NIV-SKL-1`).
+ * Cannot target Goddesses, Signatures, Executives, or immune Elites (Lockdown Mode).
+ */
+export function checkCudaLockTarget(unit: UnitInstance): CudaLockTargetCheck {
+  if (unit.roleCategory === 'goddess') {
+    return {
+      ok: false,
+      error: 'INVALID_TARGET',
+      reason: `${unit.name} cannot be targeted — CUDA Lock cannot freeze Goddesses.`,
+    };
+  }
+  if (unit.roleCategory === 'signature') {
+    return {
+      ok: false,
+      error: 'INVALID_TARGET',
+      reason: `${unit.name} cannot be targeted — CUDA Lock cannot freeze Signatures.`,
+    };
+  }
+  if (unit.roleCategory === 'executive') {
+    return {
+      ok: false,
+      error: 'INVALID_TARGET',
+      reason: `${unit.name} cannot be targeted — CUDA Lock cannot freeze Executives.`,
+    };
+  }
+  if (isLockdownImmune(unit)) {
+    return {
+      ok: false,
+      error: 'LOCKDOWN_IMMUNE',
+      reason: `${unit.name} is immune to CUDA Lock (Lockdown Mode).`,
+    };
+  }
+  return { ok: true };
+}
+
+export function canCudaLockTarget(unit: UnitInstance): boolean {
+  return checkCudaLockTarget(unit).ok;
+}
+
 export function isActiveEffectPresent(state: GameState, kind: ActiveEffect['kind']): boolean {
   return state.globalEffects.some((e) => e.kind === kind && e.remainingTurns > 0);
 }
@@ -1314,8 +1360,9 @@ export function executeSkill(
       if (!target || !isUnitActiveOnBoard(target) || target.owner === actor.owner) {
         return fail('INVALID_TARGET', 'CUDA Lock requires a valid enemy unit.');
       }
-      if (isLockdownImmune(target)) {
-        return fail('LOCKDOWN_IMMUNE', `${target.name} is immune via Lockdown Mode.`);
+      const targetCheck = checkCudaLockTarget(target);
+      if (!targetCheck.ok) {
+        return fail(targetCheck.error ?? 'INVALID_TARGET', targetCheck.reason ?? 'Invalid CUDA Lock target.');
       }
       const cost = getEffectiveGoddessSkillCost(draft, actor.owner, skillId);
       if (player.hype < cost) return fail('INSUFFICIENT_HYPE', `Need ${cost} Hype.`);

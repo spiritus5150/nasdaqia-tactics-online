@@ -86,7 +86,7 @@ export const TutorialCoach: React.FC = () => {
             onClick={prevTutorial}
             aria-label="Previous step"
           >
-            ◀ Prev
+            Prev
           </button>
           <button
             type="button"
@@ -94,7 +94,7 @@ export const TutorialCoach: React.FC = () => {
             onClick={advanceTutorial}
             aria-label={isLast ? 'Finish tutorial' : 'Next step'}
           >
-            {isLast ? 'Finish ✓' : 'Next ▶'}
+            {isLast ? 'Finish' : 'Next'}
           </button>
         </div>
       </div>

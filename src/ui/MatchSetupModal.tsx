@@ -156,14 +156,14 @@ export const MatchSetupModal: React.FC = () => {
                   className={`btn btn-sm ${thumbMode === 'day' ? 'btn-active' : ''}`}
                   onClick={() => setThumbMode('day')}
                 >
-                  ☀ Day
+                  Day
                 </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${thumbMode === 'night' ? 'btn-active' : ''}`}
                   onClick={() => setThumbMode('night')}
                 >
-                  🌙 Night
+                  Night
                 </button>
               </div>
             </div>
@@ -189,11 +189,11 @@ export const MatchSetupModal: React.FC = () => {
                           className={`pill ${thumbMode === 'day' ? 'pill-warn' : 'pill-indigo'}`}
                           style={{ background: 'rgba(9, 14, 26, 0.85)' }}
                         >
-                          {thumbMode === 'day' ? '☀ DAY' : '🌙 NIGHT'}
+                          {thumbMode === 'day' ? 'DAY' : 'NIGHT'}
                         </span>
                         {isSelected && (
                           <span className="pill pill-bull" style={{ background: 'rgba(9, 14, 26, 0.9)' }}>
-                            ✓ SELECTED
+                            SELECTED
                           </span>
                         )}
                       </div>
@@ -210,7 +210,7 @@ export const MatchSetupModal: React.FC = () => {
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                         {track && (
                           <span className="pill pill-indigo tnum">
-                            ♪ {track.bpm} BPM
+                            {track.bpm} BPM
                           </span>
                         )}
                         {track?.hasChoir && (
@@ -345,7 +345,7 @@ export const MatchSetupModal: React.FC = () => {
               style={{ minHeight: 44 }}
               onClick={() => void startMatch()}
             >
-              Enter Blind Pick ▶
+              Enter Blind Pick
             </button>
           </div>
         </div>

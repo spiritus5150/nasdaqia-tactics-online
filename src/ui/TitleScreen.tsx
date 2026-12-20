@@ -196,7 +196,7 @@ export const TitleScreen: React.FC = () => {
                   className="btn btn-cta btn-touch"
                   onClick={() => void startQuickSkirmish()}
                 >
-                  PLAY SKIRMISH ▶
+                  PLAY SKIRMISH
                 </button>
                 <button
                   type="button"
@@ -204,7 +204,7 @@ export const TitleScreen: React.FC = () => {
                   data-testid="btn-ranked-skirmish"
                   onClick={() => openRankedPlaylist('paper')}
                 >
-                  RANKED SKIRMISH ★
+                  RANKED SKIRMISH
                 </button>
               </div>
             </div>
@@ -227,7 +227,7 @@ export const TitleScreen: React.FC = () => {
                   style={{ minHeight: 38, padding: '0 18px' }}
                   onClick={() => setOnlineModalOpen(true)}
                 >
-                  OPEN LOBBY ⚡
+                  OPEN LOBBY
                 </button>
                 <button
                   type="button"
@@ -235,7 +235,7 @@ export const TitleScreen: React.FC = () => {
                   data-testid="btn-ranked-online"
                   onClick={() => openRankedPlaylist('trading')}
                 >
-                  RANKED ONLINE ⚡
+                  RANKED ONLINE
                 </button>
               </div>
             </div>
@@ -311,35 +311,35 @@ export const TitleScreen: React.FC = () => {
               className="title-util-btn"
               onClick={() => void startTutorialMatch()}
             >
-              🎓 Tutorial
+              Tutorial
             </button>
             <button
               type="button"
               className="title-util-btn"
               onClick={() => setScreen('builder')}
             >
-              🛡 Army Builder
+              Army Builder
             </button>
             <button
               type="button"
               className="title-util-btn"
               onClick={() => setScreen('codex')}
             >
-              📖 Codex (141)
+              Codex (141)
             </button>
             <button
               type="button"
               className="title-util-btn"
               onClick={() => setScreen('jukebox')}
             >
-              🎵 Jukebox
+              Jukebox
             </button>
             <button
               type="button"
               className="title-util-btn"
               onClick={() => setScreen('replay')}
             >
-              ⏪ Replays
+              Replays
             </button>
           </div>
 
@@ -367,7 +367,7 @@ export const TitleScreen: React.FC = () => {
                 data-testid="title-now-playing"
                 style={{ fontSize: 'var(--type-micro)', color: audioMuted ? 'var(--text-muted)' : 'var(--hype-primary)' }}
               >
-                {audioMuted ? '🔇' : '♪'} {nowPlayingTitle}
+                {audioMuted ? 'MUTED' : 'LIVE'} · {nowPlayingTitle}
               </span>
             )}
             <span>5 Goddesses · 141 Entities · 9 Maps · 14 Tracks · 44 SFX</span>

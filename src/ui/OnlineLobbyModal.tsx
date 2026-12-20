@@ -209,7 +209,7 @@ export const OnlineLobbyModal: React.FC = () => {
                   className={`btn btn-sm btn-touch ${copiedLink ? 'btn-copy-ok' : ''}`}
                   onClick={() => void handleCopyLink()}
                 >
-                  {copiedLink ? '✓ Copied Link' : 'Copy Invite Link'}
+                  {copiedLink ? 'Copied Link' : 'Copy Invite Link'}
                 </button>
               )}
             </div>

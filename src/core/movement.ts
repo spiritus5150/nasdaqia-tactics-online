@@ -288,6 +288,19 @@ export function getFlankForX(
   return 2;
 }
 
+/**
+ * Returns true if a `2x2` footprint anchored at `x` spans across two different
+ * flanks (i.e. sits in between a flank border). 1x1 units never straddle.
+ */
+export function isFootprintStraddlingFlankBorder(
+  flankColumns: [[number, number], [number, number], [number, number]],
+  x: number,
+  footprint: Footprint
+): boolean {
+  if (footprint !== '2x2') return false;
+  return getFlankForX(x, flankColumns) !== getFlankForX(x + 1, flankColumns);
+}
+
 export function getFootprintTiles(x: number, y: number, footprint: Footprint): GridPos[] {
   if (footprint === '2x2') {
     return [
@@ -420,6 +433,7 @@ export function findNearestOpenPassableTile(
 
   const isFree = (ax: number, ay: number): boolean => {
     if (ax < 0 || ay < 0 || ax > maxX || ay > maxY) return false;
+    if (isFootprintStraddlingFlankBorder(state.flankColumns, ax, footprint)) return false;
     if (restrictFlank !== undefined && getFlankForX(ax, state.flankColumns) !== restrictFlank) {
       return false;
     }
@@ -650,6 +664,18 @@ export function evaluateMoveStep(
     };
   }
 
+  // 2x2 Signatures may never stop straddling a flank border
+  if (isFinalDestination && isFootprintStraddlingFlankBorder(state.flankColumns, toX, unit.footprint)) {
+    return {
+      ok: false,
+      cost: Number.POSITIVE_INFINITY,
+      error: 'FLANK_BORDER_STRADDLE',
+      crossesFlank,
+      fromFlank,
+      toFlank,
+    };
+  }
+
   const destTiles = getUnitTilesAt(toX, toY, unit);
   const prevTiles = getUnitTilesAt(fromX, fromY, unit);
   const prevSet = new Set(prevTiles.map((t) => `${t.x},${t.y}`));
@@ -761,6 +787,190 @@ export function evaluateMoveStep(
     ok: true,
     cost: terrainCost + toll,
     crossesFlank,
+    fromFlank,
+    toFlank,
+  };
+}
+
+/**
+ * Evaluates a `2x2` Signature full-commit horizontal crossing across a flank border
+ * from flush edge `(fromX, fromY)` through straddling `(fromX + dir, fromY)` to
+ * flush destination edge `(toX, toY)` (`toX === fromX + 2 * dir`, `toY === fromY`).
+ *
+ * - Without toll waiver: `max(step1Terrain, step2Terrain) + FLANK_CROSSING_MOV_TOLL` (4 MOV on plains)
+ * - With toll waiver (Alpha Bot / Metaverse Pivot): `step1Terrain + step2Terrain` (2 MOV on plains)
+ */
+export function evaluateSignatureBorderCommit(
+  state: GameState,
+  unit: UnitInstance,
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  startFlank: FlankIndex,
+  isFinalDestination: boolean
+): StepCheckResult {
+  const fromFlank = getFlankForX(fromX, state.flankColumns);
+  const toFlank = getFlankForX(toX, state.flankColumns);
+  const crossesFlank = fromFlank !== toFlank;
+
+  if (
+    unit.footprint !== '2x2' ||
+    toY !== fromY ||
+    Math.abs(toX - fromX) !== 2 ||
+    !crossesFlank
+  ) {
+    return {
+      ok: false,
+      cost: Number.POSITIVE_INFINITY,
+      error: 'INVALID_ACTION',
+      crossesFlank,
+      fromFlank,
+      toFlank,
+    };
+  }
+
+  const dir = toX > fromX ? 1 : -1;
+  const midX = fromX + dir;
+  if (
+    !isFootprintStraddlingFlankBorder(state.flankColumns, midX, '2x2') ||
+    isFootprintStraddlingFlankBorder(state.flankColumns, toX, '2x2')
+  ) {
+    return {
+      ok: false,
+      cost: Number.POSITIVE_INFINITY,
+      error: 'FLANK_BORDER_STRADDLE',
+      crossesFlank,
+      fromFlank,
+      toFlank,
+    };
+  }
+
+  // Hard flank exit lock check (strictly overrides toll waivers!)
+  const lockError = checkFlankExitLock(state, unit, fromFlank, toFlank);
+  if (lockError) {
+    return {
+      ok: false,
+      cost: Number.POSITIVE_INFINITY,
+      error: lockError,
+      crossesFlank: true,
+      fromFlank,
+      toFlank,
+    };
+  }
+
+  const midTiles = getUnitTilesAt(midX, fromY, unit);
+  const destTiles = getUnitTilesAt(toX, toY, unit);
+
+  // Check bounds, passability, and enemy collisions across intermediate AND destination footprints
+  for (const t of [...midTiles, ...destTiles]) {
+    if (t.x < 0 || t.y < 0 || t.x >= state.cols || t.y >= state.rows) {
+      return {
+        ok: false,
+        cost: Number.POSITIVE_INFINITY,
+        error: 'OUT_OF_BOUNDS',
+        crossesFlank: true,
+        fromFlank,
+        toFlank,
+      };
+    }
+    const tileType = getEffectiveTileType(state, t.x, t.y);
+    if (tileType === 'river') {
+      return {
+        ok: false,
+        cost: Number.POSITIVE_INFINITY,
+        error: 'IMPASSABLE_RIVER',
+        crossesFlank: true,
+        fromFlank,
+        toFlank,
+      };
+    }
+    if (tileType === 'wall') {
+      return {
+        ok: false,
+        cost: Number.POSITIVE_INFINITY,
+        error: 'IMPASSABLE_WALL',
+        crossesFlank: true,
+        fromFlank,
+        toFlank,
+      };
+    }
+    const occupant = hasUnitOnTile(state, t.x, t.y, unit.instanceId);
+    if (occupant && occupant.owner !== unit.owner) {
+      return {
+        ok: false,
+        cost: Number.POSITIVE_INFINITY,
+        error: 'OCCUPIED',
+        crossesFlank: true,
+        fromFlank,
+        toFlank,
+      };
+    }
+  }
+
+  if (isFinalDestination) {
+    for (const dt of destTiles) {
+      const occupant = hasUnitOnTile(state, dt.x, dt.y, unit.instanceId);
+      if (occupant) {
+        return {
+          ok: false,
+          cost: Number.POSITIVE_INFINITY,
+          error: 'OCCUPIED',
+          crossesFlank: true,
+          fromFlank,
+          toFlank,
+        };
+      }
+    }
+  }
+
+  let step1Terrain = 1;
+  let step2Terrain = 1;
+  const ignoreTerrain = ignoresTerrainMovPenalty(state, unit, startFlank);
+  if (!ignoreTerrain) {
+    const prevTiles = getUnitTilesAt(fromX, fromY, unit);
+    const startOnHighGround = prevTiles.some(
+      (pt) => getEffectiveTileType(state, pt.x, pt.y) === 'high_ground'
+    );
+    const col1X = dir > 0 ? midX + 1 : midX;
+    for (const cy of [fromY, fromY + 1]) {
+      const tt = getEffectiveTileType(state, col1X, cy);
+      if (!tt) continue;
+      const sc =
+        tt === 'high_ground'
+          ? startOnHighGround
+            ? 1
+            : 2
+          : (getEffectiveTerrainStats(state, col1X, cy).movCost ?? 1);
+      if (sc > step1Terrain) step1Terrain = sc;
+    }
+
+    const midOnHighGround = midTiles.some(
+      (mt) => getEffectiveTileType(state, mt.x, mt.y) === 'high_ground'
+    );
+    const col2X = dir > 0 ? toX + 1 : toX;
+    for (const cy of [fromY, fromY + 1]) {
+      const tt = getEffectiveTileType(state, col2X, cy);
+      if (!tt) continue;
+      const sc =
+        tt === 'high_ground'
+          ? midOnHighGround
+            ? 1
+            : 2
+          : (getEffectiveTerrainStats(state, col2X, cy).movCost ?? 1);
+      if (sc > step2Terrain) step2Terrain = sc;
+    }
+  }
+
+  const tollWaived = hasFlankTollWaiver(state, unit, startFlank);
+  const totalCost = tollWaived
+    ? step1Terrain + step2Terrain
+    : Math.max(step1Terrain, step2Terrain) + FLANK_CROSSING_MOV_TOLL;
+
+  return {
+    ok: true,
+    cost: totalCost,
+    crossesFlank: true,
     fromFlank,
     toFlank,
   };
@@ -887,6 +1097,7 @@ export function getLegalMoves(
     const cx = minIdx % cols;
     const cy = (minIdx - cx) / cols;
     const fromFlank = getFlankForX(cx, state.flankColumns);
+    const curStraddles = is2x2 && isFootprintStraddlingFlankBorder(state.flankColumns, cx, '2x2');
     const curOnHG = is2x2
       ? isHighGround[cy * cols + cx] === 1 ||
         isHighGround[cy * cols + cx + 1] === 1 ||
@@ -895,9 +1106,97 @@ export function getLegalMoves(
       : isHighGround[minIdx] === 1;
 
     for (let d = 0; d < 4; d++) {
-      const nx = cx + ORTHO_DIRS[d].x;
-      const ny = cy + ORTHO_DIRS[d].y;
+      const dx = ORTHO_DIRS[d].x;
+      const dy = ORTHO_DIRS[d].y;
+      const nx = cx + dx;
+      const ny = cy + dy;
       if (nx < 0 || ny < 0 || nx > maxX || ny > maxY) continue;
+
+      // Defensive: if a 2x2 unit ever started on a straddling column, disallow sliding along the border
+      if (curStraddles && dy !== 0) continue;
+
+      // 2x2 Signature Flank Border Rule: never stop on a straddling anchor — either stay on the edge
+      // or fully commit horizontally across the border into the destination flank.
+      if (is2x2 && dy === 0 && isFootprintStraddlingFlankBorder(state.flankColumns, nx, '2x2')) {
+        const commitX = cx + 2 * dx;
+        if (commitX < 0 || commitX > maxX) continue;
+        if (isFootprintStraddlingFlankBorder(state.flankColumns, commitX, '2x2')) continue;
+
+        const commitFlank = getFlankForX(commitX, state.flankColumns);
+        if (commitFlank === fromFlank) continue;
+
+        // Hard exit locks strictly override toll waivers
+        if (buckyInFlank[fromFlank]) continue;
+        const abOwner = alphaBotOwnerInFlank[fromFlank];
+        if (abOwner !== null && abOwner !== unit.owner) continue;
+
+        const midIdx = cy * cols + nx;
+        const commitIdx = cy * cols + commitX;
+        const m0 = midIdx;
+        const m1 = midIdx + 1;
+        const m2 = midIdx + cols;
+        const m3 = midIdx + cols + 1;
+        const c0 = commitIdx;
+        const c1 = commitIdx + 1;
+        const c2 = commitIdx + cols;
+        const c3 = commitIdx + cols + 1;
+
+        if (
+          passable[m0] === 0 ||
+          passable[m1] === 0 ||
+          passable[m2] === 0 ||
+          passable[m3] === 0 ||
+          passable[c0] === 0 ||
+          passable[c1] === 0 ||
+          passable[c2] === 0 ||
+          passable[c3] === 0 ||
+          occ[m0] === 2 ||
+          occ[m1] === 2 ||
+          occ[m2] === 2 ||
+          occ[m3] === 2 ||
+          occ[c0] === 2 ||
+          occ[c1] === 2 ||
+          occ[c2] === 2 ||
+          occ[c3] === 2
+        ) {
+          continue;
+        }
+
+        let step1Terrain = 1;
+        let step2Terrain = 1;
+        if (!ignoreTerrain) {
+          const col1X = dx > 0 ? nx + 1 : nx;
+          const col1Top = cy * cols + col1X;
+          const col1Bot = (cy + 1) * cols + col1X;
+          const s1a = isHighGround[col1Top] === 1 ? (curOnHG ? 1 : 2) : tileMovCost[col1Top];
+          const s1b = isHighGround[col1Bot] === 1 ? (curOnHG ? 1 : 2) : tileMovCost[col1Bot];
+          step1Terrain = Math.max(1, s1a, s1b);
+
+          const midOnHG =
+            isHighGround[m0] === 1 ||
+            isHighGround[m1] === 1 ||
+            isHighGround[m2] === 1 ||
+            isHighGround[m3] === 1;
+          const col2X = dx > 0 ? commitX + 1 : commitX;
+          const col2Top = cy * cols + col2X;
+          const col2Bot = (cy + 1) * cols + col2X;
+          const s2a = isHighGround[col2Top] === 1 ? (midOnHG ? 1 : 2) : tileMovCost[col2Top];
+          const s2b = isHighGround[col2Bot] === 1 ? (midOnHG ? 1 : 2) : tileMovCost[col2Bot];
+          step2Terrain = Math.max(1, s2a, s2b);
+        }
+
+        const commitCost = hasTollWaiver
+          ? step1Terrain + step2Terrain
+          : Math.max(step1Terrain, step2Terrain) + FLANK_CROSSING_MOV_TOLL;
+        const nextCost = minCost + commitCost;
+        if (nextCost > budget || nextCost >= bestCost[commitIdx]) continue;
+
+        bestCost[commitIdx] = nextCost;
+        parent[commitIdx] = minIdx;
+        queueIdx.push(commitIdx);
+        queueCost.push(nextCost);
+        continue;
+      }
 
       const toFlank = getFlankForX(nx, state.flankColumns);
       const crossesFlank = toFlank !== fromFlank;
@@ -968,6 +1267,10 @@ export function getLegalMoves(
     if (idx === startIdx || bestCost[idx] >= INF) continue;
     const x = idx % cols;
     const y = (idx - x) / cols;
+    // 2x2 Signatures may never rest straddling a flank border
+    if (is2x2 && isFootprintStraddlingFlankBorder(state.flankColumns, x, '2x2')) {
+      continue;
+    }
     // Disallow resting on friendly-occupied tiles (pass-through only)
     if (occ[idx] !== 0) continue;
     if (
@@ -986,16 +1289,23 @@ export function getLegalMoves(
     }
     revPath.reverse();
     const flanksEntered: FlankIndex[] = [];
+    const expandedPath: GridPos[] = revPath.length > 0 ? [revPath[0]] : [];
     for (let i = 1; i < revPath.length; i++) {
-      const pf = getFlankForX(revPath[i - 1].x, state.flankColumns);
-      const nf = getFlankForX(revPath[i].x, state.flankColumns);
+      const prevPt = revPath[i - 1];
+      const nextPt = revPath[i];
+      if (is2x2 && prevPt.y === nextPt.y && Math.abs(nextPt.x - prevPt.x) === 2) {
+        expandedPath.push({ x: (prevPt.x + nextPt.x) / 2, y: nextPt.y });
+      }
+      expandedPath.push(nextPt);
+      const pf = getFlankForX(prevPt.x, state.flankColumns);
+      const nf = getFlankForX(nextPt.x, state.flankColumns);
       if (nf !== pf) flanksEntered.push(nf);
     }
     results.push({
       x,
       y,
       cost: bestCost[idx],
-      path: revPath,
+      path: expandedPath,
       flanksEntered,
       crossesFlank: flanksEntered.length > 0,
     });
@@ -1017,7 +1327,7 @@ export interface MoveValidationResult {
 /**
  * Validates a `MOVE` action to `(toX, toY)` (optionally along an explicit path).
  * Produces exact error codes (`IMPASSABLE_RIVER`, `BLOCKED_BY_CUDA_LOCK_IN`,
- * `BLOCKED_BY_WEB_CRAWLING`, `INSUFFICIENT_MOV`, `OCCUPIED`, etc.).
+ * `BLOCKED_BY_WEB_CRAWLING`, `FLANK_BORDER_STRADDLE`, `INSUFFICIENT_MOV`, `OCCUPIED`, etc.).
  */
 export function validateMoveAction(
   state: GameState,
@@ -1034,6 +1344,17 @@ export function validateMoveAction(
       ok: false,
       error: 'OUT_OF_BOUNDS',
       message: `Destination (${toX},${toY}) is out of bounds for ${unit.footprint} footprint`,
+      cost: 0,
+      path: [],
+      flanksEntered: [],
+      crossesFlank: false,
+    };
+  }
+  if (isFootprintStraddlingFlankBorder(state.flankColumns, toX, unit.footprint)) {
+    return {
+      ok: false,
+      error: 'FLANK_BORDER_STRADDLE',
+      message: '2x2 Signatures cannot sit across flank borders — stop at the edge or commit fully across.',
       cost: 0,
       path: [],
       flanksEntered: [],
@@ -1094,9 +1415,106 @@ export function validateMoveAction(
     }
     let totalCost = 0;
     const flanksEntered: FlankIndex[] = [];
-    for (let i = 1; i < explicitPath.length; i++) {
+    let i = 1;
+    while (i < explicitPath.length) {
       const prev = explicitPath[i - 1];
       const next = explicitPath[i];
+
+      // 2x2 Signature full-commit border crossing: (prev) -> (mid straddling) -> (landing)
+      if (
+        unit.footprint === '2x2' &&
+        isFootprintStraddlingFlankBorder(state.flankColumns, next.x, '2x2')
+      ) {
+        if (i + 1 >= explicitPath.length) {
+          return {
+            ok: false,
+            error: 'FLANK_BORDER_STRADDLE',
+            message: '2x2 Signatures cannot stop straddling a flank border.',
+            cost: totalCost,
+            path: [],
+            flanksEntered: [],
+            crossesFlank: false,
+          };
+        }
+        const landing = explicitPath[i + 1];
+        const isFinal = i + 1 === explicitPath.length - 1;
+        if (
+          next.y !== prev.y ||
+          landing.y !== prev.y ||
+          landing.x - next.x !== next.x - prev.x
+        ) {
+          return {
+            ok: false,
+            error: 'FLANK_BORDER_STRADDLE',
+            message: '2x2 Signatures must cross flank borders straight through without turning on the border.',
+            cost: totalCost,
+            path: [],
+            flanksEntered: [],
+            crossesFlank: false,
+          };
+        }
+        const commitStep = evaluateSignatureBorderCommit(
+          state,
+          unit,
+          prev.x,
+          prev.y,
+          landing.x,
+          landing.y,
+          startFlank,
+          isFinal
+        );
+        if (!commitStep.ok) {
+          return {
+            ok: false,
+            error: commitStep.error ?? 'INVALID_ACTION',
+            message: `Border crossing blocked at (${landing.x},${landing.y}): ${commitStep.error}`,
+            cost: totalCost,
+            path: [],
+            flanksEntered: [],
+            crossesFlank: commitStep.crossesFlank,
+          };
+        }
+        totalCost += commitStep.cost;
+        if (commitStep.crossesFlank) flanksEntered.push(commitStep.toFlank);
+        i += 2;
+        continue;
+      }
+
+      // Direct 2-tile border-commit hop in explicit path: (prev) -> (landing)
+      if (
+        unit.footprint === '2x2' &&
+        next.y === prev.y &&
+        Math.abs(next.x - prev.x) === 2 &&
+        isFootprintStraddlingFlankBorder(state.flankColumns, (prev.x + next.x) / 2, '2x2')
+      ) {
+        const isFinal = i === explicitPath.length - 1;
+        const commitStep = evaluateSignatureBorderCommit(
+          state,
+          unit,
+          prev.x,
+          prev.y,
+          next.x,
+          next.y,
+          startFlank,
+          isFinal
+        );
+        if (!commitStep.ok) {
+          return {
+            ok: false,
+            error: commitStep.error ?? 'INVALID_ACTION',
+            message: `Border crossing blocked at (${next.x},${next.y}): ${commitStep.error}`,
+            cost: totalCost,
+            path: [],
+            flanksEntered: [],
+            crossesFlank: commitStep.crossesFlank,
+          };
+        }
+        totalCost += commitStep.cost;
+        if (commitStep.crossesFlank) flanksEntered.push(commitStep.toFlank);
+        i += 1;
+        continue;
+      }
+
       const isFinal = i === explicitPath.length - 1;
       const step = evaluateMoveStep(state, unit, prev.x, prev.y, next.x, next.y, startFlank, isFinal);
       if (!step.ok) {
@@ -1112,6 +1530,7 @@ export function validateMoveAction(
       }
       totalCost += step.cost;
       if (step.crossesFlank) flanksEntered.push(step.toFlank);
+      i += 1;
     }
     if (totalCost > budget) {
       return {

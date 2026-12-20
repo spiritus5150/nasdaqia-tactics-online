@@ -222,7 +222,7 @@ export const RankingsModal: React.FC = () => {
                     disabled={leaderboardLoading}
                     onClick={() => void refreshLeaderboards()}
                   >
-                    {leaderboardLoading ? 'Refreshing…' : '↻ Refresh'}
+                    {leaderboardLoading ? 'Refreshing…' : 'Refresh'}
                   </button>
                 )}
               </div>

@@ -8,6 +8,7 @@
  */
 
 import {
+  canCudaLockTarget,
   getEffectiveGoddessSkillCost,
   getFlankForUnitPos,
   getSkillDefLookupInfo,
@@ -30,6 +31,12 @@ export type SkillTargetType =
   | 'swap_two'
   | 'sunset_self';
 
+export interface SkillTargetRuleBadges {
+  canTarget: string;
+  cannotTarget: string;
+  immuneEnemyCount?: number;
+}
+
 export interface TargetingSkillState {
   actorId: string;
   actorName: string;
@@ -40,6 +47,7 @@ export interface TargetingSkillState {
   description: string;
   targetType: SkillTargetType;
   targetHint: string;
+  targetRuleBadges?: SkillTargetRuleBadges;
   timingNote: string | null;
   baseHypeCost: number;
   hypeCost: number;
@@ -60,7 +68,7 @@ export function inferSkillTargetType(skillId: string): SkillTargetType {
       return 'unit_ally';
     case 'MIC-SKL-2': // Acquisition Binge (<=50% enemy squad)
     case 'ALP-SKL-3': // Page Two Banishment (1 enemy squad)
-    case 'NIV-SKL-1': // CUDA Lock (1 enemy unit)
+    case 'NIV-SKL-1': // CUDA Lock (1 enemy squad)
     case 'MET-EXC-2-ACT': // Shadowban (1 non-Elite enemy)
       return 'unit_enemy';
     case 'APP-SKL-3': // One More Thing (target flank)
@@ -84,7 +92,7 @@ function getTargetHint(skillId: string, targetType: SkillTargetType, actorFlankN
       return 'Click any friendly unit on the board to heal to 100% HP.';
     case 'unit_enemy':
       if (skillId === 'MIC-SKL-2') {
-        return 'Click a highlighted enemy squad at <=50% HP (excludes Goddess/Exec/Sig/Lockdown).';
+        return 'Click a highlighted enemy squad at <=50% HP to permanently steal it.';
       }
       if (skillId === 'ALP-SKL-3') {
         return 'Click any highlighted enemy squad on the board to permanently banish it.';
@@ -92,7 +100,10 @@ function getTargetHint(skillId: string, targetType: SkillTargetType, actorFlankN
       if (skillId === 'MET-EXC-2-ACT') {
         return 'Click a highlighted non-Elite enemy unit to Shadowban for 2 rounds.';
       }
-      return 'Click any highlighted enemy unit on the board to freeze it for 1 turn.';
+      if (skillId === 'NIV-SKL-1') {
+        return 'Click any highlighted enemy squad on the board to freeze it for 1 turn.';
+      }
+      return 'Click any highlighted enemy unit on the board to cast.';
     case 'flank':
       return 'Choose West, Center, or East below (or click any tile in that flank).';
     case 'swap_two':
@@ -103,6 +114,72 @@ function getTargetHint(skillId: string, targetType: SkillTargetType, actorFlankN
     default:
       return `Affects ${actorFlankName} flank or entire board immediately on confirmation.`;
   }
+}
+
+function buildTargetRuleBadges(
+  state: GameState,
+  actor: UnitInstance,
+  skillId: string,
+  viewerPlayer: PlayerId
+): SkillTargetRuleBadges | undefined {
+  const isVisibleEnemy = (u: UnitInstance): boolean =>
+    isUnitActiveOnBoard(u) &&
+    u.owner !== actor.owner &&
+    (u.owner === viewerPlayer ||
+      !state.rules.fogOfWarActive ||
+      isUnitVisibleToPlayer(state, viewerPlayer, u));
+
+  const visibleEnemies = Object.values(state.units).filter(isVisibleEnemy);
+
+  if (skillId === 'NIV-SKL-1') {
+    const immuneEnemyCount = visibleEnemies.filter((u) => !canCudaLockTarget(u)).length;
+    return {
+      canTarget: 'Basic, Advanced & non-immune Elite enemy squads',
+      cannotTarget: 'Goddesses, Signatures, Executives & immune Elites (Lockdown Mode)',
+      immuneEnemyCount,
+    };
+  }
+  if (skillId === 'MIC-SKL-2') {
+    const immuneEnemyCount = visibleEnemies.filter(
+      (u) =>
+        u.isUnstealable ||
+        u.roleCategory === 'goddess' ||
+        u.roleCategory === 'executive' ||
+        u.roleCategory === 'signature' ||
+        isLockdownImmune(u) ||
+        u.hp * 2 > u.maxHp
+    ).length;
+    return {
+      canTarget: 'Enemy squads at <=50% HP',
+      cannotTarget: 'Goddesses, Signatures, Executives, Lockdown Mode & >50% HP units',
+      immuneEnemyCount,
+    };
+  }
+  if (skillId === 'ALP-SKL-3') {
+    const immuneEnemyCount = visibleEnemies.filter(
+      (u) =>
+        u.isUnstealable ||
+        u.roleCategory === 'goddess' ||
+        u.roleCategory === 'executive' ||
+        u.roleCategory === 'signature'
+    ).length;
+    return {
+      canTarget: 'Enemy Basic, Advanced & Elite squads',
+      cannotTarget: 'Goddesses, Signatures & Executives (Unstealable)',
+      immuneEnemyCount,
+    };
+  }
+  if (skillId === 'MET-EXC-2-ACT') {
+    const immuneEnemyCount = visibleEnemies.filter(
+      (u) => !isNonEliteCheck(u) || isLockdownImmune(u)
+    ).length;
+    return {
+      canTarget: 'Non-Elite enemy squads (Basic & Advanced)',
+      cannotTarget: 'Goddesses, Signatures, Executives & all Elite units',
+      immuneEnemyCount,
+    };
+  }
+  return undefined;
 }
 
 function countValidTargets(
@@ -152,7 +229,7 @@ function countValidTargets(
           continue;
         }
       } else if (skillId === 'NIV-SKL-1') {
-        if (isLockdownImmune(u)) continue;
+        if (!canCudaLockTarget(u)) continue;
       } else if (skillId === 'MET-EXC-2-ACT') {
         if (!isNonEliteCheck(u) || isLockdownImmune(u)) continue;
       }
@@ -267,6 +344,7 @@ export function buildSkillPreview(
   }
 
   const validTargetCount = countValidTargets(state, actor, skillId, targetType, viewerPlayer);
+  const targetRuleBadges = buildTargetRuleBadges(state, actor, skillId, viewerPlayer);
 
   let disabledReason: string | null = null;
   if (state.phase !== 'PLAYING') {
@@ -303,6 +381,7 @@ export function buildSkillPreview(
     description,
     targetType,
     targetHint: getTargetHint(skillId, targetType, actorFlankName),
+    targetRuleBadges,
     timingNote,
     baseHypeCost,
     hypeCost,

@@ -156,7 +156,7 @@ export const ReplayViewerScreen: React.FC = () => {
           </h1>
           {selectedReplay && (
             <span className={`pill ${playbackState.hashOk ? 'pill-bull' : 'pill-danger'} tnum`}>
-              {playbackState.hashOk ? '✓ STATE HASH OK' : '⚠ DRIFT DETECTED'}
+              {playbackState.hashOk ? 'STATE HASH OK' : 'DRIFT DETECTED'}
             </span>
           )}
         </div>
@@ -197,7 +197,7 @@ export const ReplayViewerScreen: React.FC = () => {
               title={!codeInput.trim() ? 'Paste a replay code or JSON first' : 'Load replay share code'}
               onClick={handleImport}
             >
-              {importFeedback === 'ok' ? '✓ Loaded' : importFeedback === 'err' ? 'Invalid' : 'Load Code'}
+              {importFeedback === 'ok' ? 'Loaded' : importFeedback === 'err' ? 'Invalid' : 'Load Code'}
             </button>
             <button
               type="button"
@@ -206,7 +206,7 @@ export const ReplayViewerScreen: React.FC = () => {
               title={!selectedReplay ? 'Select a replay to export' : 'Copy replay share code'}
               onClick={() => void handleExport()}
             >
-              {copiedCode ? '✓ Copied' : 'Export'}
+              {copiedCode ? 'Copied' : 'Export'}
             </button>
           </div>
 
@@ -293,7 +293,7 @@ export const ReplayViewerScreen: React.FC = () => {
               }}
               aria-label="Step backward"
             >
-              ◀ Step
+              Prev
             </button>
             <button
               type="button"
@@ -305,7 +305,7 @@ export const ReplayViewerScreen: React.FC = () => {
               }}
               aria-label={playing ? 'Pause replay' : 'Play replay'}
             >
-              {playing ? '⏸ Pause' : stepIdx >= totalActions && totalActions > 0 ? '↺ Replay' : '▶ Play'}
+              {playing ? 'Pause' : stepIdx >= totalActions && totalActions > 0 ? 'Replay' : 'Play'}
             </button>
             <button
               type="button"
@@ -317,7 +317,7 @@ export const ReplayViewerScreen: React.FC = () => {
               }}
               aria-label="Step forward"
             >
-              Step ▶
+              Next
             </button>
             <input
               type="range"

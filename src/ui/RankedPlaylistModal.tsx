@@ -350,7 +350,7 @@ export const RankedPlaylistModal: React.FC = () => {
               data-testid="ranked-playlist-start-btn"
               onClick={() => void startRankedSkirmish(selectedTier)}
             >
-              Queue Ranked Skirmish ▶
+              Queue Ranked Skirmish
             </button>
           ) : isSearching ? (
             <button
@@ -372,8 +372,8 @@ export const RankedPlaylistModal: React.FC = () => {
               {isMatchedOrConnecting
                 ? 'Connecting…'
                 : !authUser
-                  ? 'Sign In to Queue ⚡'
-                  : 'Find Ranked Match ⚡'}
+                  ? 'Sign In to Queue'
+                  : 'Find Ranked Match'}
             </button>
           )}
         </div>

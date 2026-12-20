@@ -272,7 +272,7 @@ export const DraftScreen: React.FC = () => {
                           setFlippedHyper((prev) => ({ ...prev, [g.id]: !prev[g.id] }));
                         }}
                       >
-                        {isHyper ? 'Human' : 'Hyper ✨'}
+                        {isHyper ? 'Human' : 'Hyper'}
                       </button>
                     </div>
                     <div className="goddess-card-art">
@@ -396,7 +396,7 @@ export const DraftScreen: React.FC = () => {
                     }
                   }}
                 >
-                  Confirm Blind Pick ▶
+                  Confirm Blind Pick
                 </button>
               </div>
             )}
@@ -437,7 +437,7 @@ export const DraftScreen: React.FC = () => {
           All Factions
         </button>
         <button type="button" className="btn btn-sm" onClick={applyPreset}>
-          ⚡ Load {chosenFaction} Preset
+          Load {chosenFaction} Preset
         </button>
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDraftIds([])}>
           Clear
@@ -557,7 +557,7 @@ export const DraftScreen: React.FC = () => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', gap: 6 }}>
                   <span className={`font-mono tnum ${locked || isMaxCopy ? 'text-warn' : 'text-muted'}`} style={{ fontSize: 'var(--type-micro)' }}>
                     {locked
-                      ? '🔒 Tier Locked'
+                      ? 'Tier Locked'
                       : isMaxCopy
                         ? `Copy ${count}/${maxCopies} (MAX)`
                         : isExecFull || isSigFull || isFodderFull || isSquadsFull
@@ -702,7 +702,7 @@ export const DraftScreen: React.FC = () => {
             submitArmyDraft(draftIds, draftPlayer);
           }}
         >
-          Lock Army &amp; Deploy ▶
+          Lock Army &amp; Deploy
         </button>
       </div>
     </div>

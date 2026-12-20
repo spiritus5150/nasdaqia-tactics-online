@@ -216,9 +216,9 @@ def main() -> int:
 
             page.screenshot(path=str(OUT_DIR / "goddess_pick_live_desktop.png"))
 
-            # Toggle Hyper ✨ on Appla card
+            # Toggle Hyper on Appla card
             appla_card = page.locator('.goddess-card[data-faction="appla"]').first
-            appla_card.get_by_role("button", name="Hyper ✨").click()
+            appla_card.get_by_role("button", name="Hyper").click()
             time.sleep(0.15)
             hyper_atk = page.locator('[data-testid="goddess-stat-atk-appla"]').inner_text().replace("\n", " ").strip()
             hyper_def = page.locator('[data-testid="goddess-stat-def-appla"]').inner_text().replace("\n", " ").strip()

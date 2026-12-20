@@ -96,7 +96,7 @@ export const EnterExchangeScreen: React.FC = () => {
 
             <div className="enter-exchange-audio-row">
               <span className="enter-exchange-audio-hint">
-                ♪ Audio &amp; Live Soundtrack Enabled on Entry
+                Audio &amp; Live Soundtrack Enabled on Entry
               </span>
               <button
                 type="button"

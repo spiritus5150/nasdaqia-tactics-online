@@ -60,7 +60,7 @@ export const SettingsDrawer: React.FC = () => {
                   triggerForfeit();
                 }}
               >
-                🏳 Forfeit Match
+                Forfeit Match
               </button>
             )}
             <button
@@ -192,7 +192,7 @@ export const SettingsDrawer: React.FC = () => {
             setScreen('jukebox');
           }}
         >
-          🎵 Open Sound Test Jukebox
+          Open Sound Test Jukebox
         </button>
       </section>
 
@@ -208,8 +208,8 @@ export const SettingsDrawer: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
             {([
               ['auto', 'Auto'],
-              ['day', '☀ Day'],
-              ['night', '🌙 Night'],
+              ['day', 'Day'],
+              ['night', 'Night'],
             ] as Array<[DayNightMode, string]>).map(([mode, label]) => (
               <button
                 key={mode}

@@ -162,7 +162,7 @@
       "mov_cost_1x1": 3,
       "mov_cost_note": "+3 MOV crossing toll (waived by Alpha Bot / Metaverse Pivot)",
       "passable_2x2": true,
-      "passable_2x2_note": "Toll paid once when top-left anchor crosses boundary.",
+      "passable_2x2_note": "2x2 Signatures cannot sit straddling a flank border — they must stop flush on the flank edge or fully commit to crossing completely into the adjacent flank.",
       "cover_def_bonus": null,
       "ranged_hit_mod_pct": null,
       "hp_or_hype_effect": "Triggers Alpha Bot +1 Hype Monetized Flank entry check.",
