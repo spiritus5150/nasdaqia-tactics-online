@@ -2600,37 +2600,38 @@
 .mode-card-actions .btn {
   min-height: 38px;
   font-size: 0.78rem;
-  padding: 0 14px;
+  padding: 0 18px;
 }
 
 .btn-ranked-paper {
-  background: rgba(30, 41, 59, 0.9);
-  border: 1px solid rgba(129, 140, 248, 0.55);
-  color: #e0e7ff;
+  clip-path: var(--clip-cta);
+  border: none;
+  background: linear-gradient(135deg, var(--accent-primary-deep), var(--accent-primary));
+  color: var(--text-primary);
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: var(--shadow-cta);
 }
 
 .btn-ranked-paper:hover {
-  background: rgba(49, 46, 129, 0.75);
-  border-color: var(--accent-primary-hover);
-  color: #ffffff;
+  filter: brightness(1.1);
 }
 
 .btn-ranked-online {
-  background: rgba(11, 45, 82, 0.78);
-  border: 1px solid rgba(212, 175, 55, 0.55);
-  color: #fef3c7;
+  clip-path: var(--clip-cta);
+  border: none;
+  background: linear-gradient(135deg, var(--hype-ember), var(--hype-core), var(--hype-peak));
+  color: var(--text-inverse);
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .btn-ranked-online:hover {
-  background: rgba(15, 58, 104, 0.92);
-  border-color: #f59e0b;
-  color: #ffffff;
+  filter: brightness(1.08);
 }
 
 .btn-soon-chip {

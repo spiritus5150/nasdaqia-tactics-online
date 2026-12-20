@@ -200,7 +200,7 @@ export const TitleScreen: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ranked-paper btn-touch"
+                  className="btn btn-cta btn-ranked-paper btn-touch"
                   data-testid="btn-ranked-skirmish"
                   onClick={() => openRankedPlaylist('paper')}
                 >
@@ -224,14 +224,13 @@ export const TitleScreen: React.FC = () => {
                 <button
                   type="button"
                   className="btn btn-hype btn-touch"
-                  style={{ minHeight: 38, padding: '0 18px' }}
                   onClick={() => setOnlineModalOpen(true)}
                 >
                   OPEN LOBBY
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ranked-online btn-touch"
+                  className="btn btn-hype btn-ranked-online btn-touch"
                   data-testid="btn-ranked-online"
                   onClick={() => openRankedPlaylist('trading')}
                 >
