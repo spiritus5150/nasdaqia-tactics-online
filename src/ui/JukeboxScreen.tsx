@@ -21,6 +21,18 @@ const SFX_CATEGORY_LABELS: Record<string, string> = {
   event: 'Bells & Match Events',
 };
 
+function formatDuration(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0s';
+  if (sec >= 60) {
+    const mins = Math.floor(sec / 60);
+    const secs = Math.round(sec % 60);
+    if (secs === 60) return `${mins + 1}:00`;
+    return `${mins}:${String(secs).padStart(2, '0')}`;
+  }
+  if (sec < 10) return `${sec.toFixed(1)}s`;
+  return `${Math.round(sec)}s`;
+}
+
 const EqualizerBars: React.FC<{ paused?: boolean }> = ({ paused = false }) => (
   <span className={`eq-bars ${paused ? 'is-paused' : ''}`} aria-hidden="true">
     <span className="eq-bar" />
@@ -164,7 +176,7 @@ export const JukeboxScreen: React.FC = () => {
                 </div>
                 <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
                   {currentTrack
-                    ? `${currentTrack.genre} · ${currentTrack.bpm} BPM${currentTrack.hasChoir ? ' · CHOIR & CHANTING' : ''}`
+                    ? `${currentTrack.genre} · ${currentTrack.bpm} BPM · ${formatDuration(currentTrack.durationSec)}${currentTrack.hasChoir ? ' · CHOIR & CHANTING' : ''}`
                     : 'Live Web Audio AnalyserNode Spectrum'}
                 </div>
               </div>
@@ -314,7 +326,7 @@ export const JukeboxScreen: React.FC = () => {
                         </div>
                         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
                           <span className="pill pill-flat tnum">{tr.bpm} BPM</span>
-                          <span className="pill pill-flat tnum">{tr.durationSec.toFixed(0)}s</span>
+                          <span className="pill pill-flat tnum" data-testid={`jukebox-duration-${tr.id}`}>{formatDuration(tr.durationSec)}</span>
                           {!tr.loop && <span className="pill pill-warn">Sting</span>}
                           {tr.hasChoir && <span className="pill pill-hype">Choir</span>}
                           {tr.mapId && <span className="pill pill-indigo">{tr.mapId.replace(/^(small|medium|large)_/, '').replace(/_/g, ' ')}</span>}

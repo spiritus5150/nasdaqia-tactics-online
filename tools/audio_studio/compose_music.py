@@ -30,6 +30,7 @@ import subprocess
 import sys
 import time
 import wave
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Sequence
@@ -250,6 +251,44 @@ class ScoreBuilder:
         mid.save(str(path))
 
 
+def add_nasdaqia_leitmotif(
+    sb: ScoreBuilder,
+    ch: int,
+    root_name: str,
+    octave: int,
+    bar_start: int,
+    vel: int = 96,
+    minor: bool = True,
+    answer: bool = True,
+) -> None:
+    """
+    Signature Nasdaqia 2-bar Wall Street / JRPG heroic fanfare motif:
+    Ascending [1 -> 5 -> b7 -> 8] call with crisp syncopation + answering cadence.
+    """
+    r = note(root_name, octave)
+    b0 = bar_start * 4.0
+    third = 3 if minor else 4
+    call = [
+        (0.0, r, 0.75),
+        (0.75, r + 7, 0.75),
+        (1.5, r + 10, 0.5),
+        (2.0, r + 12, 1.25),
+        (3.25, r + 10, 0.5),
+    ]
+    for off, p, d in call:
+        sb.add_note(ch, p, b0 + off, d, vel=vel, humanize_ms=2.5)
+    if answer:
+        b1 = (bar_start + 1) * 4.0
+        resp = [
+            (0.0, r + 7, 0.75),
+            (0.75, r + 5, 0.5),
+            (1.25, r + third, 0.75),
+            (2.0, r + 7, 1.75),
+        ]
+        for off, p, d in resp:
+            sb.add_note(ch, p, b1 + off, d, vel=max(40, vel - 4), humanize_ms=2.5)
+
+
 # ---------------------------------------------------------------------------
 # Custom Analog Electronic DSP Layers (Kick, Acid 303, Gated Snare, Anvil, Bells)
 # ---------------------------------------------------------------------------
@@ -323,8 +362,22 @@ def synth_gated_snare(dur_s: float = 0.36) -> np.ndarray:
     return np.tanh(snare * 1.45) / math.tanh(1.45)
 
 
+_ACID_NOTE_CACHE: dict[tuple[int, int, int, int, int, int], np.ndarray] = {}
+
+
 def synth_acid_note(midi_note: int, dur_s: float, cutoff_start: float = 280.0, cutoff_peak: float = 2600.0, res: float = 0.78, accent: float = 1.0) -> np.ndarray:
-    """Squelchy resonant TB-303 style sawtooth filter-sweep note."""
+    """Squelchy resonant TB-303 style sawtooth filter-sweep note (quantized cache for fast 2-3 min renders)."""
+    key = (
+        int(midi_note),
+        int(round(dur_s * 100.0)),
+        int(round(cutoff_start / 30.0)),
+        int(round(cutoff_peak / 80.0)),
+        int(round(res * 40.0)),
+        int(round(accent * 20.0)),
+    )
+    cached = _ACID_NOTE_CACHE.get(key)
+    if cached is not None:
+        return cached
     n = max(128, int(dur_s * SR))
     t = np.arange(n) / SR
     f0 = cs.midi_to_hz(midi_note)
@@ -358,6 +411,8 @@ def synth_acid_note(midi_note: int, dur_s: float, cutoff_start: float = 280.0, c
     # Subtle soft diode clipping for authentic acid bite
     amp_env = np.minimum(1.0, t / 0.004) * np.exp(-t / max(0.11, dur_s * 0.82))
     out = np.tanh(out * (1.85 * accent)) / math.tanh(1.85 * accent) * amp_env
+    if len(_ACID_NOTE_CACHE) < 2048:
+        _ACID_NOTE_CACHE[key] = out
     return out
 
 
@@ -580,13 +635,13 @@ def export_mastered_formats(wav_path: Path, ogg_path: Path, mp3_path: Path, is_l
         # Short one-shots: transparent loudness match with headroom against lossy Opus/MP3 overshoot
         af = "highpass=f=30,volume=-2.2dB,alimiter=limit=0.82:attack=5:release=60:level=disabled"
 
-    # Export Opus OGG (80k stereo @ 48kHz — super crisp & lean)
+    # Export Opus OGG (72k stereo @ 48kHz — super crisp & lean for 2-3 min tracks)
     r_ogg = subprocess.run(
         [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
             "-i", str(wav_path), "-af", af,
             "-ar", "48000", "-ac", "2",
-            "-c:a", "libopus", "-b:a", "80k", "-vbr", "on", "-compression_level", "10", "-application", "audio",
+            "-c:a", "libopus", "-b:a", "72k", "-vbr", "on", "-compression_level", "10", "-application", "audio",
             str(ogg_path),
         ],
         capture_output=True, text=True, check=False,
@@ -691,283 +746,415 @@ def _finalize_midi_track(
 # 14 FULL-LENGTH, MUSICAL, DISTINCT COMPOSITIONS
 # ===========================================================================
 
-# 1. Title / Lobby — Upbeat Synth-Jazz Trading Floor Groove (112 BPM, 28 bars = 60.0s)
+# 1. Title / Lobby — Upbeat Synth-Jazz Trading Floor Groove (112 BPM, 68 bars = 145.7s)
 def build_title_lobby() -> tuple[np.ndarray, float]:
-    bpm, bars = 112, 28
+    bpm, bars = 112, 68
     sb = ScoreBuilder(bpm, bars, swing=0.14, seed=101)
     sb.setup_channel(0, 4, vol=104, pan=54, reverb=48, chorus=28)    # Rhodes EP
     sb.setup_channel(1, 33, vol=106, pan=64, reverb=16, chorus=8)    # Fingered Electric Bass
-    sb.setup_channel(2, 61, vol=78, pan=82, reverb=42, chorus=12)    # Brass Section stabs
+    sb.setup_channel(2, 61, vol=82, pan=82, reverb=42, chorus=12)    # Brass Section stabs
     sb.setup_channel(3, 11, vol=88, pan=44, reverb=60, chorus=20)    # Vibraphone lead/melody
     sb.setup_channel(4, 73, vol=82, pan=74, reverb=62, chorus=15)    # Flute countermelody
     sb.setup_channel(5, 89, vol=62, pan=64, reverb=68, chorus=35)    # Warm Synth Pad
+    sb.setup_channel(6, 56, vol=90, pan=70, reverb=54, chorus=16)    # Lounge Solo Trumpet
     sb.setup_channel(9, 32, vol=94, pan=64, reverb=32, chorus=0)     # Jazz Kit
 
-    prog_a = ["Fm9", "Bb13" if "Bb13" in CHORD_INTERVALS else "Bb9", "Ebmaj9", "C7#9",
-              "Fm9", "Bb9", "Abmaj7", "G7"]
-    prog_b = ["Dbmaj9", "C7#9", "Fm9", "Bb9",
-              "Ebmaj9", "Abmaj9", "Gm7", "C7#9"]
-    prog_br = ["Bbm9", "Eb9", "Abmaj9", "Dbmaj7",
-               "Gm7", "C7#9", "Fm9", "G7"]
-    full = prog_a + prog_b + prog_br + ["Fm9", "Bb9", "Ebmaj9", "C7#9"]  # 28 bars
+    prog_intro = ["Fm9", "Bb9", "Ebmaj9", "C7#9"]  # 4
+    prog_a = ["Fm9", "Bb9", "Ebmaj9", "C7#9", "Fm9", "Bb9", "Abmaj7", "G7",
+              "Fm9", "Bb9", "Ebmaj9", "C7#9", "Dbmaj9", "Gm7", "C7#9", "C7#9"]  # 16
+    prog_b = ["Dbmaj9", "C7#9", "Fm9", "Bb9", "Ebmaj9", "Abmaj9", "Gm7", "C7#9"]  # 8
+    prog_brk = ["Bbm9", "Eb9", "Abmaj9", "Dbmaj7", "Gm7", "C7#9", "Fm9", "G7"]  # 8
+    prog_solo = ["Fm9", "Bb9", "Ebmaj9", "Abmaj9", "Dbmaj9", "Gm7", "C7#9", "Fm9",
+                 "Bbm9", "Eb9", "Abmaj9", "C7#9"]  # 12
+    prog_climax = ["Fm9", "Bb9", "Ebmaj9", "C7#9", "Dbmaj9", "Eb9", "Abmaj9", "G7",
+                   "Fm9", "Bb9", "Ebmaj9", "Abmaj9", "Dbmaj9", "Gm7", "C7#9", "C7#9"]  # 16
+    prog_out = ["Fm9", "Bb9", "Ebmaj9", "C7#9"]  # 4
+    full = prog_intro + prog_a + prog_b + prog_brk + prog_solo + prog_climax + prog_out  # 68 bars
 
-    # Catchy jazz-fusion vibraphone motif
     motif_a = [
         [(0.0, "C", 5, 0.75), (1.0, "Eb", 5, 0.5), (1.5, "G", 5, 1.0), (2.75, "F", 5, 0.5), (3.25, "Eb", 5, 0.75)],
         [(0.0, "D", 5, 1.0), (1.5, "C", 5, 0.5), (2.0, "Bb", 4, 1.25), (3.5, "A", 4, 0.5)],
         [(0.0, "G", 5, 0.75), (1.0, "F", 5, 0.5), (1.5, "D", 5, 1.0), (3.0, "C", 5, 0.75)],
         [(0.5, "Eb", 5, 0.5), (1.0, "D", 5, 0.5), (1.5, "C", 5, 0.75), (2.5, "E", 5, 1.0)],
     ]
+    solo_trp = [
+        [(0.0, "C", 5, 0.5), (0.5, "Eb", 5, 0.5), (1.0, "F", 5, 0.75), (1.75, "G", 5, 0.75), (2.5, "Ab", 5, 1.0)],
+        [(0.0, "G", 5, 0.5), (0.5, "F", 5, 0.5), (1.0, "Eb", 5, 0.75), (2.0, "D", 5, 1.0), (3.25, "C", 5, 0.5)],
+        [(0.0, "Bb", 4, 0.75), (1.0, "D", 5, 0.5), (1.5, "F", 5, 0.75), (2.5, "G", 5, 1.25)],
+        [(0.5, "Ab", 5, 0.5), (1.0, "G", 5, 0.5), (1.5, "F", 5, 0.5), (2.0, "E", 5, 1.0), (3.0, "G", 5, 0.75)],
+    ]
 
     for bar, sym in enumerate(full):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=3)
         r_bass = note(root, 2)
-        section = "A" if bar < 8 else ("B" if bar < 16 else ("BR" if bar < 24 else "RET"))
+        if bar < 4:
+            section = "INTRO"
+        elif bar < 20:
+            section = "A"
+        elif bar < 28:
+            section = "B"
+        elif bar < 36:
+            section = "BRK"
+        elif bar < 48:
+            section = "SOLO"
+        elif bar < 64:
+            section = "CLIMAX"
+        else:
+            section = "OUT"
 
         # Rhodes syncopated comping
-        comp_hits = [(0.0, 1.25, 76), (1.5, 0.75, 68), (2.5, 0.5, 74), (3.25, 0.65, 70)] if section != "BR" else [(0.0, 2.0, 72), (2.5, 1.25, 78)]
+        if section in ("INTRO", "BRK"):
+            comp_hits = [(0.0, 2.2, 70), (2.5, 1.25, 74)]
+        elif section == "CLIMAX":
+            comp_hits = [(0.0, 1.0, 84), (1.25, 0.65, 76), (2.0, 0.75, 82), (3.0, 0.85, 80)]
+        else:
+            comp_hits = [(0.0, 1.25, 76), (1.5, 0.75, 68), (2.5, 0.5, 74), (3.25, 0.65, 70)]
         for off, dur, vel in comp_hits:
             sb.add_chord(0, ch_notes, b0 + off, dur, vel=vel, strum_beats=0.025)
 
-        # Warm pad in B & Bridge
-        if section in ("B", "BR", "RET"):
-            sb.add_chord(5, [n + 12 for n in ch_notes[:4]], b0, 3.85, vel=46 if section != "BR" else 56)
+        # Warm pad
+        if section in ("B", "BRK", "SOLO", "CLIMAX", "OUT"):
+            sb.add_chord(5, [n + 12 for n in ch_notes[:4]], b0, 3.85, vel=58 if section in ("BRK", "CLIMAX") else 46)
 
-        # Walking/syncopated jazz-funk bass
+        # Walking / syncopated jazz-funk bass
         walk = [r_bass, r_bass + 7, r_bass + 10 if "m" in sym or "7" in sym else r_bass + 9, r_bass + 11 if bar % 2 == 0 else r_bass + 5]
-        sb.add_note(1, walk[0], b0 + 0.0, 0.85, vel=96)
-        sb.add_note(1, walk[1], b0 + 1.0, 0.45, vel=82)
-        sb.add_note(1, walk[1] - 2 if section == "A" else walk[2], b0 + 1.5, 0.85, vel=86)
-        sb.add_note(1, walk[2], b0 + 2.5, 0.45, vel=80)
-        sb.add_note(1, walk[3], b0 + 3.0, 0.85, vel=88)
+        if section == "INTRO":
+            sb.add_note(1, walk[0], b0 + 0.0, 1.8, vel=88)
+            sb.add_note(1, walk[2], b0 + 2.0, 1.6, vel=84)
+        elif section == "BRK":
+            sb.add_note(1, walk[0], b0 + 0.0, 2.2, vel=82)
+            sb.add_note(1, walk[1], b0 + 2.5, 1.2, vel=78)
+        else:
+            sb.add_note(1, walk[0], b0 + 0.0, 0.85, vel=98)
+            sb.add_note(1, walk[1], b0 + 1.0, 0.45, vel=84)
+            sb.add_note(1, walk[1] - 2 if section == "A" else walk[2], b0 + 1.5, 0.85, vel=88)
+            sb.add_note(1, walk[2], b0 + 2.5, 0.45, vel=82)
+            sb.add_note(1, walk[3], b0 + 3.0, 0.85, vel=90)
 
-        # Brass stabs on turnarounds and B section
-        if section in ("B", "RET") and bar % 2 == 0:
+        # Brass stabs & climax rally
+        if section == "CLIMAX":
+            sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0 + 0.0, 0.28, vel=92)
+            sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0 + 1.5, 0.22, vel=82)
+            sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0 + 2.75, 0.30, vel=90)
+        elif section in ("B", "OUT") and bar % 2 == 0:
             sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0 + 0.0, 0.28, vel=86)
             sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0 + 2.5, 0.22, vel=78)
-        elif bar in (3, 7, 15, 23, 27):
-            sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0 + 3.0, 0.45, vel=90)
+        elif bar in (3, 11, 19, 27, 35, 47, 63, 67):
+            sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0 + 3.0, 0.48, vel=92)
 
-        # Vibraphone lead (A & RET) / Flute countermelody (B & BR)
-        if section in ("A", "RET"):
+        # Lead voices by section
+        if section == "INTRO":
+            sb.add_note(3, ch_notes[-1] + 12, b0 + 0.5, 1.5, vel=74)
+            sb.add_note(3, ch_notes[1] + 24, b0 + 2.25, 1.25, vel=78)
+        elif section in ("A", "OUT"):
             for off, nm, oc, d in motif_a[bar % 4]:
-                sb.add_note(3, note(nm, oc), b0 + off, d, vel=84 + (8 if section == "RET" else 0))
-            if bar >= 4:
-                sb.add_note(4, note(root, 5), b0 + 2.0, 1.5, vel=66)
+                sb.add_note(3, note(nm, oc), b0 + off, d, vel=86 + (6 if section == "OUT" else 0))
+            if bar >= 12 or section == "OUT":
+                sb.add_note(4, note(root, 5), b0 + 2.0, 1.5, vel=68)
         elif section == "B":
             for i, p in enumerate(ch_notes):
-                sb.add_note(4, p + 24, b0 + i * 0.75 + 0.25, 0.68, vel=80)
-            sb.add_note(3, ch_notes[1] + 24, b0 + 0.5, 1.25, vel=64)
-        else:
-            sb.add_note(4, ch_notes[-1] + 12, b0 + 0.0, 1.75, vel=78)
-            sb.add_note(4, ch_notes[2] + 12, b0 + 2.0, 1.5, vel=82)
+                sb.add_note(4, p + 24, b0 + i * 0.75 + 0.25, 0.68, vel=82)
+            sb.add_note(3, ch_notes[1] + 24, b0 + 0.5, 1.25, vel=68)
+        elif section == "BRK":
+            sb.add_note(4, ch_notes[-1] + 12, b0 + 0.0, 1.75, vel=76)
+            sb.add_note(4, ch_notes[2] + 12, b0 + 2.0, 1.5, vel=80)
             sb.add_note(3, ch_notes[0] + 24, b0 + 1.5, 0.5, vel=72)
             sb.add_note(3, ch_notes[1] + 24, b0 + 3.0, 0.75, vel=76)
+        elif section == "SOLO":
+            for off, nm, oc, d in solo_trp[(bar - 36) % 4]:
+                sb.add_note(6, note(nm, oc), b0 + off, d, vel=94)
+            if bar % 2 == 1:
+                sb.add_note(3, ch_notes[2] + 12, b0 + 2.5, 1.2, vel=66)
+        elif section == "CLIMAX":
+            if bar not in (48, 49, 56, 57):
+                for off, nm, oc, d in motif_a[bar % 4]:
+                    sb.add_note(3, note(nm, oc), b0 + off, d, vel=92)
+                sb.add_note(4, ch_notes[2] + 24, b0 + 1.5, 1.75, vel=76)
 
-        # Crisp jazz-pop kit with fills every 8 bars
-        sb.add_drum(36, b0 + 0.0, 96)
-        sb.add_drum(36, b0 + 2.5, 84)
-        sb.add_drum(37 if section == "BR" else 38, b0 + 1.0, 74 if section == "BR" else 84)
-        sb.add_drum(37 if section == "BR" else 38, b0 + 3.0, 76 if section == "BR" else 88)
+        # Crisp jazz-pop kit
+        if section != "INTRO":
+            sb.add_drum(36, b0 + 0.0, 96)
+            sb.add_drum(36, b0 + 2.5, 84)
+            sn = 37 if section == "BRK" else 38
+            sb.add_drum(sn, b0 + 1.0, 74 if section == "BRK" else 86)
+            sb.add_drum(sn, b0 + 3.0, 76 if section == "BRK" else 90)
         for q in range(4):
-            sb.add_drum(51 if section == "B" else 42, b0 + q, 72)
-            sb.add_drum(51 if section == "B" else 42, b0 + q + 0.5, 58)
-        sb.add_drum(44, b0 + 1.0, 62)
-        sb.add_drum(44, b0 + 3.0, 62)
-        if bar in (7, 15, 23, 27):
+            hat = 51 if section in ("B", "SOLO", "CLIMAX") else 42
+            sb.add_drum(hat, b0 + q, 72 if section != "INTRO" else 56)
+            sb.add_drum(hat, b0 + q + 0.5, 58 if section != "INTRO" else 46)
+        if section != "INTRO":
+            sb.add_drum(44, b0 + 1.0, 62)
+            sb.add_drum(44, b0 + 3.0, 62)
+        if bar in (3, 19, 27, 35, 47, 63, 67):
             for idx, tm in enumerate([50, 48, 45, 43]):
                 sb.add_drum(tm, b0 + 2.5 + idx * 0.35, 86)
-        if bar in (0, 8, 16, 24):
-            sb.add_drum(49, b0, 72)
+        if bar in (4, 20, 28, 36, 48, 64):
+            sb.add_drum(49, b0, 76)
 
-    # Subtle stock-ticker click percussion layer
+    # Signature Nasdaqia Leitmotif quoted by Trumpet in Big-Band Rally Climax!
+    add_nasdaqia_leitmotif(sb, 6, "F", 5, 48, vel=100, minor=True, answer=True)
+    add_nasdaqia_leitmotif(sb, 6, "F", 5, 56, vel=104, minor=True, answer=True)
+
+    # Stock-ticker click percussion + Opening Bell chime intro
     def dsp_ticker(n: int, dur_s: float) -> np.ndarray:
         buf = np.zeros((n, 2), dtype=np.float32)
         spb = 60.0 / bpm
         tk_hi = synth_ticker_click(pitch_hz=4200.0)
         tk_lo = synth_ticker_click(pitch_hz=3100.0)
+        bell = synth_nyse_bell(0.65, 1396.9)
+        _add_stereo(buf, 0.0, bell, gain=0.16, pan=0.35)
+        _add_stereo(buf, 48 * 4 * spb, bell, gain=0.18, pan=-0.35)
         for i in range(int(bars * 16)):
-            # Syncopated trading-floor ticker pulse
-            if i % 16 in (3, 7, 11, 13, 14):
+            bar_idx = i // 16
+            in_brk = 28 <= bar_idx < 36
+            if i % 16 in (3, 7, 11, 13, 14) or (in_brk and i % 4 == 1):
                 t = i * spb * 0.25
-                _add_stereo(buf, t, tk_hi if i % 2 else tk_lo, gain=0.11, pan=0.55 if i % 4 else -0.45)
+                _add_stereo(buf, t, tk_hi if i % 2 else tk_lo, gain=0.13 if in_brk else 0.10, pan=0.55 if i % 4 else -0.45)
         return buf
 
-    return _finalize_midi_track("mus_title_lobby", sb, fs_gain=0.78, reverb_room=0.45, reverb_level=0.42, dsp_fn=dsp_ticker, widen=0.18)
+    return _finalize_midi_track("mus_title_lobby", sb, fs_gain=0.78, reverb_room=0.46, reverb_level=0.42, dsp_fn=dsp_ticker, widen=0.19)
 
 
-# 2. Silicon Strip — Driving Techno / Electro-Pulse (128 BPM, 32 bars = 60.0s)
+# 2. Silicon Strip — Driving Techno / Electro-Pulse (128 BPM, 76 bars = 142.5s)
 def build_silicon_strip() -> tuple[np.ndarray, float]:
-    bpm, bars = 128, 32
+    bpm, bars = 128, 76
     sb = ScoreBuilder(bpm, bars, seed=202)
     sb.setup_channel(0, 38, vol=106, pan=64, reverb=12, chorus=12)   # Synth Bass 1
     sb.setup_channel(1, 90, vol=82, pan=46, reverb=54, chorus=34)    # Polysynth stabs
     sb.setup_channel(2, 81, vol=90, pan=78, reverb=58, chorus=28)    # Saw Lead
     sb.setup_channel(3, 89, vol=72, pan=64, reverb=72, chorus=36)    # Dark Neon Pad
-    sb.setup_channel(4, 98, vol=68, pan=88, reverb=62, chorus=20)    # Crystal arp
+    sb.setup_channel(4, 98, vol=70, pan=88, reverb=62, chorus=20)    # Crystal arp
+    sb.setup_channel(5, 62, vol=86, pan=38, reverb=52, chorus=28)    # Overclock Synth Brass Counter-Lead
     sb.setup_channel(9, 24, vol=96, pan=64, reverb=26, chorus=0)     # Electronic Kit
 
-    prog = ["Am", "Am", "F", "G", "Am", "Em", "F", "E",
-            "Am", "C", "F", "G", "Dm", "Am", "E", "E"] * 2  # 32 bars
+    prog_intro = ["Am", "Am", "F", "G", "Am", "Em", "F", "E"]  # 8
+    prog_16 = ["Am", "Am", "F", "G", "Am", "Em", "F", "E",
+               "Am", "C", "F", "G", "Dm", "Am", "E", "E"]  # 16
+    prog_b = ["F", "G", "Am", "Em", "F", "G", "C", "E",
+              "Dm", "Em", "F", "G", "Am", "F", "E", "E"]  # 16
+    prog_brk = ["Am", "F", "C", "G", "Dm", "Am", "E", "E"]  # 8
+    prog_out = ["Am", "Am", "F", "G", "Am", "Em", "F", "G", "Dm", "Am", "E", "E"]  # 12
+    full = prog_intro + prog_16 + prog_b + prog_brk + prog_16 + prog_out  # 76 bars
 
-    for bar, sym in enumerate(prog):
+    for bar, sym in enumerate(full):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=3)
         r_b = note(root, 2)
-        is_break = 16 <= bar < 20
-        is_drop = 20 <= bar < 32
-        is_build = 14 <= bar < 16 or 19 == bar
+        is_intro = bar < 8
+        is_a = 8 <= bar < 24
+        is_b = 24 <= bar < 40
+        is_break = 40 <= bar < 48
+        is_drop = 48 <= bar < 64
+        is_out = bar >= 64
+        is_build = bar in (7, 23, 39, 46, 47)
 
         # Rolling 16th-note electro bass
-        if not is_break:
+        if not is_break and not (is_intro and bar < 4):
             for s in range(16):
                 p = r_b + (12 if s % 4 in (2, 3) else 0) + (3 if s == 14 and "m" in sym else 0)
-                vel = 104 if s % 4 in (1, 2, 3) else 72  # natural pump slot around kick
+                vel = 104 if s % 4 in (1, 2, 3) else 72
                 sb.add_note(0, p, b0 + s * 0.25, 0.20, vel=vel, humanize_ms=0.0, vel_jit=2)
         else:
-            sb.add_note(0, r_b, b0, 3.9, vel=76, humanize_ms=0.0)
+            sb.add_note(0, r_b, b0, 3.9, vel=74, humanize_ms=0.0)
 
-        # Pad
-        sb.add_chord(3, [n + 12 for n in ch_notes], b0, 3.85, vel=68 if not is_drop else 78)
+        # Dark Neon Pad
+        sb.add_chord(3, [n + 12 for n in ch_notes], b0, 3.85, vel=78 if is_drop else 68)
 
         # Resonant minor-7 synth stabs
-        if not is_break:
+        if not is_break and not (is_intro and bar < 4):
             stab_pat = [0.75, 1.5, 2.75, 3.5] if bar % 2 == 0 else [0.5, 1.75, 2.5]
             for off in stab_pat:
                 sb.add_chord(1, [n + 12 for n in ch_notes] + [ch_notes[0] + 24], b0 + off, 0.24, vel=94 if is_drop else 80, humanize_ms=0.0)
 
-        # Crisp arpeggio
+        # Crisp arpeggio (doubles to 16ths in breakdown & drop!)
         arp_notes = ch_notes + [ch_notes[0] + 12]
-        for s in range(8):
-            sb.add_note(4, arp_notes[s % len(arp_notes)] + 24, b0 + s * 0.5 + 0.25, 0.20, vel=66 if not is_break else 84, humanize_ms=0.0)
+        arp_steps = 16 if (is_break or is_drop) else 8
+        arp_step_b = 4.0 / arp_steps
+        for s in range(arp_steps):
+            sb.add_note(4, arp_notes[s % len(arp_notes)] + 24, b0 + s * arp_step_b + (0.25 if arp_steps == 8 else 0.0), 0.18, vel=82 if is_break else 66, humanize_ms=0.0)
 
-        # Driving melodic lead hook (bars 8-15 & drop 20-31)
-        if 8 <= bar < 16 or is_drop:
+        # Driving melodic lead hook (A, Drop, Outro)
+        if (is_a and bar >= 16) or is_drop or (is_out and bar < 72):
             hook = [(0.0, ch_notes[2] + 12, 0.75), (0.75, ch_notes[0] + 24, 0.75), (1.5, ch_notes[1] + 12, 0.5),
                     (2.0, ch_notes[2] + 12, 1.0), (3.0, ch_notes[0] + 24, 0.5), (3.5, ch_notes[1] + 12, 0.5)]
             for off, p, d in hook:
-                sb.add_note(2, p, b0 + off, d, vel=88 if is_drop else 78, humanize_ms=0.0)
+                sb.add_note(2, p, b0 + off, d, vel=90 if is_drop else 80, humanize_ms=0.0)
+
+        # Overclock Counter-Hook B on Synth Brass
+        if is_b:
+            counter = [(0.0, ch_notes[0] + 24, 1.0), (1.0, ch_notes[2] + 12, 0.5), (1.5, ch_notes[1] + 12, 1.0),
+                       (2.5, ch_notes[0] + 24, 0.75), (3.25, ch_notes[2] + 12, 0.65)]
+            for off, p, d in counter:
+                sb.add_note(5, p, b0 + off, d, vel=88, humanize_ms=0.0)
 
         # Crisp hats + claps
         if not is_break:
             for q in range(4):
-                sb.add_drum(46, b0 + q + 0.5, 92 if is_drop else 80, humanize_ms=0.0)
+                if not (is_intro and bar < 4):
+                    sb.add_drum(46, b0 + q + 0.5, 92 if is_drop else 80, humanize_ms=0.0)
                 sb.add_drum(42, b0 + q + 0.25, 58, humanize_ms=0.0)
                 sb.add_drum(42, b0 + q + 0.75, 62, humanize_ms=0.0)
         if is_build:
-            for s in range(16 if bar == 19 else 8):
-                step = 0.25 if bar == 19 else 0.5
+            cnt = 16 if bar == 47 else 8
+            step = 4.0 / cnt
+            for s in range(cnt):
                 sb.add_drum(38, b0 + s * step, min(124, 62 + s * 4), humanize_ms=0.0)
-        if bar in (0, 8, 20, 28):
-            sb.add_drum(49, b0, 90, humanize_ms=0.0)
+        if bar in (0, 8, 24, 48, 64):
+            sb.add_drum(49, b0, 92, humanize_ms=0.0)
+
+    # Nasdaqia Leitmotif on Synth Brass during Hyper-Clock Drop C!
+    add_nasdaqia_leitmotif(sb, 5, "A", 4, 48, vel=100, minor=True, answer=True)
+    add_nasdaqia_leitmotif(sb, 5, "A", 4, 56, vel=104, minor=True, answer=True)
 
     def dsp_techno(n: int, dur_s: float) -> np.ndarray:
         buf = np.zeros((n, 2), dtype=np.float32)
         spb = 60.0 / bpm
         kick = synth_kick(0.32, 160.0, 48.0, click=0.45, drive=1.55)
         clap = synth_clap()
+        tk = synth_ticker_click(pitch_hz=4800.0)
         for bar in range(bars):
-            if 16 <= bar < 19:
+            if 40 <= bar < 47:
+                # Glitch telemetry ticks in thermal breakdown
+                for s in (0, 3, 6, 10, 12, 15):
+                    _add_stereo(buf, (bar * 4 + s * 0.25) * spb, tk, gain=0.14, pan=-0.5 if s % 2 else 0.5)
                 continue
             for q in range(4):
-                if bar == 19 and q >= 2:
+                if bar == 47 and q >= 2:
+                    continue
+                if bar < 4 and q in (1, 3):
                     continue
                 _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.68)
-                if q in (1, 3):
+                if q in (1, 3) and bar >= 4:
                     _add_stereo(buf, (bar * 4 + q) * spb, clap, gain=0.34, pan=0.05)
         return buf
 
     return _finalize_midi_track("mus_map_silicon_strip", sb, fs_gain=0.66, reverb_room=0.55, dsp_fn=dsp_techno, sidechain_depth=0.32, widen=0.20)
 
 
-# 3. Data Center Bridges — Hypnotic Acid / Server-Room Techno (132 BPM, 32 bars = 58.2s)
+# 3. Data Center Bridges — Hypnotic Acid / Server-Room Techno (132 BPM, 80 bars = 145.5s)
 def build_data_center_bridges() -> tuple[np.ndarray, float]:
-    bpm, bars = 132, 32
+    bpm, bars = 132, 80
     sb = ScoreBuilder(bpm, bars, seed=303)
     sb.setup_channel(0, 94, vol=72, pan=64, reverb=78, chorus=40)    # Halo dark pad
-    sb.setup_channel(1, 102, vol=68, pan=36, reverb=70, chorus=28)   # Echoes telemetry
+    sb.setup_channel(1, 102, vol=70, pan=36, reverb=70, chorus=28)   # Echoes telemetry
     sb.setup_channel(2, 80, vol=76, pan=84, reverb=52, chorus=20)    # Square telemetry arp
     sb.setup_channel(3, 95, vol=62, pan=64, reverb=74, chorus=34)    # Sweep dark atmos
+    sb.setup_channel(4, 98, vol=76, pan=42, reverb=66, chorus=26)    # Packet-Burst Crystal Countermelody
     sb.setup_channel(9, 25, vol=90, pan=64, reverb=28, chorus=0)     # TR-808 kit
 
-    roots = ["E", "E", "F", "E", "E", "G", "F", "D"] * 4  # Phrygian server tension!
+    roots = ["E", "E", "F", "E", "E", "G", "F", "D"] * 10  # 80 bars Phrygian server tension!
     for bar, r_sym in enumerate(roots):
         b0 = bar * 4.0
-        is_break = 14 <= bar < 18
+        is_intro = bar < 8
+        is_b = 24 <= bar < 40
+        is_break = 40 <= bar < 52
+        is_climax = 52 <= bar < 72
         pad_ch = chord(r_sym, "m" if r_sym in ("E", "D") else "maj", octave=3)
-        sb.add_chord(0, [n + 12 for n in pad_ch], b0, 3.9, vel=64 if not is_break else 76)
+        sb.add_chord(0, [n + 12 for n in pad_ch], b0, 3.9, vel=76 if is_break else 64)
         if bar % 2 == 0:
-            sb.add_chord(3, pad_ch, b0, 7.8, vel=52)
+            sb.add_chord(3, pad_ch, b0, 7.8, vel=56 if is_climax else 50)
 
-        # Telemetry arps (hypnotic server pings)
+        # Telemetry arps (doubles to frantic 16ths in Overload Climax C!)
         arp_iv = [0, 7, 12, 1, 7, 12, 3, 7] if bar % 4 < 2 else [0, 12, 7, 13, 12, 7, 10, 7]
-        for s in range(8):
-            sb.add_note(2, note(r_sym, 4) + arp_iv[s], b0 + s * 0.5, 0.20, vel=68 + (16 if s % 3 == 0 else 0), humanize_ms=0.0)
+        steps = 16 if is_climax else 8
+        step_b = 4.0 / steps
+        for s in range(steps):
+            sb.add_note(2, note(r_sym, 4) + arp_iv[s % len(arp_iv)], b0 + s * step_b, 0.18, vel=72 + (16 if s % 3 == 0 else 0), humanize_ms=0.0)
+
+        # Packet-Burst high telemetry bell countermelody in B & Climax
+        if is_b or (is_climax and bar % 2 == 0):
+            sb.add_note(4, note(r_sym, 5) + 12, b0 + 0.5, 0.75, vel=78)
+            sb.add_note(4, note(r_sym, 5) + 7, b0 + 1.5, 0.5, vel=72)
+            sb.add_note(4, note(r_sym, 5) + 13, b0 + 2.5, 1.0, vel=82)
         if bar >= 8 and bar % 2 == 1:
             sb.add_note(1, note(r_sym, 5) + 7, b0 + 1.5, 1.5, vel=64)
 
         # Metallic rim/perc server-room groove
         for s in range(16):
-            if s % 4 == 2 and not is_break:
-                sb.add_drum(46, b0 + s * 0.25, 86, humanize_ms=0.0)
+            if s % 4 == 2 and not is_break and not (is_intro and bar < 4):
+                sb.add_drum(46, b0 + s * 0.25, 90 if is_climax else 84, humanize_ms=0.0)
             if s in (0, 3, 6, 10, 13):
-                sb.add_drum(37 if s % 2 else 75, b0 + s * 0.25, 62 if not is_break else 78, humanize_ms=0.0)
+                sb.add_drum(37 if s % 2 else 75, b0 + s * 0.25, 76 if is_break else 62, humanize_ms=0.0)
             if s % 2 == 1 and not is_break:
-                sb.add_drum(42, b0 + s * 0.25, 52, humanize_ms=0.0)
+                sb.add_drum(42, b0 + s * 0.25, 56 if is_climax else 50, humanize_ms=0.0)
         if bar % 4 == 3:
-            sb.add_drum(53, b0 + 3.5, 66, humanize_ms=0.0)
+            sb.add_drum(53, b0 + 3.5, 68, humanize_ms=0.0)
+        if bar in (8, 24, 52, 72):
+            sb.add_drum(49, b0, 88, humanize_ms=0.0)
 
     def dsp_acid(n: int, dur_s: float) -> np.ndarray:
         buf = np.zeros((n, 2), dtype=np.float32)
         spb = 60.0 / bpm
         kick = synth_kick(0.30, 165.0, 45.0, click=0.50, drive=1.65)
         clap = synth_clap(0.15)
-        # Signature 16-step hypnotic TB-303 pattern (E Phrygian)
-        pat_offsets = [0, 0, 12, 1, 0, 7, 12, 0, 3, 0, 12, 1, 0, 10, 7, 1]
+        pat_a = [0, 0, 12, 1, 0, 7, 12, 0, 3, 0, 12, 1, 0, 10, 7, 1]
+        pat_b = [0, 12, 1, 0, 7, 12, 13, 7, 0, 3, 12, 10, 0, 1, 7, 12]
         pat_acc = [1.35, 0.85, 1.1, 1.3, 0.8, 1.0, 1.25, 0.75, 1.2, 0.85, 1.35, 0.9, 1.0, 1.2, 1.1, 1.35]
         for bar in range(bars):
             r_midi = note(roots[bar], 2)
-            # Slow dramatic filter evolution across 32 bars!
-            cycle = 0.5 - 0.5 * math.cos(2.0 * math.pi * bar / 16.0)
-            c_peak = 1100.0 + 2900.0 * cycle
-            c_start = 180.0 + 360.0 * cycle
-            res = 0.76 + 0.10 * cycle
+            is_break = 40 <= bar < 52
+            is_climax = 52 <= bar < 72
+            if is_break:
+                # Sweeping cryo-coolant filter climb across 12 bars!
+                prog_f = (bar - 40) / 11.0
+                c_peak = 900.0 + 3800.0 * prog_f
+                c_start = 160.0 + 480.0 * prog_f
+                res = 0.78 + 0.12 * prog_f
+            elif is_climax:
+                cycle = 0.5 - 0.5 * math.cos(2.0 * math.pi * (bar - 52) / 8.0)
+                c_peak = 2400.0 + 2200.0 * cycle
+                c_start = 320.0 + 340.0 * cycle
+                res = 0.84 + 0.06 * cycle
+            else:
+                cycle = 0.5 - 0.5 * math.cos(2.0 * math.pi * bar / 16.0)
+                c_peak = 1100.0 + 2600.0 * cycle
+                c_start = 180.0 + 340.0 * cycle
+                res = 0.76 + 0.09 * cycle
+            pat = pat_b if (24 <= bar < 40 or is_climax) else pat_a
             for s in range(16):
-                if bar < 2 and s % 2 == 1:
+                if bar < 4 and s % 2 == 1:
+                    continue
+                if 40 <= bar < 48 and s % 4 not in (0, 2):
                     continue
                 t_s = (bar * 4 + s * 0.25) * spb
-                if 14 <= bar < 17 and s % 4 not in (0, 2):
-                    continue
-                acid_n = synth_acid_note(r_midi + pat_offsets[s], spb * 0.28, cutoff_start=c_start, cutoff_peak=c_peak, res=res, accent=pat_acc[s])
-                _add_stereo(buf, t_s, acid_n, gain=0.34, pan=0.04 * math.sin(s))
-            if not (14 <= bar < 17):
+                acid_n = synth_acid_note(r_midi + pat[s], spb * 0.28, cutoff_start=c_start, cutoff_peak=c_peak, res=res, accent=pat_acc[s])
+                _add_stereo(buf, t_s, acid_n, gain=0.36 if is_climax else 0.33, pan=0.05 * math.sin(s))
+            if not (40 <= bar < 51) and bar >= 4:
                 for q in range(4):
-                    if bar == 17 and q >= 2:
+                    if bar == 51 and q >= 2:
                         continue
                     _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.66)
-                    if q in (1, 3):
+                    if q in (1, 3) and bar >= 8:
                         _add_stereo(buf, (bar * 4 + q) * spb, clap, gain=0.28, pan=-0.06)
         return buf
 
     return _finalize_midi_track("mus_map_data_center_bridges", sb, fs_gain=0.64, reverb_room=0.70, reverb_level=0.62, dsp_fn=dsp_acid, sidechain_depth=0.30, widen=0.22)
 
 
-# 4. Garage Startup — Punchy Lo-Fi Indie Synth-Rock (122 BPM, 30 bars = 59.0s)
+# 4. Garage Startup — Punchy Lo-Fi Indie Synth-Rock (122 BPM, 72 bars = 141.6s)
 def build_garage_startup() -> tuple[np.ndarray, float]:
-    bpm, bars = 122, 30
+    bpm, bars = 122, 72
     sb = ScoreBuilder(bpm, bars, seed=404)
     sb.setup_channel(0, 29, vol=94, pan=44, reverb=30, chorus=10)    # Overdriven guitar L
     sb.setup_channel(1, 29, vol=86, pan=84, reverb=32, chorus=15)    # Overdriven guitar R (double-tracked!)
     sb.setup_channel(2, 34, vol=106, pan=64, reverb=12, chorus=0)    # Picked rock bass
     sb.setup_channel(3, 80, vol=88, pan=68, reverb=42, chorus=26)    # Catchy indie square synth lead
-    sb.setup_channel(4, 18, vol=72, pan=54, reverb=38, chorus=18)    # Crunchy rock organ bridge
+    sb.setup_channel(4, 18, vol=76, pan=54, reverb=38, chorus=18)    # Crunchy rock organ
+    sb.setup_channel(5, 30, vol=88, pan=38, reverb=36, chorus=12)    # Lead Solo Guitar
     sb.setup_channel(9, 16, vol=100, pan=64, reverb=30, chorus=0)    # Power Drum Kit
 
-    prog_a = ["D", "A", "Bm", "G", "D", "A", "G", "A"]
-    prog_b = ["Bm", "G", "D", "A", "Bm", "G", "Em", "A"]
-    prog_br = ["G", "A", "Bm", "F#m", "G", "Em", "A", "A"]
-    full = prog_a + prog_b + prog_br + ["D", "A", "Bm", "G", "G", "A"]  # 30 bars
+    prog_intro = ["D", "A", "Bm", "G"]  # 4
+    prog_a = ["D", "A", "Bm", "G", "D", "A", "G", "A",
+              "D", "A", "Bm", "G", "Em", "G", "A", "A"]  # 16
+    prog_b = ["Bm", "G", "D", "A", "Bm", "G", "Em", "A",
+              "G", "A", "Bm", "F#m", "G", "Em", "A", "A"]  # 16
+    prog_solo = ["G", "A", "Bm", "F#m", "G", "A", "D", "A",
+                 "Bm", "G", "D", "A", "Em", "G", "A", "A"]  # 16
+    prog_climax = ["D", "A", "Bm", "G", "D", "A", "G", "A",
+                   "Bm", "G", "D", "A", "G", "A", "D", "A"]  # 16
+    prog_out = ["D", "A", "G", "A"]  # 4
+    full = prog_intro + prog_a + prog_b + prog_solo + prog_climax + prog_out  # 72 bars
 
     lead_a = [
         [(0.0, "F#", 5, 0.5), (0.5, "A", 5, 0.5), (1.0, "D", 6, 1.0), (2.5, "A", 5, 0.5), (3.0, "F#", 5, 0.75)],
@@ -975,126 +1162,179 @@ def build_garage_startup() -> tuple[np.ndarray, float]:
         [(0.0, "D", 6, 0.5), (0.5, "B", 5, 0.5), (1.0, "F#", 5, 1.0), (2.0, "A", 5, 0.5), (2.5, "B", 5, 1.0)],
         [(0.0, "G", 5, 1.0), (1.0, "B", 5, 0.5), (1.5, "D", 6, 1.0), (3.0, "A", 5, 0.75)],
     ]
+    solo_gtr = [
+        [(0.0, "D", 5, 0.5), (0.5, "E", 5, 0.5), (1.0, "F#", 5, 0.5), (1.5, "A", 5, 0.75), (2.25, "B", 5, 0.75), (3.0, "A", 5, 0.75)],
+        [(0.0, "G", 5, 0.5), (0.5, "F#", 5, 0.5), (1.0, "E", 5, 0.75), (2.0, "D", 5, 1.0), (3.0, "E", 5, 0.75)],
+        [(0.0, "F#", 5, 0.75), (0.75, "A", 5, 0.5), (1.5, "D", 6, 1.0), (2.5, "C#", 6, 0.5), (3.0, "B", 5, 0.75)],
+        [(0.0, "A", 5, 1.0), (1.25, "B", 5, 0.5), (2.0, "A", 5, 0.75), (3.0, "F#", 5, 0.75)],
+    ]
 
     for bar, sym in enumerate(full):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=3)
         r_b = note(root, 2)
         pwr = [note(root, 3), note(root, 3) + 7, note(root, 4)]
-        is_bridge = 16 <= bar < 24
+        is_intro = bar < 4
+        is_b = 20 <= bar < 36
+        is_solo = 36 <= bar < 52
+        is_climax = 52 <= bar < 68
 
         # Driving palm-muted / open 8th guitar chugs
         for e in range(8):
-            open_hit = e in (0, 3, 6) or (bar >= 8 and not is_bridge)
-            vel = 92 if open_hit else 64
+            open_hit = e in (0, 3, 6) or is_b or is_climax
+            vel = 94 if open_hit else 64
             dur = 0.42 if open_hit else 0.22
             sb.add_chord(0, pwr, b0 + e * 0.5, dur, vel=vel, strum_beats=0.01)
-            sb.add_chord(1, ch_notes if e in (0, 4) else pwr, b0 + e * 0.5 + 0.012, dur, vel=vel - 6, strum_beats=0.015)
+            if not is_intro:
+                sb.add_chord(1, ch_notes if e in (0, 4) else pwr, b0 + e * 0.5 + 0.012, dur, vel=vel - 6, strum_beats=0.015)
 
         # Upbeat picked rock bass
-        for e in range(8):
-            p = r_b if e != 6 else r_b + (7 if e == 6 else 0)
-            if e == 7 and bar < len(full) - 1:
-                next_r, _ = parse_chord_sym(full[bar + 1], octave=2)
-                p = note(next_r, 2) - (2 if note(next_r, 2) > r_b else -2)
-            sb.add_note(2, p, b0 + e * 0.5, 0.42, vel=98 if e % 2 == 0 else 86)
+        if not is_intro:
+            for e in range(8):
+                p = r_b if e != 6 else r_b + 7
+                if e == 7 and bar < len(full) - 1:
+                    next_r, _ = parse_chord_sym(full[bar + 1], octave=2)
+                    p = note(next_r, 2) - (2 if note(next_r, 2) > r_b else -2)
+                sb.add_note(2, p, b0 + e * 0.5, 0.42, vel=98 if e % 2 == 0 else 86)
 
-        # Indie synth lead hook
-        if not is_bridge:
-            for off, nm, oc, d in lead_a[bar % 4]:
-                sb.add_note(3, note(nm, oc), b0 + off, d, vel=92 if bar >= 8 else 82)
-        else:
+        # Organ & Leads by section
+        if is_b:
             sb.add_chord(4, [n + 12 for n in ch_notes], b0, 1.9, vel=82)
             sb.add_chord(4, [n + 12 for n in ch_notes], b0 + 2.0, 1.8, vel=86)
-            sb.add_note(3, ch_notes[-1] + 24, b0 + 1.0, 0.75, vel=76)
-            sb.add_note(3, ch_notes[1] + 24, b0 + 2.5, 1.0, vel=80)
+            for off, nm, oc, d in lead_a[bar % 4]:
+                sb.add_note(3, note(nm, oc), b0 + off, d, vel=92)
+        elif is_solo:
+            # Pizza-night breakdown: trade 4 bars Lead Guitar / 4 bars Square Synth!
+            sb.add_chord(4, [n + 12 for n in ch_notes], b0, 3.8, vel=72)
+            if ((bar - 36) // 4) % 2 == 0:
+                for off, nm, oc, d in solo_gtr[(bar - 36) % 4]:
+                    sb.add_note(5, note(nm, oc), b0 + off, d, vel=96)
+            else:
+                for off, nm, oc, d in lead_a[bar % 4]:
+                    sb.add_note(3, note(nm, oc), b0 + off, d, vel=96)
+        elif is_climax:
+            sb.add_chord(4, [n + 12 for n in ch_notes], b0, 3.8, vel=88)
+            for off, nm, oc, d in lead_a[bar % 4]:
+                sb.add_note(3, note(nm, oc), b0 + off, d, vel=96)
+                sb.add_note(5, note(nm, oc - 1), b0 + off, d, vel=82)
+        elif not is_intro:
+            for off, nm, oc, d in lead_a[bar % 4]:
+                sb.add_note(3, note(nm, oc), b0 + off, d, vel=84)
 
         # Punchy live rock drums
-        sb.add_drum(36, b0 + 0.0, 108)
-        sb.add_drum(36, b0 + 1.5, 90)
-        sb.add_drum(36, b0 + 2.0, 102)
-        sb.add_drum(36, b0 + 2.75, 86)
-        sb.add_drum(38, b0 + 1.0, 106)
-        sb.add_drum(38, b0 + 3.0, 110)
-        for e in range(8):
-            hat = 51 if (8 <= bar < 16 or bar >= 24) else (46 if e == 7 else 42)
-            sb.add_drum(hat, b0 + e * 0.5, 80 if e % 2 == 0 else 66)
-        if bar in (7, 15, 23, 29):
-            sb.add_drum(38, b0 + 2.0, 96)
-            sb.add_drum(48, b0 + 2.5, 94)
-            sb.add_drum(45, b0 + 3.0, 98)
-            sb.add_drum(41, b0 + 3.5, 102)
-        if bar in (0, 8, 16, 24):
-            sb.add_drum(49, b0, 96)
+        if is_intro:
+            if bar == 3:
+                for q in range(4):
+                    sb.add_drum(37, b0 + q, 96)  # stick count-in!
+        else:
+            sb.add_drum(36, b0 + 0.0, 108)
+            sb.add_drum(36, b0 + 1.5, 90)
+            sb.add_drum(36, b0 + 2.0, 102)
+            sb.add_drum(36, b0 + 2.75, 86)
+            sb.add_drum(38, b0 + 1.0, 106)
+            sb.add_drum(38, b0 + 3.0, 110)
+            for e in range(8):
+                hat = 51 if (is_b or is_climax) else (46 if e == 7 else 42)
+                sb.add_drum(hat, b0 + e * 0.5, 82 if e % 2 == 0 else 66)
+            if bar in (19, 35, 51, 67, 71):
+                sb.add_drum(38, b0 + 2.0, 96)
+                sb.add_drum(48, b0 + 2.5, 94)
+                sb.add_drum(45, b0 + 3.0, 98)
+                sb.add_drum(41, b0 + 3.5, 102)
+            if bar in (4, 20, 36, 52, 68):
+                sb.add_drum(49, b0, 98)
 
     return _finalize_midi_track("mus_map_garage_startup", sb, fs_gain=0.72, reverb_room=0.40, reverb_level=0.35, widen=0.22)
 
 
-# 5. IPO Trading Floor — Glitzy Nu-Disco / Wall Street Funk (120 BPM, 28 bars = 56.0s)
+# 5. IPO Trading Floor — Glitzy Nu-Disco / Wall Street Funk (120 BPM, 72 bars = 144.0s)
 def build_ipo_trading_floor() -> tuple[np.ndarray, float]:
-    bpm, bars = 120, 28
+    bpm, bars = 120, 72
     sb = ScoreBuilder(bpm, bars, swing=0.06, seed=505)
     sb.setup_channel(0, 36, vol=108, pan=64, reverb=16, chorus=8)    # Slap Bass 1
     sb.setup_channel(1, 28, vol=94, pan=40, reverb=34, chorus=16)    # Muted Funk Guitar
     sb.setup_channel(2, 48, vol=82, pan=74, reverb=54, chorus=26)    # Disco Strings
     sb.setup_channel(3, 61, vol=90, pan=86, reverb=42, chorus=10)    # Horn Section
-    sb.setup_channel(4, 4, vol=80, pan=50, reverb=44, chorus=20)     # Electric Piano
-    sb.setup_channel(5, 11, vol=78, pan=82, reverb=58, chorus=18)    # Bell sparkle vibes
+    sb.setup_channel(4, 4, vol=82, pan=50, reverb=44, chorus=20)     # Electric Piano
+    sb.setup_channel(5, 11, vol=80, pan=82, reverb=58, chorus=18)    # Bell sparkle vibes
+    sb.setup_channel(6, 7, vol=86, pan=34, reverb=38, chorus=14)     # Funky Clavinet Solo
     sb.setup_channel(9, 24, vol=96, pan=64, reverb=30, chorus=0)     # Tight Disco Kit
 
-    prog = ["Gm7", "C9", "Fmaj7", "D7#9", "Gm7", "C9", "Ebmaj7", "D7#9",
-            "Cm9", "F9", "Bbmaj9", "Ebmaj9", "Am7b5", "D7#9", "Gm7", "G9"]
-    full = prog + ["Gm7", "C9", "Fmaj7", "D7#9", "Cm9", "F9", "Gm7", "D7#9", "Ebmaj9", "F9", "Gm7", "D7#9"]  # 28 bars
+    prog_intro = ["Gm7", "C9", "Fmaj7", "D7#9", "Gm7", "C9", "Ebmaj7", "D7#9"]  # 8
+    prog_16 = ["Gm7", "C9", "Fmaj7", "D7#9", "Gm7", "C9", "Ebmaj7", "D7#9",
+               "Cm9", "F9", "Bbmaj9", "Ebmaj9", "Am7b5", "D7#9", "Gm7", "G9"]  # 16
+    prog_brk = ["Cm9", "F9", "Gm7", "C9", "Ebmaj9", "F9", "Gm7", "D7#9",
+                "Cm9", "F9", "Am7b5", "D7#9"]  # 12
+    prog_out = ["Ebmaj9", "F9", "Gm7", "D7#9"]  # 4
+    full = prog_intro + prog_16 + prog_16 + prog_brk + prog_16 + prog_out  # 72 bars
+
+    clav_solo = [
+        [(0.0, "G", 4, 0.25), (0.5, "Bb", 4, 0.25), (0.75, "C", 5, 0.25), (1.25, "D", 5, 0.5), (2.0, "F", 5, 0.5), (2.75, "D", 5, 0.25), (3.25, "C", 5, 0.5)],
+        [(0.0, "Bb", 4, 0.5), (0.75, "G", 4, 0.25), (1.25, "F", 4, 0.5), (2.0, "G", 4, 0.25), (2.5, "Bb", 4, 0.5), (3.25, "C", 5, 0.5)],
+        [(0.0, "D", 5, 0.5), (0.75, "F", 5, 0.25), (1.25, "G", 5, 0.5), (2.0, "F", 5, 0.5), (2.75, "D", 5, 0.5), (3.5, "C", 5, 0.35)],
+        [(0.0, "Bb", 4, 0.25), (0.5, "C", 5, 0.25), (1.0, "D", 5, 0.75), (2.25, "C", 5, 0.5), (3.0, "Bb", 4, 0.75)],
+    ]
 
     for bar, sym in enumerate(full):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=4)
         r_b = note(root, 2)
-        is_glitz = bar >= 8
+        is_intro = bar < 8
+        is_b = 24 <= bar < 40
+        is_brk = 40 <= bar < 52
+        is_climax = 52 <= bar < 68
 
         # Funky octave slap bass groove
         slap = [(0.0, r_b, 108), (0.75, r_b + 12, 92), (1.0, r_b, 98), (1.5, r_b + 7, 86),
                 (2.0, r_b, 104), (2.75, r_b + 10, 94), (3.0, r_b + 12, 96), (3.5, r_b + 7, 88)]
         for off, p, v in slap:
-            sb.add_note(0, p, b0 + off, 0.22, vel=v)
+            sb.add_note(0, p, b0 + off, 0.22, vel=v if not is_intro else v - 10)
 
-        # Muted funk guitar 16th skank!
-        for s in range(16):
-            if s in (0, 2, 3, 6, 7, 10, 12, 14, 15):
-                sb.add_chord(1, ch_notes[:3], b0 + s * 0.25, 0.12, vel=92 if s in (2, 6, 10, 14) else 66)
+        # Muted funk guitar 16th skank
+        if not (is_intro and bar < 4):
+            for s in range(16):
+                if s in (0, 2, 3, 6, 7, 10, 12, 14, 15):
+                    sb.add_chord(1, ch_notes[:3], b0 + s * 0.25, 0.12, vel=92 if s in (2, 6, 10, 14) else 66)
 
         # Rhodes disco comp
-        sb.add_chord(4, ch_notes, b0 + 0.0, 0.85, vel=70)
+        sb.add_chord(4, ch_notes, b0 + 0.0, 0.85, vel=72)
         sb.add_chord(4, ch_notes, b0 + 1.5, 0.75, vel=68)
-        sb.add_chord(4, ch_notes, b0 + 3.0, 0.75, vel=72)
+        sb.add_chord(4, ch_notes, b0 + 3.0, 0.75, vel=74)
 
-        # Sweeping disco strings (soaring octave runs!)
-        if is_glitz:
-            sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0, 1.9, vel=74)
-            sb.add_chord(2, [n + 12 for n in ch_notes[1:]], b0 + 2.0, 1.85, vel=82)
-            sb.expr_ramp(2, b0, b0 + 3.8, 86, 118, steps=6)
+        # Sweeping disco strings (B, Climax, Outro)
+        if is_b or is_climax or bar >= 68:
+            sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0, 1.9, vel=76 if is_b else 84)
+            sb.add_chord(2, [n + 12 for n in ch_notes[1:]], b0 + 2.0, 1.85, vel=84 if is_b else 90)
+            sb.expr_ramp(2, b0, b0 + 3.8, 86, 120, steps=6)
+
+        # Trading-Pit Funk Breakdown: Clavinet solo!
+        if is_brk:
+            for off, nm, oc, d in clav_solo[(bar - 40) % 4]:
+                sb.add_note(6, note(nm, oc), b0 + off, d, vel=94)
 
         # Punchy Wall Street horn stabs
-        if bar % 2 == 0 or bar >= 16:
-            sb.add_chord(3, ch_notes[:3], b0 + 0.0, 0.22, vel=94)
-            sb.add_chord(3, ch_notes[:3], b0 + 1.75, 0.18, vel=82)
-            sb.add_chord(3, ch_notes[:3], b0 + 2.5, 0.24, vel=92)
+        if (not is_intro and not is_brk and (bar % 2 == 0 or is_climax)) or bar in (7, 51, 71):
+            sb.add_chord(3, ch_notes[:3], b0 + 0.0, 0.22, vel=96 if is_climax else 90)
+            sb.add_chord(3, ch_notes[:3], b0 + 1.75, 0.18, vel=84)
+            sb.add_chord(3, ch_notes[:3], b0 + 2.5, 0.24, vel=94)
 
         # Golden sparkle bell arpeggios
-        if bar % 4 in (0, 2) or bar >= 16:
+        if is_b or is_climax or bar % 4 == 0:
             for idx, n in enumerate(ch_notes):
-                sb.add_note(5, n + 12, b0 + idx * 0.5 + 0.25, 0.45, vel=76)
+                sb.add_note(5, n + 12, b0 + idx * 0.5 + 0.25, 0.45, vel=78 if is_climax else 72)
 
-        # Classic 4-on-floor disco hats + claps
-        for q in range(4):
-            sb.add_drum(46, b0 + q + 0.5, 92)
-            sb.add_drum(42, b0 + q, 70)
-            sb.add_drum(54, b0 + q + 0.5, 60)
-        if bar in (7, 15, 23, 27):
+        # Classic 4-on-floor disco hats + tambourine
+        if not (is_intro and bar < 4):
+            for q in range(4):
+                sb.add_drum(46, b0 + q + 0.5, 92 if not is_brk else 78)
+                sb.add_drum(42, b0 + q, 70)
+                if not is_brk:
+                    sb.add_drum(54, b0 + q + 0.5, 62)
+        if bar in (7, 23, 39, 51, 67, 71):
             for idx, tm in enumerate([50, 48, 45, 38]):
-                sb.add_drum(tm, b0 + 2.75 + idx * 0.25, 90)
-        if bar in (0, 8, 16, 24):
-            sb.add_drum(49, b0, 86)
+                sb.add_drum(tm, b0 + 2.75 + idx * 0.25, 92)
+        if bar in (8, 24, 40, 52, 68):
+            sb.add_drum(49, b0, 88)
 
     def dsp_disco(n: int, dur_s: float) -> np.ndarray:
         buf = np.zeros((n, 2), dtype=np.float32)
@@ -1102,94 +1342,134 @@ def build_ipo_trading_floor() -> tuple[np.ndarray, float]:
         kick = synth_kick(0.28, 146.0, 50.0, click=0.35, drive=1.28)
         clap = synth_clap(0.16)
         bell = synth_nyse_bell(0.55, 1568.0)
+        tk = synth_ticker_click(pitch_hz=3900.0)
         for bar in range(bars):
-            for q in range(4):
-                _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.60)
-                if q in (1, 3):
-                    _add_stereo(buf, (bar * 4 + q) * spb, clap, gain=0.36)
-            if bar in (0, 8, 16, 24):
-                _add_stereo(buf, bar * 4 * spb, bell, gain=0.14, pan=0.45)
+            is_brk = 40 <= bar < 52
+            if bar >= 4:
+                for q in range(4):
+                    if is_brk and q in (1, 3):
+                        continue
+                    _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.60)
+                    if q in (1, 3) and not is_brk:
+                        _add_stereo(buf, (bar * 4 + q) * spb, clap, gain=0.36)
+            if is_brk:
+                for s in (1, 3, 5, 7, 11, 13, 15):
+                    _add_stereo(buf, (bar * 4 + s * 0.25) * spb, tk, gain=0.14, pan=0.45 if s % 2 else -0.45)
+            if bar in (0, 8, 24, 52, 60, 68):
+                _add_stereo(buf, bar * 4 * spb, bell, gain=0.16, pan=0.45)
+                if bar >= 52:
+                    _add_stereo(buf, (bar * 4 + 0.5) * spb, bell, gain=0.13, pan=-0.42)
         return buf
 
     return _finalize_midi_track("mus_map_ipo_trading_floor", sb, fs_gain=0.76, reverb_room=0.52, dsp_fn=dsp_disco, sidechain_depth=0.16, widen=0.22)
 
 
-# 6. Antitrust Canyon — Dramatic Orchestral + CATHEDRAL CHOIR & CHANTING (114 BPM, 28 bars = 58.9s)
+# 6. Antitrust Canyon — Dramatic Orchestral + CATHEDRAL CHOIR & CHANTING (114 BPM, 68 bars = 143.2s)
 def build_antitrust_canyon() -> tuple[np.ndarray, float]:
-    bpm, bars = 114, 28
+    bpm, bars = 114, 68
     sb = ScoreBuilder(bpm, bars, seed=606)
     sb.setup_channel(0, 42, vol=104, pan=44, reverb=62, chorus=12)    # Cello ostinato
     sb.setup_channel(1, 43, vol=98, pan=58, reverb=54, chorus=8)      # Contrabass
-    sb.setup_channel(2, 60, vol=98, pan=74, reverb=68, chorus=14)     # French Horns
-    sb.setup_channel(3, 48, vol=92, pan=50, reverb=72, chorus=20)     # Sweeping Violins/Strings
-    sb.setup_channel(4, 52, vol=92, pan=64, reverb=82, chorus=24)     # GM Choir Aahs (layers with choir_synth!)
-    sb.setup_channel(5, 47, vol=102, pan=46, reverb=64, chorus=0)     # Timpani
-    sb.setup_channel(6, 14, vol=82, pan=84, reverb=78, chorus=12)     # Tubular Bells
-    sb.setup_channel(7, 57, vol=86, pan=80, reverb=64, chorus=8)      # Trombone weight
+    sb.setup_channel(2, 60, vol=100, pan=74, reverb=68, chorus=14)    # French Horns
+    sb.setup_channel(3, 48, vol=94, pan=50, reverb=72, chorus=20)     # Sweeping Violins/Strings
+    sb.setup_channel(4, 52, vol=94, pan=64, reverb=82, chorus=24)     # GM Choir Aahs
+    sb.setup_channel(5, 47, vol=104, pan=46, reverb=64, chorus=0)     # Timpani
+    sb.setup_channel(6, 14, vol=84, pan=84, reverb=78, chorus=12)     # Tubular Bells
+    sb.setup_channel(7, 57, vol=88, pan=80, reverb=64, chorus=8)      # Trombone weight
     sb.setup_channel(9, 48, vol=88, pan=64, reverb=64, chorus=0)      # Orchestra Percussion Kit
 
-    prog = [
-        "Cm", "Cm", "Ab", "G", "Cm", "Fm", "Ab", "G",
-        "Cm", "Bb", "Ab", "G", "Fm", "Cm", "Db", "G",
-        "Cm", "Ab", "Fm", "G", "Eb", "Bb", "Ab", "G",
-        "Cm", "Fm", "G", "G",
-    ]
+    prog_intro = ["Cm", "Cm", "Ab", "G", "Cm", "Fm", "Ab", "G"]  # 8
+    prog_m1 = ["Cm", "Cm", "Ab", "G", "Cm", "Fm", "Ab", "G",
+               "Cm", "Bb", "Ab", "G", "Fm", "Cm", "Db", "G"]  # 16
+    prog_m2 = ["Eb", "Bb", "Cm", "Ab", "Eb", "Bb", "Fm", "G",
+               "Cm", "Ab", "Eb", "Bb", "Fm", "Ab", "G", "G"]  # 16 (Senate Hearing Eb/Cm lift!)
+    prog_verdict = ["Cm", "Ab", "Fm", "G", "Db", "Cm", "Fm", "G"]  # 8 (Solemn Cathedral Interlude)
+    prog_climax = ["Cm", "Cm", "Ab", "G", "Cm", "Fm", "Ab", "G",
+                   "Eb", "Bb", "Ab", "G", "Cm", "Db", "G", "G"]  # 16 (Requiem Climax)
+    prog_out = ["Cm", "Fm", "Ab", "G"]  # 4
+    prog = prog_intro + prog_m1 + prog_m2 + prog_verdict + prog_climax + prog_out  # 68 bars
 
     for bar, sym in enumerate(prog):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=3)
         r_c = note(root, 2)
-        section = "A" if bar < 8 else ("B" if bar < 16 else ("C" if bar < 24 else "FIN"))
+        if bar < 8:
+            sec = "INTRO"
+        elif bar < 24:
+            sec = "M1"
+        elif bar < 40:
+            sec = "M2"
+        elif bar < 48:
+            sec = "VERDICT"
+        elif bar < 64:
+            sec = "CLIMAX"
+        else:
+            sec = "OUT"
 
-        # Driving orchestral cello/bass ostinato (16th-8th galloping courtroom tension!)
-        pat = [(0.0, 0), (0.5, 0), (0.75, 0), (1.0, 7), (1.5, 0), (2.0, 0), (2.5, 3 if "m" in sym else 4), (3.0, 7), (3.5, 0)]
-        for off, iv in pat:
-            sb.add_note(0, note(root, 3) + iv, b0 + off, 0.28, vel=94 if off in (0.0, 2.0) else 76)
-        sb.add_note(1, r_c, b0 + 0.0, 1.85, vel=96)
-        sb.add_note(1, r_c, b0 + 2.0, 1.85, vel=90)
+        # Driving orchestral cello/bass ostinato (drops to solemn sustain in INTRO & VERDICT)
+        if sec in ("INTRO", "VERDICT"):
+            sb.add_note(1, r_c, b0 + 0.0, 3.85, vel=82 if sec == "INTRO" else 76)
+            if sec == "INTRO" and bar >= 4:
+                sb.add_note(0, note(root, 3), b0 + 0.0, 1.85, vel=76)
+                sb.add_note(0, note(root, 3) + 7, b0 + 2.0, 1.85, vel=80)
+        else:
+            pat = [(0.0, 0), (0.5, 0), (0.75, 0), (1.0, 7), (1.5, 0), (2.0, 0), (2.5, 3 if "m" in sym else 4), (3.0, 7), (3.5, 0)]
+            for off, iv in pat:
+                sb.add_note(0, note(root, 3) + iv, b0 + off, 0.28, vel=96 if off in (0.0, 2.0) else 78)
+            sb.add_note(1, r_c, b0 + 0.0, 1.85, vel=98)
+            sb.add_note(1, r_c, b0 + 2.0, 1.85, vel=92)
 
-        # French horns heroic thematic melody
-        if section in ("A", "C", "FIN"):
+        # French horns heroic thematic melody (skipping bars 48-49 & 56-57 where Nasdaqia motif enters)
+        if sec in ("M1", "M2", "CLIMAX", "OUT") and bar not in (48, 49, 56, 57):
             horn_mel = [ch_notes[0] + 12, ch_notes[1] + 12, ch_notes[2] + 12, ch_notes[0] + 24]
             if bar % 2 == 0:
-                sb.add_note(2, horn_mel[0], b0 + 0.0, 1.5, vel=92)
-                sb.add_note(2, horn_mel[2], b0 + 1.5, 1.0, vel=98)
-                sb.add_note(2, horn_mel[1], b0 + 2.5, 1.35, vel=88)
+                sb.add_note(2, horn_mel[0], b0 + 0.0, 1.5, vel=94)
+                sb.add_note(2, horn_mel[2], b0 + 1.5, 1.0, vel=100)
+                sb.add_note(2, horn_mel[1], b0 + 2.5, 1.35, vel=90)
             else:
-                sb.add_note(2, horn_mel[2], b0 + 0.0, 1.25, vel=96)
-                sb.add_note(2, horn_mel[3] if sym != "G" else note("B", 4), b0 + 1.5, 2.2, vel=100)
-        sb.expr_ramp(2, b0, b0 + 3.8, 86, 118, steps=6)
+                sb.add_note(2, horn_mel[2], b0 + 0.0, 1.25, vel=98)
+                sb.add_note(2, horn_mel[3] if sym != "G" else note("B", 4), b0 + 1.5, 2.2, vel=102)
+            sb.expr_ramp(2, b0, b0 + 3.8, 86, 120, steps=6)
+        elif sec == "VERDICT" and bar % 2 == 0:
+            sb.add_note(2, ch_notes[2] + 12, b0 + 0.5, 3.0, vel=84)
+            sb.expr_ramp(2, b0, b0 + 3.8, 70, 104, steps=6)
 
         # Low trombone pillars
-        if bar % 2 == 0 or section in ("C", "FIN"):
-            sb.add_chord(7, [n for n in ch_notes[:2]], b0, 1.85, vel=88 if section != "A" else 74)
+        if sec in ("M1", "M2", "CLIMAX", "OUT") and (bar % 2 == 0 or sec == "CLIMAX"):
+            sb.add_chord(7, [n for n in ch_notes[:2]], b0, 1.85, vel=92 if sec == "CLIMAX" else 80)
 
-        # Sweeping strings countermelody
-        if section in ("B", "C", "FIN"):
-            sb.add_chord(3, [n + 12 for n in ch_notes] + [ch_notes[0] + 24], b0, 3.85, vel=84)
-            sb.expr_ramp(3, b0, b0 + 3.8, 82, 120, steps=6)
+        # Sweeping violins countermelody
+        if sec in ("M2", "CLIMAX", "OUT"):
+            sb.add_chord(3, [n + 12 for n in ch_notes] + [ch_notes[0] + 24], b0, 3.85, vel=88 if sec == "CLIMAX" else 82)
+            sb.expr_ramp(3, b0, b0 + 3.8, 84, 122, steps=6)
 
-        # GM Choir Aahs swells layered beneath custom formant choir_synth!
-        sb.add_chord(4, [n for n in ch_notes] + [ch_notes[0] + 12], b0, 3.8, vel=88 if section in ("C", "FIN") else 74)
-        sb.expr_ramp(4, b0, b0 + 3.8, 72 if bar % 2 == 0 else 95, 122, steps=6)
+        # GM Choir Aahs swells layered beneath custom formant choir_synth
+        sb.add_chord(4, [n for n in ch_notes] + [ch_notes[0] + 12], b0, 3.8, vel=94 if sec in ("VERDICT", "CLIMAX") else 74)
+        sb.expr_ramp(4, b0, b0 + 3.8, 72 if bar % 2 == 0 else 96, 124, steps=6)
 
         # Thunderous Timpani & Tubular Bells
-        sb.add_note(5, note(root, 2), b0 + 0.0, 0.75, vel=108 if bar % 2 == 0 else 94)
-        sb.add_note(5, note(root, 2), b0 + 2.5, 0.55, vel=90)
-        if bar in (7, 15, 23, 27):
+        if sec not in ("INTRO", "VERDICT"):
+            sb.add_note(5, note(root, 2), b0 + 0.0, 0.75, vel=108 if bar % 2 == 0 else 94)
+            sb.add_note(5, note(root, 2), b0 + 2.5, 0.55, vel=90)
+        if bar in (7, 23, 39, 47, 63, 67):
             for s in range(8):
                 sb.add_note(5, note("G", 2), b0 + 2.0 + s * 0.25, 0.2, vel=76 + s * 6)
-        if bar % 4 == 0:
-            sb.add_note(6, note(root, 4), b0 + 0.0, 2.5, vel=86)
-        if bar % 4 == 2 and section in ("B", "C", "FIN"):
-            sb.add_note(6, note(root, 4) + 7, b0 + 2.0, 2.0, vel=78)
+        if bar % 4 == 0 or sec == "INTRO" and bar % 2 == 0:
+            sb.add_note(6, note(root, 4), b0 + 0.0, 2.5, vel=88)
+        if bar % 4 == 2 and sec in ("M2", "CLIMAX", "OUT"):
+            sb.add_note(6, note(root, 4) + 7, b0 + 2.0, 2.0, vel=80)
 
-        # Orchestral crash cymbals / bass drum hits
-        if bar in (0, 8, 16, 24):
-            sb.add_drum(57, b0, 92)
-        sb.add_drum(35, b0 + 0.0, 102)
-        if section in ("B", "C", "FIN"):
-            sb.add_drum(35, b0 + 2.5, 88)
+        # Orchestral percussion
+        if bar in (0, 8, 24, 48, 64):
+            sb.add_drum(57, b0, 94)
+        if sec not in ("INTRO", "VERDICT"):
+            sb.add_drum(35, b0 + 0.0, 102)
+            if sec in ("M2", "CLIMAX"):
+                sb.add_drum(35, b0 + 2.5, 90)
+
+    # Nasdaqia Horn Leitmotif during Monumental Requiem Climax!
+    add_nasdaqia_leitmotif(sb, 2, "C", 4, 48, vel=108, minor=True, answer=True)
+    add_nasdaqia_leitmotif(sb, 2, "C", 4, 56, vel=112, minor=True, answer=True)
 
     # Custom Python/NumPy/SciPy CATHEDRAL CHOIR & RHYTHMIC CHANTING!
     def build_choir(dur_s: float) -> np.ndarray:
@@ -1199,81 +1479,121 @@ def build_antitrust_canyon() -> tuple[np.ndarray, float]:
         chant_phrases = [
             (["NAS", "DA", "QI", "A"], [1.0, 0.75, 0.75, 1.5]),
             (["LEX", "JU", "DIC", "UM"], [1.0, 0.75, 0.75, 1.5]),
+            (["MO", "NO", "PO", "LI"], [1.0, 1.0, 1.0, 1.0]),
+            (["SUB", "POE", "NA", "REX"], [1.0, 1.0, 1.0, 1.0]),
             (["DE", "US", "BEL", "LUM"], [1.0, 1.0, 1.0, 1.0]),
             (["SAN", "CTUS", "IN", "DEX"], [1.0, 1.0, 1.0, 1.0]),
         ]
         for bar, sym in enumerate(prog):
             t0 = bar * 4.0 * spb
             root, ch_n = parse_chord_sym(sym, octave=3)
-            # Full cathedral chord pad across SATB registers
             satb = [ch_n[0], ch_n[1], ch_n[2] + 12, ch_n[0] + 24]
             vowel = "oh" if bar % 4 in (0, 1) else ("ah" if bar % 4 == 2 else "oo")
-            events.append(cs.make_pad_chord(t0, 4.0 * spb * 0.96, satb, vowel=vowel, gain=0.68 if bar < 16 else 0.88, voices_per_note=4, attack_s=0.22, release_s=0.35))
-            # Rhythmic epic chanting phrases on dramatic bars!
-            if bar % 2 == 0 or bar >= 16:
-                sylls, beats = chant_phrases[(bar // 2) % len(chant_phrases)]
-                chant_notes = [note(root, 2), note(root, 2) + 7, ch_n[0] + 12]
-                events.extend(cs.make_chant_bar(t0, bpm, sylls, beats, chant_notes, gain=0.92 if bar >= 16 else 0.78, voices_per_note=5))
+            if bar < 8:
+                # Hushed baritone cathedral chant intro
+                if bar % 2 == 0:
+                    events.extend(cs.make_chant_bar(t0, bpm, ["LEX", "JU", "DIC", "UM"], [1.0, 1.0, 1.0, 1.0], [note(root, 2), note(root, 2) + 7], gain=0.74, voices_per_note=4, register_override="baritone"))
+                events.append(cs.make_pad_chord(t0, 4.0 * spb * 0.96, [ch_n[0], ch_n[2]], vowel="oo", gain=0.52, voices_per_note=3, attack_s=0.35, release_s=0.45))
+            elif 40 <= bar < 48:
+                # Solemn A Cappella Cathedral Choir Verdict Interlude!
+                events.append(cs.make_pad_chord(t0, 4.0 * spb * 0.98, satb, vowel="ah" if bar % 2 else "oh", gain=0.92, voices_per_note=5, attack_s=0.28, release_s=0.42))
+            else:
+                events.append(cs.make_pad_chord(t0, 4.0 * spb * 0.96, satb, vowel=vowel, gain=0.90 if bar >= 48 else 0.72, voices_per_note=4, attack_s=0.22, release_s=0.35))
+                if bar % 2 == 0 or bar >= 48:
+                    sylls, beats = chant_phrases[(bar // 2 if bar < 48 else bar) % len(chant_phrases)]
+                    chant_notes = [note(root, 2), note(root, 2) + 7, ch_n[0] + 12]
+                    events.extend(cs.make_chant_bar(t0, bpm, sylls, beats, chant_notes, gain=0.96 if bar >= 48 else 0.80, voices_per_note=5))
         return ens.render_events(events, dur_s, reverb_wet=0.44, rt60=2.9, wrap_loop=True, hp_hz=110.0)
 
-    return _finalize_midi_track("mus_map_antitrust_canyon", sb, fs_gain=0.72, reverb_room=0.76, reverb_level=0.64, choir_fn=build_choir, fs_mix=0.92, choir_mix=0.78, widen=0.20)
+    return _finalize_midi_track("mus_map_antitrust_canyon", sb, fs_gain=0.72, reverb_room=0.76, reverb_level=0.64, choir_fn=build_choir, fs_mix=0.92, choir_mix=0.80, widen=0.20)
 
 
-# 7. Cloud Campus — Breezy Future-Funk / Indie Electronic (116 BPM, 28 bars = 57.9s)
+# 7. Cloud Campus — Breezy Future-Funk / Indie Electronic (116 BPM, 72 bars = 149.0s)
 def build_cloud_campus() -> tuple[np.ndarray, float]:
-    bpm, bars = 116, 28
+    bpm, bars = 116, 72
     sb = ScoreBuilder(bpm, bars, swing=0.08, seed=707)
     sb.setup_channel(0, 5, vol=98, pan=50, reverb=52, chorus=30)     # Glossy DX7 EP2
     sb.setup_channel(1, 37, vol=104, pan=64, reverb=16, chorus=12)   # Bouncy Slap Bass 2
-    sb.setup_channel(2, 73, vol=86, pan=76, reverb=64, chorus=18)    # Airy Flute
-    sb.setup_channel(3, 81, vol=82, pan=82, reverb=56, chorus=28)    # Glossy Synth Lead
+    sb.setup_channel(2, 73, vol=88, pan=76, reverb=64, chorus=18)    # Airy Flute
+    sb.setup_channel(3, 81, vol=84, pan=82, reverb=56, chorus=28)    # Glossy Synth Lead
     sb.setup_channel(4, 88, vol=68, pan=44, reverb=70, chorus=36)    # New Age Shimmer Pad
+    sb.setup_channel(5, 4, vol=88, pan=36, reverb=56, chorus=26)     # Espresso Bar Rhodes Solo
     sb.setup_channel(9, 24, vol=94, pan=64, reverb=28, chorus=0)     # Pop-Funk Electronic Kit
 
-    prog = [
-        "Ebmaj9", "Dm7", "Cm9", "Bb9", "Abmaj9", "Gm7", "Fm9", "Bb9",
-        "Cm9", "Abmaj9", "Bbmaj9", "Gm7", "Fm9", "Gm7", "Abmaj9", "Bb9",
-        "Ebmaj9", "G7", "Cm9", "Bb9", "Abmaj9", "Gm7", "Fm9", "Bb9",
-        "Ebmaj9", "Cm9", "Fm9", "Bb9",
+    prog_intro = ["Ebmaj9", "Dm7", "Cm9", "Bb9", "Abmaj9", "Gm7", "Fm9", "Bb9"]  # 8
+    prog_16 = ["Ebmaj9", "Dm7", "Cm9", "Bb9", "Abmaj9", "Gm7", "Fm9", "Bb9",
+               "Cm9", "Abmaj9", "Bbmaj9", "Gm7", "Fm9", "Gm7", "Abmaj9", "Bb9"]  # 16
+    prog_b = ["Ebmaj9", "G7", "Cm9", "Bb9", "Abmaj9", "Gm7", "Fm9", "Bb9",
+              "Abmaj9", "Bb9", "Gm7", "Cm9", "Fm9", "Gm7", "Abmaj9", "Bb9"]  # 16
+    prog_brk = ["Abmaj9", "Gm7", "Fm9", "Ebmaj9", "Abmaj9", "G7", "Cm9", "Bb9",
+                "Abmaj9", "Gm7", "Fm9", "Bb9"]  # 12
+    prog_out = ["Ebmaj9", "Cm9", "Fm9", "Bb9"]  # 4
+    prog = prog_intro + prog_16 + prog_b + prog_brk + prog_16 + prog_out  # 72 bars
+
+    ep_solo = [
+        [(0.0, "G", 5, 0.5), (0.5, "Bb", 5, 0.5), (1.0, "C", 6, 0.75), (1.75, "D", 6, 0.5), (2.25, "C", 6, 0.75), (3.0, "Bb", 5, 0.75)],
+        [(0.0, "G", 5, 0.75), (1.0, "F", 5, 0.5), (1.5, "Eb", 5, 0.75), (2.5, "D", 5, 0.5), (3.0, "F", 5, 0.75)],
+        [(0.0, "Eb", 5, 0.5), (0.5, "G", 5, 0.5), (1.0, "Bb", 5, 0.75), (2.0, "C", 6, 0.75), (2.75, "Bb", 5, 1.0)],
+        [(0.0, "F", 5, 0.75), (0.75, "G", 5, 0.5), (1.5, "Ab", 5, 0.75), (2.5, "Bb", 5, 1.25)],
     ]
+
     for bar, sym in enumerate(prog):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=4)
         r_b = note(root, 2)
-        section = "A" if bar < 8 else ("B" if bar < 16 else ("CH" if bar < 24 else "OUT"))
+        if bar < 8:
+            sec = "INTRO"
+        elif bar < 24:
+            sec = "A"
+        elif bar < 40:
+            sec = "B"
+        elif bar < 52:
+            sec = "BRK"
+        elif bar < 68:
+            sec = "CLIMAX"
+        else:
+            sec = "OUT"
 
         # Lush syncopated maj9/m9 chords
-        for off, d, v in [(0.0, 0.9, 82), (0.75, 0.65, 68), (1.5, 0.9, 78), (2.5, 0.65, 72), (3.25, 0.6, 74)]:
+        hits = [(0.0, 1.8, 76), (2.0, 1.8, 72)] if sec in ("INTRO", "BRK") else [(0.0, 0.9, 82), (0.75, 0.65, 68), (1.5, 0.9, 78), (2.5, 0.65, 72), (3.25, 0.6, 74)]
+        for off, d, v in hits:
             sb.add_chord(0, ch_notes, b0 + off, d, vel=v, strum_beats=0.02)
 
         # Shimmer pad
-        sb.add_chord(4, [n for n in ch_notes[:4]], b0, 3.85, vel=62 if section == "A" else 74)
+        sb.add_chord(4, [n for n in ch_notes[:4]], b0, 3.85, vel=76 if sec in ("B", "CLIMAX") else 62)
 
         # Bouncy syncopated bass
-        bass_pat = [(0.0, r_b, 106), (0.75, r_b + 12, 86), (1.5, r_b + 7, 94), (2.25, r_b, 92), (3.0, r_b + 10 if "m" in sym or "7" in sym else r_b + 12, 92), (3.5, r_b + 5, 84)]
-        for off, p, v in bass_pat:
-            sb.add_note(1, p, b0 + off, 0.34, vel=v)
+        if not (sec == "INTRO" and bar < 4):
+            bass_pat = [(0.0, r_b, 106), (0.75, r_b + 12, 86), (1.5, r_b + 7, 94), (2.25, r_b, 92), (3.0, r_b + 10 if "m" in sym or "7" in sym else r_b + 12, 92), (3.5, r_b + 5, 84)]
+            for off, p, v in bass_pat:
+                sb.add_note(1, p, b0 + off, 0.34, vel=v - (14 if sec == "BRK" else 0))
 
-        # Airy flute + bright synth lead call-and-response
-        if section in ("A", "OUT"):
+        # Leads by section
+        if sec in ("INTRO", "A", "OUT"):
             sb.add_note(2, ch_notes[2] + 12, b0 + 0.5, 1.0, vel=82)
             sb.add_note(2, ch_notes[3] + 12 if len(ch_notes) > 3 else ch_notes[0] + 24, b0 + 1.5, 0.75, vel=86)
             sb.add_note(2, ch_notes[1] + 12, b0 + 2.5, 1.25, vel=78)
+        elif sec == "BRK":
+            for off, nm, oc, d in ep_solo[(bar - 40) % 4]:
+                sb.add_note(5, note(nm, oc), b0 + off, d, vel=90)
+            if bar % 2 == 1:
+                sb.add_note(2, ch_notes[-1] + 12, b0 + 2.5, 1.2, vel=76)
         else:
             mel = [ch_notes[0] + 12, ch_notes[2] + 12, ch_notes[3] + 12 if len(ch_notes) > 3 else ch_notes[1] + 12, ch_notes[1] + 12]
-            sb.add_note(3, mel[0], b0 + 0.0, 0.75, vel=84)
-            sb.add_note(3, mel[1], b0 + 0.75, 0.5, vel=88)
-            sb.add_note(3, mel[2], b0 + 1.5, 1.0, vel=92)
-            sb.add_note(3, mel[3], b0 + 2.75, 0.75, vel=84)
-            sb.add_note(2, ch_notes[-1] + 12, b0 + 2.0, 1.5, vel=70)
+            sb.add_note(3, mel[0], b0 + 0.0, 0.75, vel=88 if sec == "CLIMAX" else 84)
+            sb.add_note(3, mel[1], b0 + 0.75, 0.5, vel=92 if sec == "CLIMAX" else 88)
+            sb.add_note(3, mel[2], b0 + 1.5, 1.0, vel=96 if sec == "CLIMAX" else 92)
+            sb.add_note(3, mel[3], b0 + 2.75, 0.75, vel=88 if sec == "CLIMAX" else 84)
+            sb.add_note(2, ch_notes[-1] + 12, b0 + 2.0, 1.5, vel=76 if sec == "CLIMAX" else 70)
 
-        for q in range(4):
-            sb.add_drum(42, b0 + q, 68)
-            sb.add_drum(46, b0 + q + 0.5, 84)
-        sb.add_drum(54, b0 + 1.5, 58)
-        sb.add_drum(54, b0 + 3.5, 60)
-        if bar in (0, 8, 16, 24):
-            sb.add_drum(49, b0, 74)
+        if not (sec == "INTRO" and bar < 4):
+            for q in range(4):
+                sb.add_drum(42, b0 + q, 68 if sec != "BRK" else 54)
+                sb.add_drum(46, b0 + q + 0.5, 86 if sec != "BRK" else 64)
+            sb.add_drum(54, b0 + 1.5, 58)
+            sb.add_drum(54, b0 + 3.5, 60)
+        if bar in (8, 24, 40, 52, 68):
+            sb.add_drum(49, b0, 76)
 
     def dsp_ff(n: int, dur_s: float) -> np.ndarray:
         buf = np.zeros((n, 2), dtype=np.float32)
@@ -1281,6 +1601,8 @@ def build_cloud_campus() -> tuple[np.ndarray, float]:
         kick = synth_kick(0.28, 138.0, 48.0, click=0.30, drive=1.22)
         clap = synth_clap(0.15)
         for bar in range(bars):
+            if bar < 4 or (40 <= bar < 48):
+                continue
             for q in range(4):
                 _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.56)
                 if q in (1, 3):
@@ -1290,35 +1612,48 @@ def build_cloud_campus() -> tuple[np.ndarray, float]:
     return _finalize_midi_track("mus_map_cloud_campus", sb, fs_gain=0.76, reverb_room=0.58, dsp_fn=dsp_ff, sidechain_depth=0.26, widen=0.24)
 
 
-# 8. Wall Street Corridor — High-Roller Orchestral Disco / Big-Band Funk (124 BPM, 32 bars = 61.9s)
+# 8. Wall Street Corridor — High-Roller Orchestral Disco / Big-Band Funk (124 BPM, 76 bars = 147.1s)
 def build_wall_street_corridor() -> tuple[np.ndarray, float]:
-    bpm, bars = 124, 32
+    bpm, bars = 124, 76
     sb = ScoreBuilder(bpm, bars, swing=0.05, seed=808)
     sb.setup_channel(0, 36, vol=106, pan=64, reverb=16, chorus=8)     # Disco Slap/Octave Bass
     sb.setup_channel(1, 61, vol=94, pan=84, reverb=46, chorus=14)     # Big-Band Brass Section
     sb.setup_channel(2, 48, vol=88, pan=44, reverb=58, chorus=22)     # Sweeping Disco Violins
-    sb.setup_channel(3, 65, vol=94, pan=70, reverb=54, chorus=18)     # Alto Sax SOLO!
+    sb.setup_channel(3, 65, vol=96, pan=70, reverb=54, chorus=18)     # Alto Sax SOLO!
     sb.setup_channel(4, 28, vol=84, pan=36, reverb=32, chorus=14)     # Muted Funk Guitar
-    sb.setup_channel(5, 56, vol=84, pan=92, reverb=46, chorus=10)     # Trumpet accents
+    sb.setup_channel(5, 56, vol=88, pan=92, reverb=46, chorus=10)     # Trumpet accents & shout fanfare
     sb.setup_channel(9, 0, vol=96, pan=64, reverb=30, chorus=0)       # Standard crisp kit
 
-    prog_a = ["Bbmaj7", "Gm7", "Cm9", "F9", "Bbmaj7", "D7#9", "Gm7", "F9"]
-    prog_b = ["Ebmaj9", "F9", "Dm7", "Gm7", "Cm9", "F9", "Bbmaj9", "F9"]
-    full = prog_a + prog_b + prog_a + ["Ebmaj9", "F9", "Gm7", "C9", "Cm9", "F9", "Bbmaj9", "F9"]  # 32 bars
+    prog_intro = ["Bbmaj7", "Gm7", "Cm9", "F9", "Bbmaj7", "D7#9", "Gm7", "F9"]  # 8
+    prog_a = ["Bbmaj7", "Gm7", "Cm9", "F9", "Bbmaj7", "D7#9", "Gm7", "F9",
+              "Ebmaj9", "F9", "Dm7", "Gm7", "Cm9", "F9", "Bbmaj9", "F9"]  # 16
+    prog_b = ["Ebmaj9", "F9", "Dm7", "Gm7", "Cm9", "F9", "Bbmaj9", "D7#9",
+              "Gm7", "C9", "Cm9", "F9", "Ebmaj9", "F9", "Bbmaj9", "F9"]  # 16
+    prog_out = ["Cm9", "F9", "Bbmaj9", "F9"]  # 4
+    full = prog_intro + prog_a + prog_b + prog_a + prog_b + prog_out  # 76 bars
 
-    sax_solo = [
+    sax_solo_1 = [
         [(0.0, "D", 5, 0.5), (0.5, "F", 5, 0.5), (1.0, "G", 5, 0.75), (1.75, "Bb", 5, 0.5), (2.25, "A", 5, 0.75), (3.0, "G", 5, 0.75)],
         [(0.0, "F", 5, 1.0), (1.0, "Eb", 5, 0.5), (1.5, "D", 5, 0.5), (2.0, "C", 5, 0.75), (3.0, "F", 5, 0.75)],
         [(0.0, "Bb", 5, 0.5), (0.5, "A", 5, 0.5), (1.0, "G", 5, 0.5), (1.5, "F", 5, 0.5), (2.0, "D", 5, 1.0), (3.0, "Eb", 5, 0.75)],
         [(0.0, "G", 5, 0.75), (0.75, "A", 5, 0.5), (1.5, "Bb", 5, 1.25), (3.0, "C", 6, 0.75)],
+    ]
+    sax_solo_2 = [
+        [(0.0, "F", 5, 0.5), (0.5, "G", 5, 0.5), (1.0, "Bb", 5, 0.5), (1.5, "C", 6, 0.5), (2.0, "D", 6, 1.0), (3.0, "C", 6, 0.75)],
+        [(0.0, "Bb", 5, 0.75), (0.75, "A", 5, 0.5), (1.5, "G", 5, 0.75), (2.25, "F", 5, 0.75), (3.0, "D", 5, 0.75)],
+        [(0.0, "Eb", 5, 0.5), (0.5, "G", 5, 0.5), (1.0, "Bb", 5, 0.75), (2.0, "A", 5, 0.5), (2.5, "G", 5, 1.0)],
+        [(0.0, "F", 5, 0.5), (0.5, "G", 5, 0.5), (1.0, "A", 5, 0.75), (2.0, "Bb", 5, 1.75)],
     ]
 
     for bar, sym in enumerate(full):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=4)
         r_b = note(root, 2)
-        is_solo = 16 <= bar < 24
-        is_big = 8 <= bar < 16 or bar >= 24
+        is_intro = bar < 8
+        is_b = 24 <= bar < 40
+        is_solo = 40 <= bar < 56
+        is_shout = 56 <= bar < 72
+        is_big = is_b or is_shout or bar >= 72
 
         # Octave disco bassline
         for e in range(8):
@@ -1326,28 +1661,34 @@ def build_wall_street_corridor() -> tuple[np.ndarray, float]:
             sb.add_note(0, p, b0 + e * 0.5, 0.34, vel=102 if e % 2 == 0 else 86)
 
         # Funk guitar skank
-        for s in range(16):
-            if s in (2, 6, 10, 14, 15):
-                sb.add_chord(4, ch_notes[:3], b0 + s * 0.25, 0.14, vel=84)
+        if not (is_intro and bar < 4):
+            for s in range(16):
+                if s in (2, 6, 10, 14, 15):
+                    sb.add_chord(4, ch_notes[:3], b0 + s * 0.25, 0.14, vel=84)
 
         # Big-band brass punches
         if bar % 2 == 0:
-            sb.add_chord(1, ch_notes[:3], b0 + 0.0, 0.22, vel=98 if is_big else 84)
-            sb.add_chord(1, ch_notes[:3], b0 + 1.5, 0.20, vel=86)
-            sb.add_chord(5, [ch_notes[2] + 12], b0 + 2.5, 0.24, vel=92)
+            sb.add_chord(1, ch_notes[:3], b0 + 0.0, 0.22, vel=100 if is_big else 84)
+            sb.add_chord(1, ch_notes[:3], b0 + 1.5, 0.20, vel=88)
+            if bar not in (56, 57, 64, 65):
+                sb.add_chord(5, [ch_notes[2] + 12], b0 + 2.5, 0.24, vel=94)
         else:
             sb.add_chord(1, ch_notes[:3], b0 + 0.75, 0.20, vel=88)
-            sb.add_chord(1, ch_notes[:3], b0 + 3.0, 0.35, vel=96)
+            sb.add_chord(1, ch_notes[:3], b0 + 3.0, 0.35, vel=98)
 
         # Sweeping violins
-        sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0, 3.8, vel=76 if not is_big else 88)
-        sb.expr_ramp(2, b0, b0 + 3.75, 84, 120, steps=6)
+        if not (is_intro and bar < 4):
+            sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0, 3.8, vel=90 if is_big else 76)
+            sb.expr_ramp(2, b0, b0 + 3.75, 84, 122, steps=6)
 
-        # High-roller Alto Sax solo!
-        if is_solo or bar >= 28:
-            for off, nm, oc, d in sax_solo[bar % 4]:
-                sb.add_note(3, note(nm, oc), b0 + off, d, vel=98)
-        elif is_big and bar % 2 == 1:
+        # Extended Two-Chorus Alto Sax Spotlight Solo + Shout Chorus fills!
+        if is_solo:
+            solo_src = sax_solo_1 if bar < 48 else sax_solo_2
+            for off, nm, oc, d in solo_src[(bar - 40) % 4]:
+                sb.add_note(3, note(nm, oc), b0 + off, d, vel=100)
+        elif is_shout and bar % 2 == 1:
+            sb.add_note(3, ch_notes[2] + 12, b0 + 1.5, 2.0, vel=92)
+        elif is_b and bar % 2 == 1:
             sb.add_note(3, ch_notes[2] + 12, b0 + 2.0, 1.5, vel=82)
 
         # Crisp disco ride/hat groove
@@ -1356,67 +1697,95 @@ def build_wall_street_corridor() -> tuple[np.ndarray, float]:
             sb.add_drum(46, b0 + q + 0.5, 92)
         sb.add_drum(38, b0 + 1.0, 96)
         sb.add_drum(38, b0 + 3.0, 98)
-        if bar in (0, 8, 16, 24):
-            sb.add_drum(49, b0, 92)
-        if bar in (7, 15, 23, 31):
+        if bar in (0, 8, 24, 40, 56, 72):
+            sb.add_drum(49, b0, 94)
+        if bar in (7, 23, 39, 55, 71, 75):
             for idx, tm in enumerate([50, 48, 45, 43]):
-                sb.add_drum(tm, b0 + 2.5 + idx * 0.35, 92)
+                sb.add_drum(tm, b0 + 2.5 + idx * 0.35, 94)
+
+    # Nasdaqia Leitmotif Trumpet Shout in Bull-Run Climax!
+    add_nasdaqia_leitmotif(sb, 5, "Bb", 4, 56, vel=106, minor=False, answer=True)
+    add_nasdaqia_leitmotif(sb, 5, "Bb", 4, 64, vel=110, minor=False, answer=True)
 
     def dsp_bigband(n: int, dur_s: float) -> np.ndarray:
         buf = np.zeros((n, 2), dtype=np.float32)
         spb = 60.0 / bpm
         kick = synth_kick(0.27, 148.0, 49.0, click=0.35, drive=1.25)
+        bell = synth_nyse_bell(0.55, 1480.0)
         for bar in range(bars):
             for q in range(4):
                 _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.58)
+            if bar in (0, 56, 64):
+                _add_stereo(buf, bar * 4 * spb, bell, gain=0.16, pan=0.4)
         return buf
 
     return _finalize_midi_track("mus_map_wall_street_corridor", sb, fs_gain=0.74, reverb_room=0.54, dsp_fn=dsp_bigband, sidechain_depth=0.14, widen=0.22)
 
 
-# 9. Fab Foundry — Industrial Orchestral + WAR CHOIR & CHANTING (130 BPM, 32 bars = 59.1s)
+# 9. Fab Foundry — Industrial Orchestral + WAR CHOIR & CHANTING (130 BPM, 76 bars = 140.3s)
 def build_fab_foundry() -> tuple[np.ndarray, float]:
-    bpm, bars = 130, 32
+    bpm, bars = 130, 76
     sb = ScoreBuilder(bpm, bars, seed=909)
     sb.setup_channel(0, 58, vol=104, pan=48, reverb=54, chorus=10)    # Tuba / menacing low brass
     sb.setup_channel(1, 57, vol=98, pan=80, reverb=56, chorus=14)     # Trombone ostinato
     sb.setup_channel(2, 44, vol=96, pan=42, reverb=60, chorus=18)     # Tremolo double-time strings
     sb.setup_channel(3, 52, vol=94, pan=64, reverb=74, chorus=22)     # GM Choir Aahs
-    sb.setup_channel(4, 30, vol=82, pan=74, reverb=42, chorus=18)     # Industrial Distortion Guitar riff
+    sb.setup_channel(4, 30, vol=84, pan=74, reverb=42, chorus=18)     # Industrial Distortion Guitar riff
     sb.setup_channel(5, 47, vol=104, pan=56, reverb=60, chorus=0)     # Timpani
     sb.setup_channel(6, 116, vol=96, pan=64, reverb=50, chorus=0)     # Taiko war drums
+    sb.setup_channel(7, 61, vol=92, pan=70, reverb=58, chorus=12)     # Overdrive War Brass Lead
     sb.setup_channel(9, 16, vol=100, pan=64, reverb=38, chorus=0)     # Power Kit
 
-    # Menacing D Phrygian Dominant / minor industrial progression
-    prog = [
-        "Dm", "Dm", "Eb", "Dm", "Dm", "Bb", "A", "A",
-        "Dm", "Eb", "F", "Eb", "Gm", "Dm", "A", "A",
-        "Dm", "Dm", "Gm", "A", "Bb", "Eb", "Dm", "A",
-        "Dm", "Bb", "Gm", "A", "Dm", "Eb", "A", "A",
-    ]
+    prog_intro = ["Dm", "Dm", "Eb", "Dm", "Dm", "Bb", "A", "A"]  # 8
+    prog_16 = ["Dm", "Dm", "Eb", "Dm", "Dm", "Bb", "A", "A",
+               "Dm", "Eb", "F", "Eb", "Gm", "Dm", "A", "A"]  # 16
+    prog_b = ["Dm", "Dm", "Gm", "A", "Bb", "Eb", "Dm", "A",
+              "Gm", "Dm", "Eb", "F", "Gm", "Bb", "A", "A"]  # 16
+    prog_furnace = ["Dm", "Eb", "Dm", "A", "Bb", "Gm", "Dm", "A",
+                    "Dm", "Eb", "Gm", "A"]  # 12
+    prog_climax = ["Dm", "Dm", "Eb", "Dm", "Gm", "Bb", "A", "A",
+                   "Dm", "Eb", "F", "Eb", "Gm", "Bb", "Dm", "A",
+                   "Dm", "Bb", "Gm", "A"]  # 20
+    prog_out = ["Dm", "Eb", "A", "A"]  # 4
+    prog = prog_intro + prog_16 + prog_b + prog_furnace + prog_climax + prog_out  # 76 bars
 
     for bar, sym in enumerate(prog):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=3)
         r_low = note(root, 2)
-        is_war = bar >= 8
+        is_intro = bar < 8
+        is_b = 24 <= bar < 40
+        is_furnace = 40 <= bar < 52
+        is_climax = 52 <= bar < 72
+        is_war = bar >= 16 and not is_furnace
 
         # Brutal low brass / industrial guitar chug
-        riff = [0.0, 0.5, 0.75, 1.5, 2.0, 2.5, 3.0, 3.25] if bar % 2 == 0 else [0.0, 0.5, 1.0, 1.5, 2.0, 2.75, 3.5]
-        for off in riff:
-            sb.add_note(0, r_low, b0 + off, 0.30, vel=106)
-            sb.add_note(4, r_low + 12, b0 + off, 0.24, vel=90 if is_war else 74)
-        sb.add_chord(1, [n - 12 if n > 55 else n for n in ch_notes[:2]], b0, 1.85, vel=98)
-        sb.add_chord(1, [n - 12 if n > 55 else n for n in ch_notes[:2]], b0 + 2.0, 1.75, vel=102)
+        if not is_furnace and not (is_intro and bar < 4):
+            riff = [0.0, 0.5, 0.75, 1.5, 2.0, 2.5, 3.0, 3.25] if bar % 2 == 0 else [0.0, 0.5, 1.0, 1.5, 2.0, 2.75, 3.5]
+            for off in riff:
+                sb.add_note(0, r_low, b0 + off, 0.30, vel=106)
+                sb.add_note(4, r_low + 12, b0 + off, 0.24, vel=94 if is_war else 76)
+            sb.add_chord(1, [n - 12 if n > 55 else n for n in ch_notes[:2]], b0, 1.85, vel=98)
+            sb.add_chord(1, [n - 12 if n > 55 else n for n in ch_notes[:2]], b0 + 2.0, 1.75, vel=102)
+        else:
+            sb.add_note(0, r_low, b0, 3.85, vel=92)
+
+        # Nanometer Overdrive B & Climax aggressive brass melody
+        if (is_b or is_climax) and bar not in (52, 53, 60, 61):
+            sb.add_note(7, ch_notes[0] + 12, b0 + 0.0, 0.75, vel=96)
+            sb.add_note(7, ch_notes[2] + 12, b0 + 0.75, 0.75, vel=100)
+            sb.add_note(7, ch_notes[1] + 12, b0 + 1.5, 1.0, vel=94)
+            sb.add_note(7, ch_notes[0] + 24, b0 + 2.75, 1.0, vel=102)
 
         # Double-time frantic tremolo string spiccato
-        for s in range(16):
-            p = ch_notes[s % len(ch_notes)] + 12 + (12 if s % 4 == 2 else 0)
-            sb.add_note(2, p, b0 + s * 0.25, 0.20, vel=76 if s % 4 == 0 else 58, humanize_ms=0.0)
+        if not is_intro and not is_furnace:
+            for s in range(16):
+                p = ch_notes[s % len(ch_notes)] + 12 + (12 if s % 4 == 2 else 0)
+                sb.add_note(2, p, b0 + s * 0.25, 0.20, vel=82 if is_climax else (74 if s % 4 == 0 else 58), humanize_ms=0.0)
 
         # GM Choir Aahs thunder
-        if bar >= 4:
-            sb.add_chord(3, ch_notes + [ch_notes[0] + 12], b0, 3.85, vel=90 if is_war else 72)
+        if bar >= 8:
+            sb.add_chord(3, ch_notes + [ch_notes[0] + 12], b0, 3.85, vel=96 if is_climax else (84 if is_war else 72))
 
         # Taiko & Timpani volcanic rhythm
         sb.add_note(5, r_low, b0, 0.45, vel=108)
@@ -1424,12 +1793,17 @@ def build_fab_foundry() -> tuple[np.ndarray, float]:
         sb.add_note(6, note("D", 2), b0 + 1.5, 0.3, vel=98)
         sb.add_note(6, note("D", 2), b0 + 2.0, 0.3, vel=106)
         sb.add_note(6, note("G", 2), b0 + 3.0, 0.3, vel=100)
-        sb.add_drum(38, b0 + 1.0, 102)
-        sb.add_drum(38, b0 + 3.0, 106)
-        for e in range(8):
-            sb.add_drum(42, b0 + e * 0.5, 72)
-        if bar in (0, 8, 16, 24):
-            sb.add_drum(49, b0, 96)
+        if not is_furnace and not (is_intro and bar < 4):
+            sb.add_drum(38, b0 + 1.0, 102)
+            sb.add_drum(38, b0 + 3.0, 106)
+            for e in range(8):
+                sb.add_drum(42, b0 + e * 0.5, 74)
+        if bar in (0, 8, 24, 40, 52, 72):
+            sb.add_drum(49, b0, 98)
+
+    # Nasdaqia Leitmotif War Brass in Lithography Climax!
+    add_nasdaqia_leitmotif(sb, 7, "D", 4, 52, vel=108, minor=True, answer=True)
+    add_nasdaqia_leitmotif(sb, 7, "D", 4, 60, vel=112, minor=True, answer=True)
 
     def dsp_foundry(n: int, dur_s: float) -> np.ndarray:
         buf = np.zeros((n, 2), dtype=np.float32)
@@ -1438,13 +1812,15 @@ def build_fab_foundry() -> tuple[np.ndarray, float]:
         anvil_hi = synth_anvil_hit(0.75, 1.0)
         anvil_lo = synth_anvil_hit(0.85, 0.84)
         for bar in range(bars):
-            for q in (0.0, 1.5, 2.0, 3.25):
-                _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.62)
-            # Signature volcanic lithography anvil hits on beats 2 & 4 (and double on war bars!)
-            _add_stereo(buf, (bar * 4 + 1.0) * spb, anvil_hi, gain=0.22, pan=-0.38)
-            _add_stereo(buf, (bar * 4 + 3.0) * spb, anvil_lo, gain=0.25, pan=0.40)
-            if bar % 4 == 3:
-                _add_stereo(buf, (bar * 4 + 3.5) * spb, anvil_hi, gain=0.19, pan=0.15)
+            is_furnace = 40 <= bar < 52
+            is_climax = 52 <= bar < 72
+            if not is_furnace and bar >= 4:
+                for q in (0.0, 1.5, 2.0, 3.25):
+                    _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.62)
+            _add_stereo(buf, (bar * 4 + 1.0) * spb, anvil_hi, gain=0.25 if is_climax else 0.21, pan=-0.38)
+            _add_stereo(buf, (bar * 4 + 3.0) * spb, anvil_lo, gain=0.27 if is_climax else 0.24, pan=0.40)
+            if is_climax or bar % 4 == 3:
+                _add_stereo(buf, (bar * 4 + 3.5) * spb, anvil_hi, gain=0.20, pan=0.15)
         return buf
 
     # Fierce Baritone/Mixed WAR CHOIR & RHYTHMIC CHANTING!
@@ -1455,41 +1831,54 @@ def build_fab_foundry() -> tuple[np.ndarray, float]:
         chants = [
             (["FOR", "GE", "FER", "RUM"], [1.0, 1.0, 1.0, 1.0]),
             (["BEL", "LUM", "NAS", "DA", "QI", "A"], [1.0, 1.0, 0.5, 0.5, 0.5, 0.5]),
+            (["SI", "LI", "CON", "REX"], [1.0, 1.0, 1.0, 1.0]),
+            (["HY", "PER", "SCA", "LE"], [1.0, 1.0, 1.0, 1.0]),
             (["VIX", "AU", "RUM", "REX"], [1.0, 1.0, 1.0, 1.0]),
             (["NAS", "DA", "QI", "A", "DE", "US"], [0.5, 0.5, 0.5, 0.5, 1.0, 1.0]),
         ]
         for bar, sym in enumerate(prog):
+            if bar < 4:
+                continue
             t0 = bar * 4.0 * spb
             root, ch_n = parse_chord_sym(sym, octave=3)
-            # Low roaring baritone/bass power-chord chant
             sylls, beats = chants[bar % len(chants)]
             notes_low = [note(root, 2), note(root, 2) + 7, note(root, 3)]
-            events.extend(cs.make_chant_bar(t0, bpm, sylls, beats, notes_low, gain=0.98 if bar >= 8 else 0.80, voices_per_note=5))
-            # Mixed soprano/alto shrieking/soaring war pad on peak bars
-            if bar >= 16:
-                events.append(cs.make_pad_chord(t0, 4.0 * spb * 0.94, [ch_n[0] + 12, ch_n[2] + 12, ch_n[0] + 24], vowel="ah", gain=0.58, voices_per_note=3, attack_s=0.14, release_s=0.22))
+            is_furnace = 40 <= bar < 52
+            is_climax = 52 <= bar < 72
+            events.extend(
+                cs.make_chant_bar(
+                    t0, bpm, sylls, beats, notes_low,
+                    gain=1.02 if is_climax else (0.94 if is_furnace else 0.86),
+                    voices_per_note=5,
+                    register_override="baritone" if is_furnace else None,
+                )
+            )
+            if 24 <= bar < 40 or is_climax:
+                events.append(cs.make_pad_chord(t0, 4.0 * spb * 0.94, [ch_n[0] + 12, ch_n[2] + 12, ch_n[0] + 24], vowel="ah", gain=0.66 if is_climax else 0.52, voices_per_note=3, attack_s=0.14, release_s=0.22))
         return ens.render_events(events, dur_s, reverb_wet=0.38, rt60=2.3, wrap_loop=True, hp_hz=105.0)
 
     return _finalize_midi_track("mus_map_fab_foundry", sb, fs_gain=0.72, reverb_room=0.62, dsp_fn=dsp_foundry, choir_fn=build_war_choir, fs_mix=0.90, dsp_mix=0.95, choir_mix=0.82, widen=0.22)
 
 
-# 10. Metaverse Plaza — Lush Outrun Synthwave (108 BPM, 26 bars = 57.8s)
+# 10. Metaverse Plaza — Lush Outrun Synthwave (108 BPM, 64 bars = 142.2s)
 def build_metaverse_plaza() -> tuple[np.ndarray, float]:
-    bpm, bars = 108, 26
+    bpm, bars = 108, 64
     sb = ScoreBuilder(bpm, bars, seed=1010)
     sb.setup_channel(0, 62, vol=90, pan=48, reverb=68, chorus=42)    # Warm Saw Brass Pad (Juno!)
     sb.setup_channel(1, 38, vol=104, pan=64, reverb=16, chorus=16)   # Pulsing 8th Juno Bass
     sb.setup_channel(2, 81, vol=92, pan=72, reverb=66, chorus=38)    # Dreamy Chorus Saw Lead
     sb.setup_channel(3, 98, vol=72, pan=36, reverb=70, chorus=30)    # Shimmer Arpeggio
     sb.setup_channel(4, 89, vol=68, pan=64, reverb=76, chorus=40)    # Warm sub pad
+    sb.setup_channel(5, 80, vol=86, pan=38, reverb=64, chorus=34)    # Hologram Harmony Counter-Lead
     sb.setup_channel(9, 25, vol=88, pan=64, reverb=42, chorus=0)     # 808 hats/toms
 
-    prog = [
-        "F#m", "D", "A", "E", "F#m", "D", "Bm", "C#7",
-        "D", "E", "F#m", "A", "D", "E", "C#7", "C#7",
-        "F#m", "D", "A", "E", "Bm", "D", "E", "C#7",
-        "F#m", "E",
-    ]
+    prog_intro = ["F#m", "D", "A", "E", "F#m", "D", "Bm", "C#7"]  # 8
+    prog_16 = ["F#m", "D", "A", "E", "F#m", "D", "Bm", "C#7",
+               "D", "E", "F#m", "A", "D", "E", "C#7", "C#7"]  # 16
+    prog_b = ["D", "E", "F#m", "A", "Bm", "D", "E", "C#7",
+              "F#m", "E", "D", "A", "Bm", "D", "C#7", "C#7"]  # 16
+    prog_brk = ["D", "A", "E", "F#m", "D", "Bm", "E", "C#7"]  # 8
+    prog = prog_intro + prog_16 + prog_b + prog_brk + prog_16  # 64 bars
 
     mel_a = [
         [(0.0, "C#", 5, 1.5), (1.5, "E", 5, 0.75), (2.25, "F#", 5, 1.5)],
@@ -1497,36 +1886,69 @@ def build_metaverse_plaza() -> tuple[np.ndarray, float]:
         [(0.0, "E", 5, 1.25), (1.5, "C#", 5, 0.75), (2.5, "A", 5, 1.25)],
         [(0.0, "G#", 5, 1.5), (1.5, "B", 5, 0.75), (2.5, "E", 5, 1.25)],
     ]
+    mel_b = [
+        [(0.0, "F#", 5, 1.0), (1.0, "A", 5, 0.75), (1.75, "B", 5, 1.0), (2.75, "A", 5, 1.0)],
+        [(0.0, "G#", 5, 1.25), (1.5, "E", 5, 0.75), (2.25, "B", 5, 1.5)],
+        [(0.0, "A", 5, 0.75), (0.75, "B", 5, 0.75), (1.5, "C#", 6, 1.25), (2.75, "A", 5, 1.0)],
+        [(0.0, "G#", 5, 1.0), (1.0, "F#", 5, 0.75), (2.0, "E", 5, 1.75)],
+    ]
 
     for bar, sym in enumerate(prog):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=3)
         r_b = note(root, 2)
+        is_intro = bar < 8
+        is_b = 24 <= bar < 40
+        is_brk = 40 <= bar < 48
+        is_climax = bar >= 48
 
         # Classic Juno pulsing 8th-note synth bass
-        for e in range(8):
-            sb.add_note(1, r_b, b0 + e * 0.5, 0.34, vel=100 if e % 2 == 0 else 86, humanize_ms=0.0)
+        if is_brk or (is_intro and bar < 4):
+            sb.add_note(1, r_b, b0, 3.85, vel=82, humanize_ms=0.0)
+        else:
+            for e in range(8):
+                sb.add_note(1, r_b, b0 + e * 0.5, 0.34, vel=100 if e % 2 == 0 else 86, humanize_ms=0.0)
 
         # Lush warm saw-brass Juno pads
-        sb.add_chord(0, [n + 12 for n in ch_notes], b0, 3.88, vel=76 if bar < 16 else 84)
-        sb.add_chord(4, ch_notes, b0, 3.9, vel=62)
+        sb.add_chord(0, [n + 12 for n in ch_notes], b0, 3.88, vel=86 if is_climax else 76)
+        sb.add_chord(4, ch_notes, b0, 3.9, vel=64)
 
         # Dreamy arpeggios
         arp = ch_notes + [ch_notes[0] + 12, ch_notes[1] + 12]
         for s in range(8):
-            sb.add_note(3, arp[s % len(arp)] + 24, b0 + s * 0.5, 0.28, vel=66, humanize_ms=0.0)
+            sb.add_note(3, arp[s % len(arp)] + 24, b0 + s * 0.5, 0.28, vel=76 if is_brk else 66, humanize_ms=0.0)
 
-        # Nostalgic Outrun Lead Melody
-        if bar >= 4:
+        # Leads by section
+        if 8 <= bar < 24:
             for off, nm, oc, d in mel_a[bar % 4]:
-                sb.add_note(2, note(nm, oc), b0 + off, d, vel=88 if bar < 16 else 96)
+                sb.add_note(2, note(nm, oc), b0 + off, d, vel=90)
+        elif is_b:
+            for off, nm, oc, d in mel_b[bar % 4]:
+                sb.add_note(5, note(nm, oc), b0 + off, d, vel=92)
+            for off, nm, oc, d in mel_a[bar % 4]:
+                sb.add_note(2, note(nm, oc), b0 + off, d, vel=76)
+        elif is_brk:
+            for off, nm, oc, d in mel_a[bar % 4]:
+                sb.add_note(2, note(nm, oc), b0 + off, d, vel=84)
+        elif is_climax:
+            if bar not in (48, 49, 56, 57):
+                for off, nm, oc, d in mel_a[bar % 4]:
+                    sb.add_note(2, note(nm, oc), b0 + off, d, vel=96)
+                for off, nm, oc, d in mel_b[bar % 4]:
+                    sb.add_note(5, note(nm, oc), b0 + off, d, vel=88)
 
         # Hats + iconic synthwave tom fill
-        for e in range(8):
-            sb.add_drum(42, b0 + e * 0.5, 68 if e % 2 else 56)
-        if bar in (7, 15, 23, 25):
+        if not is_brk and not (is_intro and bar < 4):
+            for e in range(8):
+                sb.add_drum(42, b0 + e * 0.5, 70 if e % 2 else 58)
+        if bar in (7, 23, 39, 47, 63):
             for idx, tm in enumerate([50, 48, 45, 43, 41]):
-                sb.add_drum(tm, b0 + 2.0 + idx * 0.38, 92)
+                sb.add_drum(tm, b0 + 2.0 + idx * 0.38, 94)
+
+    # Nasdaqia Leitmotif in Sunset Overdrive Climax!
+    add_nasdaqia_leitmotif(sb, 2, "F#", 5, 48, vel=104, minor=True, answer=True)
+    add_nasdaqia_leitmotif(sb, 5, "F#", 4, 48, vel=94, minor=True, answer=True)
+    add_nasdaqia_leitmotif(sb, 2, "F#", 5, 56, vel=106, minor=True, answer=True)
 
     def dsp_outrun(n: int, dur_s: float) -> np.ndarray:
         buf = np.zeros((n, 2), dtype=np.float32)
@@ -1534,77 +1956,103 @@ def build_metaverse_plaza() -> tuple[np.ndarray, float]:
         kick = synth_kick(0.35, 136.0, 46.0, click=0.28, drive=1.28)
         snare = synth_gated_snare(0.38)
         for bar in range(bars):
+            if bar < 4 or (40 <= bar < 47):
+                continue
             for q in (0, 2):
+                if bar == 47 and q >= 2:
+                    continue
                 _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.64)
             for q in (1, 3):
+                if bar == 47 and q >= 3:
+                    continue
                 _add_stereo(buf, (bar * 4 + q) * spb, snare, gain=0.46)
         return buf
 
     return _finalize_midi_track("mus_map_metaverse_plaza", sb, fs_gain=0.72, reverb_room=0.74, reverb_level=0.64, dsp_fn=dsp_outrun, sidechain_depth=0.28, widen=0.28)
 
 
-# 11. Battle Forecast of War — Moody Neon-Pastel Night Synthwave (108 BPM, 26 bars = 57.8s)
+# 11. Battle Forecast of War — Moody Neon-Pastel Night Synthwave (108 BPM, 64 bars = 142.2s)
 def build_battle_forecast_war() -> tuple[np.ndarray, float]:
-    bpm, bars = 108, 26
+    bpm, bars = 108, 64
     sb = ScoreBuilder(bpm, bars, seed=1111)
     sb.setup_channel(0, 89, vol=88, pan=52, reverb=78, chorus=42)    # Warm Analog Pad
     sb.setup_channel(1, 38, vol=100, pan=64, reverb=22, chorus=14)   # Deep Night Synth Bass
     sb.setup_channel(2, 91, vol=74, pan=74, reverb=82, chorus=38)    # Choir Pad shimmer
     sb.setup_channel(3, 5, vol=82, pan=38, reverb=70, chorus=30)     # Nocturnal bell arp
-    sb.setup_channel(4, 53, vol=68, pan=64, reverb=84, chorus=26)    # Soft Voice Oohs (GM 53!)
+    sb.setup_channel(4, 53, vol=70, pan=64, reverb=84, chorus=26)    # Soft Voice Oohs (GM 53!)
+    sb.setup_channel(5, 11, vol=78, pan=78, reverb=76, chorus=24)    # Midnight Vibraphone Countermelody
     sb.setup_channel(9, 25, vol=78, pan=64, reverb=46, chorus=0)     # Soft 808 night kit
 
-    prog = [
-        "C#m9", "A", "E", "B", "C#m9", "A", "F#m9", "G#7",
-        "Amaj9", "B", "C#m9", "G#m7", "F#m9", "E", "G#7", "G#7",
-        "C#m9", "F#m9", "Amaj9", "B", "C#m9", "A", "F#m9", "G#7",
-        "C#m9", "B",
-    ]
+    prog_intro = ["C#m9", "A", "E", "B", "C#m9", "A", "F#m9", "G#7"]  # 8
+    prog_16 = ["C#m9", "A", "E", "B", "C#m9", "A", "F#m9", "G#7",
+               "Amaj9", "B", "C#m9", "G#m7", "F#m9", "E", "G#7", "G#7"]  # 16
+    prog_b = ["Amaj9", "B", "C#m9", "E", "F#m9", "G#m7", "Amaj9", "G#7",
+              "C#m9", "F#m9", "Amaj9", "B", "F#m9", "E", "G#7", "G#7"]  # 16
+    prog_still = ["C#m9", "Amaj9", "F#m9", "G#7", "E", "B", "F#m9", "G#7"]  # 8
+    prog = prog_intro + prog_16 + prog_b + prog_still + prog_16  # 64 bars
 
     for bar, sym in enumerate(prog):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=3)
         r_b = note(root, 2)
+        is_intro = bar < 8
+        is_b = 24 <= bar < 40
+        is_still = 40 <= bar < 48
+        is_climax = bar >= 48
 
         # Deep calm pulsing bass
-        sb.add_note(1, r_b, b0 + 0.0, 1.8, vel=94)
-        sb.add_note(1, r_b, b0 + 2.0, 1.2, vel=88)
-        sb.add_note(1, r_b + (7 if bar % 2 == 0 else 0), b0 + 3.25, 0.65, vel=80)
+        if is_still or (is_intro and bar < 4):
+            sb.add_note(1, r_b, b0 + 0.0, 3.8, vel=80)
+        else:
+            sb.add_note(1, r_b, b0 + 0.0, 1.8, vel=94)
+            sb.add_note(1, r_b, b0 + 2.0, 1.2, vel=88)
+            sb.add_note(1, r_b + (7 if bar % 2 == 0 else 0), b0 + 3.25, 0.65, vel=82)
 
         # Moody analog pads
-        sb.add_chord(0, [n + 12 for n in ch_notes], b0, 3.92, vel=72)
-        sb.add_chord(2, ch_notes, b0, 3.92, vel=56)
+        sb.add_chord(0, [n + 12 for n in ch_notes], b0, 3.92, vel=78 if is_climax else 72)
+        sb.add_chord(2, ch_notes, b0, 3.92, vel=64 if is_still else 56)
 
         # Nocturnal misty arpeggios
         arp = ch_notes + [ch_notes[1] + 12, ch_notes[2] + 12]
         for s in range(8):
-            if s != 5:  # airy space in the fog!
-                sb.add_note(3, arp[s % len(arp)] + 24, b0 + s * 0.5, 0.45, vel=64 if s % 2 == 0 else 52)
+            if s != 5:
+                sb.add_note(3, arp[s % len(arp)] + 24, b0 + s * 0.5, 0.45, vel=68 if s % 2 == 0 else 54)
+
+        # Midnight Ticker countermelody (B & Climax)
+        if is_b or is_climax:
+            sb.add_note(5, ch_notes[2] + 24, b0 + 0.5, 1.25, vel=76 if is_b else 84)
+            sb.add_note(5, ch_notes[1] + 24, b0 + 2.25, 1.4, vel=72 if is_b else 80)
 
         # Soft GM Voice Oohs floating melody
         if bar >= 4:
-            sb.add_note(4, ch_notes[1] + 24, b0 + 0.5, 2.5, vel=64)
-            sb.expr_ramp(4, b0, b0 + 3.8, 56, 98, steps=6)
+            sb.add_note(4, ch_notes[1] + 24, b0 + 0.5, 2.5, vel=72 if is_still else 64)
+            sb.expr_ramp(4, b0, b0 + 3.8, 56, 102 if is_climax else 96, steps=6)
 
-        for e in range(8):
-            if e % 2 == 1:
-                sb.add_drum(42, b0 + e * 0.5, 50)
-        if bar % 2 == 1:
-            sb.add_drum(37, b0 + 3.0, 62)
+        if not is_still and not (is_intro and bar < 4):
+            for e in range(8):
+                if e % 2 == 1:
+                    sb.add_drum(42, b0 + e * 0.5, 54 if is_climax else 50)
+            if bar % 2 == 1:
+                sb.add_drum(37, b0 + 3.0, 62)
 
     def dsp_night(n: int, dur_s: float) -> np.ndarray:
         buf = np.zeros((n, 2), dtype=np.float32)
         spb = 60.0 / bpm
         kick = synth_kick(0.36, 118.0, 42.0, click=0.18, drive=1.12)
         snare = synth_gated_snare(0.32)
+        tk = synth_ticker_click(pitch_hz=2600.0)
         for bar in range(bars):
+            if bar < 4 or (40 <= bar < 48):
+                continue
             _add_stereo(buf, (bar * 4 + 0.0) * spb, kick, gain=0.52)
             _add_stereo(buf, (bar * 4 + 2.5) * spb, kick, gain=0.40)
             _add_stereo(buf, (bar * 4 + 1.0) * spb, snare, gain=0.22)
             _add_stereo(buf, (bar * 4 + 3.0) * spb, snare, gain=0.24)
+            if 24 <= bar < 40 or bar >= 48:
+                _add_stereo(buf, (bar * 4 + 3.5) * spb, tk, gain=0.10, pan=-0.5 if bar % 2 else 0.5)
         return buf
 
-    # Subtle ethereal wordless "oo"/"m" choir humming pads in the night fog!
+    # Ethereal wordless "oo"/"m" choir humming pads in the night fog!
     def build_soft_oohs(dur_s: float) -> np.ndarray:
         ens = cs.ChoirEnsemble(sr=SR, seed=11110)
         events: list[cs.ChoirEvent] = []
@@ -1612,96 +2060,127 @@ def build_battle_forecast_war() -> tuple[np.ndarray, float]:
         for bar, sym in enumerate(prog):
             if bar % 2 == 0:
                 _, ch_n = parse_chord_sym(sym, octave=4)
+                is_still = 40 <= bar < 48
                 vowel = "oo" if (bar // 2) % 2 == 0 else "m"
-                events.append(cs.make_pad_chord(bar * 4.0 * spb, 8.0 * spb * 0.96, [ch_n[0], ch_n[2]], vowel=vowel, gain=0.48, voices_per_note=3, attack_s=0.65, release_s=0.85))
+                notes_c = [ch_n[0] - 12, ch_n[0], ch_n[2]] if is_still else [ch_n[0], ch_n[2]]
+                events.append(cs.make_pad_chord(bar * 4.0 * spb, 8.0 * spb * 0.96, notes_c, vowel=vowel, gain=0.64 if is_still else 0.48, voices_per_note=4 if is_still else 3, attack_s=0.65, release_s=0.85))
         return ens.render_events(events, dur_s, reverb_wet=0.56, rt60=3.1, wrap_loop=True, hp_hz=180.0, lp_hz=4600.0)
 
-    return _finalize_midi_track("mus_battle_forecast_war", sb, fs_gain=0.72, reverb_room=0.78, reverb_level=0.66, dsp_fn=dsp_night, choir_fn=build_soft_oohs, sidechain_depth=0.18, choir_mix=0.52, widen=0.28)
+    return _finalize_midi_track("mus_battle_forecast_war", sb, fs_gain=0.72, reverb_room=0.78, reverb_level=0.66, dsp_fn=dsp_night, choir_fn=build_soft_oohs, sidechain_depth=0.18, choir_mix=0.54, widen=0.28)
 
 
-# 12. The Closing Bell — Urgent High-Tempo Remix + TRADING BELL + FULL CHOIR & CHANT (142 BPM, 34 bars = 57.5s)
+# 12. The Closing Bell — Urgent High-Tempo Remix + TRADING BELL + FULL CHOIR & CHANT (142 BPM, 84 bars = 142.0s)
 def build_closing_bell() -> tuple[np.ndarray, float]:
-    bpm, bars = 142, 34
+    bpm, bars = 142, 84
     sb = ScoreBuilder(bpm, bars, seed=1212)
     sb.setup_channel(0, 38, vol=108, pan=64, reverb=12, chorus=12)    # Driving Synth Bass
     sb.setup_channel(1, 81, vol=90, pan=44, reverb=46, chorus=28)     # Urgent 16th Arp Lead
     sb.setup_channel(2, 48, vol=90, pan=76, reverb=58, chorus=20)     # Urgent Strings
-    sb.setup_channel(3, 61, vol=96, pan=84, reverb=48, chorus=12)     # Dramatic Brass
+    sb.setup_channel(3, 61, vol=98, pan=84, reverb=48, chorus=12)     # Dramatic Brass
     sb.setup_channel(4, 52, vol=98, pan=64, reverb=78, chorus=26)     # GM Choir Aahs full swell
     sb.setup_channel(5, 47, vol=102, pan=48, reverb=56, chorus=0)     # Timpani urgency
+    sb.setup_channel(6, 56, vol=96, pan=64, reverb=52, chorus=12)     # Final-Bell Leitmotif Trumpet
     sb.setup_channel(9, 24, vol=102, pan=64, reverb=28, chorus=0)     # Driving Electronic/Break Kit
 
-    # Modulates UP a half-step (Dm -> Ebm) at bar 20 for maximum anime final-round adrenaline!
+    # Multi-modulation finale: Intro (4) -> Dm Phase 1 (20) -> Short Squeeze Bridge (16) -> Ebm Phase 3 (20) -> Em Ultimate Climax (20) -> Turnaround (4)
+    prog_intro = ["Dm", "Dm", "Bb", "A"]  # 4
     prog_dm = [
         "Dm", "Bb", "Gm", "A", "Dm", "C", "Bb", "A",
         "Dm", "F", "Gm", "A", "Bb", "C", "Dm", "A",
         "Bb", "C", "Dm", "A",
-    ]
+    ]  # 20
+    prog_squeeze = [
+        "Gm", "A", "Bb", "C", "Dm", "C", "Bb", "A",
+        "Gm", "Dm", "Bb", "A", "Bb", "C", "A", "A",
+    ]  # 16
     prog_ebm = [
-        "Ebm", "Cb" if "Cb" in NOTE_OFFSETS else "B", "Abm", "Bb",
-        "Ebm", "Db", "B", "Bb",
-        "Ebm", "B", "Abm", "Bb", "B", "Bb",
-    ]
-    full = prog_dm + prog_ebm  # 34 bars
+        "Ebm", "B", "Abm", "Bb", "Ebm", "Db", "B", "Bb",
+        "Ebm", "Gb", "Abm", "Bb", "B", "Db", "Ebm", "Bb",
+        "B", "Db", "Ebm", "Bb",
+    ]  # 20
+    prog_em = [
+        "Em", "C", "Am", "B", "Em", "D", "C", "B",
+        "Em", "G", "Am", "B", "C", "D", "Em", "B",
+        "C", "D", "Em", "B",
+    ]  # 20
+    prog_turn = ["Em", "Eb", "Dm", "A"]  # 4
+    full = prog_intro + prog_dm + prog_squeeze + prog_ebm + prog_em + prog_turn  # 84 bars
 
     for bar, sym in enumerate(full):
         b0 = bar * 4.0
         root, ch_notes = parse_chord_sym(sym, octave=3)
         r_b = note(root, 2)
-        is_climax = bar >= 20
+        is_intro = bar < 4
+        is_squeeze = 24 <= bar < 40
+        is_ebm = 40 <= bar < 60
+        is_em = 60 <= bar < 80
+        is_climax = bar >= 40
 
         # Frantic octave 16th-note driving bass
-        for s in range(16):
-            p = r_b + (12 if s % 4 in (2, 3) else 0)
-            sb.add_note(0, p, b0 + s * 0.25, 0.18, vel=106 if s % 2 else 82, humanize_ms=0.0)
+        if not is_squeeze:
+            for s in range(16):
+                p = r_b + (12 if s % 4 in (2, 3) else 0)
+                sb.add_note(0, p, b0 + s * 0.25, 0.18, vel=106 if s % 2 else 82, humanize_ms=0.0)
+        else:
+            for e in range(8):
+                sb.add_note(0, r_b, b0 + e * 0.5, 0.32, vel=94, humanize_ms=0.0)
 
         # Relentless 16th-note synth arpeggio
         arp = ch_notes + [ch_notes[0] + 12, ch_notes[2] + 12]
         for s in range(16):
-            sb.add_note(1, arp[s % len(arp)] + 12, b0 + s * 0.25, 0.17, vel=84 if s % 4 == 0 else 66, humanize_ms=0.0)
+            sb.add_note(1, arp[s % len(arp)] + 12, b0 + s * 0.25, 0.17, vel=88 if s % 4 == 0 else 68, humanize_ms=0.0)
 
         # Dramatic brass punches
-        sb.add_chord(3, [n + 12 for n in ch_notes[:3]], b0 + 0.0, 0.30, vel=100 if is_climax else 88)
-        sb.add_chord(3, [n + 12 for n in ch_notes[:3]], b0 + 1.5, 0.25, vel=94)
-        sb.add_chord(3, [n + 12 for n in ch_notes[:3]], b0 + 3.0, 0.40, vel=102)
+        if not is_intro:
+            sb.add_chord(3, [n + 12 for n in ch_notes[:3]], b0 + 0.0, 0.30, vel=104 if is_em else (98 if is_ebm else 88))
+            sb.add_chord(3, [n + 12 for n in ch_notes[:3]], b0 + 1.5, 0.25, vel=94)
+            sb.add_chord(3, [n + 12 for n in ch_notes[:3]], b0 + 3.0, 0.40, vel=104)
 
         # Urgent strings + full GM Choir swells
-        sb.add_chord(2, [n + 12 for n in ch_notes] + [ch_notes[0] + 24], b0, 3.85, vel=88 if is_climax else 78)
-        sb.add_chord(4, ch_notes + [ch_notes[0] + 12], b0, 3.85, vel=96 if is_climax else 82)
+        sb.add_chord(2, [n + 12 for n in ch_notes] + [ch_notes[0] + 24], b0, 3.85, vel=92 if is_climax else 78)
+        sb.add_chord(4, ch_notes + [ch_notes[0] + 12], b0, 3.85, vel=100 if is_em else (94 if is_ebm else 82))
         sb.expr_ramp(4, b0, b0 + 3.8, 86, 125, steps=6)
 
         # Timpani heartbeat
-        sb.add_note(5, r_b, b0 + 0.0, 0.4, vel=106)
-        sb.add_note(5, r_b, b0 + 2.0, 0.4, vel=102)
-        if bar % 2 == 1:
-            sb.add_note(5, r_b + 7, b0 + 3.5, 0.3, vel=104)
+        sb.add_note(5, r_b, b0 + 0.0, 0.4, vel=108)
+        sb.add_note(5, r_b, b0 + 2.0, 0.4, vel=104)
+        if bar % 2 == 1 or is_squeeze:
+            sb.add_note(5, r_b + 7, b0 + 3.5, 0.3, vel=106)
 
         # Urgent drums
-        sb.add_drum(38, b0 + 1.0, 108)
-        sb.add_drum(38, b0 + 3.0, 112)
-        for s in range(8):
-            sb.add_drum(46 if s % 2 == 1 else 42, b0 + s * 0.5, 88 if is_climax else 76)
-        if bar in (0, 8, 16, 20, 28):
-            sb.add_drum(49, b0, 102)
+        if not is_intro:
+            sb.add_drum(38, b0 + 1.0, 108)
+            sb.add_drum(38, b0 + 3.0, 112)
+            for s in range(8):
+                sb.add_drum(46 if s % 2 == 1 else 42, b0 + s * 0.5, 90 if is_climax else 78)
+        if bar in (0, 4, 24, 40, 60, 80):
+            sb.add_drum(49, b0, 104)
+
+    # Signature Nasdaqia Leitmotif soaring in Ebm & Em Climax Phases!
+    add_nasdaqia_leitmotif(sb, 6, "Eb", 5, 40, vel=106, minor=True, answer=True)
+    add_nasdaqia_leitmotif(sb, 6, "E", 5, 60, vel=112, minor=True, answer=True)
+    add_nasdaqia_leitmotif(sb, 6, "E", 5, 68, vel=114, minor=True, answer=True)
 
     def dsp_closing(n: int, dur_s: float) -> np.ndarray:
         buf = np.zeros((n, 2), dtype=np.float32)
         spb = 60.0 / bpm
         kick = synth_kick(0.24, 168.0, 48.0, click=0.52, drive=1.70)
-        bell_hi = synth_nyse_bell(0.45, 1396.9 if True else 1320.0)
+        bell_d = synth_nyse_bell(0.45, 1396.9)
         bell_eb = synth_nyse_bell(0.45, 1480.0)
+        bell_e = synth_nyse_bell(0.45, 1568.0)
         for bar in range(bars):
-            for q in range(4):
-                _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.66)
-            # Signature rhythmic trading-bell pulse!
-            b_snd = bell_eb if bar >= 20 else bell_hi
-            if bar % 2 == 0 or bar >= 20:
-                _add_stereo(buf, (bar * 4 + 0.0) * spb, b_snd, gain=0.18, pan=0.45)
-                _add_stereo(buf, (bar * 4 + 1.5) * spb, b_snd, gain=0.14, pan=-0.42)
-                if bar in (0, 19, 20, 33):
-                    # Rapid closing bell triple ring!
+            if bar >= 4:
+                for q in range(4):
+                    if 24 <= bar < 36 and q in (1, 3):
+                        continue
+                    _add_stereo(buf, (bar * 4 + q) * spb, kick, gain=0.66)
+            b_snd = bell_e if bar >= 60 else (bell_eb if bar >= 40 else bell_d)
+            if bar < 4 or bar % 2 == 0 or bar >= 40:
+                _add_stereo(buf, (bar * 4 + 0.0) * spb, b_snd, gain=0.19, pan=0.45)
+                _add_stereo(buf, (bar * 4 + 1.5) * spb, b_snd, gain=0.15, pan=-0.42)
+                if bar in (0, 3, 39, 40, 59, 60, 79, 83):
                     for k in range(3):
-                        _add_stereo(buf, (bar * 4 + 2.5 + k * 0.35) * spb, b_snd, gain=0.22, pan=0.2 * (k - 1))
+                        _add_stereo(buf, (bar * 4 + 2.5 + k * 0.35) * spb, b_snd, gain=0.23, pan=0.2 * (k - 1))
         return buf
 
     # DRAMATIC FULL-CHOIR SWELLS & URGENT CHANTING!
@@ -1712,18 +2191,20 @@ def build_closing_bell() -> tuple[np.ndarray, float]:
         phrases = [
             (["CLO", "SING", "BEL", "LUM"], [1.0, 1.0, 1.0, 1.0]),
             (["NAS", "DA", "QI", "A"], [1.0, 0.75, 0.75, 1.5]),
+            (["TA", "KE", "O", "VER"], [1.0, 1.0, 1.0, 1.0]),
             (["VIX", "DE", "US", "MAG", "NA"], [0.75, 0.75, 0.5, 1.0, 1.0]),
+            (["HY", "PER", "SCA", "LE"], [1.0, 1.0, 1.0, 1.0]),
             (["BEL", "LUM", "AU", "RUM"], [1.0, 1.0, 1.0, 1.0]),
         ]
         for bar, sym in enumerate(full):
             t0 = bar * 4.0 * spb
             root, ch_n = parse_chord_sym(sym, octave=3)
-            # Soaring full SATB swell
             satb = [ch_n[0], ch_n[1], ch_n[2] + 12, ch_n[0] + 24]
-            events.append(cs.make_pad_chord(t0, 4.0 * spb * 0.96, satb, vowel="ah" if bar >= 20 else "oh", gain=0.82 if bar >= 20 else 0.65, voices_per_note=4, attack_s=0.14, release_s=0.22))
-            # Fierce urgent rhythmic chanting!
-            sylls, beats = phrases[bar % len(phrases)]
-            events.extend(cs.make_chant_bar(t0, bpm, sylls, beats, [note(root, 2), note(root, 2) + 7, ch_n[0] + 12], gain=0.96 if bar >= 20 else 0.82, voices_per_note=5))
+            is_peak = bar >= 40
+            events.append(cs.make_pad_chord(t0, 4.0 * spb * 0.96, satb, vowel="ah" if is_peak else "oh", gain=0.86 if bar >= 60 else (0.78 if is_peak else 0.65), voices_per_note=4, attack_s=0.14, release_s=0.22))
+            if bar >= 4:
+                sylls, beats = phrases[bar % len(phrases)]
+                events.extend(cs.make_chant_bar(t0, bpm, sylls, beats, [note(root, 2), note(root, 2) + 7, ch_n[0] + 12], gain=0.98 if is_peak else 0.82, voices_per_note=5))
         return ens.render_events(events, dur_s, reverb_wet=0.40, rt60=2.4, wrap_loop=True, hp_hz=110.0)
 
     return _finalize_midi_track("mus_closing_bell", sb, fs_gain=0.68, reverb_room=0.64, dsp_fn=dsp_closing, choir_fn=build_closing_choir, sidechain_depth=0.22, fs_mix=0.90, choir_mix=0.80, widen=0.24)
@@ -1837,39 +2318,74 @@ def build_defeat_sting() -> tuple[np.ndarray, float]:
 
 TRACKS: list[TrackSpec] = [
     TrackSpec("mus_title_lobby", "Opening Bell Lounge", "Synth-Jazz Trading Floor Groove", 112, True, False, "Upbeat, sophisticated, welcoming",
-              "Clean Rhodes electric piano, walking bass, brushed jazz-pop drums, brass stabs, vibraphone & flute leads with subtle stock-ticker clicks.", build_title_lobby),
+              "Extended 2:26 trading-floor lounge: opening bell intro, Rhodes & vibraphone groove, after-hours ticker breakdown, solo trumpet, and big-band Nasdaqia leitmotif climax.", build_title_lobby),
     TrackSpec("mus_map_silicon_strip", "Silicon Strip Pulse", "Driving Techno / Electro-Pulse", 128, True, False, "Energetic, sleek, kinetic",
-              "Punchy 4-on-floor analog kick, rolling 16th octave bass, resonant minor synth stabs, neon arpeggios, breakdown & drop.", build_silicon_strip, map_id="small_silicon_strip"),
+              "Extended 2:22 silicon techno: clock-cycle intro, rolling 16th bass, overclock synth-brass counter-hook, thermal telemetry breakdown & hyper-clock Nasdaqia motif drop.", build_silicon_strip, map_id="small_silicon_strip"),
     TrackSpec("mus_map_data_center_bridges", "Liquid-Cooled Acid", "Hypnotic Acid / Server-Room Techno", 132, True, False, "Hypnotic, cybernetic, relentless",
-              "Squelchy sweeping TB-303 acid bassline, dark server-hall pads, metallic telemetry arpeggios, crisp TR-808 percussion.", build_data_center_bridges, map_id="small_data_center_bridges"),
+              "Extended 2:25 server-room acid: rack spin-up intro, evolving dual-pattern TB-303 basslines, packet-burst bell countermelody, cryo-coolant filter climb & overload climax.", build_data_center_bridges, map_id="small_data_center_bridges"),
     TrackSpec("mus_map_garage_startup", "Bootstrapped Garage", "Punchy Lo-Fi Indie Synth-Rock", 122, True, False, "Scrappy, upbeat, anthemic",
-              "Double-tracked overdriven guitars, live-feel rock drums with tom fills, picked bass, catchy indie synth lead & organ bridge.", build_garage_startup, map_id="small_garage_startup"),
+              "Extended 2:22 garage anthem: stick count-in intro, double-tracked guitars, seed-round organ chorus, pizza-night guitar/synth trade-off solo & Series-A climax.", build_garage_startup, map_id="small_garage_startup"),
     TrackSpec("mus_map_ipo_trading_floor", "Bell Ringer Boogie", "Glitzy Nu-Disco / Wall Street Funk", 120, True, False, "Glamorous, funky, confident",
-              "Octave slap bass, muted funk guitar skank, sweeping disco strings, horn stabs, 4-on-floor clap groove & golden bells.", build_ipo_trading_floor, map_id="medium_ipo_trading_floor"),
+              "Extended 2:24 Wall Street nu-disco: NYSE opening bell intro, slap bass & funk guitar, sweeping disco strings, trading-pit clavinet solo & double-bell IPO climax.", build_ipo_trading_floor, map_id="medium_ipo_trading_floor"),
     TrackSpec("mus_map_antitrust_canyon", "Subpoena Requiem", "Orchestral & Cathedral Choir", 114, True, True, "Monumental, tense, dramatic",
-              "Driving cello ostinato, heroic French horns, thunderous timpani, tubular bells, layered GM choir + formant-synthesized cathedral chanting.", build_antitrust_canyon, map_id="medium_antitrust_canyon"),
+              "Extended 2:23 orchestral requiem: tubular bell & baritone chant intro, driving cello ostinato, Senate Hearing lift, a cappella cathedral verdict & roaring SATB Nasdaqia climax.", build_antitrust_canyon, map_id="medium_antitrust_canyon"),
     TrackSpec("mus_map_cloud_campus", "Glass Courtyard Funk", "Breezy Future-Funk / Indie Electronic", 116, True, False, "Bright, airy, optimistic",
-              "Lush maj9/m9 electric piano chords, bouncy syncopated bass, airy flute & glossy synth leads over sidechained shimmer pads.", build_cloud_campus, map_id="medium_cloud_campus"),
+              "Extended 2:29 future-funk: sunlit atrium DX7 intro, bouncy slap bass, skybridge flute/synth duet, espresso-bar Rhodes solo breakdown & golden-hour climax.", build_cloud_campus, map_id="medium_cloud_campus"),
     TrackSpec("mus_map_wall_street_corridor", "Bull Run Boulevard", "Orchestral Disco / Big-Band Funk", 124, True, False, "Triumphant, brassy, high-roller",
-              "Big-band brass hits, disco octave bass, sweeping violins, sparkling ride groove, and a soaring alto saxophone solo.", build_wall_street_corridor, map_id="large_wall_street_corridor"),
+              "Extended 2:27 big-band disco: ticker parade brass intro, sweeping violins, two-chorus alto saxophone spotlight solo & full Bull-Run shout chorus with Nasdaqia trumpet fanfare.", build_wall_street_corridor, map_id="large_wall_street_corridor"),
     TrackSpec("mus_map_fab_foundry", "EUV Foundry Requiem", "Industrial Orchestral & War Choir", 130, True, True, "Fierce, volcanic, relentless",
-              "Heavy steel anvil hits, brutal low brass, double-time tremolo strings, distortion guitar chugs, and fierce baritone/mixed war chanting.", build_fab_foundry, map_id="large_fab_foundry"),
+              "Extended 2:20 industrial war suite: molten anvil & taiko intro, brutal low brass, nanometer overdrive melody, baritone furnace chant & double-anvil lithography climax.", build_fab_foundry, map_id="large_fab_foundry"),
     TrackSpec("mus_map_metaverse_plaza", "Wireframe Horizon", "Lush Outrun Synthwave", 108, True, False, "Nostalgic, expansive, neon-lit",
-              "Classic warm Juno saw-brass pads, gated reverb snare, pulsing 8th-note synth bass, shimmering arps & dreamy chorus lead.", build_metaverse_plaza, map_id="large_metaverse_plaza"),
+              "Extended 2:22 outrun synthwave: neon grid Juno pad intro, pulsing 8th bass, hologram harmony counter-lead, starlight wireframe breakdown & sunset overdrive Nasdaqia climax.", build_metaverse_plaza, map_id="large_metaverse_plaza"),
     TrackSpec("mus_battle_forecast_war", "After-Hours Fog", "Moody Neon-Pastel Night Synthwave", 108, True, True, "Nocturnal, mysterious, stealthy",
-              "Warm analog pads, deep night bass, nocturnal bell arpeggios, and soft wordless voice oohs/humming drifting through the fog.", build_battle_forecast_war),
+              "Extended 2:22 nocturnal synthwave: dark-pool mist intro, deep night bass, midnight vibraphone & sonar ticker clicks, ambient wordless choir stillness & pre-market tension.", build_battle_forecast_war),
     TrackSpec("mus_closing_bell", "The Closing Bell", "Urgent High-Tempo Remix + Choir", 142, True, True, "Urgent, climactic, electric",
-              "Blistering 142 BPM arpeggios, key-change climax, rhythmic NYSE trading-bell pulse, full dramatic choir swells & chanting.", build_closing_bell),
+              "Extended 2:22 closing-bell finale: rapid NYSE alarm intro, Dm margin-call rush, short-squeeze bridge, double half-step modulation (Ebm -> Em) & roaring SATB Nasdaqia climax.", build_closing_bell),
     TrackSpec("mus_victory_fanfare", "Hostile Takeover Fanfare", "Orchestral Brass & Choir Fanfare", 124, False, True, "Celebratory, triumphant, grand",
               "7-second celebratory brass triplet fanfare, timpani roll, crystalline chimes & triumphant major-9th choral shout.", build_victory_fanfare),
     TrackSpec("mus_defeat_sting", "Delisted Crash", "Market-Crash Synth & Somber Choir", 92, False, True, "Dramatic, somber, final",
               "4.5-second descending market-crash synth sweep, dying ticker clicks, low brass & solemn baritone choir fade.", build_defeat_sting),
 ]
 
+TRACK_BY_ID: dict[str, TrackSpec] = {spec.id: spec for spec in TRACKS}
+
+
+def _build_single_track(track_id: str) -> tuple[str, dict, str]:
+    spec = TRACK_BY_ID[track_id]
+    t0 = time.time()
+    audio, _ = spec.builder()
+    master_wav = SCRATCH_DIR / f"{spec.id}_master.wav"
+    write_wav_stereo(master_wav, audio, sr=SR)
+
+    ogg_path = MUSIC_OUT_DIR / f"{spec.id}.ogg"
+    mp3_path = MUSIC_OUT_DIR / f"{spec.id}.mp3"
+    actual_dur = export_mastered_formats(master_wav, ogg_path, mp3_path, is_loop=spec.loop)
+    ogg_kb = ogg_path.stat().st_size / 1024.0
+    mp3_kb = mp3_path.stat().st_size / 1024.0
+    summary = f"  ✓ {spec.id}: {actual_dur:.2f}s | OGG {ogg_kb:.0f} KB | MP3 {mp3_kb:.0f} KB | {time.time()-t0:.1f}s"
+
+    entry: dict = {
+        "id": spec.id,
+        "title": spec.title,
+        "genre": spec.genre,
+        "bpm": spec.bpm,
+        "durationSec": actual_dur,
+        "loop": spec.loop,
+        "hasChoir": spec.has_choir,
+        "mood": spec.mood,
+        "ogg": f"assets/audio/music/{spec.id}.ogg",
+        "mp3": f"assets/audio/music/{spec.id}.mp3",
+        "description": spec.description,
+    }
+    if spec.map_id:
+        entry["mapId"] = spec.map_id
+    return spec.id, entry, summary
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compose & master Nasdaqia Tactics Online OST.")
     parser.add_argument("--only", nargs="*", help="Only rebuild specific track IDs.")
+    parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1), help="Parallel worker processes.")
     args = parser.parse_args()
 
     MUSIC_OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -1886,44 +2402,29 @@ def main() -> None:
             pass
 
     selected = set(args.only) if args.only else None
-    manifest_tracks: list[dict] = []
+    to_build = [spec.id for spec in TRACKS if not selected or spec.id in selected]
     t_all = time.time()
+    built_entries: dict[str, dict] = {}
 
+    workers = max(1, min(args.workers, len(to_build) or 1))
+    print(f"▶ Building {len(to_build)} track(s) with {workers} worker(s)...", flush=True)
+    if workers == 1:
+        for tid in to_build:
+            _, entry, summary = _build_single_track(tid)
+            built_entries[tid] = entry
+            print(summary, flush=True)
+    else:
+        with ProcessPoolExecutor(max_workers=workers) as ex:
+            for tid, entry, summary in ex.map(_build_single_track, to_build):
+                built_entries[tid] = entry
+                print(summary, flush=True)
+
+    manifest_tracks: list[dict] = []
     for spec in TRACKS:
-        if selected and spec.id not in selected:
-            if spec.id in existing_map:
-                manifest_tracks.append(existing_map[spec.id])
-            continue
-
-        t0 = time.time()
-        print(f"▶ Composing {spec.id} ({spec.bpm} BPM, {'loop' if spec.loop else 'one-shot'}, choir={spec.has_choir})...", flush=True)
-        audio, target_dur = spec.builder()
-        master_wav = SCRATCH_DIR / f"{spec.id}_master.wav"
-        write_wav_stereo(master_wav, audio, sr=SR)
-
-        ogg_path = MUSIC_OUT_DIR / f"{spec.id}.ogg"
-        mp3_path = MUSIC_OUT_DIR / f"{spec.id}.mp3"
-        actual_dur = export_mastered_formats(master_wav, ogg_path, mp3_path, is_loop=spec.loop)
-        ogg_kb = ogg_path.stat().st_size / 1024.0
-        mp3_kb = mp3_path.stat().st_size / 1024.0
-        print(f"  ✓ {spec.id}: {actual_dur:.2f}s | OGG {ogg_kb:.0f} KB | MP3 {mp3_kb:.0f} KB | {time.time()-t0:.1f}s", flush=True)
-
-        entry: dict = {
-            "id": spec.id,
-            "title": spec.title,
-            "genre": spec.genre,
-            "bpm": spec.bpm,
-            "durationSec": actual_dur,
-            "loop": spec.loop,
-            "hasChoir": spec.has_choir,
-            "mood": spec.mood,
-            "ogg": f"assets/audio/music/{spec.id}.ogg",
-            "mp3": f"assets/audio/music/{spec.id}.mp3",
-            "description": spec.description,
-        }
-        if spec.map_id:
-            entry["mapId"] = spec.map_id
-        manifest_tracks.append(entry)
+        if spec.id in built_entries:
+            manifest_tracks.append(built_entries[spec.id])
+        elif spec.id in existing_map:
+            manifest_tracks.append(existing_map[spec.id])
 
     MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
     MANIFEST_PATH.write_text(
