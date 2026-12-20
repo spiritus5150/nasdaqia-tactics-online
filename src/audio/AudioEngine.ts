@@ -117,6 +117,7 @@ const MAP_MUSIC_FALLBACKS: Readonly<Record<string, string>> = {
   medium_ipo_trading_floor: 'mus_map_ipo_trading_floor',
   medium_antitrust_canyon: 'mus_map_antitrust_canyon',
   medium_cloud_campus: 'mus_map_cloud_campus',
+  medium_holiday_exchange: 'mus_map_holiday_exchange',
   large_wall_street_corridor: 'mus_map_wall_street_corridor',
   large_fab_foundry: 'mus_map_fab_foundry',
   large_metaverse_plaza: 'mus_map_metaverse_plaza',

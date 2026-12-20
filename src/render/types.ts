@@ -97,6 +97,8 @@ export interface MapThemeEntry {
   perimeterProps: string[];
   weatherAccent: string;
   accentColor?: string;
+  tileSet?: 'production' | 'christmas';
+  seasonal?: 'december';
 }
 
 /** Matches `public/data/map_themes.json` root structure */

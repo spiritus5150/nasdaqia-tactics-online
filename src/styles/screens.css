@@ -560,6 +560,79 @@
   color: var(--accent-primary-hover);
 }
 
+.holiday-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(16, 42, 68, 0.88), rgba(14, 52, 46, 0.84));
+  border: 1px solid rgba(250, 204, 21, 0.44);
+  box-shadow: 0 8px 22px rgba(4, 12, 28, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: var(--blur-glass-desktop);
+  max-width: 100%;
+}
+
+.holiday-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.holiday-banner-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.holiday-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fde047;
+  flex-shrink: 0;
+}
+
+.holiday-banner-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.01em;
+}
+
+.holiday-banner-desc {
+  font-size: var(--type-micro);
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.holiday-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.is-mobile .holiday-banner {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.is-mobile .holiday-banner-actions {
+  width: 100%;
+}
+
+.is-mobile .holiday-banner-actions .btn {
+  flex: 1 1 auto;
+}
+
 .title-mode-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

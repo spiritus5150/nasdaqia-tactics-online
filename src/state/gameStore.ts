@@ -40,6 +40,7 @@ import {
   getSkillDefLookupInfo,
   hasAlphaInMatch,
   isLockdownImmune,
+  isMapAvailableNow,
   isNonEliteCheck,
   isUnitActiveOnBoard,
   isUnitVisibleToPlayer,
@@ -2534,11 +2535,13 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const rankCfg = rankingConfigRef.current;
           const currentRank = ensureCurrentQuarterSeason(rankStateRef.current, new Date(), rankCfg).state;
           const rolled = selectScaledRankedAi(currentRank.paper.shares, rankCfg);
-          const tierMaps = data.mapIndex.maps.filter((m) => m.tier === merged.tier);
+          const tierMaps = data.mapIndex.maps.filter(
+            (m) => m.tier === merged.tier && isMapAvailableNow(m)
+          );
           const pickedMap =
             tierMaps.length > 0
               ? tierMaps[Math.floor(Math.random() * tierMaps.length)]
-              : data.mapIndex.maps[0];
+              : data.mapIndex.maps.find((m) => isMapAvailableNow(m)) ?? data.mapIndex.maps[0];
           const playlistDef = RANKED_PLAYLISTS.find((p) => p.id === merged.tier);
           rankedMeta = {
             track: 'paper',
@@ -2561,10 +2564,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           };
         }
 
-        // Guarantee mapId belongs to the selected tier (prevents mismatch after Tutorial -> Custom Draft)
+        // Guarantee mapId belongs to the selected tier and is currently in season
         const mapEntry = data.mapIndex.maps.find((m) => m.map_id === cfg.mapId);
-        if (!mapEntry || mapEntry.tier !== cfg.tier) {
-          const fallbackForTier = data.mapIndex.maps.find((m) => m.tier === cfg.tier);
+        if (!mapEntry || mapEntry.tier !== cfg.tier || !isMapAvailableNow(mapEntry)) {
+          const fallbackForTier = data.mapIndex.maps.find(
+            (m) => m.tier === cfg.tier && isMapAvailableNow(m)
+          );
           if (fallbackForTier) {
             cfg = { ...cfg, mapId: fallbackForTier.map_id };
           }
@@ -2690,7 +2695,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       await cancelRankedOnlineQueue();
 
       const mapIdsForTier = data.mapIndex.maps
-        .filter((m) => m.tier === tier)
+        .filter((m) => m.tier === tier && isMapAvailableNow(m))
         .map((m) => m.map_id);
 
       setRankedQueueState({

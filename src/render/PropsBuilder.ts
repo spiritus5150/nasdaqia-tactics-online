@@ -177,6 +177,9 @@ export class PropsBuilder {
       case 'medium_cloud_campus':
         this.buildCloudCampus(halfW, halfD, isNight);
         break;
+      case 'medium_holiday_exchange':
+        this.buildHolidayExchange(halfW, halfD, isNight);
+        break;
       case 'large_wall_street_corridor':
         this.buildWallStreetCorridor(halfW, halfD, isNight);
         break;
@@ -2456,9 +2459,223 @@ export class PropsBuilder {
         break;
       }
 
+      case 'medium_holiday_exchange': {
+        addRimGlow('#fde047', 2.4, 2.6, 1.4);
+        break;
+      }
+
       default:
         break;
     }
+  }
+
+  private buildHolidayExchange(halfW: number, halfD: number, isNight: boolean): void {
+    const yBase = -0.075;
+    // Snowy frosted stone perimeter apron with glowing warm holiday gold outer rim
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.3,
+      2.5,
+      1.35,
+      isNight ? '#24354f' : '#dbe7f5',
+      isNight ? '#152236' : '#8fa5bd',
+      yBase,
+      0.42,
+      '#fbbf24'
+    );
+
+    const snowMat = this.makeStdMat(isNight ? '#cbdcf0' : '#f8fafc', { roughness: 0.78, metalness: 0.04 });
+    const pineMatA = this.makeStdMat(isNight ? '#14532d' : '#166534', { roughness: 0.85, flatShading: true });
+    const pineMatB = this.makeStdMat(isNight ? '#0f3f24' : '#14532d', { roughness: 0.88, flatShading: true });
+    const trunkMat = this.makeStdMat('#4a3525', { roughness: 0.92 });
+    const goldMat = this.makeStdMat('#f59e0b', {
+      roughness: 0.28,
+      metalness: 0.78,
+      emissive: '#f59e0b',
+      emissiveIntensity: isNight ? 0.42 : 0.14,
+    });
+    const warmGlow = this.makeGlowMat('#fef08a', isNight ? 0.98 : 0.72);
+    const ribbonGold = this.makeStdMat('#fbbf24', { roughness: 0.34, metalness: 0.65 });
+    const giftPalette = ['#b91c1c', '#15803d', '#1d4ed8', '#7e22ce'];
+
+    // Helper: Decorated snow-capped holiday evergreen tree with twinkling ornament LEDs
+    const addHolidayTree = (x: number, z: number, scale: number, phase: number) => {
+      this.addContactShadow(x, yBase, z, 0.56 * scale, 0.56 * scale, 0.44);
+      const grp = new THREE.Group();
+      grp.position.set(x, yBase, z);
+
+      const planter = new THREE.Mesh(
+        this.track(new THREE.BoxGeometry(0.56 * scale, 0.18, 0.56 * scale)),
+        this.makeStdMat(isNight ? '#334155' : '#cbd5e1', { roughness: 0.75 })
+      );
+      planter.position.y = 0.09;
+      grp.add(planter);
+
+      const pivot = new THREE.Group();
+      pivot.position.y = 0.18;
+
+      const trunk = new THREE.Mesh(
+        this.track(new THREE.CylinderGeometry(0.05 * scale, 0.075 * scale, 0.36 * scale, 6)),
+        trunkMat
+      );
+      trunk.position.y = 0.18 * scale;
+      pivot.add(trunk);
+
+      const tiers: Array<[number, number, number, THREE.Material]> = [
+        [0.44 * scale, 0.58 * scale, 0.52 * scale, pineMatB],
+        [0.34 * scale, 0.50 * scale, 0.86 * scale, pineMatA],
+        [0.24 * scale, 0.42 * scale, 1.16 * scale, pineMatB],
+      ];
+      for (const [rad, h, cy, mat] of tiers) {
+        const cone = new THREE.Mesh(this.track(new THREE.ConeGeometry(rad, h, 7)), mat);
+        cone.position.y = cy;
+        pivot.add(cone);
+        // Frosted snow collar cap on each tier
+        const cap = new THREE.Mesh(this.track(new THREE.ConeGeometry(rad * 0.58, h * 0.36, 7)), snowMat);
+        cap.position.y = cy + h * 0.31;
+        pivot.add(cap);
+      }
+
+      // Golden star topper
+      const star = new THREE.Mesh(this.track(new THREE.OctahedronGeometry(0.11 * scale, 0)), warmGlow);
+      star.position.y = 1.44 * scale;
+      pivot.add(star);
+
+      // Blinking holiday ornament LEDs
+      const ornGeo = this.track(new THREE.SphereGeometry(0.048 * scale, 6, 6));
+      const ornCols = ['#fef08a', '#f87171', '#7dd3fc'];
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + phase;
+        const r = (i % 2 === 0 ? 0.32 : 0.22) * scale;
+        const oy = (i % 2 === 0 ? 0.55 : 0.92) * scale;
+        const col = ornCols[i % ornCols.length];
+        const ledMat = this.makeBasicMat(col, { toneMapped: false });
+        const orb = new THREE.Mesh(ornGeo, ledMat);
+        orb.position.set(Math.cos(ang) * r, oy, Math.sin(ang) * r);
+        pivot.add(orb);
+        this.leds.push({
+          mat: ledMat,
+          phase: phase + i * 1.1,
+          speed: 2.2 + (i % 3) * 0.6,
+          baseColor: new THREE.Color(col),
+          dimColor: new THREE.Color('#334155'),
+          duty: 0.68,
+        });
+      }
+
+      grp.add(pivot);
+      this.group.add(grp);
+      this.sways.push({ obj: pivot, phase, amp: 0.032, speed: 1.15 });
+    };
+
+    // Helper: Wrapped holiday gift crate stack
+    const addGiftCrate = (x: number, z: number, w: number, h: number, d: number, colorHex: string, rotY = 0) => {
+      this.addContactShadow(x, yBase, z, w * 0.65, d * 0.65, 0.38);
+      const grp = new THREE.Group();
+      grp.position.set(x, yBase + h * 0.5, z);
+      grp.rotation.y = rotY;
+      const box = new THREE.Mesh(
+        this.track(new THREE.BoxGeometry(w, h, d)),
+        this.makeStdMat(colorHex, { roughness: 0.55, metalness: 0.14 })
+      );
+      const ribA = new THREE.Mesh(this.track(new THREE.BoxGeometry(w + 0.025, h + 0.025, 0.08)), ribbonGold);
+      const ribB = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.08, h + 0.025, d + 0.025)), ribbonGold);
+      const bow = new THREE.Mesh(this.track(new THREE.OctahedronGeometry(0.09, 0)), ribbonGold);
+      bow.position.y = h * 0.5 + 0.06;
+      grp.add(box, ribA, ribB, bow);
+      this.group.add(grp);
+    };
+
+    // 1. North Grand Holiday Bell Arch + Evergreen Wreath + Swinging Golden Bell
+    const archZ = -halfD - 1.55;
+    this.addContactShadow(0, yBase, archZ, 3.4, 1.0, 0.52);
+    const pillarMat = this.makeStdMat(isNight ? '#334155' : '#cbd5e1', { roughness: 0.55, metalness: 0.25 });
+    const pillarGeo = this.track(new THREE.BoxGeometry(0.56, 2.35, 0.56));
+    for (const px of [-2.4, 2.4]) {
+      const p = new THREE.Mesh(pillarGeo, pillarMat);
+      p.position.set(px, yBase + 1.17, archZ);
+      const cap = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.68, 0.14, 0.68)), snowMat);
+      cap.position.set(px, yBase + 2.38, archZ);
+      this.group.add(p, cap);
+    }
+    const lintel = new THREE.Mesh(this.track(new THREE.BoxGeometry(5.5, 0.34, 0.62)), pillarMat);
+    lintel.position.set(0, yBase + 2.45, archZ);
+    const snowRoof = new THREE.Mesh(this.track(new THREE.BoxGeometry(5.65, 0.12, 0.7)), snowMat);
+    snowRoof.position.set(0, yBase + 2.66, archZ);
+    this.group.add(lintel, snowRoof);
+
+    // Golden festive wreath & swinging Winter Exchange Bell under the arch
+    const wreath = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.62, 0.13, 8, 20)), pineMatA);
+    wreath.position.set(0, yBase + 2.45, archZ + 0.34);
+    const wreathRing = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.62, 0.04, 6, 20)), warmGlow);
+    wreathRing.position.set(0, yBase + 2.45, archZ + 0.42);
+    this.group.add(wreath, wreathRing);
+
+    const bellPivot = new THREE.Group();
+    bellPivot.position.set(0, yBase + 2.25, archZ);
+    const bellBody = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.32, 0.52, 12)), goldMat);
+    bellBody.position.y = -0.3;
+    const bellLip = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.31, 0.045, 6, 14)), goldMat);
+    bellLip.rotation.x = Math.PI / 2;
+    bellLip.position.y = -0.54;
+    const clapper = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.08, 8, 8)), warmGlow);
+    clapper.position.y = -0.56;
+    bellPivot.add(bellBody, bellLip, clapper);
+    this.group.add(bellPivot);
+    this.swingBellPivot = bellPivot;
+
+    // Warm string-light bulbs along the arch lintel
+    const bulbGeo = this.track(new THREE.SphereGeometry(0.055, 6, 6));
+    for (let i = -5; i <= 5; i++) {
+      const b = new THREE.Mesh(bulbGeo, warmGlow);
+      b.position.set(i * 0.48, yBase + 2.26, archZ + 0.34);
+      this.group.add(b);
+    }
+
+    // 2. Scrolling Holiday Ticker Marquee on North Arch
+    const tickerTex = this.makeCanvasTex(512, 64, (ctx, w, h) => {
+      ctx.fillStyle = '#0f2942';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#fde047';
+      ctx.font = '700 26px "JetBrains Mono", monospace';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('WINTER BELL PLAZA  ·  HOLIDAY EDITION  ·  DEC 1-31  ·  ', 10, h / 2);
+    });
+    tickerTex.wrapS = THREE.RepeatWrapping;
+    const tickerMat = this.makeBasicMat('#ffffff', { map: tickerTex, toneMapped: false });
+    const tickerMesh = new THREE.Mesh(this.track(new THREE.PlaneGeometry(4.4, 0.24)), tickerMat);
+    tickerMesh.position.set(0, yBase + 2.45, archZ + 0.32);
+    this.group.add(tickerMesh);
+    this.scrollTexes.push({ tex: tickerTex, speedX: 0.14 });
+
+    // 3. Snow-capped Christmas trees along North, West & East margins
+    const treeSpots: Array<[number, number, number, number]> = [
+      [-halfW - 1.15, -halfD - 1.2, 1.35, 0.2],
+      [halfW + 1.15, -halfD - 1.2, 1.35, 1.1],
+      [-halfW * 0.56, -halfD - 1.45, 1.15, 2.0],
+      [halfW * 0.56, -halfD - 1.45, 1.15, 2.8],
+      [-halfW - 1.35, -halfD * 0.38, 1.15, 0.6],
+      [-halfW - 1.35, halfD * 0.38, 1.05, 1.7],
+      [halfW + 1.35, -halfD * 0.38, 1.15, 2.4],
+      [halfW + 1.35, halfD * 0.38, 1.05, 3.2],
+    ];
+    for (const [tx, tz, sc, ph] of treeSpots) {
+      addHolidayTree(tx, tz, sc, ph);
+    }
+
+    // 4. Stacked oversized wrapped holiday gift crates on West & East aprons
+    addGiftCrate(-halfW - 1.25, -0.35, 0.62, 0.52, 0.62, giftPalette[0], 0.18);
+    addGiftCrate(-halfW - 1.55, 0.35, 0.5, 0.42, 0.5, giftPalette[1], -0.25);
+    addGiftCrate(halfW + 1.25, -0.35, 0.62, 0.52, 0.62, giftPalette[2], -0.22);
+    addGiftCrate(halfW + 1.55, 0.35, 0.5, 0.42, 0.5, giftPalette[0], 0.3);
+
+    // 5. Low South-edge winter streetlamps & frosted planters (strictly y <= 0.65 for standee sightlines)
+    for (const sx of [-halfW * 0.72, -halfW * 0.24, halfW * 0.24, halfW * 0.72]) {
+      this.addStreetlamp(sx, yBase, halfD + 0.82, isNight, 0.56, false);
+    }
+    this.addStreetlamp(-halfW - 1.25, yBase, -halfD * 0.02, isNight, 0.92, true);
+    this.addStreetlamp(halfW + 1.25, yBase, -halfD * 0.02, isNight, 0.92, true);
   }
 
   private clear(): void {

@@ -12,6 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   RANKED_PLAYLISTS,
   getScaledAiPoolForShares,
+  isMapAvailableNow,
   type MatchTierId,
 } from '../core';
 import { useGameStore } from '../state/gameStore';
@@ -68,7 +69,7 @@ export const RankedPlaylistModal: React.FC = () => {
     };
     if (!data) return grouped;
     for (const m of data.mapIndex.maps) {
-      if (grouped[m.tier]) {
+      if (grouped[m.tier] && isMapAvailableNow(m)) {
         grouped[m.tier].push(m.name);
       }
     }

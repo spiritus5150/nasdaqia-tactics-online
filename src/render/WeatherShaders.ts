@@ -206,8 +206,10 @@ export class WeatherShaders {
       return;
     }
 
-    const accentTint =
-      this.weatherAccent.includes('steam') || this.weatherAccent.includes('cooling')
+    const isHolidaySnow = this.weatherAccent === 'holiday_snow';
+    const accentTint = isHolidaySnow
+      ? '#f8fafc'
+      : this.weatherAccent.includes('steam') || this.weatherAccent.includes('cooling')
         ? '#bae6fd'
         : this.weatherAccent.includes('confetti') || this.weatherAccent.includes('sun')
         ? '#fde68a'
@@ -219,30 +221,30 @@ export class WeatherShaders {
 
     if (this.regime === 'calm') {
       this.moteMat.color.set(accentTint);
-      this.moteMat.opacity = 0.22;
-      this.moteMat.size = 0.12;
+      this.moteMat.opacity = isHolidaySnow ? 0.52 : 0.22;
+      this.moteMat.size = isHolidaySnow ? 0.22 : 0.12;
       this.rainLines.visible = false;
       this.panicRimMesh.visible = false;
     } else if (this.regime === 'normal') {
       this.moteMat.color.set(accentTint);
-      this.moteMat.opacity = 0.34;
-      this.moteMat.size = 0.15;
+      this.moteMat.opacity = isHolidaySnow ? 0.58 : 0.34;
+      this.moteMat.size = isHolidaySnow ? 0.24 : 0.15;
       this.rainLines.visible = false;
       this.panicRimMesh.visible = false;
     } else if (this.regime === 'elevated') {
-      this.moteMat.color.set('#f59e0b');
-      this.moteMat.opacity = 0.42;
-      this.moteMat.size = 0.18;
+      this.moteMat.color.set(isHolidaySnow ? '#e0f2fe' : '#f59e0b');
+      this.moteMat.opacity = isHolidaySnow ? 0.62 : 0.42;
+      this.moteMat.size = isHolidaySnow ? 0.25 : 0.18;
       this.rainLines.visible = false;
       this.panicRimMesh.visible = true;
       this.panicRimMat.color.set('#f59e0b');
     } else {
       // panic
-      this.moteMat.color.set('#ff5277');
-      this.moteMat.opacity = 0.46;
-      this.moteMat.size = 0.17;
+      this.moteMat.color.set(isHolidaySnow ? '#bae6fd' : '#ff5277');
+      this.moteMat.opacity = isHolidaySnow ? 0.66 : 0.46;
+      this.moteMat.size = isHolidaySnow ? 0.26 : 0.17;
       this.rainLines.visible = true;
-      this.rainMat.color.set('#fca5a5');
+      this.rainMat.color.set(isHolidaySnow ? '#e0f2fe' : '#fca5a5');
       this.rainMat.opacity = 0.36;
       this.panicRimMesh.visible = true;
       this.panicRimMat.color.set('#ff4d6a');
@@ -264,11 +266,16 @@ export class WeatherShaders {
     if (this.moteGeo && speedMult > 0) {
       const attr = this.moteGeo.getAttribute('position') as THREE.BufferAttribute;
       const arr = attr.array as Float32Array;
+      const fallingSnow = this.weatherAccent === 'holiday_snow';
       for (let i = 0; i < this.moteSpeeds.length; i++) {
         const sp = this.moteSpeeds[i] * speedMult;
-        let y = arr[i * 3 + 1] + sp * clampedDt * 0.65;
-        let x = arr[i * 3] + Math.sin(elapsed * 0.7 + i) * clampedDt * 0.25 * speedMult;
-        if (y > 5.8) {
+        let y = fallingSnow
+          ? arr[i * 3 + 1] - sp * clampedDt * 0.55
+          : arr[i * 3 + 1] + sp * clampedDt * 0.65;
+        let x = arr[i * 3] + Math.sin(elapsed * 0.7 + i) * clampedDt * (fallingSnow ? 0.36 : 0.25) * speedMult;
+        if (fallingSnow) {
+          if (y < 0.1) y = 5.8;
+        } else if (y > 5.8) {
           y = 0.15;
         }
         arr[i * 3] = x;

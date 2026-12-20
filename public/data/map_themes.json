@@ -186,6 +186,38 @@
       "weatherAccent": "cloud_drift",
       "accentColor": "#10b981"
     },
+    "medium_holiday_exchange": {
+      "mapId": "medium_holiday_exchange",
+      "name": "Winter Bell Plaza",
+      "tier": "medium_ranked",
+      "tileSet": "christmas",
+      "seasonal": "december",
+      "backdropId": "holiday_exchange_winter",
+      "dayBackdrop": "assets/maps/medium_holiday_exchange_day.webp",
+      "nightBackdrop": "assets/maps/medium_holiday_exchange_night.webp",
+      "horizonColor": "#1a2f4d",
+      "horizonColorDay": "#d6e6f5",
+      "horizonColorNight": "#12213d",
+      "fogColor": "#162847",
+      "fogColorDay": "#e2eef8",
+      "fogColorNight": "#132342",
+      "ambientDay": "#eef5fc",
+      "ambientNight": "#101e36",
+      "musicKey": "mus_map_holiday_exchange",
+      "dayPlainA": "#eef5fc",
+      "dayPlainB": "#dde9f5",
+      "nightPlainA": "#2a4163",
+      "nightPlainB": "#1f3454",
+      "surfaceTexture": "assets/tiles/christmas/topdown/xmas_plain.webp",
+      "perimeterProps": [
+        "holiday_pine_trees",
+        "gift_crate_stacks",
+        "holiday_bell_arch",
+        "winter_lanterns"
+      ],
+      "weatherAccent": "holiday_snow",
+      "accentColor": "#f59e0b"
+    },
     "large_wall_street_corridor": {
       "mapId": "large_wall_street_corridor",
       "name": "Wall Street Corridor",

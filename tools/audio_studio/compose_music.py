@@ -2312,8 +2312,164 @@ def build_defeat_sting() -> tuple[np.ndarray, float]:
     return _finalize_midi_track("mus_defeat_sting", sb, fs_gain=0.74, reverb_room=0.78, dsp_fn=dsp_crash, choir_fn=build_somber_choir, is_loop=False, target_sec_override=dur_s, choir_mix=0.80, widen=0.20)
 
 
+# 15. Winter Bell Plaza (Holiday Edition) — Festive Synth-Jazz, Orchestral Chimes & Choir (118 BPM, 70 bars = 142.37s)
+def build_holiday_exchange() -> tuple[np.ndarray, float]:
+    bpm, bars = 118, 70
+    sb = ScoreBuilder(bpm, bars, swing=0.10, seed=1225)
+    sb.setup_channel(0, 32, vol=106, pan=64, reverb=22, chorus=8)    # Acoustic Upright Bass
+    sb.setup_channel(1, 4, vol=92, pan=44, reverb=46, chorus=20)     # Warm Holiday Rhodes
+    sb.setup_channel(2, 8, vol=94, pan=82, reverb=62, chorus=24)     # Celesta / Winter Music-Box Sparkle
+    sb.setup_channel(3, 14, vol=88, pan=74, reverb=70, chorus=12)    # Tubular Bells / Cathedral Chimes
+    sb.setup_channel(4, 48, vol=84, pan=56, reverb=60, chorus=24)    # Lush Festive Strings
+    sb.setup_channel(5, 61, vol=90, pan=88, reverb=44, chorus=12)    # Warm Big-Band Brass Section
+    sb.setup_channel(6, 9, vol=86, pan=36, reverb=54, chorus=16)     # Glockenspiel Lead Counter-Hook
+    sb.setup_channel(9, 0, vol=90, pan=64, reverb=34, chorus=0)      # Brush/Swing Holiday Kit + Sleigh Bells
+
+    prog_intro = ["Fmaj9", "Dm9", "Gm9", "C9", "Fmaj9", "Dm9", "Bbmaj7", "C9"]  # 8
+    prog_16 = [
+        "Fmaj9", "D7#9", "Gm9", "C9", "Am7", "Dm9", "Gm9", "C9",
+        "Bbmaj9", "Bdim7", "Am7", "Dm9", "Gm9", "C9", "Fmaj9", "C9",
+    ]  # 16
+    prog_brk = [
+        "Dm9", "G9", "Cmaj9", "A7#9", "Dm9", "Gm9", "Bbmaj9", "C9",
+        "Am7", "Dm9", "Gm9", "C9",
+    ]  # 12
+    prog_out = ["Bbmaj9", "C9"]  # 2
+    full = prog_intro + prog_16 + prog_16 + prog_brk + prog_16 + prog_out  # 70 bars
+
+    motif_a = [
+        [(0.0, "C", 5, 0.5), (0.5, "F", 5, 0.5), (1.0, "A", 5, 0.75), (2.0, "G", 5, 0.5), (2.5, "F", 5, 0.5), (3.0, "E", 5, 0.75)],
+        [(0.0, "D", 5, 0.5), (0.5, "F", 5, 0.5), (1.0, "A", 5, 1.0), (2.25, "G", 5, 0.5), (3.0, "F", 5, 0.75)],
+        [(0.0, "G", 5, 0.5), (0.5, "A", 5, 0.5), (1.0, "Bb", 5, 0.75), (2.0, "A", 5, 0.5), (2.5, "G", 5, 0.5), (3.0, "F", 5, 0.75)],
+        [(0.0, "E", 5, 0.75), (1.0, "G", 5, 0.75), (2.0, "C", 6, 1.25), (3.5, "A", 5, 0.4)],
+    ]
+    glock_solo = [
+        [(0.0, "A", 5, 0.5), (0.5, "G", 5, 0.25), (1.0, "F", 5, 0.75), (2.0, "E", 5, 0.5), (2.5, "F", 5, 0.5), (3.0, "A", 5, 0.75)],
+        [(0.0, "G", 5, 0.5), (0.75, "E", 5, 0.5), (1.5, "D", 5, 0.75), (2.5, "C", 5, 0.5), (3.0, "E", 5, 0.75)],
+        [(0.0, "F", 5, 0.5), (0.5, "A", 5, 0.5), (1.0, "C", 6, 0.75), (2.0, "Bb", 5, 0.5), (2.5, "A", 5, 0.5), (3.0, "G", 5, 0.75)],
+        [(0.0, "A", 5, 0.75), (1.0, "G", 5, 0.75), (2.0, "F", 5, 1.5)],
+    ]
+
+    for bar, sym in enumerate(full):
+        b0 = bar * 4.0
+        root, ch_notes = parse_chord_sym(sym, octave=4)
+        r_b = note(root, 2)
+        is_intro = bar < 8
+        is_b = 24 <= bar < 40
+        is_brk = 40 <= bar < 52
+        is_climax = 52 <= bar < 68
+
+        # Walking holiday jazz bass
+        walk = [r_b, r_b + 4, r_b + 7, r_b + 5]
+        for q, p in enumerate(walk):
+            if is_intro and bar < 4 and q in (1, 3):
+                continue
+            sb.add_note(0, p, b0 + q, 0.86, vel=98 if q in (0, 2) else 86)
+
+        # Warm Rhodes festive comping
+        sb.add_chord(1, ch_notes, b0 + 0.0, 1.4, vel=76)
+        sb.add_chord(1, ch_notes, b0 + 1.5, 0.9, vel=70)
+        sb.add_chord(1, ch_notes, b0 + 2.75, 1.0, vel=74)
+
+        # Celesta sparkling arpeggio & melody
+        if is_intro or is_brk:
+            for idx, n in enumerate(ch_notes):
+                sb.add_note(2, n + 12, b0 + idx * 0.5, 0.65, vel=80)
+        else:
+            for off, nm, oc, d in motif_a[bar % 4]:
+                sb.add_note(2, note(nm, oc), b0 + off, d, vel=88 if is_climax else 82)
+
+        # Tubular bells on section downbeats & holiday cadences
+        if bar % 4 == 0 or is_climax and bar % 2 == 0:
+            sb.add_note(3, note(root, 4), b0 + 0.0, 1.8, vel=86 if is_climax else 76)
+            if is_climax or bar in (0, 8, 24, 52):
+                sb.add_note(3, note(root, 5), b0 + 2.0, 1.4, vel=80)
+
+        # Lush festive strings (B, Climax, Outro)
+        if is_b or is_climax or bar >= 68:
+            sb.add_chord(4, [n + 12 for n in ch_notes[:3]], b0, 3.8, vel=76 if is_b else 84)
+            sb.expr_ramp(4, b0, b0 + 3.8, 86, 118, steps=6)
+
+        # Big-band holiday brass swells
+        if (is_b or is_climax) and (bar % 2 == 0 or is_climax):
+            sb.add_chord(5, ch_notes[:3], b0 + 0.0, 0.35, vel=92 if is_climax else 84)
+            sb.add_chord(5, ch_notes[:3], b0 + 2.5, 0.45, vel=94 if is_climax else 86)
+
+        # Glockenspiel winter solo in breakdown & climax shimmer
+        if is_brk or is_climax:
+            for off, nm, oc, d in glock_solo[(bar - 40) % 4]:
+                sb.add_note(6, note(nm, oc), b0 + off, d, vel=90 if is_brk else 78)
+
+        # Festive swung drums + crisp sleigh-bell 8ths (GM 83 Jingle Bell + 54 Tambourine)
+        if not (is_intro and bar < 4):
+            sb.add_drum(36, b0 + 0.0, 96)
+            sb.add_drum(36, b0 + 2.0, 90)
+            sb.add_drum(38, b0 + 1.0, 78)
+            sb.add_drum(38, b0 + 3.0, 82)
+            for e in range(8):
+                sb.add_drum(51 if (is_b or is_climax) else 42, b0 + e * 0.5, 74 if e % 2 == 0 else 58)
+                # Sleigh bells shimmer every eighth on non-breakdown bars
+                if not is_brk or e % 2 == 0:
+                    sb.add_drum(83, b0 + e * 0.5, 76 if e % 2 == 0 else 58)
+                    if e % 2 == 1:
+                        sb.add_drum(54, b0 + e * 0.5, 50)
+            if bar in (7, 23, 39, 51, 67, 69):
+                sb.add_drum(49, b0 + 3.5, 86)
+            if bar in (8, 24, 40, 52, 68):
+                sb.add_drum(49, b0, 90)
+
+    def dsp_holiday(n: int, dur_s: float) -> np.ndarray:
+        buf = np.zeros((n, 2), dtype=np.float32)
+        spb = 60.0 / bpm
+        bell_hi = synth_nyse_bell(0.75, 1396.9)  # F6 holiday bell
+        bell_c = synth_nyse_bell(0.65, 1046.5)   # C6 bell
+        for bar in (0, 8, 24, 40, 52, 60, 68):
+            _add_stereo(buf, bar * 4 * spb, bell_hi, gain=0.14, pan=0.4)
+            _add_stereo(buf, (bar * 4 + 1.0) * spb, bell_c, gain=0.11, pan=-0.4)
+        return buf
+
+    def build_holiday_choir(d_s: float) -> np.ndarray:
+        ens = cs.ChoirEnsemble(sr=SR, seed=12250)
+        spb = 60.0 / bpm
+        events: list[cs.ChoirEvent] = []
+        # Warm holiday SATB "ah / oh" pads on Chorus B (bars 24-39) and Grand Climax (bars 52-67)
+        for bar in list(range(24, 40, 2)) + list(range(52, 68, 2)):
+            sym = full[bar]
+            _, ch_notes = parse_chord_sym(sym, octave=4)
+            t0 = bar * 4.0 * spb
+            dur_bar = 7.6 * spb
+            is_cli = bar >= 52
+            voicing = [ch_notes[0] - 12, ch_notes[0], ch_notes[1], ch_notes[2] + 12]
+            events.append(
+                cs.make_pad_chord(
+                    t0,
+                    dur_bar,
+                    voicing,
+                    vowel="ah" if is_cli else "oh",
+                    gain=0.72 if is_cli else 0.56,
+                    voices_per_note=4,
+                    attack_s=0.35,
+                    release_s=0.65,
+                )
+            )
+        return ens.render_events(events, d_s, reverb_wet=0.46, rt60=2.4, wrap_loop=True)
+
+    return _finalize_midi_track(
+        "mus_map_holiday_exchange",
+        sb,
+        fs_gain=0.72,
+        reverb_room=0.56,
+        reverb_level=0.42,
+        dsp_fn=dsp_holiday,
+        choir_fn=build_holiday_choir,
+        is_loop=True,
+        choir_mix=0.58,
+        widen=0.24,
+    )
+
+
 # ---------------------------------------------------------------------------
-# Master Catalog (All 14 Tracks)
+# Master Catalog (All 15 Tracks)
 # ---------------------------------------------------------------------------
 
 TRACKS: list[TrackSpec] = [
@@ -2331,6 +2487,8 @@ TRACKS: list[TrackSpec] = [
               "Extended 2:23 orchestral requiem: tubular bell & baritone chant intro, driving cello ostinato, Senate Hearing lift, a cappella cathedral verdict & roaring SATB Nasdaqia climax.", build_antitrust_canyon, map_id="medium_antitrust_canyon"),
     TrackSpec("mus_map_cloud_campus", "Glass Courtyard Funk", "Breezy Future-Funk / Indie Electronic", 116, True, False, "Bright, airy, optimistic",
               "Extended 2:29 future-funk: sunlit atrium DX7 intro, bouncy slap bass, skybridge flute/synth duet, espresso-bar Rhodes solo breakdown & golden-hour climax.", build_cloud_campus, map_id="medium_cloud_campus"),
+    TrackSpec("mus_map_holiday_exchange", "Winter Bell Exchange", "Festive Synth-Jazz, Orchestral Chimes & Choir", 118, True, True, "Festive, wintry, joyful",
+              "Extended 2:22 seasonal holiday suite: celesta snowfall intro, upright jazz bass & sleigh-bell groove, glockenspiel breakdown, tubular bells & warm SATB holiday choir climax.", build_holiday_exchange, map_id="medium_holiday_exchange"),
     TrackSpec("mus_map_wall_street_corridor", "Bull Run Boulevard", "Orchestral Disco / Big-Band Funk", 124, True, False, "Triumphant, brassy, high-roller",
               "Extended 2:27 big-band disco: ticker parade brass intro, sweeping violins, two-chorus alto saxophone spotlight solo & full Bull-Run shout chorus with Nasdaqia trumpet fanfare.", build_wall_street_corridor, map_id="large_wall_street_corridor"),
     TrackSpec("mus_map_fab_foundry", "EUV Foundry Requiem", "Industrial Orchestral & War Choir", 130, True, True, "Fierce, volcanic, relentless",

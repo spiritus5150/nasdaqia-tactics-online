@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1.0",
   "source_doc_id": "1y5cxJ_6BUyvOrdCUOasPIwy_zlmPMSEwsxr_ZqJhy0o",
-  "count": 9,
+  "count": 10,
   "tiers": {
     "small": [
       "small_silicon_strip",
@@ -11,7 +11,8 @@
     "medium_ranked": [
       "medium_ipo_trading_floor",
       "medium_antitrust_canyon",
-      "medium_cloud_campus"
+      "medium_cloud_campus",
+      "medium_holiday_exchange"
     ],
     "large": [
       "large_wall_street_corridor",
@@ -127,6 +128,25 @@
       "symmetry": "180_rotational",
       "sig_2x2_verified": true,
       "file": "maps/medium_cloud_campus.json"
+    },
+    {
+      "map_id": "medium_holiday_exchange",
+      "name": "Winter Bell Plaza",
+      "tier": "medium_ranked",
+      "cols": 18,
+      "rows": 20,
+      "total_tiles": 360,
+      "flanks": [
+        6,
+        6,
+        6
+      ],
+      "hazard_type": "hazard_server_vent",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "seasonal": "december",
+      "file": "maps/medium_holiday_exchange.json"
     },
     {
       "map_id": "large_wall_street_corridor",

@@ -14,6 +14,10 @@
  * - Clean `mountMenuSnow(container, options)` lifecycle (`start`, `stop`, `destroy`)
  */
 
+import { isSnowSeason } from '../core/seasonal';
+
+export { isSnowSeason };
+
 export interface MenuSnowOptions {
   forceEnable?: boolean;
   date?: Date | string | number;
@@ -46,15 +50,6 @@ interface Snowflake {
   driftFreq: number;
   phase: number;
   opacity: number;
-}
-
-/**
- * Returns true during December (month index 11), false starting January 1 (0) through November (10).
- * Uses the player's local calendar date by default.
- */
-export function isSnowSeason(date: Date | string | number = new Date()): boolean {
-  const d = date instanceof Date ? date : new Date(date);
-  return !Number.isNaN(d.getTime()) && d.getMonth() === 11;
 }
 
 /**

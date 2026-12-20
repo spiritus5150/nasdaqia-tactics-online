@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
 import type { MusicTrackEntry } from '../audio/AudioEngine';
-import { assetUrl } from '../core';
+import { assetUrl, isMapAvailableNow } from '../core';
 import type { MatchTierId } from '../core';
 import type { AIDifficulty } from '../state/aiBridge';
 import { useGameStore } from '../state/gameStore';
@@ -58,12 +58,12 @@ export const MatchSetupModal: React.FC = () => {
 
   const mapsInTier = useMemo(() => {
     if (!data) return [];
-    return data.mapIndex.maps.filter((m) => m.tier === setupConfig.tier);
+    return data.mapIndex.maps.filter((m) => m.tier === setupConfig.tier && isMapAvailableNow(m));
   }, [data, setupConfig.tier]);
 
   const selectedMap = useMemo(() => {
     if (!data) return null;
-    return data.mapIndex.maps.find((m) => m.map_id === setupConfig.mapId) ?? mapsInTier[0] ?? null;
+    return mapsInTier.find((m) => m.map_id === setupConfig.mapId) ?? mapsInTier[0] ?? null;
   }, [data, setupConfig.mapId, mapsInTier]);
 
   const musicByMap = useMemo(() => {
@@ -79,7 +79,7 @@ export const MatchSetupModal: React.FC = () => {
   if (!setupModalOpen || !data) return null;
 
   const handleSelectTier = (tier: MatchTierId) => {
-    const firstMap = data.mapIndex.maps.find((m) => m.tier === tier);
+    const firstMap = data.mapIndex.maps.find((m) => m.tier === tier && isMapAvailableNow(m));
     setSetupConfig({
       tier,
       mapId: firstMap ? firstMap.map_id : setupConfig.mapId,
@@ -191,6 +191,15 @@ export const MatchSetupModal: React.FC = () => {
                         >
                           {thumbMode === 'day' ? 'DAY' : 'NIGHT'}
                         </span>
+                        {m.seasonal === 'december' && (
+                          <span
+                            className="pill pill-hype"
+                            data-testid="map-seasonal-badge"
+                            style={{ background: 'rgba(9, 14, 26, 0.9)' }}
+                          >
+                            LIMITED TIME · DEC
+                          </span>
+                        )}
                         {isSelected && (
                           <span className="pill pill-bull" style={{ background: 'rgba(9, 14, 26, 0.9)' }}>
                             SELECTED

@@ -6,15 +6,16 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
-import { assetUrl } from '../core';
+import { HOLIDAY_MAP_ID, assetUrl, getAvailableMaps, isSnowSeason } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { mountMenuSnow } from './menuSnow';
 import { TickerRibbon } from './TickerRibbon';
-import { IconGear, IconSoundOff, IconSoundOn } from './uiIcons';
+import { IconGear, IconSnowflake, IconSoundOff, IconSoundOn } from './uiIcons';
 
 export const TitleScreen: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const {
+    data,
     mapThemes,
     marketFeed,
     startQuickSkirmish,
@@ -43,6 +44,12 @@ export const TitleScreen: React.FC = () => {
 
   const heroBackdrop = assetUrl(mapThemes?.titleBackdrop ?? 'assets/maps/title_exchange_hero.webp');
   const activeRankBadge = rankState.trading.gamesPlayed > 0 ? tradingRankBadge : paperRankBadge;
+  const holidaySeasonActive = isSnowSeason();
+  const availableMapCount = data
+    ? getAvailableMaps(data.mapIndex.maps).length
+    : holidaySeasonActive
+      ? 10
+      : 9;
   const [nowPlayingTitle, setNowPlayingTitle] = useState<string | null>(
     () => audioEngine.getCurrentTrack()?.title ?? null
   );
@@ -114,7 +121,7 @@ export const TitleScreen: React.FC = () => {
                 />
                 <h1 className="title-wordmark">NASDAQIA</h1>
               </div>
-              <div className="title-subtag">TACTICS ONLINE // v1.8</div>
+              <div className="title-subtag">TACTICS ONLINE // v1.12</div>
             </header>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', maxWidth: '100%' }}>
@@ -187,13 +194,66 @@ export const TitleScreen: React.FC = () => {
             </div>
           </div>
 
+          {holidaySeasonActive && (
+            <section
+              className="holiday-banner"
+              data-testid="holiday-board-announcement"
+              aria-label="Limited-Time Holiday Board Announcement"
+            >
+              <div className="holiday-banner-copy">
+                <div className="holiday-banner-pills">
+                  <span className="holiday-banner-icon" aria-hidden="true">
+                    <IconSnowflake size={15} />
+                  </span>
+                  <span className="pill pill-hype">LIMITED-TIME HOLIDAY BOARD · DEC 1–31</span>
+                  <span className="pill pill-flat">MEDIUM 18×20</span>
+                </div>
+                <div className="holiday-banner-title">Winter Bell Plaza</div>
+                <div className="holiday-banner-desc">
+                  Festive Blender snow arena available through December alongside the holiday snow menu.
+                </div>
+              </div>
+              <div className="holiday-banner-actions">
+                <button
+                  type="button"
+                  className="btn btn-cta btn-sm btn-touch"
+                  data-testid="btn-play-holiday-board"
+                  onClick={() =>
+                    void startMatch({
+                      mode: 'skirmish',
+                      tier: 'medium_ranked',
+                      mapId: HOLIDAY_MAP_ID,
+                    })
+                  }
+                >
+                  PLAY HOLIDAY BOARD
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-touch"
+                  data-testid="btn-setup-holiday-board"
+                  onClick={() => {
+                    setSetupConfig({
+                      mode: 'skirmish',
+                      tier: 'medium_ranked',
+                      mapId: HOLIDAY_MAP_ID,
+                    });
+                    setSetupModalOpen(true);
+                  }}
+                >
+                  CUSTOMIZE
+                </button>
+              </div>
+            </section>
+          )}
+
           {/* Primary Play Modes (2x2 Desktop / 1-col Mobile) */}
           <div className="title-mode-grid">
             <div className="mode-card mode-card--primary mode-card--split">
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                   <span className="pill pill-indigo">VS AI</span>
-                  <span className="pill pill-flat">ALL 9 MAPS</span>
+                  <span className="pill pill-flat">ALL {availableMapCount} MAPS</span>
                 </div>
                 <div className="mode-card-title">Quick Skirmish</div>
                 <div className="mode-card-desc">
@@ -379,7 +439,9 @@ export const TitleScreen: React.FC = () => {
                 {audioMuted ? 'MUTED' : 'LIVE'} · {nowPlayingTitle}
               </span>
             )}
-            <span>5 Goddesses · 141 Entities · 9 Maps · 14 Tracks · 44 SFX</span>
+            <span>
+              5 Goddesses · 141 Entities · {availableMapCount} Maps · {holidaySeasonActive ? 15 : 14} Tracks · 44 SFX
+            </span>
           </div>
         </div>
       </div>

@@ -21,13 +21,13 @@ function getCanonicalMapIds(): string[] {
 }
 
 describe('Per-board music routing & audio manifest integrity', () => {
-  it('maps all 9 canonical boards to 9 strictly unique mus_map_* tracks', () => {
+  it('maps all 10 boards to 10 strictly unique mus_map_* tracks', () => {
     const mapIds = getCanonicalMapIds();
-    expect(mapIds).toHaveLength(9);
+    expect(mapIds).toHaveLength(10);
 
     const resolved = mapIds.map((mapId) => resolveMapMusicTrackId(mapId, false, musicManifest.tracks));
     const unique = new Set(resolved);
-    expect(unique.size).toBe(9);
+    expect(unique.size).toBe(10);
 
     for (const trackId of resolved) {
       expect(trackId).toMatch(/^mus_map_/);
@@ -49,7 +49,7 @@ describe('Per-board music routing & audio manifest integrity', () => {
       if (currentId) seen.add(currentId);
     }
 
-    expect(seen.size).toBe(9);
+    expect(seen.size).toBe(10);
     engine.dispose();
   });
 
@@ -67,8 +67,8 @@ describe('Per-board music routing & audio manifest integrity', () => {
     engine.dispose();
   });
 
-  it('verifies all 14 music_manifest.json tracks exist on disk in both .ogg and .mp3 and are non-empty', () => {
-    expect(musicManifest.tracks).toHaveLength(14);
+  it('verifies all 15 music_manifest.json tracks exist on disk in both .ogg and .mp3 and are non-empty', () => {
+    expect(musicManifest.tracks).toHaveLength(15);
     for (const track of musicManifest.tracks) {
       const oggPath = path.join(publicDir, track.ogg.replace(/^\/+/, ''));
       const mp3Path = path.join(publicDir, track.mp3.replace(/^\/+/, ''));
@@ -79,10 +79,10 @@ describe('Per-board music routing & audio manifest integrity', () => {
     }
   });
 
-  it('verifies all 12 looping soundtrack tracks are 2–3 minutes (120–180s) while stings remain < 15s', () => {
+  it('verifies all 13 looping soundtrack tracks are 2–3 minutes (120–180s) while stings remain < 15s', () => {
     const looping = musicManifest.tracks.filter((t) => t.loop);
     const stings = musicManifest.tracks.filter((t) => !t.loop);
-    expect(looping).toHaveLength(12);
+    expect(looping).toHaveLength(13);
     expect(stings).toHaveLength(2);
 
     for (const track of looping) {

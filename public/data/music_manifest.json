@@ -99,6 +99,20 @@
       "mapId": "medium_cloud_campus"
     },
     {
+      "id": "mus_map_holiday_exchange",
+      "title": "Winter Bell Exchange",
+      "genre": "Festive Synth-Jazz, Orchestral Chimes & Choir",
+      "bpm": 118,
+      "durationSec": 142.38,
+      "loop": true,
+      "hasChoir": true,
+      "mood": "Festive, wintry, joyful",
+      "ogg": "assets/audio/music/mus_map_holiday_exchange.ogg",
+      "mp3": "assets/audio/music/mus_map_holiday_exchange.mp3",
+      "description": "Extended 2:22 seasonal holiday suite: celesta snowfall intro, upright jazz bass & sleigh-bell groove, glockenspiel breakdown, tubular bells & warm SATB holiday choir climax.",
+      "mapId": "medium_holiday_exchange"
+    },
+    {
       "id": "mus_map_wall_street_corridor",
       "title": "Bull Run Boulevard",
       "genre": "Orchestral Disco / Big-Band Funk",

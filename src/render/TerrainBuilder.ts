@@ -242,6 +242,33 @@ function getBiomeStyle(mapId: string, isNight: boolean): MapBiomeStyle {
         highGroundRail: '#34d399',
         moltenVents: false,
       };
+    case 'medium_holiday_exchange':
+      return {
+        mapId,
+        slabBody: isNight ? '#14243b' : '#364b66',
+        collarColor: isNight ? '#2e4666' : '#5e7794',
+        cornerCapColor: '#f59e0b',
+        basinColor: isNight ? '#0a2238' : '#0c2a42',
+        ledAccent: '#fde047',
+        plainRoughness: isNight ? 0.68 : 0.62,
+        plainMetalness: 0.12,
+        cyberGrid: false,
+        roadBase: isNight ? '#334a66' : '#8fa6bf',
+        roadStripe: '#fde047',
+        groveTurf: isNight ? '#1c4d3a' : '#3b7358',
+        groveFoliageA: isNight ? '#1d6b47' : '#247a52',
+        groveFoliageB: isNight ? '#145338' : '#1b5e40',
+        groveHolo: false,
+        riverDeep: isNight ? '#124269' : '#1b5e8a',
+        riverRipple: '#bae6fd',
+        riverFiber: '#fde047',
+        wallColor: isNight ? '#32445e' : '#5e6f87',
+        wallCapColor: '#f8fafc',
+        wallStripeColor: '#f59e0b',
+        highGroundDeck: isNight ? '#445c7d' : '#a9bdd4',
+        highGroundRail: '#f59e0b',
+        moltenVents: false,
+      };
     case 'large_wall_street_corridor':
       return {
         mapId,
@@ -669,62 +696,49 @@ export class TerrainBuilder {
     }
   }
 
-  private loadTexture(relPath: string, repeatX = 1, repeatY = 1): THREE.Texture {
-    const cacheKey = `${relPath}|${repeatX}|${repeatY}`;
+  private static readonly XMAS_TILE_KEYS = new Set([
+    'plain',
+    'road',
+    'grove',
+    'rubble',
+    'river',
+    'bridge',
+    'exchange_point',
+    'wall',
+  ]);
+
+  private loadBlenderTileTexture(relPath: string): THREE.Texture {
+    const cacheKey = `blender|${relPath}`;
     const existing = this.textureCache.get(cacheKey);
     if (existing) return existing;
 
-    // Start with a clean placeholder texture, then normalize loaded image RGB
-    // to [0.68..1.0] so material.color drives exact calibrated day/night hexes
-    // without dark tex_plain_dark/tex_road/tex_foundry squaring to near-black.
     const tex = this.texLoader.load(assetUrl(relPath), (loaded) => {
-      if (this.disposed) return;
-      const img = loaded.image as HTMLImageElement | HTMLCanvasElement | undefined;
-      if (!img || typeof document === 'undefined') return;
-      const w = (img as HTMLImageElement).naturalWidth || (img as HTMLCanvasElement).width || 0;
-      const h = (img as HTMLImageElement).naturalHeight || (img as HTMLCanvasElement).height || 0;
-      if (w === 0 || h === 0) return;
-      try {
-        const c = document.createElement('canvas');
-        c.width = w;
-        c.height = h;
-        const ctx = c.getContext('2d');
-        if (!ctx) return;
-        ctx.drawImage(img as CanvasImageSource, 0, 0, w, h);
-        const id = ctx.getImageData(0, 0, w, h);
-        const d = id.data;
-        let sum = 0;
-        const pxCount = w * h;
-        for (let i = 0; i < d.length; i += 4) {
-          sum += (d[i] + d[i + 1] + d[i + 2]) / 3;
-        }
-        const mean = sum / Math.max(1, pxCount);
-        // Only lift dark textures; preserve high-value light/marble textures gently
-        const targetLift = mean < 155 ? 1 : 0;
-        for (let i = 0; i < d.length; i += 4) {
-          const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
-          const rel = targetLift ? (lum - mean) / Math.max(24, mean) : (lum - mean) / 255;
-          // Preserve crisp bevel/grain seams in high-value neutral range [178..255]
-          const norm = Math.max(0.68, Math.min(1.0, 0.88 + rel * (targetLift ? 0.18 : 0.65)));
-          const v = Math.round(norm * 255);
-          d[i] = v;
-          d[i + 1] = v;
-          d[i + 2] = v;
-        }
-        ctx.putImageData(id, 0, 0);
-        loaded.image = c;
-        loaded.needsUpdate = true;
-      } catch {
-        // Ignore CORS/taint errors safely; fall back to raw texture
+      if (this.disposed) {
+        loaded.dispose();
+        return;
       }
+      loaded.needsUpdate = true;
     });
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repeatX, repeatY);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.anisotropy = this.maxAnisotropy;
     this.textureCache.set(cacheKey, tex);
     return tex;
+  }
+
+  private resolveTileTexture(tileKey: string, tileSet: 'production' | 'christmas'): THREE.Texture {
+    if (tileSet === 'christmas' && TerrainBuilder.XMAS_TILE_KEYS.has(tileKey)) {
+      return this.loadBlenderTileTexture(`assets/tiles/christmas/topdown/xmas_${tileKey}.webp`);
+    }
+    return this.loadBlenderTileTexture(`assets/tiles/production/topdown/${tileKey}.webp`);
+  }
+
+  private tintBlend(baseHex: string, biomeHex: string, ratio: number): string {
+    const a = new THREE.Color(baseHex);
+    const b = new THREE.Color(biomeHex);
+    a.lerp(b, Math.max(0, Math.min(1, ratio)));
+    return `#${a.getHexString(THREE.SRGBColorSpace)}`;
   }
 
   private liftNightColor(hex: string, minLum = 0.19, boostFactor = 1.45): string {
@@ -905,17 +919,34 @@ export class TerrainBuilder {
     vixRegime: VixRegime,
     biome: MapBiomeStyle
   ): void {
-    const surfaceTexPath =
-      mapTheme?.surfaceTexture ?? (isNight ? 'assets/maps/tex_plain_dark.webp' : 'assets/maps/tex_plain_light.webp');
-    const plainTex = this.loadTexture(surfaceTexPath, 1, 1);
-    const roadTexBase = this.loadTexture('assets/maps/tex_road.webp', 1, 1);
+    const tileSet: 'production' | 'christmas' =
+      mapTheme?.tileSet === 'christmas' ? 'christmas' : 'production';
+    const plainTex = this.resolveTileTexture('plain', tileSet);
+    const roadTexBase = this.resolveTileTexture('road', tileSet);
 
-    const colorA = isNight
+    const rawColorA = isNight
       ? this.liftNightColor(mapTheme?.nightPlainA ?? '#2a3852', 0.22, 1.35)
       : mapTheme?.dayPlainA ?? '#c8ced6';
-    const colorB = isNight
+    const rawColorB = isNight
       ? this.liftNightColor(mapTheme?.nightPlainB ?? '#1f2b42', 0.165, 1.25)
       : mapTheme?.dayPlainB ?? '#bcc4cf';
+
+    const colorA =
+      tileSet === 'christmas'
+        ? isNight
+          ? '#cadbf0'
+          : '#ffffff'
+        : isNight
+          ? this.tintBlend('#d0dcf0', rawColorA, 0.28)
+          : this.tintBlend('#ffffff', rawColorA, 0.16);
+    const colorB =
+      tileSet === 'christmas'
+        ? isNight
+          ? '#b6cae6'
+          : '#eaf3fc'
+        : isNight
+          ? this.tintBlend('#b8c7df', rawColorB, 0.32)
+          : this.tintBlend('#eef2f7', rawColorB, 0.22);
 
     // Collect positions per tile type
     const plainA: GridPos[] = [];
@@ -980,7 +1011,7 @@ export class TerrainBuilder {
       }
     }
 
-    // 1. Plain Checkerboard (InstancedMesh with biome-tuned roughness/metalness)
+    // 1. Plain Checkerboard (InstancedMesh with Blender Cycles tile texture + subtle biome tint)
     const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
     this.sharedResources.push(tileGeo);
     const makePlainInst = (list: GridPos[], hex: string) => {
@@ -1033,58 +1064,59 @@ export class TerrainBuilder {
       this.sharedResources.push(gGeo, gMat);
     }
 
-    // 2. Road tiles (biome-themed asphalt + lane markings)
+    // 2. Road tiles (Blender asphalt/snowbank lane texture + subtle directional markings)
     if (roads.length > 0) {
-      this.buildRoadTiles(roads, roadTexBase, isNight, biome);
+      this.buildRoadTiles(roads, roadTexBase, isNight, biome, tileSet);
     }
 
-    // 3. Grove tiles (biome-themed foliage / holographic crystal planters on Metaverse)
+    // 3. Grove tiles (Blender foliage base + 3D corner planters / holiday ornaments)
     if (groves.length > 0) {
-      this.buildGroveTiles(groves, isNight, biome);
+      this.buildGroveTiles(groves, isNight, biome, tileSet);
     }
 
-    // 4. Rubble tiles (charcoal concrete + tilted server racks/barriers + subtle amber LED)
+    // 4. Rubble tiles (Blender rubble base + 3D server racks or holiday gift crates)
     if (rubbles.length > 0) {
-      this.buildRubbleTiles(rubbles, isNight);
+      this.buildRubbleTiles(rubbles, isNight, tileSet);
     }
 
-    // 5. River tiles (recessed animated GLSL Moat — cryo, turquoise, or molten lava!)
+    // 5. River tiles (Blender riverbed / ice floes + translucent animated GLSL ripples)
     if (rivers.length > 0) {
-      this.buildRiverTiles(rivers, isNight, biome);
+      this.buildRiverTiles(rivers, isNight, biome, tileSet);
     }
 
-    // 6. Bridge tiles (industrial steel grating + low guardrails + ochre outer strips)
+    // 6. Bridge tiles (Blender bridge deck + guardrails / festive holiday garlands)
     if (bridges.length > 0) {
-      this.buildBridgeTiles(bridges, isNight);
+      this.buildBridgeTiles(bridges, isNight, tileSet);
     }
 
-    // 7. Exchange Points (1×1 octagonal inlays & cohesive 2×2 Center grand trading pit)
-    this.buildExchangePoints(map, gameState, isNight);
+    // 7. Exchange Points (Blender pad/wreath + owner-colored octagonal rings & holo-beacon)
+    this.buildExchangePoints(map, gameState, isNight, tileSet);
 
-    // 8. Wall monoliths (v1.1+ clipped low cap + biome architectural facade & LED band)
+    // 8. Wall monoliths (clipped low cap + Blender facade texture)
     if (walls.length > 0) {
-      this.buildWallTiles(walls, isNight, enableV11, biome);
+      this.buildWallTiles(walls, isNight, enableV11, biome, tileSet);
     }
 
-    // 9. High Ground (+0.32 mezzanine, glass balustrade, beveled stair ramps, biome LEDs)
+    // 9. High Ground (+0.32 mezzanine + Blender deck texture + balustrade & stairs)
     if (highGrounds.length > 0 && enableV11) {
-      this.buildHighGroundTiles(highGrounds, isNight, biome);
+      this.buildHighGroundTiles(highGrounds, isNight, biome, tileSet);
     }
 
-    // 10. Hazards
-    if (cablePits.length > 0) this.buildCablePits(cablePits, isNight);
-    if (serverVents.length > 0) this.buildServerVents(serverVents, vixRegime, biome);
-    if (litigations.length > 0) this.buildLitigationTiles(litigations);
-    if (constructions.length > 0) this.buildConstructionTiles(constructions, isNight);
-    if (rifts.length > 0) this.buildVolatilityRifts(rifts, true);
-    if (dormantSockets.length > 0) this.buildVolatilityRifts(dormantSockets, false);
+    // 10. Hazards (Blender Cycles hazard tile art + 3D animated sparks/steam/tape/cones/candles)
+    if (cablePits.length > 0) this.buildCablePits(cablePits, isNight, tileSet);
+    if (serverVents.length > 0) this.buildServerVents(serverVents, vixRegime, biome, tileSet);
+    if (litigations.length > 0) this.buildLitigationTiles(litigations, isNight, tileSet);
+    if (constructions.length > 0) this.buildConstructionTiles(constructions, isNight, tileSet);
+    if (rifts.length > 0) this.buildVolatilityRifts(rifts, true, tileSet);
+    if (dormantSockets.length > 0) this.buildVolatilityRifts(dormantSockets, false, tileSet);
   }
 
   private buildRoadTiles(
     roads: GridPos[],
     roadTexBase: THREE.Texture,
     isNight: boolean,
-    biome: MapBiomeStyle
+    biome: MapBiomeStyle,
+    tileSet: 'production' | 'christmas'
   ): void {
     const roadSet = new Set(roads.map((r) => `${r.x},${r.y}`));
     const isRoadOrBridge = (x: number, y: number): boolean => {
@@ -1093,11 +1125,17 @@ export class TerrainBuilder {
     };
 
     const baseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.008, 0.16, TILE_SIZE - 0.008);
+    const roadTint =
+      tileSet === 'christmas'
+        ? isNight
+          ? '#d4e0f0'
+          : '#ffffff'
+        : this.tintBlend(isNight ? '#cad6e8' : '#ffffff', biome.roadBase, 0.18);
     const baseMat = new THREE.MeshStandardMaterial({
-      color: biome.roadBase,
+      color: roadTint,
       map: roadTexBase,
       roughness: 0.68,
-      metalness: 0.18,
+      metalness: 0.16,
     });
     const inst = new THREE.InstancedMesh(baseGeo, baseMat, roads.length);
     inst.receiveShadow = true;
@@ -1109,7 +1147,7 @@ export class TerrainBuilder {
     const dashMat = new THREE.MeshBasicMaterial({
       color: biome.roadStripe,
       transparent: true,
-      opacity: isNight ? 0.62 : 0.42,
+      opacity: isNight ? 0.42 : 0.28,
       depthWrite: false,
       toneMapped: false,
     });
@@ -1146,21 +1184,24 @@ export class TerrainBuilder {
     this.terrainGroup.add(inst);
   }
 
-  private buildGroveTiles(groves: GridPos[], isNight: boolean, biome: MapBiomeStyle): void {
+  private buildGroveTiles(
+    groves: GridPos[],
+    isNight: boolean,
+    biome: MapBiomeStyle,
+    tileSet: 'production' | 'christmas'
+  ): void {
+    const isXmas = tileSet === 'christmas';
+    const groveTex = this.resolveTileTexture('grove', tileSet);
     const baseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
     const turfMat = new THREE.MeshStandardMaterial({
-      color: biome.groveTurf,
-      roughness: biome.groveHolo ? 0.45 : 0.9,
-      metalness: biome.groveHolo ? 0.35 : 0.02,
+      color: isNight ? '#c4d4e8' : '#ffffff',
+      map: groveTex,
+      roughness: biome.groveHolo ? 0.45 : 0.86,
+      metalness: biome.groveHolo ? 0.35 : 0.04,
     });
     const inst = new THREE.InstancedMesh(baseGeo, turfMat, groves.length);
     inst.receiveShadow = true;
 
-    const curbGeo = new THREE.BoxGeometry(0.94, 0.038, 0.94);
-    const curbMat = new THREE.MeshStandardMaterial({
-      color: biome.groveHolo ? '#31245e' : isNight ? '#3a4a4d' : '#85918f',
-      roughness: 0.78,
-    });
     const potGeo = new THREE.BoxGeometry(0.24, 0.08, 0.24);
     const potMat = new THREE.MeshStandardMaterial({
       color: biome.groveHolo ? '#3b2d6e' : isNight ? '#475569' : '#94a3b8',
@@ -1195,12 +1236,17 @@ export class TerrainBuilder {
       opacity: biome.groveHolo ? 0.85 : 1,
       flatShading: true,
     });
+    const snowTipMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#dce9f8' : '#f8fafc',
+      roughness: 0.75,
+    });
+    const ornGeo = new THREE.SphereGeometry(0.024, 6, 6);
+    const ornGoldMat = new THREE.MeshBasicMaterial({ color: '#fde047', toneMapped: false });
+    const ornRedMat = new THREE.MeshBasicMaterial({ color: '#f87171', toneMapped: false });
 
     this.sharedResources.push(
       baseGeo,
       turfMat,
-      curbGeo,
-      curbMat,
       potGeo,
       potMat,
       trunkGeo,
@@ -1210,7 +1256,11 @@ export class TerrainBuilder {
       cypressConeC,
       bonsaiPadGeo,
       foliageA,
-      foliageB
+      foliageB,
+      snowTipMat,
+      ornGeo,
+      ornGoldMat,
+      ornRedMat
     );
 
     const dummy = new THREE.Object3D();
@@ -1220,15 +1270,11 @@ export class TerrainBuilder {
       dummy.updateMatrix();
       inst.setMatrixAt(idx, dummy.matrix);
 
-      const curb = new THREE.Mesh(curbGeo, curbMat);
-      curb.position.set(wx, -0.002, wz);
-      this.terrainGroup.add(curb);
-
       // Keep standee center pad clear by clustering bonsai & cypress planters at outer corners
       const offsets: Array<[number, number, boolean]> = [
         [-0.31, -0.31, true],
-        [0.32, -0.3, false],
-        [-0.31, 0.31, false],
+        [0.32, -0.3, isXmas],
+        [-0.31, 0.31, isXmas],
         [0.31, 0.3, true],
       ];
       for (let k = 0; k < 3; k++) {
@@ -1251,9 +1297,18 @@ export class TerrainBuilder {
           const c2 = new THREE.Mesh(cypressConeB, foliageB);
           c2.position.y = 0.29;
           c2.rotation.y = 0.5;
-          const c3 = new THREE.Mesh(cypressConeC, foliageA);
+          const c3 = new THREE.Mesh(cypressConeC, isXmas ? snowTipMat : foliageA);
           c3.position.y = 0.4;
           pivot.add(t, c1, c2, c3);
+          if (isXmas) {
+            const o1 = new THREE.Mesh(ornGeo, ornGoldMat);
+            o1.position.set(0.07, 0.2, 0.04);
+            const o2 = new THREE.Mesh(ornGeo, ornRedMat);
+            o2.position.set(-0.06, 0.28, -0.03);
+            const star = new THREE.Mesh(ornGeo, ornGoldMat);
+            star.position.y = 0.47;
+            pivot.add(o1, o2, star);
+          }
         } else {
           // Layered stylized bonsai canopy
           const t = new THREE.Mesh(trunkGeo, trunkMat);
@@ -1282,15 +1337,102 @@ export class TerrainBuilder {
     this.terrainGroup.add(inst);
   }
 
-  private buildRubbleTiles(rubbles: GridPos[], isNight: boolean): void {
+  private buildRubbleTiles(
+    rubbles: GridPos[],
+    isNight: boolean,
+    tileSet: 'production' | 'christmas'
+  ): void {
+    const isXmas = tileSet === 'christmas';
+    const rubbleTex = this.resolveTileTexture('rubble', tileSet);
     const baseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
     const mat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#3f4759' : '#717987',
-      roughness: 0.88,
-      metalness: 0.14,
+      color: isNight ? '#c4d2e6' : '#ffffff',
+      map: rubbleTex,
+      roughness: 0.84,
+      metalness: 0.12,
     });
     const inst = new THREE.InstancedMesh(baseGeo, mat, rubbles.length);
     inst.receiveShadow = true;
+    this.sharedResources.push(baseGeo, mat);
+
+    const dummy = new THREE.Object3D();
+    if (isXmas) {
+      const boxGeoA = new THREE.BoxGeometry(0.22, 0.19, 0.22);
+      const boxGeoB = new THREE.BoxGeometry(0.18, 0.15, 0.18);
+      const ribGeoA1 = new THREE.BoxGeometry(0.232, 0.2, 0.04);
+      const ribGeoA2 = new THREE.BoxGeometry(0.04, 0.2, 0.232);
+      const ribGeoB1 = new THREE.BoxGeometry(0.192, 0.16, 0.036);
+      const ribGeoB2 = new THREE.BoxGeometry(0.036, 0.16, 0.192);
+      const bowGeo = new THREE.OctahedronGeometry(0.038, 0);
+      const matRed = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.55 });
+      const matGreen = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.55 });
+      const matNavy = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.55 });
+      const matGold = new THREE.MeshStandardMaterial({
+        color: '#f59e0b',
+        roughness: 0.32,
+        metalness: 0.68,
+        emissive: '#f59e0b',
+        emissiveIntensity: isNight ? 0.25 : 0.08,
+      });
+      this.sharedResources.push(
+        boxGeoA,
+        boxGeoB,
+        ribGeoA1,
+        ribGeoA2,
+        ribGeoB1,
+        ribGeoB2,
+        bowGeo,
+        matRed,
+        matGreen,
+        matNavy,
+        matGold
+      );
+      const wrapMats = [matRed, matGreen, matNavy];
+
+      rubbles.forEach((p, idx) => {
+        const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+        dummy.position.set(wx, -0.075, wz);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+
+        const g1 = new THREE.Group();
+        g1.position.set(wx - 0.31, 0.095, wz - 0.31);
+        g1.rotation.y = 0.24 + (p.x % 3) * 0.22;
+        g1.add(
+          new THREE.Mesh(boxGeoA, wrapMats[idx % 3]),
+          new THREE.Mesh(ribGeoA1, matGold),
+          new THREE.Mesh(ribGeoA2, matGold)
+        );
+        const bow1 = new THREE.Mesh(bowGeo, matGold);
+        bow1.position.y = 0.115;
+        g1.add(bow1);
+
+        const g2 = new THREE.Group();
+        g2.position.set(wx + 0.31, 0.075, wz + 0.3);
+        g2.rotation.y = -0.35 + (p.y % 2) * 0.42;
+        g2.add(
+          new THREE.Mesh(boxGeoB, wrapMats[(idx + 1) % 3]),
+          new THREE.Mesh(ribGeoB1, matGold),
+          new THREE.Mesh(ribGeoB2, matGold)
+        );
+        const bow2 = new THREE.Mesh(bowGeo, matGold);
+        bow2.position.y = 0.095;
+        g2.add(bow2);
+
+        const g3 = new THREE.Group();
+        g3.position.set(wx + 0.32, 0.075, wz - 0.31);
+        g3.rotation.y = 0.5;
+        g3.add(
+          new THREE.Mesh(boxGeoB, wrapMats[(idx + 2) % 3]),
+          new THREE.Mesh(ribGeoB1, matGold),
+          new THREE.Mesh(ribGeoB2, matGold)
+        );
+        this.terrainGroup.add(g1, g2, g3);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      this.terrainGroup.add(inst);
+      return;
+    }
 
     const rackFaceTex = this.createCanvasTexture(64, 128, (ctx, w, h) => {
       ctx.fillStyle = isNight ? '#1e2533' : '#334155';
@@ -1334,8 +1476,6 @@ export class TerrainBuilder {
     const ledGeo = new THREE.BoxGeometry(0.065, 0.018, 0.018);
 
     this.sharedResources.push(
-      baseGeo,
-      mat,
       rackGeo,
       rackMatSide,
       rackMatFace,
@@ -1349,7 +1489,6 @@ export class TerrainBuilder {
       ledGeo
     );
 
-    const dummy = new THREE.Object3D();
     rubbles.forEach((p, idx) => {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
       dummy.position.set(wx, -0.075, wz);
@@ -1407,16 +1546,35 @@ export class TerrainBuilder {
     this.terrainGroup.add(inst);
   }
 
-  private buildRiverTiles(rivers: GridPos[], isNight: boolean, biome: MapBiomeStyle): void {
+  private buildRiverTiles(
+    rivers: GridPos[],
+    isNight: boolean,
+    biome: MapBiomeStyle,
+    tileSet: 'production' | 'christmas'
+  ): void {
+    const isXmas = tileSet === 'christmas';
+    const riverTex = this.resolveTileTexture('river', tileSet);
+    const bedGeo = new THREE.PlaneGeometry(TILE_SIZE + 0.008, TILE_SIZE + 0.008);
+    bedGeo.rotateX(-Math.PI / 2);
+    const bedMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#b8cde6' : '#ffffff',
+      map: riverTex,
+      roughness: 0.48,
+      metalness: 0.14,
+    });
+
     const waterGeo = new THREE.PlaneGeometry(TILE_SIZE + 0.01, TILE_SIZE + 0.01, 1, 1);
     waterGeo.rotateX(-Math.PI / 2);
 
     const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
       uniforms: {
         uTime: { value: 0 },
         uDeepColor: { value: new THREE.Color(biome.riverDeep) },
         uRippleColor: { value: new THREE.Color(biome.riverRipple) },
         uFiberColor: { value: new THREE.Color(biome.riverFiber) },
+        uOpacity: { value: isXmas ? 0.34 : 0.46 },
       },
       vertexShader: /* glsl */ `
         varying vec3 vWorldPos;
@@ -1431,6 +1589,7 @@ export class TerrainBuilder {
         uniform vec3 uDeepColor;
         uniform vec3 uRippleColor;
         uniform vec3 uFiberColor;
+        uniform float uOpacity;
         varying vec3 vWorldPos;
 
         void main() {
@@ -1445,24 +1604,29 @@ export class TerrainBuilder {
           float cablePulse = 0.55 + 0.45 * sin(p.x * 3.0 - uTime * 2.1);
           col = mix(col, uFiberColor, cableA * 0.22 * cablePulse);
 
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(col, uOpacity);
         }
       `,
     });
     this.riverShaderMats.push(mat);
 
     const wallMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#2c3a4f' : '#475569',
+      color: isXmas ? (isNight ? '#334d6e' : '#8aa2bd') : isNight ? '#2c3a4f' : '#475569',
       roughness: 0.75,
     });
     const wallGeoX = new THREE.BoxGeometry(TILE_SIZE, 0.2, 0.04);
     const wallGeoZ = new THREE.BoxGeometry(0.04, 0.2, TILE_SIZE);
-    this.sharedResources.push(waterGeo, mat, wallMat, wallGeoX, wallGeoZ);
+    this.sharedResources.push(bedGeo, bedMat, waterGeo, mat, wallMat, wallGeoX, wallGeoZ);
 
     for (const p of rivers) {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+      const bed = new THREE.Mesh(bedGeo, bedMat);
+      bed.position.set(wx, RIVER_DEPTH + 0.012, wz);
+      bed.receiveShadow = true;
+      this.terrainGroup.add(bed);
+
       const water = new THREE.Mesh(waterGeo, mat);
-      water.position.set(wx, RIVER_DEPTH + 0.03, wz);
+      water.position.set(wx, RIVER_DEPTH + 0.036, wz);
       this.terrainGroup.add(water);
 
       // Recessed bank walls where moat meets higher land
@@ -1483,41 +1647,40 @@ export class TerrainBuilder {
     }
   }
 
-  private buildBridgeTiles(bridges: GridPos[], isNight: boolean): void {
-    const grateTex = this.createCanvasTexture(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = isNight ? '#56677f' : '#64748b';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
-      ctx.lineWidth = 4;
-      for (let i = 0; i < w; i += 16) {
-        ctx.beginPath();
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i, h);
-        ctx.stroke();
-      }
-      for (let j = 0; j < h; j += 24) {
-        ctx.beginPath();
-        ctx.moveTo(0, j);
-        ctx.lineTo(w, j);
-        ctx.stroke();
-      }
-    });
+  private buildBridgeTiles(
+    bridges: GridPos[],
+    isNight: boolean,
+    tileSet: 'production' | 'christmas'
+  ): void {
+    const isXmas = tileSet === 'christmas';
+    const bridgeTex = this.resolveTileTexture('bridge', tileSet);
     const deckGeo = new THREE.BoxGeometry(TILE_SIZE - 0.01, 0.09, TILE_SIZE - 0.01);
     const deckMat = new THREE.MeshStandardMaterial({
-      map: grateTex,
-      roughness: 0.56,
-      metalness: 0.55,
+      color: isNight ? '#ccd9ec' : '#ffffff',
+      map: bridgeTex,
+      roughness: 0.54,
+      metalness: isXmas ? 0.28 : 0.45,
     });
     const railGeoX = new THREE.BoxGeometry(TILE_SIZE, 0.045, 0.055);
     const railGeoZ = new THREE.BoxGeometry(0.055, 0.045, TILE_SIZE);
-    const railMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.38, metalness: 0.68 });
-    const ochreMat = new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.72 });
+    const railMat = new THREE.MeshStandardMaterial({
+      color: isXmas ? '#14532d' : '#475569',
+      roughness: isXmas ? 0.62 : 0.38,
+      metalness: isXmas ? 0.25 : 0.68,
+    });
+    const ochreMat = new THREE.MeshStandardMaterial({
+      color: isXmas ? '#b91c1c' : '#92400e',
+      roughness: 0.65,
+    });
     const ochreGeoX = new THREE.BoxGeometry(TILE_SIZE - 0.04, 0.022, 0.065);
     const ochreGeoZ = new THREE.BoxGeometry(0.065, 0.022, TILE_SIZE - 0.04);
     const postGeo = new THREE.BoxGeometry(0.055, 0.24, 0.055);
     const braceGeo = new THREE.BoxGeometry(0.032, 0.28, 0.032);
     const beaconCapGeo = new THREE.BoxGeometry(0.068, 0.04, 0.068);
-    const beaconCapMat = new THREE.MeshBasicMaterial({ color: isNight ? '#7dd3fc' : '#f59e0b' });
+    const beaconCapMat = new THREE.MeshBasicMaterial({
+      color: isXmas ? '#fde047' : isNight ? '#7dd3fc' : '#f59e0b',
+      toneMapped: false,
+    });
     this.sharedResources.push(
       deckGeo,
       deckMat,
@@ -1631,7 +1794,8 @@ export class TerrainBuilder {
   private buildExchangePoints(
     map: ParsedMap | null,
     gameState: GameState | null,
-    isNight: boolean
+    isNight: boolean,
+    tileSet: 'production' | 'christmas'
   ): void {
     const eps =
       gameState?.exchangePoints ??
@@ -1643,6 +1807,8 @@ export class TerrainBuilder {
         owner: null as PlayerId | null,
       })) ??
       [];
+
+    const epTex = this.resolveTileTexture('exchange_point', tileSet);
 
     for (const ep of eps) {
       if (ep.tiles.length === 0) continue;
@@ -1662,13 +1828,14 @@ export class TerrainBuilder {
       const { wx, wz } = tileToWorld(centerX, centerY, this.cols, this.rows);
 
       const radius = isCenter ? 0.94 : 0.455;
-      // Dark bronze-slate octagonal inlay
-      const inlayGeo = new THREE.CylinderGeometry(radius, radius * 1.02, 0.036, 8);
-      inlayGeo.rotateY(Math.PI / 8);
+      const padSize = isCenter ? TILE_SIZE * 2 - 0.03 : TILE_SIZE - 0.03;
+      // Blender Cycles textured Exchange Point pad (festive golden wreath on Christmas!)
+      const inlayGeo = new THREE.BoxGeometry(padSize, 0.036, padSize);
       const inlayMat = new THREE.MeshStandardMaterial({
-        color: isNight ? '#3b2f14' : '#4a3d24',
-        roughness: 0.48,
-        metalness: 0.55,
+        color: isNight ? '#d2ddf0' : '#ffffff',
+        map: epTex,
+        roughness: 0.46,
+        metalness: 0.35,
       });
       const inlay = new THREE.Mesh(inlayGeo, inlayMat);
       inlay.position.set(wx, 0.012, wz);
@@ -1841,20 +2008,30 @@ export class TerrainBuilder {
     walls: GridPos[],
     isNight: boolean,
     enableV11: boolean,
-    biome: MapBiomeStyle
+    biome: MapBiomeStyle,
+    tileSet: 'production' | 'christmas'
   ): void {
+    const isXmas = tileSet === 'christmas';
+    const wallTex = this.resolveTileTexture('wall', tileSet);
     const height = enableV11 ? 0.52 : 0.28; // Clipped low cap so adjacent standees stay clear!
     const monolithGeo = new THREE.BoxGeometry(0.92, height, 0.92);
+    const wallTint = isXmas
+      ? isNight
+        ? '#c8d6eb'
+        : '#ffffff'
+      : this.tintBlend(isNight ? '#c8d6eb' : '#ffffff', biome.wallColor, 0.22);
     const monolithMat = new THREE.MeshStandardMaterial({
-      color: biome.wallColor,
-      roughness: 0.58,
-      metalness: 0.38,
+      color: wallTint,
+      map: wallTex,
+      roughness: 0.56,
+      metalness: isXmas ? 0.18 : 0.32,
     });
     const capGeo = new THREE.BoxGeometry(0.96, 0.055, 0.96);
     const capMat = new THREE.MeshStandardMaterial({
-      color: biome.wallCapColor,
-      roughness: 0.32,
-      metalness: 0.72,
+      color: isXmas ? (isNight ? '#dce9f8' : '#ffffff') : wallTint,
+      map: wallTex,
+      roughness: 0.42,
+      metalness: isXmas ? 0.14 : 0.48,
     });
     const stripeGeo = new THREE.BoxGeometry(0.945, 0.036, 0.945);
     const stripeMat = new THREE.MeshBasicMaterial({
@@ -1880,7 +2057,13 @@ export class TerrainBuilder {
     }
   }
 
-  private buildHighGroundTiles(tiles: GridPos[], isNight: boolean, biome: MapBiomeStyle): void {
+  private buildHighGroundTiles(
+    tiles: GridPos[],
+    isNight: boolean,
+    biome: MapBiomeStyle,
+    tileSet: 'production' | 'christmas'
+  ): void {
+    const hgTex = this.resolveTileTexture('high_ground', tileSet);
     const deckGeo = new THREE.BoxGeometry(TILE_SIZE - 0.012, HIGH_GROUND_HEIGHT + 0.16, TILE_SIZE - 0.012);
     const deckMat = new THREE.MeshStandardMaterial({
       color: biome.highGroundDeck,
@@ -1889,9 +2072,10 @@ export class TerrainBuilder {
     });
     const topLipGeo = new THREE.BoxGeometry(TILE_SIZE - 0.02, 0.032, TILE_SIZE - 0.02);
     const topLipMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#7c8da6' : '#b2becd',
-      roughness: 0.4,
-      metalness: 0.5,
+      color: this.tintBlend(isNight ? '#c8d6eb' : '#ffffff', biome.highGroundDeck, 0.18),
+      map: hgTex,
+      roughness: 0.44,
+      metalness: 0.35,
     });
     const glassMat = new THREE.MeshStandardMaterial({
       color: biome.ledAccent,
@@ -2021,29 +2205,19 @@ export class TerrainBuilder {
     }
   }
 
-  private buildCablePits(tiles: GridPos[], isNight: boolean): void {
-    const tex = this.createCanvasTexture(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = isNight ? '#222226' : '#3a3a40';
-      ctx.fillRect(0, 0, w, h);
-      // Grating bars
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
-      for (let i = 10; i < w; i += 18) ctx.fillRect(i, 8, 8, h - 16);
-      // Muted copper/teal cables underneath
-      ctx.strokeStyle = '#9a633b';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(0, 32);
-      ctx.bezierCurveTo(42, 8, 84, 72, 128, 48);
-      ctx.stroke();
-      ctx.strokeStyle = '#0f766e';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(0, 96);
-      ctx.bezierCurveTo(50, 120, 74, 52, 128, 88);
-      ctx.stroke();
-    });
+  private buildCablePits(
+    tiles: GridPos[],
+    isNight: boolean,
+    tileSet: 'production' | 'christmas'
+  ): void {
+    const tex = this.resolveTileTexture('hazard_cable_pit', tileSet);
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.14, TILE_SIZE - 0.015);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0.45 });
+    const mat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#c4d2e6' : '#ffffff',
+      map: tex,
+      roughness: 0.68,
+      metalness: 0.35,
+    });
     const sparkGeo = new THREE.OctahedronGeometry(0.06, 0);
     const segGeo = new THREE.BoxGeometry(0.022, 0.022, 0.16);
     const sparkMat = new THREE.MeshBasicMaterial({
@@ -2086,28 +2260,19 @@ export class TerrainBuilder {
   private buildServerVents(
     tiles: GridPos[],
     vixRegime: VixRegime,
-    biome: MapBiomeStyle
+    biome: MapBiomeStyle,
+    tileSet: 'production' | 'christmas'
   ): void {
     const elevated = vixRegime === 'elevated' || vixRegime === 'panic' || biome.moltenVents;
-    const tex = this.createCanvasTexture(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = biome.moltenVents ? '#241510' : '#292524';
-      ctx.fillRect(0, 0, w, h);
-      for (let y = 16; y < h - 10; y += 16) {
-        ctx.fillStyle = biome.moltenVents ? '#f97316' : elevated ? '#c2410c' : '#7c2d12';
-        ctx.globalAlpha = biome.moltenVents ? 0.85 : elevated ? 0.6 : 0.36;
-        ctx.fillRect(14, y, w - 28, 6);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = '#1c1917';
-        ctx.fillRect(12, y + 6, w - 24, 6);
-      }
-    });
+    const tex = this.resolveTileTexture('hazard_server_vent', tileSet);
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
     const mat = new THREE.MeshStandardMaterial({
+      color: biome.moltenVents ? '#ffd4b8' : '#e6eef8',
       map: tex,
-      roughness: 0.6,
-      metalness: 0.45,
+      roughness: 0.58,
+      metalness: 0.38,
       ...(biome.moltenVents ? { emissive: new THREE.Color('#ea580c') } : {}),
-      emissiveIntensity: biome.moltenVents ? 0.55 : 0,
+      emissiveIntensity: biome.moltenVents ? 0.45 : 0,
     });
     const wispGeo = new THREE.SphereGeometry(0.13, 8, 8);
     this.sharedResources.push(geo, mat, wispGeo);
@@ -2145,38 +2310,18 @@ export class TerrainBuilder {
     });
   }
 
-  private buildLitigationTiles(tiles: GridPos[]): void {
-    const tex = this.createCanvasTexture(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#3f3c36';
-      ctx.fillRect(0, 0, w, h);
-      // Shredded documents specks
-      ctx.fillStyle = 'rgba(226, 222, 210, 0.28)';
-      for (let i = 0; i < 24; i++) {
-        ctx.save();
-        ctx.translate((i * 47) % w, (i * 29) % h);
-        ctx.rotate((i % 5) * 0.4);
-        ctx.fillRect(-8, -4, 16, 9);
-        ctx.restore();
-      }
-      // Diagonal muted ochre subpoena tape strips (zero canary yellow!)
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.moveTo(-10, 26);
-      ctx.lineTo(w + 10, 102);
-      ctx.moveTo(-10, 102);
-      ctx.lineTo(w + 10, 24);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(180, 130, 70, 0.58)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.moveTo(-10, 26);
-      ctx.lineTo(w + 10, 102);
-      ctx.stroke();
-    });
+  private buildLitigationTiles(
+    tiles: GridPos[],
+    isNight: boolean,
+    tileSet: 'production' | 'christmas'
+  ): void {
+    const tex = this.resolveTileTexture('hazard_litigation', tileSet);
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+    const mat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#c8d4e6' : '#ffffff',
+      map: tex,
+      roughness: 0.86,
+    });
     const postGeo = new THREE.CylinderGeometry(0.024, 0.028, 0.26, 6);
     const postMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.45, metalness: 0.65 });
     const tapeGeoX = new THREE.BoxGeometry(0.84, 0.044, 0.014);
@@ -2206,11 +2351,17 @@ export class TerrainBuilder {
     }
   }
 
-  private buildConstructionTiles(tiles: GridPos[], isNight: boolean): void {
+  private buildConstructionTiles(
+    tiles: GridPos[],
+    isNight: boolean,
+    tileSet: 'production' | 'christmas'
+  ): void {
+    const tex = this.resolveTileTexture('hazard_construction', tileSet);
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
     const mat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#3b3b3b' : '#787878',
-      roughness: 0.95,
+      color: isNight ? '#c8d4e6' : '#ffffff',
+      map: tex,
+      roughness: 0.9,
     });
     // Muted rust-brown cones (#9a3412) w/ reflective silver collar so Siege orange (#f97316) stays unmistakable!
     const coneGeo = new THREE.ConeGeometry(0.068, 0.17, 8);
@@ -2263,12 +2414,18 @@ export class TerrainBuilder {
     }
   }
 
-  private buildVolatilityRifts(tiles: GridPos[], active: boolean): void {
+  private buildVolatilityRifts(
+    tiles: GridPos[],
+    active: boolean,
+    tileSet: 'production' | 'christmas'
+  ): void {
+    const tex = this.resolveTileTexture('hazard_volatility_rift', tileSet);
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
     const mat = new THREE.MeshStandardMaterial({
-      color: active ? '#1e1b2e' : '#242938',
-      roughness: 0.55,
-      metalness: 0.4,
+      color: active ? '#ffffff' : '#8b95b2',
+      map: tex,
+      roughness: 0.52,
+      metalness: 0.35,
     });
     const ringGeo = new THREE.RingGeometry(0.32, 0.41, 6);
     ringGeo.rotateX(-Math.PI / 2);

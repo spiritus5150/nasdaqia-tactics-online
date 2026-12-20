@@ -1,0 +1,406 @@
+{
+  "pack_name": "nasdaqia-blender-tiles-production-v1.0",
+  "schema_version": "1.1.0",
+  "source_blender_version": "3.4.1",
+  "render_engine": "Cycles CPU (adaptive, Filmic Medium High Contrast)",
+  "camera_angles": {
+    "iso_25d": {
+      "type": "ORTHO",
+      "azimuth_deg": 45,
+      "elevation_deg": 34,
+      "ortho_scale": 3.42
+    },
+    "topdown": {
+      "type": "ORTHO",
+      "rotation_deg": [
+        0,
+        0,
+        0
+      ],
+      "ortho_scale": 2.24
+    }
+  },
+  "desaturation_guardrails": {
+    "floor_max_saturation_pct": 20,
+    "prop_max_saturation_pct": 35,
+    "note": "All floor, road, water, and hazard surfaces MUST remain low-saturation so vibrant rimless unit standee bases pop with instant figure-ground contrast."
+  },
+  "tile_count": 15,
+  "tiles": {
+    "plain": {
+      "tile_id": "plain",
+      "tier": "v1.0_core",
+      "ascii": ".",
+      "in_world_name": "Campus Plaza / Standard Floor",
+      "iso_25d": "iso_25d/plain.webp",
+      "topdown": "topdown/plain.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 1,
+      "cover_def_bonus": 0,
+      "ranged_hit_mod_pct": 0,
+      "line_of_sight": "clear"
+    },
+    "road": {
+      "tile_id": "road",
+      "tier": "v1.0_core",
+      "ascii": "=",
+      "in_world_name": "Express Lane / Fiber Lane",
+      "iso_25d": "iso_25d/road.webp",
+      "topdown": "topdown/road.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 1,
+      "cover_def_bonus": 0,
+      "ranged_hit_mod_pct": 0,
+      "line_of_sight": "clear"
+    },
+    "grove": {
+      "tile_id": "grove",
+      "tier": "v1.0_core",
+      "ascii": "G",
+      "in_world_name": "Campus Park / Glass Atrium Planter",
+      "iso_25d": "iso_25d/grove.webp",
+      "topdown": "topdown/grove.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 2,
+      "cover_def_bonus": 1,
+      "ranged_hit_mod_pct": -10,
+      "line_of_sight": "soft_cover_clear"
+    },
+    "rubble": {
+      "tile_id": "rubble",
+      "tier": "v1.0_core",
+      "ascii": "R",
+      "in_world_name": "Server Wreckage / Glass Cubicles / Concrete Barriers",
+      "iso_25d": "iso_25d/rubble.webp",
+      "topdown": "topdown/rubble.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 2,
+      "cover_def_bonus": 2,
+      "ranged_hit_mod_pct": -15,
+      "line_of_sight": "heavy_cover_clear"
+    },
+    "river": {
+      "tile_id": "river",
+      "tier": "v1.0_core",
+      "ascii": "~",
+      "in_world_name": "Cooling Moat / Data Stream Canal",
+      "iso_25d": "iso_25d/river.webp",
+      "topdown": "topdown/river.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": false,
+      "mov_cost_1x1": null,
+      "cover_def_bonus": 0,
+      "ranged_hit_mod_pct": 0,
+      "line_of_sight": "clear"
+    },
+    "bridge": {
+      "tile_id": "bridge",
+      "tier": "v1.0_core",
+      "ascii": "B",
+      "in_world_name": "Fiber Crossing / Overpass Bridge",
+      "iso_25d": "iso_25d/bridge.webp",
+      "topdown": "topdown/bridge.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 1,
+      "cover_def_bonus": 0,
+      "ranged_hit_mod_pct": 0,
+      "line_of_sight": "clear"
+    },
+    "exchange_point": {
+      "tile_id": "exchange_point",
+      "tier": "v1.0_core",
+      "ascii": "$",
+      "in_world_name": "Exchange Point (Ticker Pad)",
+      "iso_25d": "iso_25d/exchange_point.webp",
+      "topdown": "topdown/exchange_point.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 1,
+      "cover_def_bonus": 0,
+      "ranged_hit_mod_pct": 0,
+      "line_of_sight": "clear"
+    },
+    "wall": {
+      "tile_id": "wall",
+      "tier": "v1.1_extension",
+      "ascii": "#",
+      "in_world_name": "Impassable Wall / Skyscraper Pillar / Vault",
+      "iso_25d": "iso_25d/wall.webp",
+      "topdown": "topdown/wall.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": false,
+      "mov_cost_1x1": null,
+      "cover_def_bonus": null,
+      "ranged_hit_mod_pct": null,
+      "line_of_sight": "blocks_ranged_los_siege_arcs_over"
+    },
+    "high_ground": {
+      "tile_id": "high_ground",
+      "tier": "v1.1_extension",
+      "ascii": "^",
+      "in_world_name": "High Ground / Rooftop Deck / Elevated Server Rack",
+      "iso_25d": "iso_25d/high_ground.webp",
+      "topdown": "topdown/high_ground.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 2,
+      "cover_def_bonus": 1,
+      "ranged_hit_mod_pct": 10,
+      "line_of_sight": "clear_overlooks_adjacent_cover"
+    },
+    "flank_border": {
+      "tile_id": "flank_border",
+      "tier": "v1.1_extension",
+      "ascii": "|",
+      "in_world_name": "Flank Border / Paywall Divider",
+      "iso_25d": "iso_25d/flank_border.webp",
+      "topdown": "topdown/flank_border.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 3,
+      "cover_def_bonus": null,
+      "ranged_hit_mod_pct": null,
+      "line_of_sight": "clear"
+    },
+    "hazard_cable_pit": {
+      "tile_id": "hazard_cable_pit",
+      "tier": "v1.1_extension",
+      "ascii": "!",
+      "in_world_name": "Toxic Cable Pit / Exposed Fiber Trench",
+      "iso_25d": "iso_25d/hazard_cable_pit.webp",
+      "topdown": "topdown/hazard_cable_pit.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 2,
+      "cover_def_bonus": -1,
+      "ranged_hit_mod_pct": 0,
+      "line_of_sight": "clear"
+    },
+    "hazard_server_vent": {
+      "tile_id": "hazard_server_vent",
+      "tier": "v1.1_extension",
+      "ascii": "!",
+      "in_world_name": "Overheated Server Vent / Thermal Exhaust",
+      "iso_25d": "iso_25d/hazard_server_vent.webp",
+      "topdown": "topdown/hazard_server_vent.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 1,
+      "cover_def_bonus": 0,
+      "ranged_hit_mod_pct": -5,
+      "line_of_sight": "clear"
+    },
+    "hazard_litigation": {
+      "tile_id": "hazard_litigation",
+      "tier": "v1.1_extension",
+      "ascii": "!",
+      "in_world_name": "Litigation Quagmire / Antitrust Red Tape",
+      "iso_25d": "iso_25d/hazard_litigation.webp",
+      "topdown": "topdown/hazard_litigation.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 2,
+      "cover_def_bonus": 0,
+      "ranged_hit_mod_pct": 0,
+      "line_of_sight": "clear"
+    },
+    "hazard_construction": {
+      "tile_id": "hazard_construction",
+      "tier": "v1.1_extension",
+      "ascii": "!",
+      "in_world_name": "Construction Zone / Unfinished Campus Wing",
+      "iso_25d": "iso_25d/hazard_construction.webp",
+      "topdown": "topdown/hazard_construction.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 2,
+      "cover_def_bonus": 1,
+      "ranged_hit_mod_pct": -5,
+      "line_of_sight": "clear"
+    },
+    "hazard_volatility_rift": {
+      "tile_id": "hazard_volatility_rift",
+      "tier": "v1.1_extension",
+      "ascii": "!",
+      "in_world_name": "VIX Volatility Rift",
+      "iso_25d": "iso_25d/hazard_volatility_rift.webp",
+      "topdown": "topdown/hazard_volatility_rift.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "passable_2x2": true,
+      "mov_cost_1x1": 1,
+      "cover_def_bonus": -1,
+      "ranged_hit_mod_pct": 0,
+      "line_of_sight": "clear"
+    }
+  }
+}
