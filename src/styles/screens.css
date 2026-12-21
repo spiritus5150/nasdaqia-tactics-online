@@ -3122,6 +3122,78 @@
   font-size: var(--type-micro);
 }
 
+.account-handle-card.is-locked {
+  border-color: rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.62);
+}
+
+.account-handle-locked {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.account-handle-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--type-micro);
+  letter-spacing: 0.05em;
+}
+
+.account-handle-locked-value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.account-handle-locked-note {
+  font-size: var(--type-micro);
+  line-height: 1.4;
+}
+
+.account-handle-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(245, 158, 11, 0.72);
+  background: rgba(120, 53, 15, 0.24);
+}
+
+.account-handle-confirm-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #fde68a;
+  letter-spacing: 0.02em;
+}
+
+.account-handle-confirm-handle {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+  background: rgba(9, 14, 26, 0.72);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  align-self: flex-start;
+}
+
+.account-handle-confirm-desc {
+  margin: 0;
+  font-size: var(--type-micro);
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.account-handle-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 .account-career-section {
   display: flex;
   flex-direction: column;

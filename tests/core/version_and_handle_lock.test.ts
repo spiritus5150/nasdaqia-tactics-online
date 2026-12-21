@@ -1,0 +1,77 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { APP_VERSION, APP_VERSION_LABEL } from '../../src/core';
+
+describe('v1.15.1 Version Unification & Permanent Trader Handle Lock', () => {
+  const rootDir = process.cwd();
+
+  it('keeps APP_VERSION aligned with package.json, game_config.json, and all UI version labels', () => {
+    expect(APP_VERSION).toBe('1.15.1');
+    expect(APP_VERSION_LABEL).toBe('v1.15.1');
+
+    const pkg = JSON.parse(fs.readFileSync(path.resolve(rootDir, 'package.json'), 'utf8')) as {
+      version: string;
+    };
+    expect(pkg.version).toBe(APP_VERSION);
+
+    const gameConfig = JSON.parse(
+      fs.readFileSync(path.resolve(rootDir, 'public/data/game_config.json'), 'utf8')
+    ) as { game_version: string };
+    expect(gameConfig.game_version).toBe(APP_VERSION_LABEL);
+
+    const uiFilesWithVersion = [
+      'src/ui/EnterExchangeScreen.tsx',
+      'src/ui/TitleScreen.tsx',
+      'src/ui/RankingsModal.tsx',
+      'src/ui/AccountModal.tsx',
+      'src/ui/HelpModal.tsx',
+      'src/ui/SettingsDrawer.tsx',
+    ];
+
+    for (const rel of uiFilesWithVersion) {
+      const src = fs.readFileSync(path.resolve(rootDir, rel), 'utf8');
+      expect(src, `${rel} should reference APP_VERSION_LABEL`).toContain('APP_VERSION_LABEL');
+    }
+
+    // Ensure no stale hardcoded menu version strings remain
+    const enterSrc = fs.readFileSync(path.resolve(rootDir, 'src/ui/EnterExchangeScreen.tsx'), 'utf8');
+    expect(enterSrc).not.toContain('TACTICS ONLINE // v1.4');
+
+    const titleSrc = fs.readFileSync(path.resolve(rootDir, 'src/ui/TitleScreen.tsx'), 'utf8');
+    expect(titleSrc).not.toContain('TACTICS ONLINE // v1.12');
+
+    const rankingsSrc = fs.readFileSync(path.resolve(rootDir, 'src/ui/RankingsModal.tsx'), 'utf8');
+    expect(rankingsSrc).not.toContain('v{rankingConfig.version}');
+  });
+
+  it('enforces one-time permanent Trader Handle confirmation and lock in store and AccountModal', () => {
+    const storeSrc = fs.readFileSync(path.resolve(rootDir, 'src/state/gameStore.ts'), 'utf8');
+    expect(storeSrc).toContain('const [handleLocked, setHandleLocked] = useState<boolean>(false);');
+    expect(storeSrc).toContain('if (hasCustomHandleRef.current)');
+    expect(storeSrc).toContain('Your Trader Handle is permanently locked and cannot be changed.');
+
+    const modalSrc = fs.readFileSync(path.resolve(rootDir, 'src/ui/AccountModal.tsx'), 'utf8');
+    expect(modalSrc).toContain('data-testid="trader-handle-confirm-box"');
+    expect(modalSrc).toContain('data-testid="trader-handle-confirm-btn"');
+    expect(modalSrc).toContain('data-testid="trader-handle-cancel-btn"');
+    expect(modalSrc).toContain('data-testid="trader-handle-locked"');
+    expect(modalSrc).toContain('Confirm Permanent Trader Handle');
+    expect(modalSrc).toContain('permanent for now and cannot be changed');
+
+    // Zero Unicode emojis/pictographs in AccountModal
+    expect(modalSrc).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+  });
+
+  it('enforces one-time hasCustomHandle immutability in firestore.rules', () => {
+    const rulesSrc = fs.readFileSync(path.resolve(rootDir, 'firestore.rules'), 'utf8');
+    expect(rulesSrc).toContain("allow delete: if false;");
+    expect(rulesSrc).toContain("!resource.data.get('hasCustomHandle', false)");
+    expect(rulesSrc).toContain('request.resource.data.hasCustomHandle == true');
+    expect(rulesSrc).toContain("request.resource.data.traderHandle == resource.data.get('traderHandle', '')");
+    expect(rulesSrc).toContain('function matchesLockedTraderHandle(userId, handle)');
+    expect(rulesSrc).toContain('matchesLockedTraderHandle(userId, request.resource.data.traderHandle)');
+    expect(rulesSrc).toContain('matchesLockedTraderHandle(request.auth.uid, request.resource.data.hostHandle)');
+    expect(rulesSrc).toContain('matchesLockedTraderHandle(request.auth.uid, request.resource.data.guestHandle)');
+  });
+});

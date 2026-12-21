@@ -9,6 +9,7 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  APP_VERSION_LABEL,
   FACTION_LIST,
   TRADER_HANDLE_MAX_LEN,
   TRADER_HANDLE_MIN_LEN,
@@ -28,6 +29,7 @@ export const AccountModal: React.FC = () => {
     authPopupFallbackUrl,
     traderHandle,
     needsHandleSetup,
+    handleLocked,
     careerStats,
     signInWithGoogle,
     signOutUser,
@@ -35,6 +37,7 @@ export const AccountModal: React.FC = () => {
   } = useGameStore();
 
   const [handleInput, setHandleInput] = useState(traderHandle);
+  const [pendingConfirmHandle, setPendingConfirmHandle] = useState<string | null>(null);
   const [handleSaving, setHandleSaving] = useState(false);
   const [handleFeedback, setHandleFeedback] = useState<{
     kind: 'ok' | 'error';
@@ -47,12 +50,19 @@ export const AccountModal: React.FC = () => {
   }, [traderHandle, accountModalOpen]);
 
   useEffect(() => {
+    if (handleLocked) {
+      setPendingConfirmHandle(null);
+    }
+  }, [handleLocked]);
+
+  useEffect(() => {
     setAvatarFailed(false);
   }, [authUser?.photoURL]);
 
   useEffect(() => {
     if (!accountModalOpen) {
       setHandleFeedback(null);
+      setPendingConfirmHandle(null);
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -74,19 +84,31 @@ export const AccountModal: React.FC = () => {
   const favoriteGoddess = getFavoriteGoddess(careerStats);
   const avatarInitial = (traderHandle || authUser?.displayName || 'T').charAt(0).toUpperCase();
 
-  const handleSubmitTraderHandle = async (e: React.FormEvent) => {
+  const handleRequestConfirmHandle = (e: React.FormEvent) => {
     e.preventDefault();
+    if (handleLocked) return;
     const check = validateTraderHandle(handleInput);
     if (!check.ok) {
       setHandleFeedback({ kind: 'error', text: check.error ?? 'Invalid Trader Handle.' });
       return;
     }
+    setHandleFeedback(null);
+    setPendingConfirmHandle(check.handle);
+  };
+
+  const handleConfirmPermanentHandle = async () => {
+    if (!pendingConfirmHandle || handleLocked || handleSaving) return;
     setHandleSaving(true);
     setHandleFeedback(null);
-    const res = await saveTraderHandle(handleInput);
+    const target = pendingConfirmHandle;
+    const res = await saveTraderHandle(target);
     setHandleSaving(false);
     if (res.ok) {
-      setHandleFeedback({ kind: 'ok', text: `Saved public handle @${check.handle}` });
+      setPendingConfirmHandle(null);
+      setHandleFeedback({
+        kind: 'ok',
+        text: `Permanent Trader Handle locked: @${target}`,
+      });
     } else {
       setHandleFeedback({ kind: 'error', text: res.error ?? 'Failed to save handle.' });
     }
@@ -115,8 +137,8 @@ export const AccountModal: React.FC = () => {
             </h2>
             <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
               {authUser
-                ? 'Cross-Device Cloud Sync · Global Leaderboards · Ranked Online'
-                : 'Guest Session · Local Storage Only'}
+                ? `Cross-Device Cloud Sync · Global Leaderboards · Ranked Online · ${APP_VERSION_LABEL}`
+                : `Guest Session · Local Storage Only · ${APP_VERSION_LABEL}`}
             </div>
           </div>
           <button
@@ -220,55 +242,128 @@ export const AccountModal: React.FC = () => {
                 </div>
               </section>
 
-              {/* Trader Handle Editor */}
+              {/* One-Time Permanent Trader Handle Card */}
               <section
-                className={`account-handle-card ${needsHandleSetup ? 'is-highlighted' : ''}`}
+                className={`account-handle-card ${!handleLocked || needsHandleSetup ? 'is-highlighted' : 'is-locked'}`}
               >
-                {needsHandleSetup && (
-                  <div className="account-handle-banner font-mono">
-                    Choose your public Trader Handle for Leaderboards
+                {handleLocked ? (
+                  <div className="account-handle-locked" data-testid="trader-handle-locked">
+                    <div className="rail-section-title" style={{ marginBottom: 4 }}>
+                      <span>Public Trader Handle</span>
+                      <span className="pill pill-flat account-handle-lock-badge">
+                        <svg
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="4" y="11" width="16" height="10" rx="2" />
+                          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                        </svg>
+                        <span>LOCKED</span>
+                      </span>
+                    </div>
+                    <div className="account-handle-locked-value font-mono">@{traderHandle}</div>
+                    <div className="account-handle-locked-note text-muted">
+                      Your Trader Handle is permanently locked and cannot be changed.
+                    </div>
                   </div>
+                ) : (
+                  <>
+                    <div className="account-handle-banner font-mono" role="note">
+                      Choose your Trader Handle carefully — once confirmed, your handle is permanent
+                      for now and cannot be changed.
+                    </div>
+                    <div className="rail-section-title" style={{ marginBottom: 6 }}>
+                      <span>Public Trader Handle</span>
+                      <span className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
+                        {TRADER_HANDLE_MIN_LEN}–{TRADER_HANDLE_MAX_LEN} CHARS · A-Z 0-9 _ . -
+                      </span>
+                    </div>
+
+                    {pendingConfirmHandle === null ? (
+                      <form
+                        className="account-handle-form"
+                        data-testid="trader-handle-form"
+                        onSubmit={handleRequestConfirmHandle}
+                      >
+                        <div className="account-handle-input-wrap">
+                          <span className="account-handle-prefix font-mono" aria-hidden="true">
+                            @
+                          </span>
+                          <input
+                            type="text"
+                            className="input-field account-handle-input font-mono"
+                            data-testid="trader-handle-input"
+                            value={handleInput}
+                            minLength={TRADER_HANDLE_MIN_LEN}
+                            maxLength={TRADER_HANDLE_MAX_LEN}
+                            pattern="[A-Za-z0-9 _.\-]+"
+                            placeholder="TraderHandle"
+                            aria-label="Public Trader Handle"
+                            onChange={(e) => {
+                              setHandleInput(e.target.value);
+                              if (handleFeedback) setHandleFeedback(null);
+                            }}
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="btn btn-primary btn-touch account-handle-save-btn"
+                          data-testid="trader-handle-save-btn"
+                          disabled={handleSaving}
+                        >
+                          Continue
+                        </button>
+                      </form>
+                    ) : (
+                      <div
+                        className="account-handle-confirm"
+                        data-testid="trader-handle-confirm-box"
+                        role="alertdialog"
+                        aria-label="Confirm permanent Trader Handle"
+                      >
+                        <div className="account-handle-confirm-title font-display">
+                          Confirm Permanent Trader Handle
+                        </div>
+                        <div className="account-handle-confirm-handle font-mono">
+                          @{pendingConfirmHandle}
+                        </div>
+                        <p className="account-handle-confirm-desc">
+                          This Trader Handle is permanent for now and cannot be changed after
+                          confirmation. Are you sure you want to lock in{' '}
+                          <strong className="font-mono">@{pendingConfirmHandle}</strong>?
+                        </p>
+                        <div className="account-handle-confirm-actions">
+                          <button
+                            type="button"
+                            className="btn btn-cta btn-touch"
+                            data-testid="trader-handle-confirm-btn"
+                            disabled={handleSaving}
+                            onClick={() => void handleConfirmPermanentHandle()}
+                          >
+                            {handleSaving ? 'Locking…' : 'Confirm Permanent Handle'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-touch"
+                            data-testid="trader-handle-cancel-btn"
+                            disabled={handleSaving}
+                            onClick={() => setPendingConfirmHandle(null)}
+                          >
+                            Go Back
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
-                <div className="rail-section-title" style={{ marginBottom: 6 }}>
-                  <span>Public Trader Handle</span>
-                  <span className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-                    {TRADER_HANDLE_MIN_LEN}–{TRADER_HANDLE_MAX_LEN} CHARS · A-Z 0-9 _ . -
-                  </span>
-                </div>
-                <form
-                  className="account-handle-form"
-                  data-testid="trader-handle-form"
-                  onSubmit={(e) => void handleSubmitTraderHandle(e)}
-                >
-                  <div className="account-handle-input-wrap">
-                    <span className="account-handle-prefix font-mono" aria-hidden="true">
-                      @
-                    </span>
-                    <input
-                      type="text"
-                      className="input-field account-handle-input font-mono"
-                      data-testid="trader-handle-input"
-                      value={handleInput}
-                      minLength={TRADER_HANDLE_MIN_LEN}
-                      maxLength={TRADER_HANDLE_MAX_LEN}
-                      pattern="[A-Za-z0-9 _.\-]+"
-                      placeholder="TraderHandle"
-                      aria-label="Public Trader Handle"
-                      onChange={(e) => {
-                        setHandleInput(e.target.value);
-                        if (handleFeedback) setHandleFeedback(null);
-                      }}
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-touch account-handle-save-btn"
-                    data-testid="trader-handle-save-btn"
-                    disabled={handleSaving}
-                  >
-                    {handleSaving ? 'Saving…' : 'Save Handle'}
-                  </button>
-                </form>
+
                 {handleFeedback && (
                   <div
                     className={`account-handle-feedback font-mono ${

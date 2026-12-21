@@ -4,8 +4,8 @@ rules_version = '2';
 // - Collection `users_private` (ID: `{userId}` = Firebase Auth UID) ->
 //     uid: string (required, immutable, == userId, 1..128)
 //     email: string (required, empty or valid email <= 320, PII)
-//     traderHandle: string (required, 2..24, ^[A-Za-z0-9 _.-]+$)
-//     hasCustomHandle: bool (required)
+//     traderHandle: string (required, 2..24, ^[A-Za-z0-9 _.-]+$, immutable once hasCustomHandle == true)
+//     hasCustomHandle: bool (required, one-way false -> true lock)
 //     rankStateJson: string (required, <= 16000)
 //     careerStatsJson: string (required, <= 16000)
 //     savedArmiesJson: string (required, <= 32000)
@@ -51,10 +51,10 @@ rules_version = '2';
 //
 // Access Matrix:
 // - `users_private/{userId}`:
-//     get, delete: owner (`request.auth.uid == userId`)
-//     list: denied (`false`)
+//     get: owner (`request.auth.uid == userId`)
+//     list, delete: denied (`false`)
 //     create: owner + `uid == userId` + server timestamps + `isValidUserPrivate`
-//     update: owner + server timestamp + `isValidUserPrivate` + immutable `['uid', 'createdAt']`
+//     update: owner + server timestamp + `isValidUserPrivate` + immutable `['uid', 'createdAt']` + one-time `hasCustomHandle`/`traderHandle` lock
 // - `leaderboard/{userId}`:
 //     get, list: any authenticated user (PII-free)
 //     create: owner + `uid == userId` + server timestamp + initial Trading defaults + bounded Paper migration
@@ -151,6 +151,12 @@ service cloud.firestore {
           && shares == get(/databases/$(database)/documents/leaderboard/$(request.auth.uid)).data.tradingShares)
         || (!exists(/databases/$(database)/documents/leaderboard/$(request.auth.uid))
           && shares == 1000);
+    }
+
+    function matchesLockedTraderHandle(userId, handle) {
+      return !exists(/databases/$(database)/documents/users_private/$(userId))
+        || !get(/databases/$(database)/documents/users_private/$(userId)).data.get('hasCustomHandle', false)
+        || handle == get(/databases/$(database)/documents/users_private/$(userId)).data.get('traderHandle', '');
     }
 
     function isValidUserPrivate(data) {
@@ -430,8 +436,8 @@ service cloud.firestore {
     }
 
     match /users_private/{userId} {
-      allow get, delete: if isOwner(userId);
-      allow list: if false;
+      allow get: if isOwner(userId);
+      allow list, delete: if false;
       allow create: if isOwner(userId)
         && request.resource.data.uid == userId
         && request.resource.data.createdAt == request.time
@@ -440,7 +446,10 @@ service cloud.firestore {
       allow update: if isOwner(userId)
         && request.resource.data.updatedAt == request.time
         && isValidUserPrivate(request.resource.data)
-        && areImmutableFieldsUnchanged(['uid', 'createdAt']);
+        && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+        && (!resource.data.get('hasCustomHandle', false)
+          || (request.resource.data.hasCustomHandle == true
+            && request.resource.data.traderHandle == resource.data.get('traderHandle', '')));
     }
 
     match /leaderboard/{userId} {
@@ -462,7 +471,8 @@ service cloud.firestore {
         && request.resource.data.paperShares <= 3000
         && request.resource.data.paperGames <= 10000
         && request.resource.data.paperStreak <= request.resource.data.paperWins
-        && request.resource.data.paperStreak >= -request.resource.data.paperLosses;
+        && request.resource.data.paperStreak >= -request.resource.data.paperLosses
+        && matchesLockedTraderHandle(userId, request.resource.data.traderHandle);
 
       // Rule A: Profile & Paper Trading sync (Trading PvP fields strictly immutable)
       allow update: if isOwner(userId)
@@ -479,7 +489,8 @@ service cloud.firestore {
         ])
         && isValidLeaderboardEntry(request.resource.data)
         && request.resource.data.updatedAt == request.time
-        && isValidPaperSyncDelta(resource.data, request.resource.data);
+        && isValidPaperSyncDelta(resource.data, request.resource.data)
+        && matchesLockedTraderHandle(userId, request.resource.data.traderHandle);
 
       // Rule B: Two-party confirmed Live Trading PvP update coupled to completed ticket
       allow update: if isOwner(userId)
@@ -497,7 +508,8 @@ service cloud.firestore {
         && isValidLeaderboardEntry(request.resource.data)
         && request.resource.data.updatedAt == request.time
         && exists(/databases/$(database)/documents/ranked_queue/$(request.resource.data.lastTradingTicketId))
-        && isValidConfirmedTradingUpdate(request.resource.data.lastTradingTicketId);
+        && isValidConfirmedTradingUpdate(request.resource.data.lastTradingTicketId)
+        && matchesLockedTraderHandle(userId, request.resource.data.traderHandle);
     }
 
     match /ranked_queue/{ticketId} {
@@ -524,7 +536,8 @@ service cloud.firestore {
         && request.resource.data.guestTradingClaimed == false
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
-        && matchesPlayerTradingShares(request.resource.data.hostShares);
+        && matchesPlayerTradingShares(request.resource.data.hostShares)
+        && matchesLockedTraderHandle(request.auth.uid, request.resource.data.hostHandle);
 
       // Seat claim by non-host guest
       allow update: if isAuthenticated()
@@ -536,6 +549,7 @@ service cloud.firestore {
         && request.auth.uid != resource.data.hostUid
         && request.resource.data.guestUid == request.auth.uid
         && isValidTraderHandle(request.resource.data.guestHandle)
+        && matchesLockedTraderHandle(request.auth.uid, request.resource.data.guestHandle)
         && matchesPlayerTradingShares(request.resource.data.guestShares)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status',

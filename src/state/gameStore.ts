@@ -437,6 +437,7 @@ export interface GameStoreValue {
   authPopupFallbackUrl: string | null;
   traderHandle: string;
   needsHandleSetup: boolean;
+  handleLocked: boolean;
   careerStats: PlayerCareerStats;
   leaderboardPaper: LeaderboardEntry[];
   leaderboardTrading: LeaderboardEntry[];
@@ -761,6 +762,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [authPopupFallbackUrl, setAuthPopupFallbackUrl] = useState<string | null>(null);
   const [traderHandle, setTraderHandle] = useState<string>(() => loadLocalTraderHandle());
   const [needsHandleSetup, setNeedsHandleSetup] = useState<boolean>(false);
+  const [handleLocked, setHandleLocked] = useState<boolean>(false);
   const [careerStats, setCareerStats] = useState<PlayerCareerStats>(() => loadCareerStats());
   const [leaderboardPaper, setLeaderboardPaper] = useState<LeaderboardEntry[]>([]);
   const [leaderboardTrading, setLeaderboardTrading] = useState<LeaderboardEntry[]>([]);
@@ -1419,6 +1421,37 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setGameState(nextState);
         return true;
       },
+      setMockAccountForTest: (
+        opts: { signedIn: boolean; handle?: string; handleLocked?: boolean } | null
+      ): boolean => {
+        if (!opts || !opts.signedIn) {
+          authUserRef.current = null;
+          hasCustomHandleRef.current = false;
+          setAuthUser(null);
+          setAuthLoading(false);
+          setHandleLocked(false);
+          setNeedsHandleSetup(false);
+          return true;
+        }
+        const mockUser: AuthUserSummary = {
+          uid: '__mock_test_uid__',
+          email: 'qa-trader@nasdaqia.test',
+          displayName: opts.handle ?? 'NewTrader',
+          photoURL: null,
+        };
+        const nextHandle = sanitizeTraderHandle(opts.handle ?? 'NewTrader');
+        const locked = Boolean(opts.handleLocked);
+        authUserRef.current = mockUser;
+        traderHandleRef.current = nextHandle;
+        hasCustomHandleRef.current = locked;
+        setAuthUser(mockUser);
+        setAuthLoading(false);
+        setAuthError(null);
+        setTraderHandle(nextHandle);
+        setHandleLocked(locked);
+        setNeedsHandleSetup(!locked);
+        return true;
+      },
     };
   }, [data, enqueueClash, mapThemes, spriteIndex]);
 
@@ -1618,6 +1651,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         hasCustomHandleRef.current = false;
         setAuthUser(null);
         setAuthLoading(false);
+        setHandleLocked(false);
         setNeedsHandleSetup(false);
         return;
       }
@@ -1678,6 +1712,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           hasCustomHandleRef.current = hasCustom;
           setTraderHandle(resolvedHandle);
           saveLocalTraderHandle(resolvedHandle);
+          setHandleLocked(hasCustom);
           setNeedsHandleSetup(!hasCustom);
 
           await syncCloudProgress({
@@ -1749,6 +1784,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setAuthUser(null);
       setAuthError(null);
       setAuthPopupFallbackUrl(null);
+      setHandleLocked(false);
       setNeedsHandleSetup(false);
       pushToast('Signed out of Nasdaqia Cloud.', 'info');
     } catch (err) {
@@ -1760,20 +1796,21 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const saveTraderHandle = useCallback(
     async (rawHandle: string): Promise<{ ok: boolean; error?: string }> => {
+      if (hasCustomHandleRef.current) {
+        return {
+          ok: false,
+          error: 'Your Trader Handle is permanently locked and cannot be changed.',
+        };
+      }
+
       const validation = validateTraderHandle(rawHandle);
       if (!validation.ok) {
         return { ok: false, error: validation.error };
       }
 
       const nextHandle = validation.handle;
-      traderHandleRef.current = nextHandle;
-      hasCustomHandleRef.current = true;
-      setTraderHandle(nextHandle);
-      saveLocalTraderHandle(nextHandle);
-      setNeedsHandleSetup(false);
-
       const user = authUserRef.current;
-      if (user) {
+      if (user && user.uid !== '__mock_test_uid__') {
         try {
           await syncCloudProgress({
             user,
@@ -1783,7 +1820,6 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             hasCustomHandle: true,
           });
           setAuthError(null);
-          void refreshLeaderboards();
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Failed to save handle to cloud.';
           setAuthError(msg);
@@ -1791,7 +1827,17 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
       }
 
-      pushToast(`Trader handle saved: ${nextHandle}`, 'bull');
+      traderHandleRef.current = nextHandle;
+      hasCustomHandleRef.current = true;
+      setTraderHandle(nextHandle);
+      saveLocalTraderHandle(nextHandle);
+      setHandleLocked(true);
+      setNeedsHandleSetup(false);
+      if (user && user.uid !== '__mock_test_uid__') {
+        void refreshLeaderboards();
+      }
+
+      pushToast(`Permanent Trader Handle locked: @${nextHandle}`, 'bull');
       return { ok: true };
     },
     [pushToast, refreshLeaderboards, syncCloudProgress]
@@ -4647,6 +4693,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       authPopupFallbackUrl,
       traderHandle,
       needsHandleSetup,
+      handleLocked,
       careerStats,
       leaderboardPaper,
       leaderboardTrading,
@@ -4784,6 +4831,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       authPopupFallbackUrl,
       traderHandle,
       needsHandleSetup,
+      handleLocked,
       careerStats,
       leaderboardPaper,
       leaderboardTrading,

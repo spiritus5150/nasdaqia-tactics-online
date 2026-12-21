@@ -618,8 +618,8 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
     );
     expect(atkHelperBody).toMatch(/enqueueClash\(clashData\)/);
 
-    // Verify public/sw.js bumped CACHE_NAME to nasdaqia-shell-v9
+    // Verify public/sw.js bumped CACHE_NAME to nasdaqia-shell-v10
     const swSource = fs.readFileSync(path.resolve(process.cwd(), 'public/sw.js'), 'utf8');
-    expect(swSource).toContain("const CACHE_NAME = 'nasdaqia-shell-v9';");
+    expect(swSource).toContain("const CACHE_NAME = 'nasdaqia-shell-v10';");
   });
 });

@@ -3,6 +3,7 @@
  */
 
 import React from 'react';
+import { APP_VERSION_LABEL } from '../core';
 import { useGameStore } from '../state/gameStore';
 
 const SHORTCUTS: ReadonlyArray<{ keys: string[]; desc: string }> = [
@@ -33,9 +34,14 @@ export const HelpModal: React.FC = () => {
     >
       <div className="modal-card" style={{ maxWidth: 660 }}>
         <div className="modal-header">
-          <h2 id="help-modal-title" className="font-display" style={{ margin: 0, fontSize: '1.15rem' }}>
-            HELP &amp; KEYBOARD SHORTCUTS
-          </h2>
+          <div>
+            <h2 id="help-modal-title" className="font-display" style={{ margin: 0, fontSize: '1.15rem' }}>
+              HELP &amp; KEYBOARD SHORTCUTS
+            </h2>
+            <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
+              Nasdaqia Tactics Online · {APP_VERSION_LABEL}
+            </div>
+          </div>
           <button
             type="button"
             className="drawer-close-btn"

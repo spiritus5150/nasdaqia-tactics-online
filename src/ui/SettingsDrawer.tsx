@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
-import type { VixRegime } from '../core';
+import { APP_VERSION_LABEL, type VixRegime } from '../core';
 import type { DayNightMode } from '../render/types';
 import type { VignetteSpeed } from './battle/types';
 import { useGameStore } from '../state/gameStore';
@@ -376,7 +376,7 @@ export const SettingsDrawer: React.FC = () => {
       >
         <div className="mobile-drawer-panel">
           <div className="drawer-header">
-            <span className="drawer-title">Settings &amp; QA</span>
+            <span className="drawer-title">Settings &amp; QA · {APP_VERSION_LABEL}</span>
             <button type="button" className="drawer-close-btn" onClick={closeAllDrawers} aria-label="Close settings">
               ×
             </button>
@@ -399,7 +399,7 @@ export const SettingsDrawer: React.FC = () => {
     >
       <div className="desktop-drawer-panel">
         <div className="drawer-header">
-          <span className="drawer-title">Settings &amp; QA</span>
+          <span className="drawer-title">Settings &amp; QA · {APP_VERSION_LABEL}</span>
           <button type="button" className="drawer-close-btn" style={{ minWidth: 34, minHeight: 34 }} onClick={closeAllDrawers} aria-label="Close settings">
             ×
           </button>

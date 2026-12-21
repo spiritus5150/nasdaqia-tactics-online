@@ -6,7 +6,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
-import { HOLIDAY_MAP_ID, NEW_YEARS_MAP_ID, assetUrl, getAvailableMaps, isNewYearsSeason, isSnowSeason } from '../core';
+import { APP_VERSION_LABEL, HOLIDAY_MAP_ID, NEW_YEARS_MAP_ID, assetUrl, getAvailableMaps, isNewYearsSeason, isSnowSeason } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { mountMenuSnow } from './menuSnow';
 import { TickerRibbon } from './TickerRibbon';
@@ -120,7 +120,7 @@ export const TitleScreen: React.FC = () => {
                 />
                 <h1 className="title-wordmark">NASDAQIA</h1>
               </div>
-              <div className="title-subtag">TACTICS ONLINE // v1.12</div>
+              <div className="title-subtag">TACTICS ONLINE // {APP_VERSION_LABEL}</div>
             </header>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', maxWidth: '100%' }}>

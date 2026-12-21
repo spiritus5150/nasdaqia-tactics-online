@@ -10,7 +10,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { formatShares, type RankTierId, type RankingTrackId } from '../core';
+import { APP_VERSION_LABEL, formatShares, type RankTierId, type RankingTrackId } from '../core';
 import { useGameStore } from '../state/gameStore';
 
 type RankingsModalTab = RankingTrackId | 'leaderboard';
@@ -142,7 +142,7 @@ export const RankingsModal: React.FC = () => {
               WALL STREET RANKING TIERS
             </h2>
             <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-              Dual Shares Ladder &amp; Global Leaderboards · Season {rankState.seasonId} · v{rankingConfig.version}
+              Dual Shares Ladder &amp; Global Leaderboards · Season {rankState.seasonId} · {APP_VERSION_LABEL}
             </div>
           </div>
           <button

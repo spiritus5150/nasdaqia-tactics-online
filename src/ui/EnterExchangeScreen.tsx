@@ -12,7 +12,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { assetUrl } from '../core';
+import { APP_VERSION_LABEL, assetUrl } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { mountMenuSnow } from './menuSnow';
 import { TickerRibbon } from './TickerRibbon';
@@ -84,7 +84,7 @@ export const EnterExchangeScreen: React.FC = () => {
 
           <div className="enter-exchange-titles">
             <h1 className="enter-exchange-wordmark">NASDAQIA</h1>
-            <div className="enter-exchange-subtag">TACTICS ONLINE // v1.4</div>
+            <div className="enter-exchange-subtag">TACTICS ONLINE // {APP_VERSION_LABEL}</div>
           </div>
 
           {onlineRoomCode && (

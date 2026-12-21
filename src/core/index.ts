@@ -15,3 +15,4 @@ export * from './engine';
 export * from './rankingEngine';
 export * from './careerStats';
 export * from './seasonal';
+export * from './version';
