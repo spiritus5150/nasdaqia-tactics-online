@@ -524,20 +524,58 @@ function writeCachedMarketState(storage: StorageLike | null, state: MarketState)
   }
 }
 
+export function formatMarketUpdateTime(
+  updatedAtIso: string | null | undefined,
+  timeZone?: string
+): string | null {
+  if (!updatedAtIso) return null;
+  const date = new Date(updatedAtIso);
+  if (Number.isNaN(date.getTime())) return null;
+
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      ...(timeZone ? { timeZone } : {}),
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+      timeZoneName: 'short',
+    });
+    const parts = fmt.formatToParts(date);
+    const map: Record<string, string> = {};
+    for (const p of parts) {
+      map[p.type] = p.value;
+    }
+    const rawHour = map.hour === '24' ? '00' : (map.hour ?? '00');
+    const hh = rawHour.padStart(2, '0');
+    const mm = (map.minute ?? '00').padStart(2, '0');
+    const ss = (map.second ?? '00').padStart(2, '0');
+    const tz = map.timeZoneName?.trim() ?? '';
+    return tz ? `${hh}:${mm}:${ss} ${tz}` : `${hh}:${mm}:${ss}`;
+  } catch {
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    const ss = String(date.getSeconds()).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  }
+}
+
 function formatStatusLabel(state: MarketState, isStale: boolean, isFallback: boolean): string {
   if (isFallback || isStale) {
     return NEUTRAL_FEED_BADGE;
   }
+  const updateTime = formatMarketUpdateTime(state.updated_at_iso);
+  const stamp = updateTime ? `${state.market_date} · ${updateTime}` : state.market_date;
   if (state.is_market_holiday) {
-    return `HOLIDAY CARRYOVER (${state.market_date})`;
+    return `HOLIDAY CARRYOVER (${stamp})`;
   }
   if (state.market_session === 'open') {
-    return `OPEN MARKET LIVE (${state.market_date})`;
+    return `OPEN MARKET LIVE (${stamp})`;
   }
   if (state.market_session === 'weekend_closed') {
-    return `WEEKEND META — FORECAST OF WAR (${state.market_date})`;
+    return `WEEKEND META — FORECAST OF WAR (${stamp})`;
   }
-  return `AFTER-HOURS — FORECAST OF WAR (${state.market_date})`;
+  return `AFTER-HOURS — FORECAST OF WAR (${stamp})`;
 }
 
 /**

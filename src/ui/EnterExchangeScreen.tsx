@@ -160,7 +160,10 @@ export const EnterExchangeScreen: React.FC = () => {
           <footer className="enter-exchange-footer">
             <span>
               Market Status:{' '}
-              <strong className={marketFeed?.isFallback || marketFeed?.isStale ? 'text-warn' : 'text-bull'}>
+              <strong
+                className={`${marketFeed?.isFallback || marketFeed?.isStale ? 'text-warn' : 'text-bull'} tnum`}
+                data-testid="enter-market-status-label"
+              >
                 {marketFeed?.statusLabel ?? 'Ready'}
               </strong>
             </span>

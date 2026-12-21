@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getBuffTierModifier } from '../core';
+import { formatMarketUpdateTime } from '../core/marketFeed';
 import type { FactionKey, MarketState, TickerSymbol } from '../core';
 import { getBuffTierDisplay, getVixDisplay, formatSignedPct } from './uiIcons';
 
@@ -111,6 +112,9 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
     setPopover((prev) => (prev && prev.sym === sym ? null : { sym, x, y, lines }));
   };
 
+  const updateTime = formatMarketUpdateTime(marketState.updated_at_iso);
+  const dateWithTime = updateTime ? `${marketState.market_date} · ${updateTime}` : marketState.market_date;
+
   const renderTrackItems = (dupKey: string) => (
     <div className="ticker-group" aria-hidden={dupKey === 'b' ? true : undefined}>
       {items.map(({ key, goddessName, snap, display, mod }) => {
@@ -131,7 +135,7 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
                 `Close: $${snap.close.toFixed(2)} (Prev $${snap.prev_close.toFixed(2)})`,
                 `Daily Δ: ${formatSignedPct(snap.daily_change_pct)} · 5D Trend: ${formatSignedPct(snap.trend_5d_pct)}`,
                 `Buff Tier: ${display.label} (${display.short})`,
-                locked ? `Snapshot locked: ${marketState.market_date}` : `Feed date: ${marketState.market_date}`,
+                locked ? `Snapshot locked: ${dateWithTime}` : `Feed updated: ${dateWithTime}`,
               ])
             }
           >

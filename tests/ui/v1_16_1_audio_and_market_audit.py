@@ -221,9 +221,9 @@ def run_audit() -> None:
             enter_btn = page1.locator('[data-testid="enter-exchange-btn"]')
             enter_btn.wait_for(state="visible", timeout=10000)
 
-            # Verify v1.16.2 version label
+            # Verify v1.16.3 version label
             subtag = page1.locator(".enter-exchange-subtag").inner_text()
-            assert "v1.16.2" in subtag.lower(), f"Expected v1.16.2 on EnterExchangeScreen, got {subtag!r}"
+            assert "v1.16.3" in subtag.lower(), f"Expected v1.16.3 on EnterExchangeScreen, got {subtag!r}"
             assert_no_emojis(page1, "EnterExchangeScreen")
 
             # Click Enter Stock Exchange immediately (even while manifests are delayed!)
@@ -322,12 +322,39 @@ def run_audit() -> None:
                 page2.route("**/data/market_state.json*", fulfill_mixed)
                 page2.goto(base_url, wait_until="networkidle")
 
+                # Check Market Status HH:MM:SS timestamp on EnterExchangeScreen before clicking Enter Muted
+                enter_status = page2.locator('[data-testid="enter-market-status-label"]')
+                enter_status.wait_for(state="visible", timeout=10000)
+                page2.wait_for_function(
+                    """() => {
+                      const el = document.querySelector('[data-testid="enter-market-status-label"]');
+                      return Boolean(el && el.textContent && el.textContent.includes('OPEN MARKET LIVE'));
+                    }""",
+                    timeout=10000,
+                )
+                enter_status_text = enter_status.inner_text()
+                assert "OPEN MARKET LIVE" in enter_status_text, f"[{label}] Unexpected enter status: {enter_status_text!r}"
+                assert "2026-12-21" in enter_status_text, f"[{label}] Missing date in enter status: {enter_status_text!r}"
+                assert re.search(r"\d{2}:\d{2}:\d{2}", enter_status_text), (
+                    f"[{label}] Missing HH:MM:SS in enter status: {enter_status_text!r}"
+                )
+
                 # Click Enter Muted for UI checks
                 page2.locator('[data-testid="enter-exchange-muted-btn"]').click()
                 page2.locator(".title-hero-card").wait_for(state="visible", timeout=10000)
                 page2.wait_for_timeout(250)
 
-                # Click AAPL ticker in TickerRibbon and verify Goddess name + stat impact in popover
+                # Check Market Status HH:MM:SS timestamp & horizontal overflow on TitleScreen
+                title_status_text = page2.locator('[data-testid="market-status-label"]').inner_text()
+                assert "OPEN MARKET LIVE" in title_status_text, f"[{label}] Unexpected title status: {title_status_text!r}"
+                assert "2026-12-21" in title_status_text, f"[{label}] Missing date in title status: {title_status_text!r}"
+                assert re.search(r"\d{2}:\d{2}:\d{2}", title_status_text), (
+                    f"[{label}] Missing HH:MM:SS in title status: {title_status_text!r}"
+                )
+                title_overflow_x = page2.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+                assert title_overflow_x <= 1, f"[{label}] Horizontal overflow on TitleScreen: {title_overflow_x}px"
+
+                # Click AAPL ticker in TickerRibbon and verify Goddess name + stat impact + HH:MM:SS in popover
                 aapl_btn = page2.locator(".ticker-item:has-text('AAPL')").first
                 aapl_btn.dispatch_event("click")
                 pop = page2.locator(".ticker-popover")
@@ -337,8 +364,9 @@ def run_audit() -> None:
                 assert "+2 ATK / +2 DEF" in pop_text, f"Expected +2 ATK / +2 DEF in popover, got {pop_text!r}"
                 assert "+1 Starting Hype" in pop_text, f"Expected +1 Starting Hype in popover, got {pop_text!r}"
                 assert "2026-12-21" in pop_text, f"Expected 2026-12-21 in popover, got {pop_text!r}"
+                assert re.search(r"\d{2}:\d{2}:\d{2}", pop_text), f"Expected HH:MM:SS in popover, got {pop_text!r}"
                 page2.keyboard.press("Escape")
-                print(f"[PASS] Part 2A ({label}): TickerRibbon popover shows Goddess Appla +2/+2 +1H & 2026-12-21")
+                print(f"[PASS] Part 2A ({label}): Market Status '{title_status_text}' (overflow={title_overflow_x}px) & TickerRibbon popover verified")
 
                 # Open Match Setup -> Enter Blind Pick -> check all 5 Goddess cards
                 page2.get_by_role("button", name="CONFIGURE DRAFT").first.click()

@@ -510,7 +510,10 @@ export const TitleScreen: React.FC = () => {
           >
             <span>
               Market Status:{' '}
-              <strong className={marketFeed?.isFallback || marketFeed?.isStale ? 'text-warn' : 'text-bull'}>
+              <strong
+                className={`${marketFeed?.isFallback || marketFeed?.isStale ? 'text-warn' : 'text-bull'} tnum`}
+                data-testid="market-status-label"
+              >
                 {marketFeed?.statusLabel ?? 'Loading...'}
               </strong>
             </span>
