@@ -1,56 +1,56 @@
 {
   "schema_version": "1.1.0",
-  "updated_at_iso": "2026-12-20T10:47:11-05:00",
-  "market_date": "2026-12-18",
+  "updated_at_iso": "2026-12-21T12:44:48-05:00",
+  "market_date": "2026-12-21",
   "source": "github_actions_cron",
   "is_market_holiday": false,
   "stale_after_hours": 78,
   "vix": {
-    "close": 17.39,
-    "prev_close": 20.38,
-    "change_pct": -14.67,
+    "close": 17.77,
+    "prev_close": 17.39,
+    "change_pct": 2.19,
     "regime": "normal"
   },
   "tickers": {
     "appla": {
       "symbol": "AAPL",
-      "close": 337.76,
-      "prev_close": 328.73,
-      "daily_change_pct": 2.75,
-      "trend_5d_pct": -0.26,
+      "close": 340.88,
+      "prev_close": 337.76,
+      "daily_change_pct": 0.92,
+      "trend_5d_pct": 2.47,
       "buff_tier": "green_day"
     },
     "micro": {
       "symbol": "MSFT",
-      "close": 452.15,
-      "prev_close": 439.2,
-      "daily_change_pct": 2.95,
-      "trend_5d_pct": 2.78,
+      "close": 461.82,
+      "prev_close": 452.15,
+      "daily_change_pct": 2.14,
+      "trend_5d_pct": 7.85,
       "buff_tier": "green_day"
     },
     "alpha": {
       "symbol": "GOOGL",
-      "close": 282.49,
-      "prev_close": 279.92,
-      "daily_change_pct": 0.92,
-      "trend_5d_pct": 5.07,
+      "close": 290.83,
+      "prev_close": 282.49,
+      "daily_change_pct": 2.95,
+      "trend_5d_pct": 9.09,
       "buff_tier": "green_day"
     },
     "metty": {
       "symbol": "META",
-      "close": 712.46,
-      "prev_close": 703.8,
-      "daily_change_pct": 1.23,
-      "trend_5d_pct": 3.65,
+      "close": 727.17,
+      "prev_close": 712.46,
+      "daily_change_pct": 2.06,
+      "trend_5d_pct": 10.32,
       "buff_tier": "green_day"
     },
     "nivi": {
       "symbol": "NVDA",
-      "close": 141.22,
-      "prev_close": 137.77,
-      "daily_change_pct": 2.5,
-      "trend_5d_pct": 10.73,
-      "buff_tier": "green_day"
+      "close": 142.01,
+      "prev_close": 141.22,
+      "daily_change_pct": 0.56,
+      "trend_5d_pct": 14.88,
+      "buff_tier": "neutral_day"
     }
   },
   "fallback_defaults": {
@@ -60,6 +60,6 @@
     "trend_5d_pct": 0.0,
     "buff_tier": "neutral_day"
   },
-  "market_session": "weekend_closed",
-  "fog_of_war_active": true
+  "market_session": "open",
+  "fog_of_war_active": false
 }
