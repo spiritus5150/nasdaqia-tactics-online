@@ -295,11 +295,9 @@ export const CodexScreen: React.FC = () => {
               <button type="button" className={`btn btn-sm ${artVariant === 'attack' ? 'btn-active' : ''}`} onClick={() => setArtVariant('attack')}>
                 Attack
               </button>
-              {!selIsGoddess && (
-                <button type="button" className={`btn btn-sm ${artVariant === 'reaction' ? 'btn-active' : ''}`} onClick={() => setArtVariant('reaction')}>
-                  Reaction
-                </button>
-              )}
+              <button type="button" className={`btn btn-sm ${artVariant === 'reaction' ? 'btn-active' : ''}`} onClick={() => setArtVariant('reaction')}>
+                Reaction
+              </button>
               {selIsGoddess && (
                 <>
                   <button type="button" className={`btn btn-sm ${artVariant === 'hyperscaleIdle' ? 'btn-active' : ''}`} onClick={() => setArtVariant('hyperscaleIdle')}>

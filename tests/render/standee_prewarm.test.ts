@@ -112,7 +112,7 @@ const TEST_SPRITE_INDEX: SpriteIndex = {
     'APP-GOD-1': {
       idle: 'assets/sprites/goddess_appla_human.webp',
       attack: 'assets/sprites/goddess_appla_human_atk.webp',
-      reaction: null,
+      reaction: 'assets/sprites/goddess_appla_human_rct.webp',
       hyperscaleIdle: 'assets/sprites/goddess_appla_hyper.webp',
       hyperscaleAttack: 'assets/sprites/goddess_appla_hyper_atk.webp',
       hyperscaleReaction: 'assets/sprites/goddess_appla_hyper_rct.webp',
@@ -121,7 +121,7 @@ const TEST_SPRITE_INDEX: SpriteIndex = {
     'MIC-GOD-1': {
       idle: 'assets/sprites/goddess_micro_human.webp',
       attack: 'assets/sprites/goddess_micro_human_atk.webp',
-      reaction: null,
+      reaction: 'assets/sprites/goddess_micro_human_rct.webp',
       hyperscaleIdle: 'assets/sprites/goddess_micro_hyper.webp',
       hyperscaleAttack: 'assets/sprites/goddess_micro_hyper_atk.webp',
       hyperscaleReaction: 'assets/sprites/goddess_micro_hyper_rct.webp',
@@ -130,7 +130,7 @@ const TEST_SPRITE_INDEX: SpriteIndex = {
     'ALP-GOD-1': {
       idle: 'assets/sprites/goddess_alpha_human.webp',
       attack: 'assets/sprites/goddess_alpha_human_atk.webp',
-      reaction: null,
+      reaction: 'assets/sprites/goddess_alpha_human_rct.webp',
       hyperscaleIdle: 'assets/sprites/goddess_alpha_hyper.webp',
       hyperscaleAttack: 'assets/sprites/goddess_alpha_hyper_atk.webp',
       hyperscaleReaction: 'assets/sprites/goddess_alpha_hyper_rct.webp',
@@ -144,7 +144,7 @@ const TEST_SPRITE_INDEX: SpriteIndex = {
     'NIV-GOD-1': {
       idle: 'assets/sprites/goddess_nivi_human.webp',
       attack: 'assets/sprites/goddess_nivi_human_atk.webp',
-      reaction: null,
+      reaction: 'assets/sprites/goddess_nivi_human_rct.webp',
       hyperscaleIdle: 'assets/sprites/goddess_nivi_hyper.webp',
       hyperscaleAttack: 'assets/sprites/goddess_nivi_hyper_atk.webp',
       hyperscaleReaction: 'assets/sprites/goddess_nivi_hyper_rct.webp',
@@ -158,7 +158,7 @@ const TEST_SPRITE_INDEX: SpriteIndex = {
     'MET-GOD-1': {
       idle: 'assets/sprites/goddess_metty_human.webp',
       attack: 'assets/sprites/goddess_metty_human_atk.webp',
-      reaction: null,
+      reaction: 'assets/sprites/goddess_metty_human_rct.webp',
       hyperscaleIdle: 'assets/sprites/goddess_metty_hyper.webp',
       hyperscaleAttack: 'assets/sprites/goddess_metty_hyper_atk.webp',
       hyperscaleReaction: 'assets/sprites/goddess_metty_hyper_rct.webp',
@@ -649,6 +649,45 @@ describe('StandeeManager eager prewarm & Forecast of War zero-placeholder reveal
       await flushMicrotasks();
 
       for (const file of expectedHyperReactions) {
+        expect(isBattleImageDecoded(`assets/sprites/${file}`)).toBe(true);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prewarms human-form reaction alongside attack for all 5 Goddesses', async () => {
+    vi.useFakeTimers();
+    try {
+      prewarmMatchSprites(
+        [
+          { defId: 'APP-GOD-1', faction: 'Appla' },
+          { defId: 'MIC-GOD-1', faction: 'Micro' },
+          { defId: 'ALP-GOD-1', faction: 'Alpha' },
+          { defId: 'MET-GOD-1', faction: 'Metty' },
+          { defId: 'NIV-GOD-1', faction: 'Nivi' },
+        ],
+        TEST_SPRITE_INDEX
+      );
+
+      // Advance past secondaryUrls scheduling (30ms setTimeout / requestIdleCallback)
+      await vi.advanceTimersByTimeAsync(300);
+
+      const expectedHumanReactions = [
+        'goddess_appla_human_rct.webp',
+        'goddess_micro_human_rct.webp',
+        'goddess_alpha_human_rct.webp',
+        'goddess_metty_human_rct.webp',
+        'goddess_nivi_human_rct.webp',
+      ];
+      for (const file of expectedHumanReactions) {
+        expect(MockImage.requestedUrls.some((u) => u.endsWith(file))).toBe(true);
+      }
+
+      MockImage.flushAll();
+      await flushMicrotasks();
+
+      for (const file of expectedHumanReactions) {
         expect(isBattleImageDecoded(`assets/sprites/${file}`)).toBe(true);
       }
     } finally {

@@ -1002,6 +1002,90 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         enqueueClash(clashData);
         return clashData;
       },
+      triggerHumanHitTest: (
+        defId: HyperscaleGoddessId,
+        opts?: { isHit?: boolean; damage?: number }
+      ): BattleClashData | null => {
+        const fallback = GODDESS_FALLBACKS[defId];
+        if (!fallback) return null;
+        const goddessDef = data?.goddesses.goddesses.find((g) => g.id === defId);
+        const atkDefId = defId === 'APP-GOD-1' ? 'NIV-SOL-3' : 'APP-SOL-3';
+        const atkDef = data?.units.units.find((u) => u.id === atkDefId);
+        const isHit = opts?.isHit ?? true;
+        const damage = isHit ? (opts?.damage ?? 12) : 0;
+        const maxHp = goddessDef?.human_stats.hp ?? 50;
+        const hpBefore = maxHp;
+        const hpAfter = isHit ? Math.max(1, hpBefore - damage) : hpBefore;
+        const mapId = 'medium_ipo_trading_floor';
+        const theme = mapThemes?.maps[mapId] ?? null;
+
+        const clashData: BattleClashData = {
+          id: `debug_human_hit_${defId}_${isHit ? 'hit' : 'miss'}_${theaterSeqRef.current++}`,
+          attacker: {
+            id: `debug_atk_${atkDefId}`,
+            defId: atkDefId,
+            name: atkDef?.name ?? (atkDefId === 'NIV-SOL-3' ? 'CUDA Striker' : 'Genius Guard'),
+            owner: 'p1',
+            faction: atkDef?.faction ?? (atkDefId === 'NIV-SOL-3' ? 'Nivi' : 'Appla'),
+            unitClass: atkDef?.class ?? 'Soldier',
+            idleSprite: rawSpritePath(spriteIndex, atkDefId, 'idle') ?? '',
+            attackSprite: rawSpritePath(spriteIndex, atkDefId, 'attack') ?? null,
+            isHyperscale: false,
+            hpBefore: atkDef?.hp ?? 28,
+            hpAfter: atkDef?.hp ?? 28,
+            maxHp: atkDef?.hp ?? 28,
+            baseModels: atkDef?.models ?? 3,
+            atk: atkDef?.atk ?? 14,
+            def: atkDef?.def ?? 7,
+            isLarge: false,
+            isElite: true,
+            traits: atkDef?.traits ?? [],
+          },
+          defender: {
+            id: `debug_def_${defId}`,
+            defId,
+            name: goddessDef?.name ?? fallback.name,
+            owner: 'p2',
+            faction: goddessDef?.faction ?? fallback.faction,
+            unitClass: 'Goddess',
+            idleSprite: rawSpritePath(spriteIndex, defId, 'idle') ?? '',
+            reactionSprite: rawSpritePath(spriteIndex, defId, 'reaction') ?? null,
+            isHyperscale: false,
+            hpBefore,
+            hpAfter,
+            maxHp,
+            baseModels: 1,
+            atk: goddessDef?.human_stats.atk ?? 12,
+            def: goddessDef?.human_stats.def ?? 8,
+            isLarge: false,
+            isElite: true,
+            traits: [],
+          },
+          damage,
+          hitPct: 85,
+          critPct: 12,
+          isHit,
+          isCrit: false,
+          isTrueDamage: false,
+          isLethal: false,
+          weaponClass: 'melee',
+          attackLabel: 'MELEE',
+          distance: 1,
+          terrainType: 'exchange_point',
+          terrainName: 'Trading Floor',
+          terrainDefBonus: 0,
+          mapId,
+          mapBackdrop: theme?.dayBackdrop,
+          isNight: false,
+          shieldMitigated: false,
+          armorPiercing: false,
+          closingBellActive: false,
+          modifiers: [],
+        };
+
+        enqueueClash(clashData);
+        return clashData;
+      },
     };
   }, [data, enqueueClash, mapThemes, spriteIndex]);
 
@@ -1412,7 +1496,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             if (!r.ok) throw new Error(`map_themes.json HTTP ${r.status}`);
             return r.json() as Promise<MapThemesFile>;
           }),
-          fetch(assetUrl('data/sprite_index.json?v=1.14.1'), { cache: 'no-cache' }).then((r) => {
+          fetch(assetUrl('data/sprite_index.json?v=1.14.2'), { cache: 'no-cache' }).then((r) => {
             if (!r.ok) throw new Error(`sprite_index.json HTTP ${r.status}`);
             return r.json() as Promise<SpriteIndex>;
           }),
