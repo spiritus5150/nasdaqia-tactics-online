@@ -19,9 +19,11 @@ import type {
   Faction,
   GameState,
   MapDef,
+  SpriteIndex,
   TileType,
   UnitInstance,
 } from '../../src/core';
+import { rawSpritePath } from '../../src/state/gameStore';
 
 let data: CanonicalGameData;
 let mediumMap: MapDef;
@@ -530,14 +532,14 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
     expect(storeSource).toMatch(
       /reactionSprite:\s*rawSpritePath\(\s*spriteIndex,\s*defUnit\.defId,\s*defUnit\.isHyperscale \? ['"]hyperscaleReaction['"] : ['"]reaction['"]\s*\)/
     );
-    expect(storeSource).toContain("data/sprite_index.json?v=1.14.2");
+    expect(storeSource).toContain("data/sprite_index.json?v=1.14.3");
 
     // Verify both debug hit-test helpers are exposed on window.__NASDAQIA_DEBUG__
     expect(storeSource).toMatch(/triggerHyperscaleHitTest:\s*\(/);
     expect(storeSource).toMatch(/triggerHumanHitTest:\s*\(/);
     const humanHelperIdx = storeSource.indexOf('triggerHumanHitTest:');
     expect(humanHelperIdx).toBeGreaterThan(-1);
-    const humanHelperEnd = storeSource.indexOf('}, [data, enqueueClash', humanHelperIdx);
+    const humanHelperEnd = storeSource.indexOf('triggerHyperscaleAttackTest:', humanHelperIdx);
     const humanHelperBody = storeSource.slice(
       humanHelperIdx,
       humanHelperEnd > humanHelperIdx ? humanHelperEnd : humanHelperIdx + 4000
@@ -558,5 +560,65 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
     const codexSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/CodexScreen.tsx'), 'utf8');
     expect(codexSource).not.toMatch(/!selIsGoddess\s*&&[\s\S]{0,120}setArtVariant\(['"]reaction['"]\)/);
     expect(codexSource).toMatch(/setArtVariant\(['"]reaction['"]\)/);
+  });
+
+  it('resolves hyperscaleAttack and human attack sprites for all 5 Goddesses, verifies disk assets, enqueueClash wiring, triggerHyperscaleAttackTest, and sw.js cache bump', () => {
+    const spriteIndexPath = path.resolve(process.cwd(), 'public/data/sprite_index.json');
+    const spriteIndex = JSON.parse(fs.readFileSync(spriteIndexPath, 'utf8')) as SpriteIndex;
+
+    const expectedGoddessAttacks: ReadonlyArray<[string, string, string]> = [
+      ['APP-GOD-1', 'assets/sprites/goddess_appla_human_atk.webp', 'assets/sprites/goddess_appla_hyper_atk.webp'],
+      ['MIC-GOD-1', 'assets/sprites/goddess_micro_human_atk.webp', 'assets/sprites/goddess_micro_hyper_atk.webp'],
+      ['ALP-GOD-1', 'assets/sprites/goddess_alpha_human_atk.webp', 'assets/sprites/goddess_alpha_hyper_atk.webp'],
+      ['MET-GOD-1', 'assets/sprites/goddess_metty_human_atk.webp', 'assets/sprites/goddess_metty_hyper_atk.webp'],
+      ['NIV-GOD-1', 'assets/sprites/goddess_nivi_human_atk.webp', 'assets/sprites/goddess_nivi_hyper_atk.webp'],
+    ];
+
+    for (const [defId, expectedHumanAtk, expectedHyperAtk] of expectedGoddessAttacks) {
+      const entry = spriteIndex.sprites[defId];
+      expect(entry).toBeDefined();
+      expect(entry.attack).toBe(expectedHumanAtk);
+      expect(entry.hyperscaleAttack).toBe(expectedHyperAtk);
+
+      // Verify rawSpritePath resolves exact attack sprites for Human vs Hyperscale forms
+      expect(rawSpritePath(spriteIndex, defId, 'attack')).toBe(expectedHumanAtk);
+      expect(rawSpritePath(spriteIndex, defId, 'hyperscaleAttack')).toBe(expectedHyperAtk);
+
+      // Verify all 5 goddess_*_hyper_atk.webp (and human_atk.webp) files exist on disk and are non-empty
+      const hyperDiskPath = path.resolve(process.cwd(), 'public', expectedHyperAtk);
+      expect(fs.existsSync(hyperDiskPath)).toBe(true);
+      expect(fs.statSync(hyperDiskPath).size).toBeGreaterThan(0);
+
+      const humanDiskPath = path.resolve(process.cwd(), 'public', expectedHumanAtk);
+      expect(fs.existsSync(humanDiskPath)).toBe(true);
+      expect(fs.statSync(humanDiskPath).size).toBeGreaterThan(0);
+    }
+
+    // Verify gameStore.ts enqueueClash wires hyperscaleAttack vs attack and exposes triggerHyperscaleAttackTest
+    const storeSource = fs.readFileSync(path.resolve(process.cwd(), 'src/state/gameStore.ts'), 'utf8');
+    expect(storeSource).toMatch(
+      /attackSprite:\s*rawSpritePath\(\s*spriteIndex,\s*atkUnit\.defId,\s*atkUnit\.isHyperscale \? ['"]hyperscaleAttack['"] : ['"]attack['"]\s*\)/
+    );
+    expect(storeSource).toContain("data/sprite_index.json?v=1.14.3");
+
+    const atkHelperIdx = storeSource.indexOf('triggerHyperscaleAttackTest:');
+    expect(atkHelperIdx).toBeGreaterThan(-1);
+    const atkHelperEnd = storeSource.indexOf('}, [data, enqueueClash', atkHelperIdx);
+    const atkHelperBody = storeSource.slice(
+      atkHelperIdx,
+      atkHelperEnd > atkHelperIdx ? atkHelperEnd : atkHelperIdx + 4000
+    );
+    expect(atkHelperBody).toMatch(/const isHyperscale = opts\?\.isHyperscale \?\? true;/);
+    expect(atkHelperBody).toMatch(
+      /idleSprite:\s*rawSpritePath\(spriteIndex,\s*defId,\s*isHyperscale \? ['"]hyperscaleIdle['"] : ['"]idle['"]\)/
+    );
+    expect(atkHelperBody).toMatch(
+      /attackSprite:\s*rawSpritePath\(spriteIndex,\s*defId,\s*isHyperscale \? ['"]hyperscaleAttack['"] : ['"]attack['"]\)/
+    );
+    expect(atkHelperBody).toMatch(/enqueueClash\(clashData\)/);
+
+    // Verify public/sw.js bumped CACHE_NAME to nasdaqia-shell-v8
+    const swSource = fs.readFileSync(path.resolve(process.cwd(), 'public/sw.js'), 'utf8');
+    expect(swSource).toContain("const CACHE_NAME = 'nasdaqia-shell-v8';");
   });
 });

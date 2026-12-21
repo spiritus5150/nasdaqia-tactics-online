@@ -587,6 +587,9 @@ export function rawSpritePath(
   if (variant === 'hyperscaleReaction') {
     return entry.hyperscaleReaction ?? entry.hyperscaleIdle ?? entry.idle ?? undefined;
   }
+  if (variant === 'hyperscaleAttack') {
+    return entry.hyperscaleAttack ?? entry.hyperscaleIdle ?? entry.idle ?? undefined;
+  }
   return entry[variant] ?? entry.idle ?? undefined;
 }
 
@@ -1086,6 +1089,93 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         enqueueClash(clashData);
         return clashData;
       },
+      triggerHyperscaleAttackTest: (
+        defId: HyperscaleGoddessId,
+        opts?: { isHyperscale?: boolean; isHit?: boolean; damage?: number }
+      ): BattleClashData | null => {
+        const fallback = GODDESS_FALLBACKS[defId];
+        if (!fallback) return null;
+        const goddessDef = data?.goddesses.goddesses.find((g) => g.id === defId);
+        const isHyperscale = opts?.isHyperscale ?? true;
+        const targetDefId = defId === 'APP-GOD-1' ? 'NIV-SOL-3' : 'APP-SOL-3';
+        const targetDef = data?.units.units.find((u) => u.id === targetDefId);
+        const isHit = opts?.isHit ?? true;
+        const damage = isHit ? (opts?.damage ?? 16) : 0;
+        const atkStats = isHyperscale ? goddessDef?.hyperscale_stats : goddessDef?.human_stats;
+        const atkMaxHp = atkStats?.hp ?? (isHyperscale ? 75 : 50);
+        const defMaxHp = targetDef?.hp ?? 28;
+        const defHpBefore = defMaxHp;
+        const defHpAfter = isHit ? Math.max(1, defHpBefore - damage) : defHpBefore;
+        const mapId = 'medium_ipo_trading_floor';
+        const theme = mapThemes?.maps[mapId] ?? null;
+
+        const clashData: BattleClashData = {
+          id: `debug_${isHyperscale ? 'hs' : 'human'}_atk_${defId}_${isHit ? 'hit' : 'miss'}_${theaterSeqRef.current++}`,
+          attacker: {
+            id: `debug_atk_${defId}`,
+            defId,
+            name: goddessDef?.name ?? fallback.name,
+            owner: 'p1',
+            faction: goddessDef?.faction ?? fallback.faction,
+            unitClass: 'Goddess',
+            idleSprite: rawSpritePath(spriteIndex, defId, isHyperscale ? 'hyperscaleIdle' : 'idle') ?? '',
+            attackSprite: rawSpritePath(spriteIndex, defId, isHyperscale ? 'hyperscaleAttack' : 'attack') ?? null,
+            isHyperscale,
+            hpBefore: atkMaxHp,
+            hpAfter: atkMaxHp,
+            maxHp: atkMaxHp,
+            baseModels: 1,
+            atk: atkStats?.atk ?? (isHyperscale ? 16 : 12),
+            def: atkStats?.def ?? (isHyperscale ? 11 : 8),
+            isLarge: false,
+            isElite: true,
+            traits: [],
+          },
+          defender: {
+            id: `debug_def_${targetDefId}`,
+            defId: targetDefId,
+            name: targetDef?.name ?? (targetDefId === 'NIV-SOL-3' ? 'CUDA Striker' : 'Genius Guard'),
+            owner: 'p2',
+            faction: targetDef?.faction ?? (targetDefId === 'NIV-SOL-3' ? 'Nivi' : 'Appla'),
+            unitClass: targetDef?.class ?? 'Soldier',
+            idleSprite: rawSpritePath(spriteIndex, targetDefId, 'idle') ?? '',
+            reactionSprite: rawSpritePath(spriteIndex, targetDefId, 'reaction') ?? null,
+            isHyperscale: false,
+            hpBefore: defHpBefore,
+            hpAfter: defHpAfter,
+            maxHp: defMaxHp,
+            baseModels: targetDef?.models ?? 3,
+            atk: targetDef?.atk ?? 14,
+            def: targetDef?.def ?? 7,
+            isLarge: false,
+            isElite: true,
+            traits: targetDef?.traits ?? [],
+          },
+          damage,
+          hitPct: 88,
+          critPct: 14,
+          isHit,
+          isCrit: false,
+          isTrueDamage: false,
+          isLethal: false,
+          weaponClass: 'melee',
+          attackLabel: 'MELEE',
+          distance: 1,
+          terrainType: 'exchange_point',
+          terrainName: 'Trading Floor',
+          terrainDefBonus: 0,
+          mapId,
+          mapBackdrop: theme?.dayBackdrop,
+          isNight: false,
+          shieldMitigated: false,
+          armorPiercing: false,
+          closingBellActive: false,
+          modifiers: [],
+        };
+
+        enqueueClash(clashData);
+        return clashData;
+      },
     };
   }, [data, enqueueClash, mapThemes, spriteIndex]);
 
@@ -1496,7 +1586,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             if (!r.ok) throw new Error(`map_themes.json HTTP ${r.status}`);
             return r.json() as Promise<MapThemesFile>;
           }),
-          fetch(assetUrl('data/sprite_index.json?v=1.14.2'), { cache: 'no-cache' }).then((r) => {
+          fetch(assetUrl('data/sprite_index.json?v=1.14.3'), { cache: 'no-cache' }).then((r) => {
             if (!r.ok) throw new Error(`sprite_index.json HTTP ${r.status}`);
             return r.json() as Promise<SpriteIndex>;
           }),
