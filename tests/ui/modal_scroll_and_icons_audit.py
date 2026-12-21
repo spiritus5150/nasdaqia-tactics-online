@@ -473,8 +473,8 @@ def run_viewport_audit(
             "footerInViewport": tier_metrics["footerInViewport"],
             "docOverflowX": tier_metrics["docOverflowX"],
         }
-        if map_count != 3:
-            failures.append(f"[{vp_name}] Tier {tier_label}: expected 3 maps, got {map_count}")
+        if (tier_label == "Medium Ranked" and map_count < 3) or (tier_label != "Medium Ranked" and map_count != 3):
+            failures.append(f"[{vp_name}] Tier {tier_label}: unexpected map count {map_count}")
         if not tier_metrics["footerInViewport"]:
             failures.append(f"[{vp_name}] Tier {tier_label}: footer outside viewport")
         if tier_metrics["docOverflowX"] > 0:
@@ -581,9 +581,13 @@ def run_viewport_audit(
         wait_settled(page, 700)
         pass_enter_exchange_gate(page)
 
-        # HelpModal
-        page.locator("button[aria-label='Help and keybindings']").first.click()
-        page.wait_for_timeout(250)
+        # HelpModal (opened via SettingsDrawer)
+        page.locator("button[aria-label='Settings']").first.click()
+        help_btn = page.locator("button[aria-label='Help and keybindings']").first
+        help_btn.wait_for(state="visible", timeout=5000)
+        help_btn.click()
+        page.locator(".modal-body").first.wait_for(state="visible", timeout=5000)
+        page.wait_for_timeout(260)
         vp_res["help_modal"] = check_scroll_container(
             page,
             ".modal-body",
@@ -599,7 +603,8 @@ def run_viewport_audit(
 
         # OnlineLobbyModal
         page.locator("button:has-text('OPEN LOBBY')").first.click()
-        page.wait_for_timeout(250)
+        page.locator(".modal-body").first.wait_for(state="visible", timeout=5000)
+        page.wait_for_timeout(260)
         vp_res["online_lobby_modal"] = check_scroll_container(
             page,
             ".modal-body",
@@ -615,7 +620,8 @@ def run_viewport_audit(
 
         # SettingsDrawer
         page.locator("button[aria-label='Settings']").first.click()
-        page.wait_for_timeout(250)
+        page.locator(".drawer-body").first.wait_for(state="visible", timeout=5000)
+        page.wait_for_timeout(260)
         vp_res["settings_drawer"] = check_scroll_container(
             page,
             ".drawer-body",

@@ -117,8 +117,8 @@ def main() -> int:
                     failures.append(f"{vp_name}: overflowX={m['overflowX']}")
                 if m["heroTop"] is None or m["heroTop"] < 0:
                     failures.append(f"{vp_name}: heroTop={m['heroTop']}")
-                if m["utilBtnCount"] != 5:
-                    failures.append(f"{vp_name}: utilBtnCount={m['utilBtnCount']} != 5")
+                if m["utilBtnCount"] != 6:
+                    failures.append(f"{vp_name}: utilBtnCount={m['utilBtnCount']} != 6")
                 if not m["accountBtnVisible"] or "Sign In" not in m["accountBtnText"]:
                     failures.append(f"{vp_name}: title-account-btn invalid: {m['accountBtnText']}")
                 if not m["rankedOnlineVisible"]:

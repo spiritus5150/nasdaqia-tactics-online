@@ -131,8 +131,8 @@ def main() -> int:
                     failures.append(f"{vp_name}: horizontal overflow {metrics['overflowX']}px")
                 if metrics["heroTop"] is None or metrics["heroTop"] < 0:
                     failures.append(f"{vp_name}: heroTop={metrics['heroTop']} < 0")
-                if metrics["utilBtnCount"] != 5:
-                    failures.append(f"{vp_name}: expected 5 .title-util-btn, got {metrics['utilBtnCount']}")
+                if metrics["utilBtnCount"] != 6:
+                    failures.append(f"{vp_name}: expected 6 .title-util-btn, got {metrics['utilBtnCount']}")
                 if not metrics["pillVisible"]:
                     failures.append(f"{vp_name}: title-rank-pill not visible")
 

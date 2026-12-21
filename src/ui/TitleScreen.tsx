@@ -10,7 +10,7 @@ import { APP_VERSION_LABEL, HOLIDAY_MAP_ID, NEW_YEARS_MAP_ID, assetUrl, getAvail
 import { useGameStore } from '../state/gameStore';
 import { mountMenuSnow } from './menuSnow';
 import { TickerRibbon } from './TickerRibbon';
-import { IconGear, IconSnowflake, IconSoundOff, IconSoundOn } from './uiIcons';
+import { IconGear, IconSnowflake } from './uiIcons';
 
 export const TitleScreen: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -36,10 +36,7 @@ export const TitleScreen: React.FC = () => {
     setScreen,
     openDrawer,
     audioMuted,
-    toggleMute,
     prefs,
-    cycleUiMode,
-    setHelpOpen,
   } = useGameStore();
 
   const heroBackdrop = assetUrl(mapThemes?.titleBackdrop ?? 'assets/maps/title_exchange_hero.webp');
@@ -174,39 +171,6 @@ export const TitleScreen: React.FC = () => {
                 ) : (
                   <span>Sign In</span>
                 )}
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-touch"
-                onClick={toggleMute}
-                aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
-              >
-                {audioMuted ? <IconSoundOff size={15} /> : <IconSoundOn size={15} />}
-                <span>{audioMuted ? 'Muted' : 'Audio'}</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-touch font-mono"
-                onClick={cycleUiMode}
-                title="Cycle UI responsive layout override"
-              >
-                UI: {prefs.uiModeOverride.toUpperCase()}
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-touch"
-                onClick={() => setHelpOpen(true)}
-                aria-label="Help and keybindings"
-              >
-                ?
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-touch"
-                onClick={() => openDrawer('settings')}
-                aria-label="Settings"
-              >
-                <IconGear size={15} />
               </button>
             </div>
           </div>
@@ -493,6 +457,16 @@ export const TitleScreen: React.FC = () => {
               onClick={() => setScreen('replay')}
             >
               Replays
+            </button>
+            <button
+              type="button"
+              className="title-util-btn"
+              data-testid="title-settings-btn"
+              onClick={() => openDrawer('settings')}
+              aria-label="Settings"
+            >
+              <IconGear size={14} />
+              <span>Settings</span>
             </button>
           </div>
 

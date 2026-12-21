@@ -3,12 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APP_VERSION, APP_VERSION_LABEL } from '../../src/core';
 
-describe('v1.16.4 Version Unification & Permanent Trader Handle Lock', () => {
+describe('v1.16.5 Version Unification & Permanent Trader Handle Lock', () => {
   const rootDir = process.cwd();
 
   it('keeps APP_VERSION aligned with package.json, game_config.json, and all UI version labels', () => {
-    expect(APP_VERSION).toBe('1.16.4');
-    expect(APP_VERSION_LABEL).toBe('v1.16.4');
+    expect(APP_VERSION).toBe('1.16.5');
+    expect(APP_VERSION_LABEL).toBe('v1.16.5');
 
     const pkg = JSON.parse(fs.readFileSync(path.resolve(rootDir, 'package.json'), 'utf8')) as {
       version: string;
@@ -73,5 +73,29 @@ describe('v1.16.4 Version Unification & Permanent Trader Handle Lock', () => {
     expect(rulesSrc).toContain('matchesLockedTraderHandle(userId, request.resource.data.traderHandle)');
     expect(rulesSrc).toContain('matchesLockedTraderHandle(request.auth.uid, request.resource.data.hostHandle)');
     expect(rulesSrc).toContain('matchesLockedTraderHandle(request.auth.uid, request.resource.data.guestHandle)');
+  });
+
+  it('consolidates Audio, UI, and Help (?) into SettingsDrawer and moves Settings to TitleScreen utility row', () => {
+    const titleSrc = fs.readFileSync(path.resolve(rootDir, 'src/ui/TitleScreen.tsx'), 'utf8');
+    expect(titleSrc).toContain('data-testid="title-settings-btn"');
+    expect(titleSrc).toContain('aria-label="Settings"');
+    expect(titleSrc).not.toContain('UI: {prefs.uiModeOverride.toUpperCase()}');
+    expect(titleSrc).not.toContain('toggleMute');
+    expect(titleSrc).not.toContain('Help and keybindings');
+
+    const utilIdx = titleSrc.indexOf('className="title-util-row"');
+    expect(utilIdx).toBeGreaterThan(-1);
+    const settingsBtnIdx = titleSrc.indexOf('data-testid="title-settings-btn"');
+    expect(settingsBtnIdx).toBeGreaterThan(utilIdx);
+
+    const settingsSrc = fs.readFileSync(path.resolve(rootDir, 'src/ui/SettingsDrawer.tsx'), 'utf8');
+    expect(settingsSrc).toContain('data-testid="settings-audio-mute-btn"');
+    expect(settingsSrc).toContain('settings-ui-mode-');
+    expect(settingsSrc).toContain('data-testid="settings-help-btn"');
+    expect(settingsSrc).toContain('aria-label="Help and keybindings"');
+
+    // Zero Unicode emojis/pictographs in TitleScreen or SettingsDrawer
+    expect(titleSrc).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    expect(settingsSrc).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   });
 });

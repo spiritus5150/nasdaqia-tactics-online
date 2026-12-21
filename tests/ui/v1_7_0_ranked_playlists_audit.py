@@ -139,8 +139,8 @@ def main() -> int:
                     failures.append(f"{vp_name}: overflowX={m['overflowX']}")
                 if m["heroTop"] is None or m["heroTop"] < 0:
                     failures.append(f"{vp_name}: heroTop={m['heroTop']}")
-                if m["utilBtnCount"] != 5:
-                    failures.append(f"{vp_name}: utilBtnCount={m['utilBtnCount']} != 5")
+                if m["utilBtnCount"] != 6:
+                    failures.append(f"{vp_name}: utilBtnCount={m['utilBtnCount']} != 6")
                 if "Online" not in m["modeTitles"] or "Online PvP Room" in m["modeTitles"]:
                     failures.append(f"{vp_name}: Online card title mismatch: {m['modeTitles']}")
                 if not m["hasRankedSkirmishBtn"] or not m["hasRankedOnlineBtn"]:

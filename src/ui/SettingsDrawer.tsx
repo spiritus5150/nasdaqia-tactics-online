@@ -10,6 +10,7 @@ import type { DayNightMode } from '../render/types';
 import type { VignetteSpeed } from './battle/types';
 import { useGameStore } from '../state/gameStore';
 import type { UiModeOverride } from '../state/gameStore';
+import { IconSoundOff, IconSoundOn } from './uiIcons';
 import { useDialogA11y } from './useDialogA11y';
 
 const RESET_UI_PREFS = {
@@ -37,6 +38,7 @@ export const SettingsDrawer: React.FC = () => {
     isMobile,
     viewportSize,
     setScreen,
+    setHelpOpen,
     marketFeed,
     setupConfig,
     setSetupConfig,
@@ -97,62 +99,6 @@ export const SettingsDrawer: React.FC = () => {
         </section>
       )}
 
-      {/* Layout & QA */}
-      <section>
-        <div className="rail-section-title" style={{ marginBottom: 6 }}>
-          Layout &amp; QA Override
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 8 }}>
-          {(['auto', 'mobile', 'desktop'] as UiModeOverride[]).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              className={`btn btn-sm ${prefs.uiModeOverride === mode ? 'btn-active' : ''}`}
-              onClick={() => updatePrefs({ uiModeOverride: mode })}
-            >
-              {mode.toUpperCase()}
-            </button>
-          ))}
-        </div>
-        <div
-          className="font-mono text-muted tnum"
-          style={{
-            fontSize: 'var(--type-micro)',
-            padding: '6px 8px',
-            background: 'var(--surface-inset)',
-            borderRadius: 'var(--radius-xs)',
-            border: '1px solid var(--border-hairline)',
-          }}
-        >
-          {viewportSize.w}×{viewportSize.h} · {isMobile ? '.is-mobile' : '.is-desktop'} · Overflow:{' '}
-          <span className={isOverflowZero ? 'text-bull' : 'text-danger'}>
-            {isOverflowZero ? '0px' : 'WARN'}
-          </span>
-        </div>
-        <div className="toggle-row">
-          <span>Show Tile Coords</span>
-          <button
-            type="button"
-            role="switch"
-            aria-label="Show Tile Coords"
-            aria-checked={prefs.showCoords}
-            className={`toggle-switch ${prefs.showCoords ? 'is-on' : ''}`}
-            onClick={() => updatePrefs({ showCoords: !prefs.showCoords })}
-          />
-        </div>
-        <div className="toggle-row">
-          <span>Show Flank Dividers</span>
-          <button
-            type="button"
-            role="switch"
-            aria-label="Show Flank Dividers"
-            aria-checked={prefs.showFlankDividers}
-            className={`toggle-switch ${prefs.showFlankDividers ? 'is-on' : ''}`}
-            onClick={() => updatePrefs({ showFlankDividers: !prefs.showFlankDividers })}
-          />
-        </div>
-      </section>
-
       {/* Audio */}
       <section>
         <div className="rail-section-title" style={{ marginBottom: 6 }}>
@@ -160,9 +106,12 @@ export const SettingsDrawer: React.FC = () => {
           <button
             type="button"
             className={`btn btn-sm ${audioSnap.muted ? 'btn-danger' : ''}`}
+            data-testid="settings-audio-mute-btn"
+            aria-label={audioSnap.muted ? 'Unmute audio' : 'Mute audio'}
             onClick={() => audioEngine.toggleMute()}
           >
-            {audioSnap.muted ? 'Unmute' : 'Mute All'}
+            {audioSnap.muted ? <IconSoundOff size={14} /> : <IconSoundOn size={14} />}
+            <span>{audioSnap.muted ? 'Unmute' : 'Mute All'}</span>
           </button>
         </div>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--type-micro)', marginBottom: 8 }}>
@@ -222,6 +171,84 @@ export const SettingsDrawer: React.FC = () => {
             Jukebox is disabled mid-match to keep your active game intact.
           </div>
         )}
+      </section>
+
+      {/* UI Layout & QA */}
+      <section>
+        <div className="rail-section-title" style={{ marginBottom: 6 }}>
+          UI Layout &amp; QA Override
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 8 }}>
+          {(['auto', 'mobile', 'desktop'] as UiModeOverride[]).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              data-testid={`settings-ui-mode-${mode}`}
+              className={`btn btn-sm ${prefs.uiModeOverride === mode ? 'btn-active' : ''}`}
+              onClick={() => updatePrefs({ uiModeOverride: mode })}
+            >
+              {mode.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        <div
+          className="font-mono text-muted tnum"
+          style={{
+            fontSize: 'var(--type-micro)',
+            padding: '6px 8px',
+            background: 'var(--surface-inset)',
+            borderRadius: 'var(--radius-xs)',
+            border: '1px solid var(--border-hairline)',
+          }}
+        >
+          {viewportSize.w}×{viewportSize.h} · {isMobile ? '.is-mobile' : '.is-desktop'} · Overflow:{' '}
+          <span className={isOverflowZero ? 'text-bull' : 'text-danger'}>
+            {isOverflowZero ? '0px' : 'WARN'}
+          </span>
+        </div>
+        <div className="toggle-row">
+          <span>Show Tile Coords</span>
+          <button
+            type="button"
+            role="switch"
+            aria-label="Show Tile Coords"
+            aria-checked={prefs.showCoords}
+            className={`toggle-switch ${prefs.showCoords ? 'is-on' : ''}`}
+            onClick={() => updatePrefs({ showCoords: !prefs.showCoords })}
+          />
+        </div>
+        <div className="toggle-row">
+          <span>Show Flank Dividers</span>
+          <button
+            type="button"
+            role="switch"
+            aria-label="Show Flank Dividers"
+            aria-checked={prefs.showFlankDividers}
+            className={`toggle-switch ${prefs.showFlankDividers ? 'is-on' : ''}`}
+            onClick={() => updatePrefs({ showFlankDividers: !prefs.showFlankDividers })}
+          />
+        </div>
+      </section>
+
+      {/* Help & Controls */}
+      <section>
+        <div className="rail-section-title" style={{ marginBottom: 6 }}>
+          Help &amp; Controls
+        </div>
+        <button
+          type="button"
+          className="btn btn-sm btn-touch"
+          data-testid="settings-help-btn"
+          aria-label="Help and keybindings"
+          style={{ width: '100%', justifyContent: 'space-between' }}
+          onClick={() => {
+            closeAllDrawers();
+            setHelpOpen(true);
+          }}
+        >
+          <span>Help &amp; Keyboard Shortcuts</span>
+          <kbd>?</kbd>
+        </button>
       </section>
 
       {/* Visual & Accessibility */}
