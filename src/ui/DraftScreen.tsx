@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { HOLIDAY_MAP_ID, getGoddessMarketModifier, validateDraft } from '../core';
+import { HOLIDAY_MAP_ID, NEW_YEARS_MAP_ID, getGoddessMarketModifier, validateDraft } from '../core';
 import type { Faction, UnitClass } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { getPresetFor } from '../state/presets';
@@ -151,9 +151,14 @@ export const DraftScreen: React.FC = () => {
 
   const isGoddessPickPhase = gameState.phase === 'GODDESS_PICK';
   const isHolidayBoard = gameState.mapId === HOLIDAY_MAP_ID;
+  const isNewYearsBoard = gameState.mapId === NEW_YEARS_MAP_ID;
   const activeMapName =
     data.mapIndex.maps.find((m) => m.map_id === gameState.mapId)?.name ??
-    (isHolidayBoard ? 'Winter Bell Plaza' : gameState.mapId.replace(/_/g, ' '));
+    (isHolidayBoard
+      ? 'Winter Bell Plaza'
+      : isNewYearsBoard
+        ? 'Midnight Countdown Plaza'
+        : gameState.mapId.replace(/_/g, ' '));
 
   const addUnit = (id: string) => setDraftIds((prev) => [...prev, id]);
   const removeOneUnit = (id: string) => {
@@ -197,6 +202,11 @@ export const DraftScreen: React.FC = () => {
               {isHolidayBoard && (
                 <span className="pill pill-hype" data-testid="draft-holiday-badge">
                   HOLIDAY BOARD
+                </span>
+              )}
+              {isNewYearsBoard && (
+                <span className="pill pill-hype" data-testid="draft-new-years-badge">
+                  NEW YEAR&apos;S · 2× SHARES
                 </span>
               )}
               {matchMode === 'ranked_skirmish' && activeRankedMatchMeta && (

@@ -373,8 +373,20 @@ export function EventBanner({
                 />
               </div>
 
-              {(data.rankSummary.promoted || data.rankSummary.demoted || data.rankSummary.reason) && (
+              {(data.rankSummary.eventBonusApplied ||
+                data.rankSummary.promoted ||
+                data.rankSummary.demoted ||
+                data.rankSummary.reason) && (
                 <div className="bt-endgame-rank-note">
+                  {data.rankSummary.eventBonusApplied && (
+                    <span
+                      className="bt-endgame-rank-callout"
+                      data-kind="promoted"
+                      data-testid="endgame-2x-shares-pill"
+                    >
+                      {`${data.rankSummary.eventMultiplier ?? 2}× NEW YEAR'S SHARES BONUS`}
+                    </span>
+                  )}
                   {data.rankSummary.promoted && (
                     <span className="bt-endgame-rank-callout" data-kind="promoted">
                       ▲ PROMOTED TO {data.rankSummary.tierName.toUpperCase()}

@@ -1,0 +1,144 @@
+{
+  "schema_version": "1.1.0",
+  "map_id": "medium_new_years_2027",
+  "name": "Midnight Countdown Plaza",
+  "tier": "medium_ranked",
+  "seasonal": "new_years",
+  "cols": 18,
+  "rows": 20,
+  "total_tiles": 360,
+  "flanks": [
+    6,
+    6,
+    6
+  ],
+  "deploy_rows": {
+    "p2_north": [
+      0,
+      1,
+      2
+    ],
+    "p1_south": [
+      17,
+      18,
+      19
+    ]
+  },
+  "hazard_type": "hazard_server_vent",
+  "v11_extensions_enabled_default": true,
+  "symmetry": "180_rotational",
+  "symmetry_note": "Strictly 180-degree rotationally symmetrical across (17-c, 19-r) with twin gold-trimmed confetti boulevards, VIP bollard cover stanchions, elevated viewing terraces, and a central 2x2 Midnight Countdown Exchange Pit.",
+  "sig_2x2_verified": true,
+  "tactical_identity": "Limited-time New Year's Eve & Day luxury plaza featuring obsidian-and-gold express boulevards, VIP bollard cover cordons, elevated countdown viewing terraces, and 2x Shares on wins during the New Year's 2027 event.",
+  "exchange_points": [
+    {
+      "id": "XP_EAST_N",
+      "name": "North-East Champagne Terrace",
+      "flank": 2,
+      "tiles": [
+        [
+          14,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "XP_WEST_N",
+      "name": "North-West Countdown Plaza",
+      "flank": 0,
+      "tiles": [
+        [
+          3,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "XP_CENTER",
+      "name": "Midnight Countdown Pit (2x2)",
+      "flank": 1,
+      "tiles": [
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          9,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "XP_EAST_S",
+      "name": "South-East Countdown Plaza",
+      "flank": 2,
+      "tiles": [
+        [
+          14,
+          14
+        ]
+      ]
+    },
+    {
+      "id": "XP_WEST_S",
+      "name": "South-West Champagne Terrace",
+      "flank": 0,
+      "tiles": [
+        [
+          3,
+          15
+        ]
+      ]
+    }
+  ],
+  "art_theme": {
+    "backdrop_id": "new_years_2027_plaza",
+    "day_palette": {
+      "plain_a": "#3a404f",
+      "plain_b": "#2f3542",
+      "accent": "#f7c468"
+    },
+    "night_palette": {
+      "plain_a": "#222733",
+      "plain_b": "#1a1f29",
+      "accent": "#f7c468"
+    },
+    "perimeter_props": [
+      "nye_prop_countdown_tower",
+      "nye_prop_light_arch",
+      "nye_prop_champagne_table",
+      "nye_prop_firework_burst",
+      "nye_prop_marquee_2027"
+    ]
+  },
+  "ascii_grid": [
+    "....===.==.===....",
+    ".G..==..==..==..G.",
+    "....==.G==G.==....",
+    "...==...==...==...",
+    "..==.G..==..G.$=..",
+    "..=$..#.==.#..==..",
+    ".G==..^.==.^..==G.",
+    "..==..!.==.!..==..",
+    "..====.G==G.====..",
+    "..==...G$$G...==..",
+    "..==...G$$G...==..",
+    "..====.G==G.====..",
+    "..==..!.==.!..==..",
+    ".G==..^.==.^..==G.",
+    "..==..#.==.#..$=..",
+    "..=$.G..==..G.==..",
+    "...==...==...==...",
+    "....==.G==G.==....",
+    ".G..==..==..==..G.",
+    "....===.==.===...."
+  ]
+}

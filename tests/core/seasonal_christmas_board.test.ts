@@ -48,26 +48,26 @@ const XMAS_TILES = [
 describe('Seasonal December Christmas board & Blender tile assets', () => {
   it('enables Winter Bell Plaza during December (Dec 1, Dec 20, Dec 31) and hides it outside December', () => {
     const decDates = [
-      new Date(2026, 11, 1, 12, 0, 0),
-      new Date(2026, 11, 20, 12, 0, 0),
-      new Date(2026, 11, 31, 23, 59, 0),
+      { date: new Date(2026, 11, 1, 12, 0, 0), expectedCount: 10 },
+      { date: new Date(2026, 11, 20, 12, 0, 0), expectedCount: 10 },
+      { date: new Date(2026, 11, 31, 23, 59, 0), expectedCount: 11 },
     ];
-    for (const d of decDates) {
+    for (const { date: d, expectedCount } of decDates) {
       expect(isSnowSeason(d)).toBe(true);
       const avail = getAvailableMaps(mapIndex.maps, d);
-      expect(avail).toHaveLength(10);
+      expect(avail).toHaveLength(expectedCount);
       expect(avail.some((m) => m.map_id === HOLIDAY_MAP_ID)).toBe(true);
     }
 
     const offSeasonDates = [
-      new Date(2027, 0, 1, 0, 1, 0),
-      new Date(2026, 5, 15, 12, 0, 0),
-      new Date(2026, 10, 30, 23, 59, 0),
+      { date: new Date(2027, 0, 1, 0, 1, 0), expectedCount: 10 },
+      { date: new Date(2026, 5, 15, 12, 0, 0), expectedCount: 9 },
+      { date: new Date(2026, 10, 30, 23, 59, 0), expectedCount: 9 },
     ];
-    for (const d of offSeasonDates) {
+    for (const { date: d, expectedCount } of offSeasonDates) {
       expect(isSnowSeason(d)).toBe(false);
       const avail = getAvailableMaps(mapIndex.maps, d);
-      expect(avail).toHaveLength(9);
+      expect(avail).toHaveLength(expectedCount);
       expect(avail.some((m) => m.map_id === HOLIDAY_MAP_ID)).toBe(false);
     }
 

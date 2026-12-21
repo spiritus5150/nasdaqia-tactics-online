@@ -282,6 +282,48 @@
       "weatherAccent": "holiday_snow",
       "accentColor": "#f59e0b"
     },
+    "medium_new_years_2027": {
+      "mapId": "medium_new_years_2027",
+      "name": "Midnight Countdown Plaza",
+      "tier": "medium_ranked",
+      "tileSet": "newyears",
+      "seasonal": "new_years",
+      "backdropId": "new_years_2027_plaza",
+      "dayBackdrop": "assets/maps/medium_new_years_2027_day.webp",
+      "nightBackdrop": "assets/maps/medium_new_years_2027_night.webp",
+      "horizonColor": "#1b202e",
+      "horizonColorDay": "#9aa6b8",
+      "horizonColorNight": "#111624",
+      "fogColor": "#141926",
+      "fogColorDay": "#b7c1d1",
+      "fogColorNight": "#0e1320",
+      "ambientDay": "#ebe6dc",
+      "ambientNight": "#141a2b",
+      "musicKey": "mus_map_new_years_2027",
+      "dayPlainA": "#3a404f",
+      "dayPlainB": "#2f3542",
+      "nightPlainA": "#222733",
+      "nightPlainB": "#1a1f29",
+      "surfaceTexture": "assets/tiles/newyears/topdown/nye_plain.webp",
+      "perimeterProps": [
+        "nye_prop_countdown_tower",
+        "nye_prop_light_arch",
+        "nye_prop_champagne_table",
+        "nye_prop_firework_burst",
+        "nye_prop_marquee_2027"
+      ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "nye_prop_confetti_trim",
+        "nye_prop_countdown_tower",
+        "nye_prop_light_arch",
+        "nye_prop_champagne_table",
+        "nye_prop_firework_burst",
+        "nye_prop_marquee_2027"
+      ],
+      "weatherAccent": "new_years_confetti",
+      "accentColor": "#f7c468"
+    },
     "large_wall_street_corridor": {
       "mapId": "large_wall_street_corridor",
       "name": "Wall Street Corridor",

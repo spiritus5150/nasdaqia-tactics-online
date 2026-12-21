@@ -633,6 +633,42 @@
   flex: 1 1 auto;
 }
 
+.new-years-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(20, 24, 36, 0.94), rgba(44, 34, 16, 0.9));
+  border: 1px solid rgba(247, 196, 104, 0.58);
+  box-shadow: 0 8px 24px rgba(4, 8, 18, 0.55), inset 0 1px 0 rgba(247, 196, 104, 0.24);
+  backdrop-filter: var(--blur-glass-desktop);
+  max-width: 100%;
+}
+
+.is-mobile .new-years-banner {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.seasonal-event-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, rgba(22, 26, 38, 0.92), rgba(50, 38, 16, 0.88));
+  border: 1px solid rgba(247, 196, 104, 0.5);
+  color: #fef3c7;
+  font-size: var(--type-micro);
+  line-height: 1.35;
+}
+
 .title-mode-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

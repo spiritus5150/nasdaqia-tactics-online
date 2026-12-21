@@ -10,6 +10,7 @@
  */
 
 import type { MatchTierId } from './types';
+import { doesSeasonalEventApply, type SeasonalEventConfig } from './seasonal';
 
 export const RANK_STORAGE_KEY = 'nasdaqia_tactics_shares_rank_v1';
 export const STORAGE_KEY = RANK_STORAGE_KEY;
@@ -175,6 +176,10 @@ export interface MatchRankSummary {
   newShares: number;
   sharesDelta: number;
   sharesDeltaFormatted: string;
+  baseSharesDelta?: number;
+  eventMultiplier?: number;
+  eventBonusApplied?: boolean;
+  appliedEventName?: string | null;
   dampened?: boolean;
   promoted: boolean;
   demoted: boolean;
@@ -461,10 +466,16 @@ function updateRecordAndStreak(track: TrackRankState, result: MatchResultInput):
  */
 export function recordPaperMatch(
   state: PlayerRankState,
-  match: { aiDifficulty?: AiRankOpponentId; result: MatchResultInput },
+  match: {
+    aiDifficulty?: AiRankOpponentId;
+    result: MatchResultInput;
+    mapId?: string;
+    activeEvent?: SeasonalEventConfig | null;
+    now?: number;
+  },
   config: RankingConfig = DEFAULT_RANKING_CONFIG
 ): { state: PlayerRankState; summary: MatchRankSummary } {
-  const { aiDifficulty = 'analyst', result } = match;
+  const { aiDifficulty = 'analyst', result, mapId, activeEvent = null, now = Date.now() } = match;
   const ai = config.aiOpponents[aiDifficulty];
   if (!ai) {
     throw new Error(`Unknown AI difficulty: ${String(aiDifficulty)}`);
@@ -480,9 +491,21 @@ export function recordPaperMatch(
 
   const previousShares = track.shares;
   const previousTier = getTierForShares(previousShares, config);
-  const rawDelta = Math.round(k * (score - expected));
+  const baseDelta = Math.round(k * (score - expected));
+  const isWin = result === 'win' || result === 1;
+  const eventApplies =
+    isWin &&
+    baseDelta > 0 &&
+    doesSeasonalEventApply(activeEvent, {
+      mapId,
+      isWin: true,
+      track: 'paper_trading',
+      nowMs: now,
+    });
+  const eventMultiplier = eventApplies && activeEvent ? activeEvent.sharesMultiplier : 1.0;
+  const finalDelta = eventApplies ? Math.round(baseDelta * eventMultiplier) : baseDelta;
 
-  track.shares = Math.max(cfg.sharesFloor, previousShares + rawDelta);
+  track.shares = Math.max(cfg.sharesFloor, previousShares + finalDelta);
   track.peakShares = Math.max(track.peakShares, track.shares);
   updateRecordAndStreak(track, result);
 
@@ -501,6 +524,10 @@ export function recordPaperMatch(
       newShares: track.shares,
       sharesDelta,
       sharesDeltaFormatted: formatSharesDelta(sharesDelta, config),
+      baseSharesDelta: baseDelta,
+      eventMultiplier,
+      eventBonusApplied: eventApplies,
+      appliedEventName: eventApplies && activeEvent ? activeEvent.name : null,
       promoted: newTier.minShares > previousTier.minShares,
       demoted: newTier.minShares < previousTier.minShares,
       tier: newTier,
@@ -521,6 +548,8 @@ export function recordTradingMatch(
     result: MatchResultInput;
     turnCount?: number;
     mapTier?: MatchTierId | string;
+    mapId?: string;
+    activeEvent?: SeasonalEventConfig | null;
     now?: number;
   },
   config: RankingConfig = DEFAULT_RANKING_CONFIG
@@ -531,6 +560,8 @@ export function recordTradingMatch(
     result,
     turnCount = 3,
     mapTier = 'medium_ranked',
+    mapId,
+    activeEvent = null,
     now = Date.now(),
   } = match;
 
@@ -557,6 +588,10 @@ export function recordTradingMatch(
         newShares: track.shares,
         sharesDelta: 0,
         sharesDeltaFormatted: formatSharesDelta(0, config),
+        baseSharesDelta: 0,
+        eventMultiplier: 1.0,
+        eventBonusApplied: false,
+        appliedEventName: null,
         dampened: false,
         promoted: false,
         demoted: false,
@@ -586,9 +621,21 @@ export function recordTradingMatch(
 
   const previousShares = track.shares;
   const previousTier = getTierForShares(previousShares, config);
-  const rawDelta = Math.round(effectiveK * (score - expected));
+  const baseDelta = Math.round(effectiveK * (score - expected));
+  const isWin = result === 'win' || result === 1;
+  const eventApplies =
+    isWin &&
+    baseDelta > 0 &&
+    doesSeasonalEventApply(activeEvent, {
+      mapId,
+      isWin: true,
+      track: 'trading_rank',
+      nowMs: now,
+    });
+  const eventMultiplier = eventApplies && activeEvent ? activeEvent.sharesMultiplier : 1.0;
+  const finalDelta = eventApplies ? Math.round(baseDelta * eventMultiplier) : baseDelta;
 
-  track.shares = Math.max(cfg.sharesFloor, previousShares + rawDelta);
+  track.shares = Math.max(cfg.sharesFloor, previousShares + finalDelta);
   track.peakShares = Math.max(track.peakShares, track.shares);
   updateRecordAndStreak(track, result);
   track.recentOpponents.push({ opponentId, timestampMs: now });
@@ -608,6 +655,10 @@ export function recordTradingMatch(
       newShares: track.shares,
       sharesDelta,
       sharesDeltaFormatted: formatSharesDelta(sharesDelta, config),
+      baseSharesDelta: baseDelta,
+      eventMultiplier,
+      eventBonusApplied: eventApplies,
+      appliedEventName: eventApplies && activeEvent ? activeEvent.name : null,
       dampened,
       promoted: newTier.minShares > previousTier.minShares,
       demoted: newTier.minShares < previousTier.minShares,

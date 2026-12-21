@@ -174,6 +174,9 @@ export interface EventBannerRankSummary {
   sharesFormatted: string;
   sharesDelta: number;
   sharesDeltaFormatted: string;
+  eventBonusApplied?: boolean;
+  eventMultiplier?: number;
+  appliedEventName?: string | null;
   promoted: boolean;
   demoted: boolean;
   dampened?: boolean;

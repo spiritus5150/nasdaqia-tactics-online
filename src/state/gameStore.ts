@@ -15,9 +15,11 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { onAuthStateChanged } from 'firebase/auth';
 import { audioEngine, resolveMapMusicTrackId } from '../audio/AudioEngine';
 import {
+  DEFAULT_NEW_YEARS_2027_EVENT,
   DEFAULT_RANKING_CONFIG,
   FACTION_LIST,
   HOLIDAY_MAP_ID,
+  NEW_YEARS_MAP_ID,
   RANKED_PLAYLISTS,
   aiDifficultyToRankOpponent,
   applyAction,
@@ -42,6 +44,7 @@ import {
   hasAlphaInMatch,
   isLockdownImmune,
   isMapAvailableNow,
+  isNewYearsSeason,
   isNonEliteCheck,
   isSnowSeason,
   isUnitActiveOnBoard,
@@ -87,6 +90,7 @@ import type {
   RankingTrackId,
   ReplayActionEntry,
   ReplayLog,
+  SeasonalEventConfig,
   SpriteIndex,
   UnitInstance,
   VixRegime,
@@ -94,9 +98,12 @@ import type {
 import {
   auth,
   claimTradingLeaderboardUpdate,
+  db,
+  fetchActiveSeasonalEvent,
   fetchCloudProfile,
   fetchTopLeaderboard,
   joinOrCreateRankedQueue,
+  rankedClient,
   reportRankedMatchOutcome,
   saveCloudProfile,
   signInWithGooglePopup,
@@ -420,6 +427,7 @@ export interface GameStoreValue {
   tradingRankBadge: RankBadgeMeta;
   lastMatchRankSummary: MatchRankSummary | null;
   activeRankedMatchMeta: ActiveRankedMatchMeta | null;
+  activeSeasonalEvent: SeasonalEventConfig | null;
 
   // Cloud Account, Career Stats, Global Leaderboards & Ranked Online Matchmaking (v1.8)
   authUser: AuthUserSummary | null;
@@ -645,6 +653,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [activeRankedMatchMeta, setActiveRankedMatchMeta] = useState<ActiveRankedMatchMeta | null>(null);
   const activeRankedMatchMetaRef = useRef<ActiveRankedMatchMeta | null>(null);
   activeRankedMatchMetaRef.current = activeRankedMatchMeta;
+  const [activeSeasonalEvent, setActiveSeasonalEvent] = useState<SeasonalEventConfig | null>(() =>
+    isNewYearsSeason() ? DEFAULT_NEW_YEARS_2027_EVENT : null
+  );
+  const activeSeasonalEventRef = useRef<SeasonalEventConfig | null>(activeSeasonalEvent);
+  activeSeasonalEventRef.current = activeSeasonalEvent;
+  const rankedSkirmishSessionIdRef = useRef<string | null>(null);
   const rankStateRef = useRef<PlayerRankState>(rankState);
   rankStateRef.current = rankState;
   const rankingConfigRef = useRef<RankingConfig>(rankingConfig);
@@ -1085,6 +1099,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setAuthLoading(false);
 
       void (async () => {
+        void fetchActiveSeasonalEvent(db)
+          .then((ev) => {
+            if (alive) setActiveSeasonalEvent(ev);
+          })
+          .catch(() => {});
+
         try {
           const cloud = await fetchCloudProfile(summary.uid);
           if (!alive || authSyncSeqRef.current !== seq) return;
@@ -1266,7 +1286,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       try {
         const [canonical, themesRes, spritesRes, market, rankCfgRes] = await Promise.all([
           loadCanonicalData(),
-          fetch(assetUrl('data/map_themes.json?v=1.12.1'), { cache: 'no-cache' }).then((r) => {
+          fetch(assetUrl('data/map_themes.json?v=1.14.0'), { cache: 'no-cache' }).then((r) => {
             if (!r.ok) throw new Error(`map_themes.json HTTP ${r.status}`);
             return r.json() as Promise<MapThemesFile>;
           }),
@@ -1291,16 +1311,18 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           setRankingConfig(rankCfgRes);
         }
 
-        // Preload default map def (and limited-time Holiday Board during December)
-        const [defaultMap, holidayMap] = await Promise.all([
+        // Preload default map def (and seasonal Holiday / New Year's boards when active)
+        const [defaultMap, holidayMap, newYearsMap] = await Promise.all([
           loadMap('medium_ipo_trading_floor').catch(() => null),
           isSnowSeason() ? loadMap(HOLIDAY_MAP_ID).catch(() => null) : Promise.resolve(null),
+          isNewYearsSeason() ? loadMap(NEW_YEARS_MAP_ID).catch(() => null) : Promise.resolve(null),
         ]);
-        if (alive && (defaultMap || holidayMap)) {
+        if (alive && (defaultMap || holidayMap || newYearsMap)) {
           setMapsById((prev) => ({
             ...prev,
             ...(defaultMap ? { [defaultMap.map_id]: defaultMap } : {}),
             ...(holidayMap ? { [holidayMap.map_id]: holidayMap } : {}),
+            ...(newYearsMap ? { [newYearsMap.map_id]: newYearsMap } : {}),
           }));
         }
 
@@ -2136,6 +2158,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                       activeRankedMatchMetaRef.current?.opponentId ??
                       aiDifficultyToRankOpponent(setupConfig.difficulty),
                     result: matchOutcome,
+                    mapId: nextState.mapId,
+                    activeEvent: activeSeasonalEventRef.current,
                   },
                   cfg
                 )
@@ -2148,6 +2172,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                     result: matchOutcome,
                     turnCount: nextState.round,
                     mapTier: nextState.rules.tier,
+                    mapId: nextState.mapId,
+                    activeEvent: activeSeasonalEventRef.current,
                   },
                   cfg
                 );
@@ -2156,6 +2182,20 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             setRankState(recorded.state);
             saveRankState(recorded.state);
             setLastMatchRankSummary(recorded.summary);
+
+            if (isPaperMode && authUserRef.current && rankedSkirmishSessionIdRef.current) {
+              const sid = rankedSkirmishSessionIdRef.current;
+              rankedSkirmishSessionIdRef.current = null;
+              void rankedClient
+                .completeRankedSkirmish({
+                  sessionId: sid,
+                  outcome: matchOutcome,
+                  turnsPlayed: nextState.round,
+                })
+                .catch(() => {
+                  // Graceful fallback on Starter Tier where Cloud Functions v2 are not deployed
+                });
+            }
 
             if (isTradingMode && rankedQueueHandleRef.current) {
               rankedQueueHandleRef.current = null;
@@ -2177,6 +2217,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               sharesFormatted: badge.sharesFormatted,
               sharesDelta: recorded.summary.sharesDelta,
               sharesDeltaFormatted: recorded.summary.sharesDeltaFormatted,
+              eventBonusApplied: recorded.summary.eventBonusApplied,
+              eventMultiplier: recorded.summary.eventMultiplier,
+              appliedEventName: recorded.summary.appliedEventName,
               promoted: recorded.summary.promoted,
               demoted: recorded.summary.demoted,
               dampened: recorded.summary.dampened,
@@ -2552,6 +2595,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           if (merged.tier === 'medium_ranked' && isSnowSeason()) {
             tierMapIds.add(HOLIDAY_MAP_ID);
           }
+          if (merged.tier === 'medium_ranked' && isNewYearsSeason()) {
+            tierMapIds.add(NEW_YEARS_MAP_ID);
+          }
           const tierPool = Array.from(tierMapIds);
           const pickedMapId =
             tierPool.length > 0
@@ -2582,9 +2628,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         // Guarantee mapId belongs to the selected tier and is currently in season
         const isRequestedHolidayInSeason =
           cfg.mapId === HOLIDAY_MAP_ID && cfg.tier === 'medium_ranked' && isSnowSeason();
+        const isRequestedNewYearsInSeason =
+          cfg.mapId === NEW_YEARS_MAP_ID && cfg.tier === 'medium_ranked' && isNewYearsSeason();
         const mapEntry = data.mapIndex.maps.find((m) => m.map_id === cfg.mapId);
         if (
           !isRequestedHolidayInSeason &&
+          !isRequestedNewYearsInSeason &&
           (!mapEntry || mapEntry.tier !== cfg.tier || !isMapAvailableNow(mapEntry))
         ) {
           const fallbackForTier = data.mapIndex.maps.find(
@@ -2593,6 +2642,24 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           if (fallbackForTier) {
             cfg = { ...cfg, mapId: fallbackForTier.map_id };
           }
+        }
+
+        rankedSkirmishSessionIdRef.current = null;
+        if (cfg.mode === 'ranked_skirmish' && authUserRef.current) {
+          void rankedClient
+            .startRankedSkirmish({
+              aiDifficulty: rankedMeta?.opponentId ?? cfg.difficulty,
+              mapId: cfg.mapId,
+              mode: 'ranked',
+            })
+            .then((res) => {
+              if (res?.sessionId) {
+                rankedSkirmishSessionIdRef.current = res.sessionId;
+              }
+            })
+            .catch(() => {
+              // Non-fatal on Starter Tier where Cloud Functions v2 are not deployed
+            });
         }
 
         dailyChallengeRef.current = activeChallenge;
@@ -2721,6 +2788,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       );
       if (tier === 'medium_ranked' && isSnowSeason()) {
         tierMapSet.add(HOLIDAY_MAP_ID);
+      }
+      if (tier === 'medium_ranked' && isNewYearsSeason()) {
+        tierMapSet.add(NEW_YEARS_MAP_ID);
       }
       const mapIdsForTier = Array.from(tierMapSet);
 
@@ -3983,6 +4053,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       tradingRankBadge,
       lastMatchRankSummary,
       activeRankedMatchMeta,
+      activeSeasonalEvent,
       authUser,
       authLoading,
       authError,
@@ -4119,6 +4190,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       tradingRankBadge,
       lastMatchRankSummary,
       activeRankedMatchMeta,
+      activeSeasonalEvent,
       authUser,
       authLoading,
       authError,

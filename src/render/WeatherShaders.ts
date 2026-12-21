@@ -207,8 +207,11 @@ export class WeatherShaders {
     }
 
     const isHolidaySnow = this.weatherAccent === 'holiday_snow';
+    const isNewYearsConfetti = this.weatherAccent === 'new_years_confetti';
     const accentTint = isHolidaySnow
       ? '#f8fafc'
+      : isNewYearsConfetti
+        ? '#f7c468'
       : this.weatherAccent.includes('steam') || this.weatherAccent.includes('cooling')
         ? '#bae6fd'
         : this.weatherAccent.includes('confetti') || this.weatherAccent.includes('sun')
@@ -221,30 +224,30 @@ export class WeatherShaders {
 
     if (this.regime === 'calm') {
       this.moteMat.color.set(accentTint);
-      this.moteMat.opacity = isHolidaySnow ? 0.52 : 0.22;
-      this.moteMat.size = isHolidaySnow ? 0.22 : 0.12;
+      this.moteMat.opacity = isHolidaySnow ? 0.52 : isNewYearsConfetti ? 0.54 : 0.22;
+      this.moteMat.size = isHolidaySnow ? 0.22 : isNewYearsConfetti ? 0.21 : 0.12;
       this.rainLines.visible = false;
       this.panicRimMesh.visible = false;
     } else if (this.regime === 'normal') {
       this.moteMat.color.set(accentTint);
-      this.moteMat.opacity = isHolidaySnow ? 0.58 : 0.34;
-      this.moteMat.size = isHolidaySnow ? 0.24 : 0.15;
+      this.moteMat.opacity = isHolidaySnow ? 0.58 : isNewYearsConfetti ? 0.6 : 0.34;
+      this.moteMat.size = isHolidaySnow ? 0.24 : isNewYearsConfetti ? 0.23 : 0.15;
       this.rainLines.visible = false;
       this.panicRimMesh.visible = false;
     } else if (this.regime === 'elevated') {
-      this.moteMat.color.set(isHolidaySnow ? '#e0f2fe' : '#f59e0b');
-      this.moteMat.opacity = isHolidaySnow ? 0.62 : 0.42;
-      this.moteMat.size = isHolidaySnow ? 0.25 : 0.18;
+      this.moteMat.color.set(isHolidaySnow ? '#e0f2fe' : isNewYearsConfetti ? '#fef3c7' : '#f59e0b');
+      this.moteMat.opacity = isHolidaySnow ? 0.62 : isNewYearsConfetti ? 0.64 : 0.42;
+      this.moteMat.size = isHolidaySnow ? 0.25 : isNewYearsConfetti ? 0.24 : 0.18;
       this.rainLines.visible = false;
       this.panicRimMesh.visible = true;
       this.panicRimMat.color.set('#f59e0b');
     } else {
       // panic
-      this.moteMat.color.set(isHolidaySnow ? '#bae6fd' : '#ff5277');
-      this.moteMat.opacity = isHolidaySnow ? 0.66 : 0.46;
-      this.moteMat.size = isHolidaySnow ? 0.26 : 0.17;
+      this.moteMat.color.set(isHolidaySnow ? '#bae6fd' : isNewYearsConfetti ? '#fde047' : '#ff5277');
+      this.moteMat.opacity = isHolidaySnow ? 0.66 : isNewYearsConfetti ? 0.66 : 0.46;
+      this.moteMat.size = isHolidaySnow ? 0.26 : isNewYearsConfetti ? 0.25 : 0.17;
       this.rainLines.visible = true;
-      this.rainMat.color.set(isHolidaySnow ? '#e0f2fe' : '#fca5a5');
+      this.rainMat.color.set(isHolidaySnow ? '#e0f2fe' : isNewYearsConfetti ? '#fde68a' : '#fca5a5');
       this.rainMat.opacity = 0.36;
       this.panicRimMesh.visible = true;
       this.panicRimMat.color.set('#ff4d6a');

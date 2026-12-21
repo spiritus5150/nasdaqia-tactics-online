@@ -2468,8 +2468,167 @@ def build_holiday_exchange() -> tuple[np.ndarray, float]:
     )
 
 
+# 16. Midnight Countdown Plaza (New Year's 2027) — Glamorous Midnight Disco, Chimes & Choir (124 BPM, 74 bars = 143.23s)
+def build_new_years_2027() -> tuple[np.ndarray, float]:
+    bpm, bars = 124, 74
+    sb = ScoreBuilder(bpm, bars, swing=0.04, seed=2027)
+    sb.setup_channel(0, 36, vol=108, pan=64, reverb=18, chorus=8)    # Slap Funk Bass
+    sb.setup_channel(1, 5, vol=92, pan=42, reverb=42, chorus=22)     # Sparkling DX7 Champagne Rhodes
+    sb.setup_channel(2, 48, vol=88, pan=56, reverb=54, chorus=24)    # Sweeping Disco Strings
+    sb.setup_channel(3, 14, vol=92, pan=76, reverb=68, chorus=12)    # Midnight Countdown Tubular Bells
+    sb.setup_channel(4, 61, vol=96, pan=86, reverb=42, chorus=14)    # Celebratory Big-Band Brass Section
+    sb.setup_channel(5, 8, vol=86, pan=36, reverb=58, chorus=20)     # Celesta Champagne Sparkle Arps
+    sb.setup_channel(6, 56, vol=92, pan=70, reverb=46, chorus=10)    # Solo Fanfare Trumpet
+    sb.setup_channel(9, 0, vol=94, pan=64, reverb=32, chorus=0)      # Four-on-the-floor Midnight Disco Kit
+
+    prog_intro = ["Cmaj9", "Am9", "Dm9", "G9", "Cmaj9", "Am9", "Fmaj9", "G9"]  # 8
+    prog_16 = [
+        "Cmaj9", "Em7", "Fmaj9", "G9", "Am9", "Dm9", "Fmaj9", "G9",
+        "Cmaj9", "A7#9", "Dm9", "G9", "Em7", "Am9", "Dm9", "G9",
+    ]  # 16
+    prog_brk = [
+        "Am9", "Dm9", "G9", "Cmaj9", "Fmaj9", "Dm9", "Em7", "A7#9",
+        "Dm9", "Fmaj9", "G9", "G9",
+    ]  # 12
+    prog_out = ["Fmaj9", "G9", "Am9", "G9", "Fmaj9", "G9"]  # 6
+    full = prog_intro + prog_16 + prog_16 + prog_brk + prog_16 + prog_out  # 74 bars
+
+    disco_hook = [
+        [(0.0, "G", 5, 0.5), (0.5, "C", 6, 0.5), (1.0, "B", 5, 0.75), (2.0, "A", 5, 0.5), (2.5, "G", 5, 0.5), (3.0, "E", 5, 0.75)],
+        [(0.0, "F", 5, 0.5), (0.5, "A", 5, 0.5), (1.0, "C", 6, 1.0), (2.25, "B", 5, 0.5), (3.0, "A", 5, 0.75)],
+        [(0.0, "G", 5, 0.5), (0.5, "A", 5, 0.5), (1.0, "B", 5, 0.75), (2.0, "D", 6, 0.5), (2.5, "C", 6, 0.5), (3.0, "B", 5, 0.75)],
+        [(0.0, "C", 6, 0.75), (1.0, "G", 5, 0.75), (2.0, "E", 5, 1.25), (3.5, "G", 5, 0.4)],
+    ]
+    trumpet_solo = [
+        [(0.0, "E", 5, 0.5), (0.5, "G", 5, 0.5), (1.0, "C", 6, 0.75), (2.0, "B", 5, 0.5), (2.5, "A", 5, 0.5), (3.0, "G", 5, 0.75)],
+        [(0.0, "A", 5, 0.75), (1.0, "F", 5, 0.5), (1.5, "G", 5, 0.5), (2.0, "A", 5, 0.75), (3.0, "C", 6, 0.75)],
+        [(0.0, "B", 5, 0.5), (0.5, "D", 6, 0.5), (1.0, "C", 6, 1.0), (2.25, "A", 5, 0.5), (3.0, "G", 5, 0.75)],
+        [(0.0, "G", 5, 0.5), (0.75, "A", 5, 0.5), (1.5, "B", 5, 0.75), (2.5, "C", 6, 1.25)],
+    ]
+
+    for bar, sym in enumerate(full):
+        b0 = bar * 4.0
+        root, ch_notes = parse_chord_sym(sym, octave=4)
+        r_b = note(root, 2)
+        is_intro = bar < 8
+        is_b = 24 <= bar < 40
+        is_brk = 40 <= bar < 52
+        is_climax = 52 <= bar < 68
+
+        # Octave disco slap bass
+        if not (is_intro and bar < 4):
+            for step in range(8):
+                pitch = r_b if step % 2 == 0 else r_b + 12
+                vel = 104 if step % 2 == 0 else 86
+                sb.add_note(0, pitch, b0 + step * 0.5, 0.42, vel=vel)
+        else:
+            sb.add_note(0, r_b, b0, 1.8, vel=92)
+            sb.add_note(0, r_b + 7, b0 + 2.0, 1.6, vel=84)
+
+        # Champagne Rhodes comping
+        sb.add_chord(1, ch_notes, b0 + 0.0, 0.9, vel=78)
+        sb.add_chord(1, ch_notes, b0 + 1.5, 0.85, vel=74)
+        sb.add_chord(1, ch_notes, b0 + 2.75, 0.95, vel=76)
+
+        # Sweeping disco strings
+        if is_b or is_climax or bar >= 68:
+            sb.add_chord(2, [n + 12 for n in ch_notes[:3]], b0, 3.7, vel=80 if is_b else 88)
+            sb.expr_ramp(2, b0, b0 + 3.7, 88, 120, steps=6)
+
+        # Midnight countdown tubular bells on section anchors & climax
+        if bar % 4 == 0 or (is_climax and bar % 2 == 0) or bar in (6, 7, 50, 51):
+            sb.add_note(3, note(root, 4), b0 + 0.0, 1.6, vel=88 if is_climax else 78)
+            if is_climax or bar in (7, 51):
+                sb.add_note(3, note(root, 5), b0 + 2.0, 1.4, vel=86)
+
+        # Celebratory brass stabs & fanfare
+        if (is_b or is_climax) and (bar % 2 == 0 or is_climax):
+            sb.add_chord(4, ch_notes[:3], b0 + 0.0, 0.35, vel=94 if is_climax else 86)
+            sb.add_chord(4, ch_notes[:3], b0 + 1.5, 0.30, vel=88)
+            sb.add_chord(4, ch_notes[:3], b0 + 2.5, 0.45, vel=96 if is_climax else 88)
+
+        # Celesta champagne sparkle arpeggio / melody
+        if is_intro or is_brk:
+            for idx, n in enumerate(ch_notes):
+                sb.add_note(5, n + 12, b0 + idx * 0.5, 0.55, vel=82)
+        else:
+            for off, nm, oc, d in disco_hook[bar % 4]:
+                sb.add_note(5, note(nm, oc), b0 + off, d, vel=88 if is_climax else 82)
+
+        # Solo fanfare trumpet in breakdown & climax counter-melody
+        if is_brk or is_climax:
+            for off, nm, oc, d in trumpet_solo[(bar - 40) % 4]:
+                sb.add_note(6, note(nm, oc), b0 + off, d, vel=94 if is_brk else 84)
+
+        # Four-on-the-floor disco drums + tambourine shimmer
+        if not (is_intro and bar < 4):
+            for q in range(4):
+                sb.add_drum(36, b0 + q, 102 if q in (0, 2) else 94)
+            sb.add_drum(38, b0 + 1.0, 88)
+            sb.add_drum(38, b0 + 3.0, 92)
+            for e in range(8):
+                hat = 46 if e % 2 == 1 else 42
+                sb.add_drum(hat, b0 + e * 0.5, 76 if e % 2 == 1 else 62)
+                if (is_b or is_climax) and e % 2 == 1:
+                    sb.add_drum(54, b0 + e * 0.5, 58)
+            if bar in (7, 23, 39, 51, 67, 73):
+                sb.add_drum(49, b0 + 3.5, 88)
+            if bar in (8, 24, 40, 52, 68):
+                sb.add_drum(49, b0, 94)
+
+    def dsp_new_years(n: int, dur_s: float) -> np.ndarray:
+        buf = np.zeros((n, 2), dtype=np.float32)
+        spb = 60.0 / bpm
+        bell_hi = synth_nyse_bell(0.75, 1567.98)  # G6 champagne bell
+        bell_c = synth_nyse_bell(0.70, 1046.50)   # C6 midnight chime
+        # Countdown chime cadence at intro, pre-climax, and climax drops
+        for bar in (0, 7, 8, 24, 40, 51, 52, 60, 68):
+            _add_stereo(buf, bar * 4 * spb, bell_hi, gain=0.14, pan=0.35)
+            _add_stereo(buf, (bar * 4 + 1.0) * spb, bell_c, gain=0.12, pan=-0.35)
+        return buf
+
+    def build_new_years_choir(d_s: float) -> np.ndarray:
+        ens = cs.ChoirEnsemble(sr=SR, seed=20270)
+        spb = 60.0 / bpm
+        events: list[cs.ChoirEvent] = []
+        # Soaring celebratory SATB pads on Chorus B (bars 24-39) and Grand Midnight Climax (bars 52-67)
+        for bar in list(range(24, 40, 2)) + list(range(52, 68, 2)):
+            sym = full[bar]
+            _, ch_notes = parse_chord_sym(sym, octave=4)
+            t0 = bar * 4.0 * spb
+            dur_bar = 7.6 * spb
+            is_cli = bar >= 52
+            voicing = [ch_notes[0] - 12, ch_notes[0], ch_notes[1], ch_notes[2] + 12]
+            events.append(
+                cs.make_pad_chord(
+                    t0,
+                    dur_bar,
+                    voicing,
+                    vowel="ah" if is_cli else "oh",
+                    gain=0.74 if is_cli else 0.56,
+                    voices_per_note=4,
+                    attack_s=0.32,
+                    release_s=0.60,
+                )
+            )
+        return ens.render_events(events, d_s, reverb_wet=0.44, rt60=2.3, wrap_loop=True)
+
+    return _finalize_midi_track(
+        "mus_map_new_years_2027",
+        sb,
+        fs_gain=0.72,
+        reverb_room=0.54,
+        reverb_level=0.40,
+        dsp_fn=dsp_new_years,
+        choir_fn=build_new_years_choir,
+        is_loop=True,
+        choir_mix=0.56,
+        widen=0.25,
+    )
+
+
 # ---------------------------------------------------------------------------
-# Master Catalog (All 15 Tracks)
+# Master Catalog (All 16 Tracks)
 # ---------------------------------------------------------------------------
 
 TRACKS: list[TrackSpec] = [
@@ -2489,6 +2648,8 @@ TRACKS: list[TrackSpec] = [
               "Extended 2:29 future-funk: sunlit atrium DX7 intro, bouncy slap bass, skybridge flute/synth duet, espresso-bar Rhodes solo breakdown & golden-hour climax.", build_cloud_campus, map_id="medium_cloud_campus"),
     TrackSpec("mus_map_holiday_exchange", "Winter Bell Exchange", "Festive Synth-Jazz, Orchestral Chimes & Choir", 118, True, True, "Festive, wintry, joyful",
               "Extended 2:22 seasonal holiday suite: celesta snowfall intro, upright jazz bass & sleigh-bell groove, glockenspiel breakdown, tubular bells & warm SATB holiday choir climax.", build_holiday_exchange, map_id="medium_holiday_exchange"),
+    TrackSpec("mus_map_new_years_2027", "Midnight Bell Countdown", "Glamorous Midnight Disco, Chimes & Choir", 124, True, True, "Glamorous, celebratory, electric",
+              "Extended 2:23 New Year's celebration suite: midnight chime countdown intro, slap funk bass & sweeping disco strings, solo fanfare trumpet, champagne celesta & soaring SATB Nasdaqia choir climax.", build_new_years_2027, map_id="medium_new_years_2027"),
     TrackSpec("mus_map_wall_street_corridor", "Bull Run Boulevard", "Orchestral Disco / Big-Band Funk", 124, True, False, "Triumphant, brassy, high-roller",
               "Extended 2:27 big-band disco: ticker parade brass intro, sweeping violins, two-chorus alto saxophone spotlight solo & full Bull-Run shout chorus with Nasdaqia trumpet fanfare.", build_wall_street_corridor, map_id="large_wall_street_corridor"),
     TrackSpec("mus_map_fab_foundry", "EUV Foundry Requiem", "Industrial Orchestral & War Choir", 130, True, True, "Fierce, volcanic, relentless",

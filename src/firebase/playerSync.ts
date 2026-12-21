@@ -24,6 +24,7 @@ import {
 } from 'firebase/firestore';
 import {
   getTierForShares,
+  isNewYearsSeason,
   sanitizeTraderHandle,
   type Faction,
   type RankTierId,
@@ -283,11 +284,12 @@ export async function syncLeaderboardEntry(
     let nextPaperShares = prevPaperShares;
     let nextPaperStreak = prevPaperStreak;
     if (deltaPaperGames > 0) {
-      const maxDelta = deltaPaperGames * 32;
+      const maxGainDelta = deltaPaperGames * (isNewYearsSeason() ? 64 : 32);
+      const maxLossDelta = deltaPaperGames * 32;
       nextPaperShares = clampNumber(
         entry.paperShares,
-        Math.max(0, prevPaperShares - maxDelta),
-        Math.min(10000, prevPaperShares + maxDelta)
+        Math.max(0, prevPaperShares - maxLossDelta),
+        Math.min(10000, prevPaperShares + maxGainDelta)
       );
       nextPaperStreak = clampNumber(
         entry.paperStreak,

@@ -98,8 +98,8 @@ export interface MapThemeEntry {
   blenderPerimeterAssets?: string[];
   weatherAccent: string;
   accentColor?: string;
-  tileSet?: 'production' | 'christmas';
-  seasonal?: 'december';
+  tileSet?: 'production' | 'christmas' | 'newyears';
+  seasonal?: 'december' | 'new_years';
 }
 
 /** Matches `public/data/map_themes.json` root structure */

@@ -12,6 +12,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getFunctions, type Functions } from 'firebase/functions';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export const app: FirebaseApp =
@@ -20,6 +21,8 @@ export const app: FirebaseApp =
 export const auth: Auth = getAuth(app);
 
 export const db: Firestore = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+export const functions: Functions = getFunctions(app, 'us-central1');
 
 export enum OperationType {
   CREATE = 'create',

@@ -287,7 +287,13 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isNewYears2xWindow() {
+      return request.time >= timestamp.date(2026, 12, 31)
+        && request.time < timestamp.date(2027, 1, 3);
+    }
+
     function isValidPaperSyncDelta(prev, next) {
+      let maxGainPerGame = isNewYears2xWindow() ? 64 : 32;
       return next.paperGames >= prev.paperGames
         && next.paperWins >= prev.paperWins
         && next.paperLosses >= prev.paperLosses
@@ -299,13 +305,14 @@ service cloud.firestore {
             && next.paperShares == prev.paperShares
             && next.paperStreak == prev.paperStreak)
           || (next.paperGames > prev.paperGames
-            && next.paperShares - prev.paperShares <= (next.paperGames - prev.paperGames) * 32
+            && next.paperShares - prev.paperShares <= (next.paperGames - prev.paperGames) * maxGainPerGame
             && prev.paperShares - next.paperShares <= (next.paperGames - prev.paperGames) * 32));
     }
 
     function isValidConfirmedTradingUpdate(ticketId) {
       let beforeTicket = get(/databases/$(database)/documents/ranked_queue/$(ticketId)).data;
       let afterTicket = getAfter(/databases/$(database)/documents/ranked_queue/$(ticketId)).data;
+      let maxWinGain = (beforeTicket.mapId == 'medium_new_years_2027' && isNewYears2xWindow()) ? 80 : 40;
       return beforeTicket.status == 'completed'
         && afterTicket.status == 'completed'
         && ((beforeTicket.hostUid == request.auth.uid
@@ -321,7 +328,7 @@ service cloud.firestore {
             && request.resource.data.tradingWins == resource.data.tradingWins + 1
             && request.resource.data.tradingLosses == resource.data.tradingLosses
             && request.resource.data.tradingShares >= resource.data.tradingShares
-            && request.resource.data.tradingShares <= resource.data.tradingShares + 40
+            && request.resource.data.tradingShares <= resource.data.tradingShares + maxWinGain
             && ((resource.data.tradingStreak > 0
                 && request.resource.data.tradingStreak == resource.data.tradingStreak + 1)
               || (resource.data.tradingStreak <= 0
@@ -650,6 +657,276 @@ service cloud.firestore {
               'guestTradingClaimed',
               'updatedAt'
             ])));
+    }
+
+    // ------------------------------------------------------------------
+    // Ranked Firebase Kit v1.0 — Config, Server Leaderboards, Sessions, Profiles & Matches
+    // ------------------------------------------------------------------
+    function protectedRankedUserFields() {
+      return [
+        'paperRank',
+        'paperWins',
+        'paperLosses',
+        'paperRating',
+        'tradingRank',
+        'tradingWins',
+        'tradingLosses',
+        'tradingRating',
+        'wins',
+        'losses',
+        'draws',
+        'elo',
+        'mmr',
+        'rating',
+        'streak',
+        'rank',
+        'stats',
+        'isAdmin',
+        'role',
+        'paperTradingShares',
+        'paperTradingTier',
+        'paperTradingWins',
+        'paperTradingLosses',
+        'paperTradingStreak',
+        'paperTradingBestStreak',
+        'tradingShares',
+        'tradingTier',
+        'tradingWins',
+        'tradingLosses',
+        'tradingStreak',
+        'tradingBestStreak',
+        'tradingPlaylists',
+        'lastRankedSkirmishAt',
+        'lastRankedMatchAt'
+      ];
+    }
+
+    function allowedCosmeticUserFields() {
+      return [
+        'handle',
+        'favoriteFaction',
+        'displayName',
+        'avatarUrl',
+        'preferredPlaylist',
+        'uiPrefs',
+        'updatedAt'
+      ];
+    }
+
+    function hasValidCosmeticUserValues(data) {
+      let handleOk = !('handle' in data)
+        || isValidTraderHandle(data.handle);
+      let factionOk = !('favoriteFaction' in data)
+        || (data.favoriteFaction is string
+          && data.favoriteFaction in ['appla', 'micro', 'alpha', 'metty', 'nivi']);
+      let displayNameOk = !('displayName' in data)
+        || (data.displayName is string && data.displayName.size() <= 64);
+      let avatarOk = !('avatarUrl' in data)
+        || (data.avatarUrl is string
+          && data.avatarUrl.size() <= 512
+          && (data.avatarUrl == '' || data.avatarUrl.matches('^https://.*')));
+      let playlistOk = !('preferredPlaylist' in data)
+        || (data.preferredPlaylist is string
+          && data.preferredPlaylist in ['small_cap', 'mid_cap', 'large_cap']);
+      let uiPrefsOk = !('uiPrefs' in data)
+        || (data.uiPrefs is map
+          && data.uiPrefs.keys().hasOnly([
+            'soundEnabled',
+            'musicEnabled',
+            'reducedMotion',
+            'lowFx',
+            'theme',
+            'cameraMode'
+          ])
+          && (!('soundEnabled' in data.uiPrefs) || data.uiPrefs.soundEnabled is bool)
+          && (!('musicEnabled' in data.uiPrefs) || data.uiPrefs.musicEnabled is bool)
+          && (!('reducedMotion' in data.uiPrefs) || data.uiPrefs.reducedMotion is bool)
+          && (!('lowFx' in data.uiPrefs) || data.uiPrefs.lowFx is bool)
+          && (!('theme' in data.uiPrefs) || (data.uiPrefs.theme is string && data.uiPrefs.theme in ['day', 'night', 'auto']))
+          && (!('cameraMode' in data.uiPrefs) || (data.uiPrefs.cameraMode is string && data.uiPrefs.cameraMode in ['iso', 'topdown'])));
+      return handleOk && factionOk && displayNameOk && avatarOk && playlistOk && uiPrefsOk;
+    }
+
+    match /config/market_state {
+      allow get: if true;
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /config/events {
+      allow get: if true;
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /config/{docId} {
+      allow read, write: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow delete: if false;
+
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(allowedCosmeticUserFields())
+        && !request.resource.data.keys().hasAny(protectedRankedUserFields())
+        && hasValidCosmeticUserValues(request.resource.data)
+        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time);
+
+      allow update: if isOwner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedRankedUserFields())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedCosmeticUserFields())
+        && hasValidCosmeticUserValues(request.resource.data)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
+          || request.resource.data.updatedAt == request.time);
+    }
+
+    match /leaderboards/{board}/entries/{uid} {
+      allow get, list: if board in ['paper_trading', 'trading_rank'];
+      allow write: if false;
+    }
+
+    match /ranked_matches/{matchId} {
+      allow get, list: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /skirmish_sessions/{sessionId} {
+      allow get, list: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /matches/{matchId} {
+      function isMatchParticipant(data) {
+        return isAuthenticated()
+          && (request.auth.uid == data.player1Uid
+            || (data.player2Uid is string && data.player2Uid != '' && request.auth.uid == data.player2Uid));
+      }
+
+      function protectedMatchFields() {
+        return [
+          'rankedFinalized',
+          'rankedFinalizedAt',
+          'sharesDelta',
+          'eventBonusApplied',
+          'reportedOutcomes',
+          'winnerUid',
+          'disputedAt'
+        ];
+      }
+
+      function immutableMatchFields() {
+        return [
+          'player1Uid',
+          'player2Uid',
+          'playlist',
+          'mapId',
+          'visibility',
+          'createdAt',
+          'locked_market_state'
+        ];
+      }
+
+      function isValidMatchCreateSchema(data) {
+        return data.keys().hasAll([
+            'player1Uid',
+            'player2Uid',
+            'status',
+            'visibility',
+            'playlist',
+            'mapId',
+            'createdAt',
+            'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'player1Uid',
+            'player2Uid',
+            'status',
+            'visibility',
+            'playlist',
+            'mapId',
+            'turn',
+            'stateJson',
+            'locked_market_state',
+            'createdAt',
+            'updatedAt'
+          ])
+          && data.player1Uid is string
+          && data.player1Uid.size() >= 1
+          && data.player1Uid.size() <= 128
+          && data.player2Uid is string
+          && data.player2Uid == ''
+          && data.status == 'waiting'
+          && data.visibility is string
+          && data.visibility in ['public', 'private']
+          && data.playlist is string
+          && data.playlist in ['small_cap', 'mid_cap', 'large_cap']
+          && data.mapId is string
+          && data.mapId.size() >= 1
+          && data.mapId.size() <= 64
+          && (!('turn' in data) || (data.turn is int && data.turn >= 0 && data.turn <= 500))
+          && (!('stateJson' in data) || (data.stateJson is string && data.stateJson.size() <= 32000))
+          && (!('locked_market_state' in data)
+            || (data.locked_market_state is string && data.locked_market_state.size() <= 8000))
+          && data.createdAt == request.time
+          && data.updatedAt == request.time;
+      }
+
+      function isValidMatchUpdateValues(data) {
+        return data.status is string
+          && data.status in ['waiting', 'active', 'cancelled']
+          && (!('turn' in data) || (data.turn is int && data.turn >= 0 && data.turn <= 500))
+          && (!('stateJson' in data) || (data.stateJson is string && data.stateJson.size() <= 32000))
+          && data.updatedAt == request.time;
+      }
+
+      allow get, list: if isAuthenticated()
+        && (isMatchParticipant(resource.data)
+          || resource.data.visibility == 'public');
+
+      allow create: if isAuthenticated()
+        && request.resource.data.player1Uid == request.auth.uid
+        && !request.resource.data.keys().hasAny(protectedMatchFields())
+        && isValidMatchCreateSchema(request.resource.data);
+
+      // Participant gameplay update (strictly immutable metadata, cannot unilaterally complete, cannot touch server fields)
+      allow update: if isMatchParticipant(resource.data)
+        && resource.data.status in ['waiting', 'active']
+        && resource.data.get('rankedFinalized', false) == false
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedMatchFields())
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(immutableMatchFields())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'turn',
+          'stateJson',
+          'status',
+          'updatedAt'
+        ])
+        && (request.resource.data.status == resource.data.status
+          || (resource.data.status == 'waiting'
+            && request.auth.uid == resource.data.player1Uid
+            && request.resource.data.status == 'cancelled'))
+        && isValidMatchUpdateValues(request.resource.data);
+
+      // Public guest seat claim on a waiting public match
+      allow update: if isAuthenticated()
+        && resource.data.status == 'waiting'
+        && resource.data.visibility == 'public'
+        && resource.data.get('rankedFinalized', false) == false
+        && request.auth.uid != resource.data.player1Uid
+        && resource.data.player2Uid == ''
+        && request.resource.data.player2Uid == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'player2Uid',
+          'status',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAuthenticated()
+        && resource.data.player1Uid == request.auth.uid
+        && resource.data.status == 'waiting';
     }
 
     match /{document=**} {

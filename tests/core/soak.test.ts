@@ -303,7 +303,7 @@ describe('500-match randomized soak simulation', () => {
     'completes 500 matches across all 10 maps and 3 tiers with 0 exceptions, 0 zero-CP soft-locks, bounded rounds, and deterministic replay hashes',
     () => {
       const mapList = Object.values(mapsById);
-      expect(mapList).toHaveLength(10);
+      expect(mapList).toHaveLength(11);
 
       let totalMatches = 0;
       let totalSoftLocks = 0;

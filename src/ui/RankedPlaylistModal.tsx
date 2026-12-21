@@ -45,6 +45,7 @@ export const RankedPlaylistModal: React.FC = () => {
     rankedQueueState,
     startRankedOnlineQueue,
     cancelRankedOnlineQueue,
+    activeSeasonalEvent,
   } = useGameStore();
 
   const [selectedTier, setSelectedTier] = useState<MatchTierId>('medium_ranked');
@@ -147,6 +148,17 @@ export const RankedPlaylistModal: React.FC = () => {
         </div>
 
         <div className="modal-body">
+          {activeSeasonalEvent && (
+            <div className="seasonal-event-strip" data-testid="ranked-playlist-2x-banner">
+              <span className="pill pill-hype">
+                NEW YEAR&apos;S 2027 · {activeSeasonalEvent.sharesMultiplier}× SHARES ACTIVE
+              </span>
+              <span>
+                Win Ranked matches on <strong>Midnight Countdown Plaza</strong> (Dec 31 – Jan 1) for {activeSeasonalEvent.sharesMultiplier}× Shares.
+              </span>
+            </div>
+          )}
+
           {/* Current Rank Status Strip */}
           <button
             type="button"

@@ -1,0 +1,23 @@
+{
+  "events": [
+    {
+      "id": "new_years_2027",
+      "name": "New Year's 2027 \u2014 2\u00d7 Shares",
+      "active": true,
+      "startsAtIso": "2026-12-31T00:00:00-08:00",
+      "endsAtIso": "2027-01-01T23:59:59-08:00",
+      "mapIds": [
+        "medium_new_years_2027",
+        "new_years_2027",
+        "ny_times_square_2027",
+        "new_years_eve_plaza"
+      ],
+      "sharesMultiplier": 2.0,
+      "winsOnly": true,
+      "appliesTo": [
+        "paper_trading",
+        "trading_rank"
+      ]
+    }
+  ]
+}

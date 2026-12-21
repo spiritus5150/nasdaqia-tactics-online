@@ -138,7 +138,7 @@ async function fetchJson<T>(relPath: string, options?: LoadOptions): Promise<T> 
       !options?.fetchFn &&
       relPath.endsWith('.json') &&
       !rawUrl.includes('?');
-    const url = shouldBust ? `${rawUrl}?v=1.12.1` : rawUrl;
+    const url = shouldBust ? `${rawUrl}?v=1.14.0` : rawUrl;
     try {
       const res = await fetcher(url, {
         cache: options?.cacheMode ?? 'default',

@@ -30,7 +30,12 @@ export type BlenderPerimeterAssetId =
   | 'xmas_prop_hq_tower'
   | 'xmas_prop_streetlight'
   | 'xmas_prop_snowbank'
-  | 'xmas_prop_arch_gate';
+  | 'xmas_prop_arch_gate'
+  | 'nye_prop_countdown_tower'
+  | 'nye_prop_light_arch'
+  | 'nye_prop_champagne_table'
+  | 'nye_prop_firework_burst'
+  | 'nye_prop_marquee_2027';
 
 interface BlenderPropSpec {
   /** Normalized top opaque Y in 512x512 iso_25d cutout (0 = top) */
@@ -102,6 +107,45 @@ const BLENDER_PERIMETER_SPECS: Readonly<Record<BlenderPerimeterAssetId, BlenderP
   },
   xmas_prop_snowbank: { topY: 169 / 512, bottomY: 376 / 512, anchorY: 0.56, shadowRx: 0.34, shadowRz: 0.22 },
   xmas_prop_arch_gate: { topY: 81 / 512, bottomY: 428 / 512, anchorY: 0.68, shadowRx: 0.32, shadowRz: 0.18 },
+  nye_prop_countdown_tower: {
+    topY: 111 / 512,
+    bottomY: 439 / 512,
+    anchorY: 0.78,
+    shadowRx: 0.28,
+    shadowRz: 0.24,
+    nightGlow: { nx: 0.5, ny: 0.27, color: '#f7c468', radius: 0.16, opacity: 0.55 },
+  },
+  nye_prop_light_arch: {
+    topY: 81 / 512,
+    bottomY: 431 / 512,
+    anchorY: 0.72,
+    shadowRx: 0.34,
+    shadowRz: 0.2,
+    nightGlow: { nx: 0.5, ny: 0.28, color: '#fbbf24', radius: 0.18, opacity: 0.44 },
+  },
+  nye_prop_champagne_table: {
+    topY: 84 / 512,
+    bottomY: 427 / 512,
+    anchorY: 0.74,
+    shadowRx: 0.26,
+    shadowRz: 0.24,
+  },
+  nye_prop_firework_burst: {
+    topY: 111 / 512,
+    bottomY: 450 / 512,
+    anchorY: 0.78,
+    shadowRx: 0.26,
+    shadowRz: 0.24,
+    nightGlow: { nx: 0.5, ny: 0.32, color: '#fde047', radius: 0.2, opacity: 0.58 },
+  },
+  nye_prop_marquee_2027: {
+    topY: 113 / 512,
+    bottomY: 415 / 512,
+    anchorY: 0.7,
+    shadowRx: 0.36,
+    shadowRz: 0.2,
+    nightGlow: { nx: 0.5, ny: 0.44, color: '#f7c468', radius: 0.2, opacity: 0.48 },
+  },
 };
 
 interface BlenderPropVisual {
@@ -283,6 +327,9 @@ export class PropsBuilder {
         break;
       case 'medium_holiday_exchange':
         this.buildHolidayExchange(halfW, halfD, isNight);
+        break;
+      case 'medium_new_years_2027':
+        this.buildNewYearsPlaza(halfW, halfD, isNight);
         break;
       case 'large_wall_street_corridor':
         this.buildWallStreetCorridor(halfW, halfD, isNight);
@@ -2703,6 +2750,11 @@ export class PropsBuilder {
         break;
       }
 
+      case 'medium_new_years_2027': {
+        addRimGlow('#f7c468', 2.85, 2.95, 1.5);
+        break;
+      }
+
       default:
         break;
     }
@@ -2849,6 +2901,198 @@ export class PropsBuilder {
     addGiftCrate(-halfW - 1.7, 0.85, 0.46, 0.38, 0.46, giftPalette[1], -0.25);
     addGiftCrate(halfW + 1.3, 0.35, 0.56, 0.46, 0.56, giftPalette[2], -0.22);
     addGiftCrate(halfW + 1.7, 0.85, 0.46, 0.38, 0.46, giftPalette[0], 0.3);
+  }
+
+  private buildNewYearsPlaza(halfW: number, halfD: number, isNight: boolean): void {
+    const yBase = -0.075;
+    // Obsidian-gold luxury perimeter apron
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.85,
+      2.95,
+      1.5,
+      isNight ? '#1d222e' : '#2e3545',
+      isNight ? '#11151f' : '#1e2433',
+      yBase,
+      0.44,
+      '#c9a24b'
+    );
+
+    // North scrolling Midnight Countdown ticker marquee
+    const marqueeZ = -halfD - 1.25;
+    const tickerTex = this.makeCanvasTex(512, 64, (ctx, w, h) => {
+      ctx.fillStyle = '#121722';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#f7c468';
+      ctx.font = '700 24px "JetBrains Mono", monospace';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MIDNIGHT COUNTDOWN PLAZA  ·  2027  ·  2X SHARES EVENT  ·  DEC 31 - JAN 1  ·  ', 10, h / 2);
+    });
+    tickerTex.wrapS = THREE.RepeatWrapping;
+    const tickerFrame = new THREE.Mesh(
+      this.track(new THREE.BoxGeometry(5.6, 0.36, 0.14)),
+      this.makeStdMat('#c9a24b', { roughness: 0.32, metalness: 0.72 })
+    );
+    tickerFrame.position.set(0, yBase + 0.24, marqueeZ);
+    const tickerMat = this.makeBasicMat('#ffffff', { map: tickerTex, toneMapped: false });
+    const tickerMesh = new THREE.Mesh(this.track(new THREE.PlaneGeometry(5.35, 0.24)), tickerMat);
+    tickerMesh.position.set(0, yBase + 0.24, marqueeZ + 0.08);
+    this.group.add(tickerFrame, tickerMesh);
+    this.scrollTexes.push({ tex: tickerTex, speedX: 0.13 });
+
+    // Blender Cycles New Year's Perimeter Pack — ALL 5 Hero Assets
+    const dt = '#ffffff';
+    const nt = '#d8d0be';
+    const warmNt = '#e6dec8';
+
+    // 1. North Centerpiece Illuminated "2027" Marquee Sign (`nye_prop_marquee_2027`)
+    this.addBlenderProp({
+      assetId: 'nye_prop_marquee_2027',
+      x: 0,
+      z: -halfD - 2.05,
+      size: 4.5,
+      isNight,
+      yBase,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+
+    // 2. Twin Times-Square-style Countdown Ball Towers (`nye_prop_countdown_tower`) flanking North Plaza
+    this.addBlenderProp({
+      assetId: 'nye_prop_countdown_tower',
+      x: -halfW * 0.62,
+      z: -halfD - 1.92,
+      size: 5.4,
+      isNight,
+      yBase,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+    this.addBlenderProp({
+      assetId: 'nye_prop_countdown_tower',
+      x: halfW * 0.62,
+      z: -halfD - 1.92,
+      size: 5.4,
+      isNight,
+      yBase,
+      flipX: true,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+
+    // 3. Sculpted Golden Firework Starburst Pedestals (`nye_prop_firework_burst`) on NW & NE outer corners
+    this.addBlenderProp({
+      assetId: 'nye_prop_firework_burst',
+      x: -halfW - 1.55,
+      z: -halfD - 1.75,
+      size: 4.1,
+      isNight,
+      yBase,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+    this.addBlenderProp({
+      assetId: 'nye_prop_firework_burst',
+      x: halfW + 1.55,
+      z: -halfD - 1.75,
+      size: 4.1,
+      isNight,
+      yBase,
+      flipX: true,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+
+    // 4. Ceremonial Illuminated String-Light Arches (`nye_prop_light_arch`) along West & East mid-flanks
+    this.addBlenderProp({
+      assetId: 'nye_prop_light_arch',
+      x: -halfW - 1.72,
+      z: -3.2,
+      size: 3.65,
+      isNight,
+      yBase,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+    this.addBlenderProp({
+      assetId: 'nye_prop_light_arch',
+      x: halfW + 1.72,
+      z: -3.2,
+      size: 3.65,
+      isNight,
+      yBase,
+      flipX: true,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+    this.addBlenderProp({
+      assetId: 'nye_prop_light_arch',
+      x: -halfW - 1.72,
+      z: 4.8,
+      size: 3.55,
+      isNight,
+      yBase,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+    this.addBlenderProp({
+      assetId: 'nye_prop_light_arch',
+      x: halfW + 1.72,
+      z: 4.8,
+      size: 3.55,
+      isNight,
+      yBase,
+      flipX: true,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+
+    // 5. VIP Champagne Cocktail Tables (`nye_prop_champagne_table`) along flanks + low South rim corners (y <= 0.65)
+    this.addBlenderProp({
+      assetId: 'nye_prop_champagne_table',
+      x: -halfW - 1.55,
+      z: 0.8,
+      size: 2.05,
+      isNight,
+      yBase,
+      dayTint: dt,
+      nightTint: nt,
+    });
+    this.addBlenderProp({
+      assetId: 'nye_prop_champagne_table',
+      x: halfW + 1.55,
+      z: 0.8,
+      size: 2.05,
+      isNight,
+      yBase,
+      flipX: true,
+      dayTint: dt,
+      nightTint: nt,
+    });
+    this.addBlenderProp({
+      assetId: 'nye_prop_champagne_table',
+      x: -halfW * 0.72,
+      z: halfD + 1.05,
+      size: 1.28,
+      isNight,
+      yBase,
+      southCapY: 0.65,
+      dayTint: dt,
+      nightTint: nt,
+    });
+    this.addBlenderProp({
+      assetId: 'nye_prop_champagne_table',
+      x: halfW * 0.72,
+      z: halfD + 1.05,
+      size: 1.28,
+      isNight,
+      yBase,
+      flipX: true,
+      southCapY: 0.65,
+      dayTint: dt,
+      nightTint: nt,
+    });
   }
 
   private clear(): void {

@@ -39,6 +39,7 @@ const ALL_TEN_MAP_IDS = [
   'medium_antitrust_canyon',
   'medium_cloud_campus',
   'medium_holiday_exchange',
+  'medium_new_years_2027',
   'large_wall_street_corridor',
   'large_fab_foundry',
   'large_metaverse_plaza',
@@ -109,6 +110,14 @@ describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 10-board wi
 
     const usedAssets = new Set<string>();
 
+    const newYearsManifestPath = path.join(
+      publicDir,
+      'assets/tiles/newyears/newyears_manifest.json'
+    );
+    const newYearsManifest = JSON.parse(fs.readFileSync(newYearsManifestPath, 'utf-8')) as {
+      assets: Record<string, unknown>;
+    };
+
     for (const mapId of ALL_TEN_MAP_IDS) {
       const entry = themes.maps[mapId];
       expect(entry, `Missing map theme: ${mapId}`).toBeDefined();
@@ -116,10 +125,16 @@ describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 10-board wi
       const assets = entry.blenderPerimeterAssets ?? [];
       expect(assets.length, `Expected >= 5 Blender perimeter assets on ${mapId}`).toBeGreaterThanOrEqual(5);
       expect(assets).toContain('frame_corner');
-      expect(assets).toContain('frame_edge_flank');
+      if (mapId === 'medium_new_years_2027') {
+        expect(assets).toContain('nye_prop_confetti_trim');
+      } else {
+        expect(assets).toContain('frame_edge_flank');
+      }
 
       for (const assetId of assets) {
-        expect(manifest.assets[assetId], `Unknown asset "${assetId}" on ${mapId}`).toBeDefined();
+        const known =
+          Boolean(manifest.assets[assetId]) || Boolean(newYearsManifest.assets[assetId]);
+        expect(known, `Unknown asset "${assetId}" on ${mapId}`).toBe(true);
         usedAssets.add(assetId);
       }
     }

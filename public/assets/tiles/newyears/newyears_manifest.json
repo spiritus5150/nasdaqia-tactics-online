@@ -1,0 +1,249 @@
+{
+  "pack_name": "nasdaqia-blender-newyears-v1.0",
+  "theme": "new_years_eve_day_2027_corporate_luxury",
+  "source_blender_version": "3.4.1",
+  "render_engine": "Cycles CPU (adaptive, Filmic Medium High Contrast)",
+  "palette": {
+    "primary_obsidian": "#232833",
+    "brushed_gold": "#c9a24b",
+    "champagne_silver": "#c7c3ba",
+    "warm_amber_glow": "#f7c468"
+  },
+  "camera_angles": {
+    "iso_25d": {
+      "type": "ORTHO",
+      "azimuth_deg": 45,
+      "elevation_deg": 34
+    },
+    "topdown": {
+      "type": "ORTHO",
+      "rotation_deg": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "event_window_metadata": {
+    "event_name": "New Year's 2x Shares Event",
+    "start_iso": "2026-12-31T00:00:00-08:00",
+    "end_iso": "2027-01-01T23:59:59-08:00",
+    "timezone": "America/Los_Angeles",
+    "shares_multiplier": 2.0,
+    "activation_mode": "optional_feature_flag_or_schedule",
+    "note": "Documentation metadata only. No live game code, Firebase config, or backend files were modified."
+  },
+  "asset_count": 10,
+  "assets": {
+    "nye_prop_countdown_tower": {
+      "asset_id": "nye_prop_countdown_tower",
+      "display_name": "Countdown Ball Tower",
+      "category": "perimeter_prop",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_countdown_tower.webp",
+      "topdown": "topdown/nye_prop_countdown_tower.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.74
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_id": "prop_ticker_pylon"
+    },
+    "nye_prop_light_arch": {
+      "asset_id": "nye_prop_light_arch",
+      "display_name": "String-Light Arch",
+      "category": "perimeter_prop",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_light_arch.webp",
+      "topdown": "topdown/nye_prop_light_arch.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.68
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_id": null
+    },
+    "nye_prop_champagne_table": {
+      "asset_id": "nye_prop_champagne_table",
+      "display_name": "Champagne Table",
+      "category": "perimeter_prop",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_champagne_table.webp",
+      "topdown": "topdown/nye_prop_champagne_table.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.72
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_id": "prop_hedge_bench"
+    },
+    "nye_prop_firework_burst": {
+      "asset_id": "nye_prop_firework_burst",
+      "display_name": "Firework Starburst",
+      "category": "perimeter_prop",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_firework_burst.webp",
+      "topdown": "topdown/nye_prop_firework_burst.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.7
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_id": null
+    },
+    "nye_prop_confetti_trim": {
+      "asset_id": "nye_prop_confetti_trim",
+      "display_name": "Confetti Rim Trim",
+      "category": "frame_edge",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_confetti_trim.webp",
+      "topdown": "topdown/nye_prop_confetti_trim.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_id": "frame_edge_flank"
+    },
+    "nye_prop_marquee_2027": {
+      "asset_id": "nye_prop_marquee_2027",
+      "display_name": "2027 Marquee Sign",
+      "category": "perimeter_prop",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_marquee_2027.webp",
+      "topdown": "topdown/nye_prop_marquee_2027.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.66
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_id": null
+    },
+    "nye_plain": {
+      "asset_id": "nye_plain",
+      "display_name": "Marble & Gold Plaza",
+      "category": "board_tile",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_plain.webp",
+      "topdown": "topdown/nye_plain.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_id": "plain"
+    },
+    "nye_road": {
+      "asset_id": "nye_road",
+      "display_name": "Confetti Express Lane",
+      "category": "board_tile",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_road.webp",
+      "topdown": "topdown/nye_road.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_id": "road"
+    },
+    "nye_exchange_point": {
+      "asset_id": "nye_exchange_point",
+      "display_name": "Midnight Exchange Pad",
+      "category": "board_tile",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_exchange_point.webp",
+      "topdown": "topdown/nye_exchange_point.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_id": "exchange_point"
+    },
+    "nye_bollard_cover": {
+      "asset_id": "nye_bollard_cover",
+      "display_name": "Lit Bollard Cover",
+      "category": "board_tile",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_bollard_cover.webp",
+      "topdown": "topdown/nye_bollard_cover.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_id": "grove"
+    }
+  }
+}

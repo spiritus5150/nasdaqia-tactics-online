@@ -70,6 +70,7 @@ export const RankingsModal: React.FC = () => {
     leaderboardLoading,
     leaderboardError,
     refreshLeaderboards,
+    activeSeasonalEvent,
   } = useGameStore();
 
   const [activeTab, setActiveTab] = useState<RankingsModalTab>(() =>
@@ -156,6 +157,17 @@ export const RankingsModal: React.FC = () => {
         </div>
 
         <div className="modal-body rankings-modal-body">
+          {activeSeasonalEvent && (
+            <div className="seasonal-event-strip" data-testid="rankings-2x-banner">
+              <span className="pill pill-hype">
+                NEW YEAR&apos;S 2027 · {activeSeasonalEvent.sharesMultiplier}× SHARES ACTIVE
+              </span>
+              <span>
+                Win Ranked matches on <strong>Midnight Countdown Plaza</strong> (Dec 31 – Jan 1) for {activeSeasonalEvent.sharesMultiplier}× Shares.
+              </span>
+            </div>
+          )}
+
           {/* 3-Tab Switcher */}
           <div className="rank-track-tabs" role="tablist" aria-label="Ranking track switcher">
             <button

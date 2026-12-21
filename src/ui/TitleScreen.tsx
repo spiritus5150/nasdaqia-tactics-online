@@ -6,7 +6,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
-import { HOLIDAY_MAP_ID, assetUrl, getAvailableMaps, isSnowSeason } from '../core';
+import { HOLIDAY_MAP_ID, NEW_YEARS_MAP_ID, assetUrl, getAvailableMaps, isNewYearsSeason, isSnowSeason } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { mountMenuSnow } from './menuSnow';
 import { TickerRibbon } from './TickerRibbon';
@@ -45,11 +45,10 @@ export const TitleScreen: React.FC = () => {
   const heroBackdrop = assetUrl(mapThemes?.titleBackdrop ?? 'assets/maps/title_exchange_hero.webp');
   const activeRankBadge = rankState.trading.gamesPlayed > 0 ? tradingRankBadge : paperRankBadge;
   const holidaySeasonActive = isSnowSeason();
+  const newYearsSeasonActive = isNewYearsSeason();
   const availableMapCount = data
     ? getAvailableMaps(data.mapIndex.maps).length
-    : holidaySeasonActive
-      ? 10
-      : 9;
+    : 9 + (holidaySeasonActive ? 1 : 0) + (newYearsSeasonActive ? 1 : 0);
   const [nowPlayingTitle, setNowPlayingTitle] = useState<string | null>(
     () => audioEngine.getCurrentTrack()?.title ?? null
   );
@@ -193,6 +192,57 @@ export const TitleScreen: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {newYearsSeasonActive && (
+            <section
+              className="new-years-banner"
+              data-testid="new-years-board-announcement"
+              aria-label="New Year's 2027 Board and 2x Shares Event Announcement"
+            >
+              <div className="holiday-banner-copy">
+                <div className="holiday-banner-pills">
+                  <span className="pill pill-hype">NEW YEAR&apos;S 2027 · DEC 31 – JAN 1</span>
+                  <span className="pill pill-bull">2× SHARES ON WINS</span>
+                  <span className="pill pill-flat">MEDIUM 18×20</span>
+                </div>
+                <div className="holiday-banner-title">Midnight Countdown Plaza</div>
+                <div className="holiday-banner-desc">
+                  Limited-time obsidian-and-gold New Year&apos;s arena. Win Ranked matches on this board for 2× Shares.
+                </div>
+              </div>
+              <div className="holiday-banner-actions">
+                <button
+                  type="button"
+                  className="btn btn-cta btn-sm btn-touch"
+                  data-testid="btn-play-new-years-board"
+                  onClick={() =>
+                    void startMatch({
+                      mode: 'skirmish',
+                      tier: 'medium_ranked',
+                      mapId: NEW_YEARS_MAP_ID,
+                    })
+                  }
+                >
+                  PLAY NEW YEAR&apos;S BOARD
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-touch"
+                  data-testid="btn-setup-new-years-board"
+                  onClick={() => {
+                    setSetupConfig({
+                      mode: 'skirmish',
+                      tier: 'medium_ranked',
+                      mapId: NEW_YEARS_MAP_ID,
+                    });
+                    setSetupModalOpen(true);
+                  }}
+                >
+                  CUSTOMIZE
+                </button>
+              </div>
+            </section>
+          )}
 
           {holidaySeasonActive && (
             <section

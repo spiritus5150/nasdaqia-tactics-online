@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1.0",
   "source_doc_id": "1y5cxJ_6BUyvOrdCUOasPIwy_zlmPMSEwsxr_ZqJhy0o",
-  "count": 10,
+  "count": 11,
   "tiers": {
     "small": [
       "small_silicon_strip",
@@ -12,7 +12,8 @@
       "medium_ipo_trading_floor",
       "medium_antitrust_canyon",
       "medium_cloud_campus",
-      "medium_holiday_exchange"
+      "medium_holiday_exchange",
+      "medium_new_years_2027"
     ],
     "large": [
       "large_wall_street_corridor",
@@ -147,6 +148,25 @@
       "sig_2x2_verified": true,
       "seasonal": "december",
       "file": "maps/medium_holiday_exchange.json"
+    },
+    {
+      "map_id": "medium_new_years_2027",
+      "name": "Midnight Countdown Plaza",
+      "tier": "medium_ranked",
+      "cols": 18,
+      "rows": 20,
+      "total_tiles": 360,
+      "flanks": [
+        6,
+        6,
+        6
+      ],
+      "hazard_type": "hazard_server_vent",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "seasonal": "new_years",
+      "file": "maps/medium_new_years_2027.json"
     },
     {
       "map_id": "large_wall_street_corridor",
