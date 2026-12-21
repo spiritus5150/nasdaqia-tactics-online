@@ -291,6 +291,28 @@ export const MatchHUD: React.FC = () => {
   const selectedEffStats = selectedUnit ? computeEffectiveStats(gameState, selectedUnit) : null;
   const selectedEffMov = selectedUnit ? getEffectiveMov(gameState, selectedUnit) : null;
   const selectedModelInfo = selectedUnit ? getSquadModelInfo(selectedUnit) : null;
+  const selectedGoddessMarket = (() => {
+    if (!selectedUnit || selectedUnit.unitClass !== 'Goddess') return null;
+    const mod = getGoddessMarketModifier(gameState.lockedMarketState, selectedUnit.faction);
+    const isNeutral =
+      gameState.rules.neutralMarketMode ||
+      gameState.lockedMarketState.source === 'neutral_mode';
+    const buffDisplay = getBuffTierDisplay(mod.buffTier);
+    const atkStr = mod.atk > 0 ? `+${mod.atk}` : `${mod.atk}`;
+    const defStr = mod.def > 0 ? `+${mod.def}` : `${mod.def}`;
+    const hypeSuffix = mod.startingHype > 0 ? ` +${mod.startingHype}H` : '';
+    const label = isNeutral
+      ? `${mod.symbol} NEUTRAL`
+      : `${mod.symbol} ${formatSignedPct(mod.dailyChangePct)} · ${atkStr}/${defStr}${hypeSuffix}`;
+    const title = isNeutral
+      ? `${mod.symbol} Neutral Market Mode (0 ATK / 0 DEF)`
+      : `${mod.symbol} ${formatSignedPct(mod.dailyChangePct)} (${buffDisplay.label}): ${atkStr} ATK / ${defStr} DEF${mod.startingHype > 0 ? ` · +${mod.startingHype} Starting Hype` : ''}`;
+    return {
+      cls: isNeutral ? 'pill-flat' : buffDisplay.cls,
+      label,
+      title,
+    };
+  })();
   const selectedPortraitRel = selectedUnit
     ? resolveModelSpritePath(spriteIndex, selectedUnit.defId, 'idle', {
         isHyperscale: selectedUnit.isHyperscale,
@@ -1240,6 +1262,15 @@ export const MatchHUD: React.FC = () => {
                     MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
                   </span>
                 )}
+                {selectedGoddessMarket && (
+                  <span
+                    className={`pill tnum ${selectedGoddessMarket.cls}`}
+                    data-testid="unit-market-pill"
+                    title={selectedGoddessMarket.title}
+                  >
+                    {selectedGoddessMarket.label}
+                  </span>
+                )}
                 {selectedUnit.algorithmAtkStacks > 0 && (
                   <span className="passive-chip is-active tnum" data-testid="unit-algorithm-badge">
                     ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
@@ -1446,6 +1477,17 @@ export const MatchHUD: React.FC = () => {
                           data-testid="unit-models-pill"
                         >
                           MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
+                        </span>
+                      </div>
+                    )}
+                    {selectedGoddessMarket && (
+                      <div style={{ marginTop: 2 }}>
+                        <span
+                          className={`pill tnum ${selectedGoddessMarket.cls}`}
+                          data-testid="unit-market-pill"
+                          title={selectedGoddessMarket.title}
+                        >
+                          {selectedGoddessMarket.label}
                         </span>
                       </div>
                     )}
@@ -1844,6 +1886,15 @@ export const MatchHUD: React.FC = () => {
                       data-testid="unit-models-pill"
                     >
                       MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
+                    </span>
+                  )}
+                  {selectedGoddessMarket && (
+                    <span
+                      className={`pill tnum ${selectedGoddessMarket.cls}`}
+                      data-testid="unit-market-pill"
+                      title={selectedGoddessMarket.title}
+                    >
+                      {selectedGoddessMarket.label}
                     </span>
                   )}
                   <span className="pill pill-flat">

@@ -1,7 +1,7 @@
 // Nasdaqia Tactics Online — Lightweight offline shell Service Worker
 // Respects relative scope so it works on both localhost (/) and GitHub Pages (/nasdaqia-tactics-online/).
 
-const CACHE_NAME = 'nasdaqia-shell-v11';
+const CACHE_NAME = 'nasdaqia-shell-v12';
 const MEDIA_CACHE_NAME = 'nasdaqia-media-v1';
 const MEDIA_CACHE_MAX_ENTRIES = 200;
 
@@ -78,13 +78,19 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (!url.href.startsWith(self.registration.scope)) return;
 
+  // Never intercept or cache audio streams / SFX assets
+  if (url.pathname.includes('/assets/audio/') || /\.(?:ogg|mp3|wav)$/i.test(url.pathname)) {
+    return;
+  }
+
   // Always network-first for all canonical/live /data/*.json manifests and HTML navigations
   const isDataJson = url.pathname.includes('/data/') && url.pathname.endsWith('.json');
+  const isMarketState = url.pathname.endsWith('/data/market_state.json');
   const isNavigation = request.mode === 'navigate';
 
   if (isDataJson || isNavigation) {
     event.respondWith(
-      fetch(request)
+      fetch(request, isMarketState ? { cache: 'no-store' } : undefined)
         .then((res) => {
           if (res.status === 200) {
             const copy = res.clone();

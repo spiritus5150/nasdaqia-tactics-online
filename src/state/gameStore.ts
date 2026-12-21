@@ -762,15 +762,17 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const enterExchange = useCallback((opts?: { muted?: boolean }) => {
     if (hasEnteredExchangeRef.current) return;
     hasEnteredExchangeRef.current = true;
-    if (opts?.muted) {
+    if (opts?.muted === true) {
       audioEngine.setMuted(true);
+    } else if (opts?.muted === false) {
+      audioEngine.setMuted(false);
     }
-    // Unlock synchronously inside the user gesture before any async work
-    void audioEngine.unlock();
+    // Trigger opening bell and lobby music synchronously inside the user gesture before unlock
     if (!opts?.muted && !audioEngine.muted) {
       audioEngine.playSfx('sfx_opening_bell_ring', { volume: 0.45 });
     }
     void audioEngine.playMusic('mus_title_lobby', { fadeMs: 450 });
+    void audioEngine.unlock();
     setHasEnteredExchange(true);
   }, []);
 

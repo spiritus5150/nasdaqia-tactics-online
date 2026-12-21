@@ -370,4 +370,114 @@ describe('AudioEngine v1.16.0 regressions (RB-17, RB-18, RB-19)', () => {
     expect(engine.isUnlocked()).toBe(false);
     expect(engine.isPlaying()).toBe(false);
   });
+
+  it('v1.16.1: plays first-click SFX once suspended AudioContext resumes to running', async () => {
+    const { createdSources } = installWebAudioMocks('suspended');
+    (globalThis as unknown as { fetch: unknown }).fetch = makeManifestFetch();
+
+    const engine = new AudioEngine();
+    await engine.loadManifests();
+
+    engine.playSfx('sfx_ui_click');
+    await new Promise((r) => setTimeout(r, 25));
+
+    expect(createdSources.length).toBe(1);
+    expect(createdSources[0].start).toHaveBeenCalledWith(0);
+    engine.dispose();
+  });
+
+  it('v1.16.1: does not drop slow-network non-hover SFX (500ms), while dropping slow hover SFX (>200ms)', async () => {
+    const { createdSources } = installWebAudioMocks('running');
+    const baseFetch = makeManifestFetch();
+    (globalThis as unknown as { fetch: unknown }).fetch = vi.fn(async (url: string) => {
+      if (url.includes('sfx_manifest.json')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            cues: [
+              { id: 'sfx_ui_click', title: 'Click', ogg: 'assets/audio/sfx/click.ogg', mp3: 'assets/audio/sfx/click.mp3' },
+              { id: 'sfx_ui_hover', title: 'Hover', ogg: 'assets/audio/sfx/hover.ogg', mp3: 'assets/audio/sfx/hover.mp3' },
+            ],
+          }),
+        };
+      }
+      if (url.includes('/sfx/')) {
+        await new Promise((r) => setTimeout(r, 420));
+        return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(16) };
+      }
+      return baseFetch(url);
+    });
+
+    const engine = new AudioEngine();
+    await engine.loadManifests();
+
+    engine.playSfx('sfx_ui_click');
+    engine.playSfx('sfx_ui_hover');
+    await new Promise((r) => setTimeout(r, 500));
+
+    // Only click should play; hover (>200ms) is dropped
+    expect(createdSources.length).toBe(1);
+    expect(createdSources[0].start).toHaveBeenCalledWith(0);
+    engine.dispose();
+  });
+
+  it('v1.16.1: keeps unlock listeners bound after early Enter + NotAllowedError so next gesture starts music', async () => {
+    const { createdElements } = installWebAudioMocks('suspended');
+    (globalThis as unknown as { fetch: unknown }).fetch = makeManifestFetch({ delayMs: 20 });
+
+    const engine = new AudioEngine();
+    // Click Enter before manifests finish loading
+    const manifestJob = engine.loadManifests();
+    const firstPlay = engine.playMusic('mus_a', { fadeMs: 0 });
+    await engine.unlock();
+    await firstPlay;
+
+    // Make the post-manifest auto-retry reject with NotAllowedError (expired user gesture)
+    const deck1 = createdElements[1];
+    const notAllowed = Object.assign(new Error('Autoplay blocked'), { name: 'NotAllowedError' });
+    deck1.play.mockRejectedValueOnce(notAllowed);
+
+    await manifestJob;
+    await new Promise((r) => setTimeout(r, 10));
+    expect(engine.isPlaying()).toBe(false);
+
+    // Unlock listener must still be bound so next user gesture (unlock()) retries and succeeds
+    const win = globalThis.window as unknown as { addEventListener: ReturnType<typeof vi.fn>; removeEventListener: ReturnType<typeof vi.fn> };
+    const addCount = win.addEventListener.mock.calls.filter((c) => c[0] === 'pointerdown').length;
+    const removeCount = win.removeEventListener.mock.calls.filter((c) => c[0] === 'pointerdown').length;
+    expect(addCount).toBeGreaterThan(removeCount);
+
+    await engine.unlock();
+    expect(engine.isPlaying()).toBe(true);
+    engine.dispose();
+  });
+
+  it('v1.16.1: calls nextDeck.audio.play() synchronously before suspended ctx.resume() resolves', async () => {
+    const { mockCtx, createdElements } = installWebAudioMocks('suspended');
+    let resolveResume!: () => void;
+    mockCtx.resume.mockImplementationOnce(
+      () =>
+        new Promise<void>((res) => {
+          resolveResume = () => {
+            mockCtx.state = 'running';
+            res();
+          };
+        })
+    );
+    (globalThis as unknown as { fetch: unknown }).fetch = makeManifestFetch();
+
+    const engine = new AudioEngine();
+    await engine.loadManifests();
+
+    const playJob = engine.playMusic('mus_a', { fadeMs: 0 });
+    // Before ctx.resume() has resolved, deck1.play() must ALREADY have been invoked synchronously
+    const deck1 = createdElements[1];
+    expect(deck1.play).toHaveBeenCalledTimes(1);
+
+    resolveResume();
+    await playJob;
+    expect(engine.isPlaying()).toBe(true);
+    engine.dispose();
+  });
 });

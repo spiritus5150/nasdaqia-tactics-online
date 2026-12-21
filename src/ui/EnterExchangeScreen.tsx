@@ -71,7 +71,7 @@ export const EnterExchangeScreen: React.FC = () => {
         return;
       }
       e.preventDefault();
-      handleEnter();
+      handleEnter({ muted: false });
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -134,7 +134,7 @@ export const EnterExchangeScreen: React.FC = () => {
               type="button"
               className="btn btn-cta enter-exchange-cta"
               data-testid="enter-exchange-btn"
-              onClick={() => handleEnter()}
+              onClick={() => handleEnter({ muted: false })}
             >
               <span className="enter-exchange-cta-label">
                 {pendingEntry && !ready ? 'OPENING FLOOR…' : 'ENTER STOCK EXCHANGE'}

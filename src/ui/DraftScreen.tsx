@@ -318,7 +318,10 @@ export const DraftScreen: React.FC = () => {
                           <span className="goddess-market-tier">{buff.label}</span>
                         </div>
                         <div className="goddess-market-strip-row">
-                          <span className="goddess-market-effect tnum">{impactSummary}</span>
+                          <span className="goddess-market-effect tnum">
+                            {impactSummary}
+                            {marketMod.atk !== 0 ? ` → ${effectiveAtk}/${effectiveDef}` : ''}
+                          </span>
                           {marketMod.startingHype > 0 && (
                             <span className="goddess-market-hype-chip tnum">+1H START</span>
                           )}

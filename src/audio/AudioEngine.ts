@@ -269,6 +269,8 @@ export class AudioEngine {
   private currentTrackId: string | null = null;
   private playing = false;
   private pendingMusic: { id: string; opts: PlayMusicOptions } | null = null;
+  private pendingSfx: { cueId: string; opts: PlaySfxOptions; requestedAtMs: number } | null = null;
+  private coreSfxPreloaded = false;
   private transitionSeq = 0;
 
   private supportsOpusOggCached: boolean | null = null;
@@ -416,15 +418,30 @@ export class AudioEngine {
       }
       this.emit();
 
-      // If caller queued music before manifests finished loading, kick it off now.
+      this.warmCoreSfx();
+
+      // If caller queued music before manifests finished loading, kick it off without blocking manifestsPromise.
       if (this.pendingMusic && this.unlocked && this.musicById.has(this.pendingMusic.id)) {
         const queued = this.pendingMusic;
         this.pendingMusic = null;
-        await this.playMusic(queued.id, queued.opts);
+        void this.playMusic(queued.id, queued.opts);
       }
     })();
 
     return this.manifestsPromise;
+  }
+
+  private warmCoreSfx(): void {
+    if (!this.manifestsLoaded || !this.unlocked || this.coreSfxPreloaded) return;
+    this.coreSfxPreloaded = true;
+    this.preloadSfx([
+      'sfx_opening_bell_ring',
+      'sfx_ui_click',
+      'sfx_ui_confirm',
+      'sfx_unit_select',
+      'sfx_ui_draft_pick',
+      'sfx_unit_place',
+    ]);
   }
 
   private bindUnlockListeners(): void {
@@ -458,23 +475,34 @@ export class AudioEngine {
 
     if (ctx.state === 'running') {
       this.unlocked = true;
-      this.unbindUnlockListeners();
       this.applyGainTargets(true);
       if (!this.manifestsPromise) {
         void this.loadManifests();
       }
-      if (this.pendingMusic) {
-        const queued = this.pendingMusic;
-        this.pendingMusic = null;
-        if (this.musicById.has(queued.id)) {
-          await this.playMusic(queued.id, queued.opts);
-        } else {
-          this.pendingMusic = queued;
+      if (this.pendingSfx) {
+        const queuedSfx = this.pendingSfx;
+        this.pendingSfx = null;
+        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (nowMs - queuedSfx.requestedAtMs <= 2500) {
+          this.playSfx(queuedSfx.cueId, queuedSfx.opts);
         }
       }
+      if (this.pendingMusic) {
+        const queued = this.pendingMusic;
+        if (this.musicById.has(queued.id)) {
+          this.pendingMusic = null;
+          await this.playMusic(queued.id, queued.opts);
+        }
+      }
+      // Keep unlock listeners bound if music is still pending (e.g. manifests not loaded yet or play rejected)
+      if (!this.pendingMusic) {
+        this.unbindUnlockListeners();
+      }
+      this.warmCoreSfx();
       this.emit();
       return true;
     }
+    this.bindUnlockListeners();
     return false;
   }
 
@@ -577,6 +605,10 @@ export class AudioEngine {
     const musicTarget = this.prefs.musicVolume;
     const sfxTarget = this.prefs.sfxVolume;
 
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.musicGain.gain.cancelScheduledValues(now);
+    this.sfxGain.gain.cancelScheduledValues(now);
+
     if (immediate) {
       this.masterGain.gain.setValueAtTime(masterTarget, now);
       this.musicGain.gain.setValueAtTime(musicTarget, now);
@@ -623,48 +655,28 @@ export class AudioEngine {
   // -------------------------------------------------------------------------
 
   async playMusic(trackId: string, opts: PlayMusicOptions = {}): Promise<void> {
-    const seq = ++this.transitionSeq;
-
     if (!this.manifestsPromise) {
       void this.loadManifests();
     }
     const track = this.musicById.get(trackId);
     if (!track) {
+      this.transitionSeq++;
       this.currentTrackId = trackId;
       this.pendingMusic = { id: trackId, opts };
+      this.bindUnlockListeners();
       this.emit();
       return;
     }
 
     const ctx = this.ensureGraph();
     if (!ctx || !this.decks) {
+      this.transitionSeq++;
       this.currentTrackId = trackId;
       this.pendingMusic = { id: trackId, opts };
+      this.bindUnlockListeners();
       this.emit();
       return;
     }
-
-    if (ctx.state === 'suspended') {
-      try {
-        await ctx.resume();
-      } catch {
-        // Blocked until user gesture; queue for automatic resume on unlock.
-      }
-      if (seq !== this.transitionSeq || !this.decks || this.ctx !== ctx) {
-        return;
-      }
-    }
-
-    if (ctx.state !== 'running') {
-      this.currentTrackId = trackId;
-      this.playing = false;
-      this.pendingMusic = { id: trackId, opts };
-      this.emit();
-      return;
-    }
-
-    this.unlocked = true;
-    this.pendingMusic = null;
 
     const fadeMs = Math.max(0, opts.fadeMs ?? DEFAULT_CROSSFADE_MS);
     const fadeSec = fadeMs / 1000;
@@ -673,6 +685,7 @@ export class AudioEngine {
 
     const currentDeck = this.decks[this.activeDeckIndex];
     if (
+      ctx.state === 'running' &&
       !restart &&
       currentDeck.trackId === trackId &&
       this.playing &&
@@ -681,6 +694,13 @@ export class AudioEngine {
       currentDeck.audio.loop = loop;
       return;
     }
+
+    const seq = ++this.transitionSeq;
+
+    // Kick off AudioContext resume without awaiting before nextDeck.audio.play()
+    // so browsers preserve synchronous transient user activation.
+    const resumePromise =
+      ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
 
     const nextIndex: 0 | 1 = this.activeDeckIndex === 0 ? 1 : 0;
     const nextDeck = this.decks[nextIndex];
@@ -730,6 +750,7 @@ export class AudioEngine {
 
     this.activeDeckIndex = nextIndex;
     this.currentTrackId = trackId;
+    this.pendingMusic = null;
     this.playing = true;
     this.emit();
 
@@ -748,12 +769,39 @@ export class AudioEngine {
       }
     };
 
+    // Invoke audio.play() synchronously inside the user gesture turn before awaiting resumePromise.
+    const playPromise = nextDeck.audio.play();
+    // Attach a no-op rejection handler while awaiting resumePromise so early rejections never surface as unhandled.
+    playPromise.catch(() => {});
+
+    await resumePromise;
+    if (seq !== this.transitionSeq || !this.decks || this.ctx !== ctx) {
+      silenceSupersededDeck(nextDeck);
+      return;
+    }
+
+    if (ctx.state !== 'running') {
+      silenceSupersededDeck(nextDeck);
+      this.playing = false;
+      this.pendingMusic = { id: trackId, opts };
+      this.bindUnlockListeners();
+      this.emit();
+      return;
+    }
+
+    this.unlocked = true;
+    this.applyGainTargets(true);
+
     try {
-      await nextDeck.audio.play();
+      await playPromise;
       if (seq !== this.transitionSeq) {
         silenceSupersededDeck(nextDeck);
         return;
       }
+      if (!this.pendingMusic) {
+        this.unbindUnlockListeners();
+      }
+      this.warmCoreSfx();
     } catch (err) {
       if (seq !== this.transitionSeq) {
         silenceSupersededDeck(nextDeck);
@@ -773,7 +821,12 @@ export class AudioEngine {
           await nextDeck.audio.play();
           if (seq !== this.transitionSeq) {
             silenceSupersededDeck(nextDeck);
+            return;
           }
+          if (!this.pendingMusic) {
+            this.unbindUnlockListeners();
+          }
+          this.warmCoreSfx();
           return;
         } catch {
           if (seq !== this.transitionSeq) {
@@ -785,6 +838,7 @@ export class AudioEngine {
       }
       this.playing = false;
       this.pendingMusic = { id: trackId, opts };
+      this.bindUnlockListeners();
       this.emit();
     }
   }
@@ -931,12 +985,30 @@ export class AudioEngine {
 
     if (ctx.state !== 'running') {
       if (ctx.state === 'suspended') {
+        if (cueId !== 'sfx_ui_hover') {
+          this.pendingSfx = { cueId, opts, requestedAtMs: nowMs };
+        }
+        this.bindUnlockListeners();
         void ctx
           .resume()
           .then(() => {
             if (this.ctx === ctx && ctx.state === 'running') {
               this.unlocked = true;
-              this.unbindUnlockListeners();
+              this.applyGainTargets(true);
+              if (!this.pendingMusic) {
+                this.unbindUnlockListeners();
+              }
+              this.warmCoreSfx();
+              if (this.pendingSfx) {
+                const queued = this.pendingSfx;
+                this.pendingSfx = null;
+                const elapsed =
+                  (typeof performance !== 'undefined' ? performance.now() : Date.now()) -
+                  queued.requestedAtMs;
+                if (elapsed <= 2500) {
+                  this.playSfx(queued.cueId, queued.opts);
+                }
+              }
               this.emit();
             }
           })
@@ -951,13 +1023,13 @@ export class AudioEngine {
       return;
     }
 
-    const MAX_LAZY_SFX_LATENCY_MS = 350;
+    const maxLazyLatencyMs = cueId === 'sfx_ui_hover' ? 200 : 4500;
     const finishLazyPlay = (buf: AudioBuffer | null): void => {
       if (!buf || !this.ctx || !this.sfxGain || this.prefs.muted) return;
       if (this.ctx.state !== 'running') return;
       const elapsedMs =
         (typeof performance !== 'undefined' ? performance.now() : Date.now()) - nowMs;
-      if (elapsedMs > MAX_LAZY_SFX_LATENCY_MS) return;
+      if (elapsedMs > maxLazyLatencyMs) return;
       this.spawnSfxVoice(cueId, buf, this.ctx, this.sfxGain, opts);
     };
 
@@ -1158,6 +1230,8 @@ export class AudioEngine {
 
   dispose(): void {
     this.stopMusic(0);
+    this.pendingSfx = null;
+    this.coreSfxPreloaded = false;
     this.unbindUnlockListeners();
     for (const voice of [...this.activeVoices]) {
       this.stopVoice(voice, true);

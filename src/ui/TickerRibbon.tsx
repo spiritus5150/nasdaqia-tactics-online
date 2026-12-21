@@ -6,10 +6,19 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getBuffTierModifier } from '../core';
 import type { FactionKey, MarketState, TickerSymbol } from '../core';
 import { getBuffTierDisplay, getVixDisplay, formatSignedPct } from './uiIcons';
 
 const FACTION_KEYS: readonly FactionKey[] = ['appla', 'micro', 'alpha', 'metty', 'nivi'];
+
+const FACTION_KEY_TO_GODDESS: Record<FactionKey, string> = {
+  appla: 'Appla',
+  micro: 'Micro',
+  alpha: 'Alpha',
+  metty: 'Metty',
+  nivi: 'Nivi',
+};
 
 export interface TickerRibbonProps {
   marketState: MarketState | null;
@@ -62,8 +71,10 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
     if (!marketState) return [];
     return FACTION_KEYS.map((key) => ({
       key,
+      goddessName: FACTION_KEY_TO_GODDESS[key],
       snap: marketState.tickers[key],
       display: getBuffTierDisplay(marketState.tickers[key].buff_tier),
+      mod: getBuffTierModifier(marketState.tickers[key].buff_tier),
     }));
   }, [marketState]);
 
@@ -95,36 +106,44 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
     const rect = e.currentTarget.getBoundingClientRect();
     const maxW = Math.min(320, window.innerWidth - 16);
     const x = Math.min(Math.max(8, window.innerWidth - maxW - 8), Math.max(8, rect.left));
-    const rawY = placement === 'bottom' ? rect.top - 124 : rect.bottom + 6;
-    const y = Math.min(Math.max(8, window.innerHeight - 140), Math.max(8, rawY));
+    const rawY = placement === 'bottom' ? rect.top - 148 : rect.bottom + 6;
+    const y = Math.min(Math.max(8, window.innerHeight - 164), Math.max(8, rawY));
     setPopover((prev) => (prev && prev.sym === sym ? null : { sym, x, y, lines }));
   };
 
   const renderTrackItems = (dupKey: string) => (
     <div className="ticker-group" aria-hidden={dupKey === 'b' ? true : undefined}>
-      {items.map(({ key, snap, display }) => (
-        <button
-          key={`${dupKey}-${key}`}
-          type="button"
-          className="ticker-item tnum"
-          tabIndex={dupKey === 'b' ? -1 : undefined}
-          onClick={(e) =>
-            openTickerInfo(e, snap.symbol, [
-              `Close: $${snap.close.toFixed(2)} (Prev $${snap.prev_close.toFixed(2)})`,
-              `Daily Δ: ${formatSignedPct(snap.daily_change_pct)} · 5D Trend: ${formatSignedPct(snap.trend_5d_pct)}`,
-              `Buff Tier: ${display.label} (${display.short})`,
-              locked ? `Snapshot locked: ${marketState.market_date}` : `Feed date: ${marketState.market_date}`,
-            ])
-          }
-        >
-          <span className="ticker-item-sym">{snap.symbol}</span>
-          <span className="text-secondary">${snap.close.toFixed(2)}</span>
-          <span className={display.cls === 'pill-bull' ? 'text-bull' : display.cls === 'pill-bear' ? 'text-bear' : 'text-muted'}>
-            {display.arrow} {formatSignedPct(snap.daily_change_pct)}
-          </span>
-          <span className={`pill ${display.cls}`}>{display.short}</span>
-        </button>
-      ))}
+      {items.map(({ key, goddessName, snap, display, mod }) => {
+        const atkStr = mod.atk > 0 ? `+${mod.atk}` : `${mod.atk}`;
+        const defStr = mod.def > 0 ? `+${mod.def}` : `${mod.def}`;
+        const hypeSuffix = mod.startingHype > 0 ? ` · +${mod.startingHype} Starting Hype` : '';
+        const statLine = `Goddess ${goddessName}: ${atkStr} ATK / ${defStr} DEF${hypeSuffix}`;
+        return (
+          <button
+            key={`${dupKey}-${key}`}
+            type="button"
+            className="ticker-item tnum"
+            tabIndex={dupKey === 'b' ? -1 : undefined}
+            title={`${goddessName} (${snap.symbol}): ${formatSignedPct(snap.daily_change_pct)} · ${statLine}`}
+            onClick={(e) =>
+              openTickerInfo(e, snap.symbol, [
+                statLine,
+                `Close: $${snap.close.toFixed(2)} (Prev $${snap.prev_close.toFixed(2)})`,
+                `Daily Δ: ${formatSignedPct(snap.daily_change_pct)} · 5D Trend: ${formatSignedPct(snap.trend_5d_pct)}`,
+                `Buff Tier: ${display.label} (${display.short})`,
+                locked ? `Snapshot locked: ${marketState.market_date}` : `Feed date: ${marketState.market_date}`,
+              ])
+            }
+          >
+            <span className="ticker-item-sym">{snap.symbol}</span>
+            <span className="text-secondary">${snap.close.toFixed(2)}</span>
+            <span className={display.cls === 'pill-bull' ? 'text-bull' : display.cls === 'pill-bear' ? 'text-bear' : 'text-muted'}>
+              {display.arrow} {formatSignedPct(snap.daily_change_pct)}
+            </span>
+            <span className={`pill ${display.cls}`}>{display.short}</span>
+          </button>
+        );
+      })}
       <button
         key={`${dupKey}-vix`}
         type="button"

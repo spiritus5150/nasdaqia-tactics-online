@@ -2,7 +2,7 @@
  * Nasdaqia Tactics Online v1.1 — Daily Stock Market & VIX Feed Loader
  *
  * Strictly implements `specs/daily_market_feed_integration.md`:
- * - Single client-side fetch to `data/market_state.json` (`cache: 'no-cache'`)
+ * - Single client-side fetch to `data/market_state.json` (`cache: 'no-store'`)
  * - `localStorage` persistence under key `nasdaqia_market_state_v1`
  * - `stale_after_hours: 78` freshness check (cleanly spans Fri close -> Mon close)
  * - Holiday carryover (`is_market_holiday: true`) keeps prior session active
@@ -541,7 +541,7 @@ function formatStatusLabel(state: MarketState, isStale: boolean, isFallback: boo
 }
 
 /**
- * Fetches `data/market_state.json` once with `{ cache: 'no-cache' }`, caches
+ * Fetches `data/market_state.json` once with `{ cache: 'no-store' }`, caches
  * valid snapshots in `localStorage` (`nasdaqia_market_state_v1`), gracefully
  * falls back to cached data on network errors, and enforces `stale_after_hours`.
  */
@@ -557,7 +557,7 @@ export async function loadMarketState(
   let usedCache = false;
 
   try {
-    const res = await fetcher(url, { cache: 'no-cache' });
+    const res = await fetcher(url, { cache: 'no-store' });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
