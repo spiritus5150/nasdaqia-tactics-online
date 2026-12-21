@@ -570,13 +570,23 @@ export const useGameStore = (): GameStoreValue => {
 
 const FLANK_NAMES: readonly string[] = ['WEST', 'CENTER', 'EAST'];
 
-function rawSpritePath(
+export function rawSpritePath(
   spriteIndex: SpriteIndex | null,
   defId: string,
-  variant: 'idle' | 'attack' | 'reaction' | 'hyperscaleIdle' | 'hyperscaleAttack' | 'hyperscaleCutin'
+  variant:
+    | 'idle'
+    | 'attack'
+    | 'reaction'
+    | 'hyperscaleIdle'
+    | 'hyperscaleAttack'
+    | 'hyperscaleReaction'
+    | 'hyperscaleCutin'
 ): string | undefined {
   const entry = spriteIndex?.sprites[defId];
   if (!entry) return undefined;
+  if (variant === 'hyperscaleReaction') {
+    return entry.hyperscaleReaction ?? entry.hyperscaleIdle ?? entry.idle ?? undefined;
+  }
   return entry[variant] ?? entry.idle ?? undefined;
 }
 
@@ -882,6 +892,118 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!cur || !markDismissedId(dismissedBannerIdsRef, cur.id ?? '')) return;
     setBannerQueue((prev) => (prev[0]?.id === cur.id ? prev.slice(1) : prev));
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    type HyperscaleGoddessId = 'APP-GOD-1' | 'MIC-GOD-1' | 'ALP-GOD-1' | 'MET-GOD-1' | 'NIV-GOD-1';
+    const GODDESS_FALLBACKS: Readonly<
+      Record<HyperscaleGoddessId, { name: string; faction: BattleClashData['defender']['faction'] }>
+    > = {
+      'APP-GOD-1': { name: 'Appla', faction: 'Appla' },
+      'MIC-GOD-1': { name: 'Micro', faction: 'Micro' },
+      'ALP-GOD-1': { name: 'Alpha', faction: 'Alpha' },
+      'MET-GOD-1': { name: 'Metty', faction: 'Metty' },
+      'NIV-GOD-1': { name: 'Nivi', faction: 'Nivi' },
+    };
+
+    const win = window as unknown as { __NASDAQIA_DEBUG__?: Record<string, unknown> };
+    const prev =
+      win.__NASDAQIA_DEBUG__ && typeof win.__NASDAQIA_DEBUG__ === 'object'
+        ? win.__NASDAQIA_DEBUG__
+        : {};
+
+    win.__NASDAQIA_DEBUG__ = {
+      ...prev,
+      triggerBattleClash: (clashData: BattleClashData) => {
+        enqueueClash(clashData);
+      },
+      getSpriteIndex: (): SpriteIndex | null => spriteIndex,
+      triggerHyperscaleHitTest: (
+        defId: HyperscaleGoddessId,
+        opts?: { isHit?: boolean; damage?: number }
+      ): BattleClashData | null => {
+        const fallback = GODDESS_FALLBACKS[defId];
+        if (!fallback) return null;
+        const goddessDef = data?.goddesses.goddesses.find((g) => g.id === defId);
+        const atkDefId = defId === 'APP-GOD-1' ? 'NIV-SOL-3' : 'APP-SOL-3';
+        const atkDef = data?.units.units.find((u) => u.id === atkDefId);
+        const isHit = opts?.isHit ?? true;
+        const damage = isHit ? (opts?.damage ?? 12) : 0;
+        const maxHp = goddessDef?.hyperscale_stats.hp ?? 75;
+        const hpBefore = maxHp;
+        const hpAfter = isHit ? Math.max(1, hpBefore - damage) : hpBefore;
+        const mapId = 'medium_ipo_trading_floor';
+        const theme = mapThemes?.maps[mapId] ?? null;
+
+        const clashData: BattleClashData = {
+          id: `debug_hs_hit_${defId}_${isHit ? 'hit' : 'miss'}_${theaterSeqRef.current++}`,
+          attacker: {
+            id: `debug_atk_${atkDefId}`,
+            defId: atkDefId,
+            name: atkDef?.name ?? (atkDefId === 'NIV-SOL-3' ? 'CUDA Striker' : 'Genius Guard'),
+            owner: 'p1',
+            faction: atkDef?.faction ?? (atkDefId === 'NIV-SOL-3' ? 'Nivi' : 'Appla'),
+            unitClass: atkDef?.class ?? 'Soldier',
+            idleSprite: rawSpritePath(spriteIndex, atkDefId, 'idle') ?? '',
+            attackSprite: rawSpritePath(spriteIndex, atkDefId, 'attack') ?? null,
+            isHyperscale: false,
+            hpBefore: atkDef?.hp ?? 28,
+            hpAfter: atkDef?.hp ?? 28,
+            maxHp: atkDef?.hp ?? 28,
+            baseModels: atkDef?.models ?? 3,
+            atk: atkDef?.atk ?? 14,
+            def: atkDef?.def ?? 7,
+            isLarge: false,
+            isElite: true,
+            traits: atkDef?.traits ?? [],
+          },
+          defender: {
+            id: `debug_def_${defId}`,
+            defId,
+            name: goddessDef?.name ?? fallback.name,
+            owner: 'p2',
+            faction: goddessDef?.faction ?? fallback.faction,
+            unitClass: 'Goddess',
+            idleSprite: rawSpritePath(spriteIndex, defId, 'hyperscaleIdle') ?? '',
+            reactionSprite: rawSpritePath(spriteIndex, defId, 'hyperscaleReaction') ?? null,
+            isHyperscale: true,
+            hpBefore,
+            hpAfter,
+            maxHp,
+            baseModels: 1,
+            atk: goddessDef?.hyperscale_stats.atk ?? 16,
+            def: goddessDef?.hyperscale_stats.def ?? 11,
+            isLarge: false,
+            isElite: true,
+            traits: [],
+          },
+          damage,
+          hitPct: 85,
+          critPct: 12,
+          isHit,
+          isCrit: false,
+          isTrueDamage: false,
+          isLethal: false,
+          weaponClass: 'melee',
+          attackLabel: 'MELEE',
+          distance: 1,
+          terrainType: 'exchange_point',
+          terrainName: 'Trading Floor',
+          terrainDefBonus: 0,
+          mapId,
+          mapBackdrop: theme?.dayBackdrop,
+          isNight: false,
+          shieldMitigated: false,
+          armorPiercing: false,
+          closingBellActive: false,
+          modifiers: [],
+        };
+
+        enqueueClash(clashData);
+        return clashData;
+      },
+    };
+  }, [data, enqueueClash, mapThemes, spriteIndex]);
 
   const [boardEvents, setBoardEvents] = useState<BoardVisualEvent[]>([]);
   const boardEventSeqRef = useRef(1);
@@ -1290,7 +1412,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             if (!r.ok) throw new Error(`map_themes.json HTTP ${r.status}`);
             return r.json() as Promise<MapThemesFile>;
           }),
-          fetch(assetUrl('data/sprite_index.json')).then((r) => {
+          fetch(assetUrl('data/sprite_index.json?v=1.14.1'), { cache: 'no-cache' }).then((r) => {
             if (!r.ok) throw new Error(`sprite_index.json HTTP ${r.status}`);
             return r.json() as Promise<SpriteIndex>;
           }),
@@ -1658,7 +1780,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 unitClass: defUnit.unitClass,
                 idleSprite:
                   rawSpritePath(spriteIndex, defUnit.defId, defUnit.isHyperscale ? 'hyperscaleIdle' : 'idle') ?? '',
-                reactionSprite: rawSpritePath(spriteIndex, defUnit.defId, 'reaction') ?? null,
+                reactionSprite:
+                  rawSpritePath(spriteIndex, defUnit.defId, defUnit.isHyperscale ? 'hyperscaleReaction' : 'reaction') ?? null,
                 isHyperscale: defUnit.isHyperscale,
                 hpBefore: defUnit.hp,
                 hpAfter,

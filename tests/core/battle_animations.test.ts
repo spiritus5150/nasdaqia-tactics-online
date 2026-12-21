@@ -457,4 +457,54 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
     // Must NOT treat only DAMAGE as a hit (that silently skips every normal attack & crit!)
     expect(afterAttack).not.toMatch(/const\s+isHit\s*=\s*\w+\.type\s*===\s*['"]DAMAGE['"]\s*;/);
   });
+
+  it('sprite_index.json defines hyperscaleReaction for all 5 Goddesses and gameStore/BattleClashModal wire hit vs. miss reaction selection', () => {
+    const spriteIndexPath = path.resolve(process.cwd(), 'public/data/sprite_index.json');
+    const spriteIndex = JSON.parse(fs.readFileSync(spriteIndexPath, 'utf8')) as {
+      sprites: Record<
+        string,
+        {
+          idle?: string | null;
+          reaction?: string | null;
+          hyperscaleIdle?: string | null;
+          hyperscaleAttack?: string | null;
+          hyperscaleReaction?: string | null;
+          hyperscaleCutin?: string | null;
+        }
+      >;
+    };
+
+    const expectedByGoddess: ReadonlyArray<[string, string, string]> = [
+      ['APP-GOD-1', 'assets/sprites/goddess_appla_hyper.webp', 'assets/sprites/goddess_appla_hyper_rct.webp'],
+      ['MIC-GOD-1', 'assets/sprites/goddess_micro_hyper.webp', 'assets/sprites/goddess_micro_hyper_rct.webp'],
+      ['ALP-GOD-1', 'assets/sprites/goddess_alpha_hyper.webp', 'assets/sprites/goddess_alpha_hyper_rct.webp'],
+      ['MET-GOD-1', 'assets/sprites/goddess_metty_hyper.webp', 'assets/sprites/goddess_metty_hyper_rct.webp'],
+      ['NIV-GOD-1', 'assets/sprites/goddess_nivi_hyper.webp', 'assets/sprites/goddess_nivi_hyper_rct.webp'],
+    ];
+
+    for (const [defId, expectedHyperIdle, expectedHyperRct] of expectedByGoddess) {
+      const entry = spriteIndex.sprites[defId];
+      expect(entry).toBeDefined();
+      expect(entry.hyperscaleIdle).toBe(expectedHyperIdle);
+      expect(entry.hyperscaleReaction).toBe(expectedHyperRct);
+      // Human reaction remains null so non-Hyperscaled Goddesses stay on human idle
+      expect(entry.reaction).toBeNull();
+    }
+
+    // Verify gameStore.ts selects hyperscaleReaction when Hyperscaled and never falls back to human idle
+    const storeSource = fs.readFileSync(path.resolve(process.cwd(), 'src/state/gameStore.ts'), 'utf8');
+    expect(storeSource).toMatch(/variant === ['"]hyperscaleReaction['"]/);
+    expect(storeSource).toMatch(/entry\.hyperscaleReaction \?\? entry\.hyperscaleIdle \?\? entry\.idle/);
+    expect(storeSource).toMatch(
+      /reactionSprite:\s*rawSpritePath\(\s*spriteIndex,\s*defUnit\.defId,\s*defUnit\.isHyperscale \? ['"]hyperscaleReaction['"] : ['"]reaction['"]\s*\)/
+    );
+    expect(storeSource).toContain("data/sprite_index.json?v=1.14.1");
+
+    // Verify BattleClashModal.tsx swaps to reactionSprite ONLY on hit (isHit === true) and keeps idle on miss
+    const modalSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/ui/battle/BattleClashModal.tsx'),
+      'utf8'
+    );
+    expect(modalSource).toMatch(/const defUseReaction =\s*data\.isHit\s*&&/);
+  });
 });

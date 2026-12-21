@@ -206,8 +206,8 @@ export async function preloadAndDecodeImages(
  * - Starts board standee `idle` + Goddess `hyperscaleIdle` + Metty `MET-TOK-1`
  *   immediately with zero delay and untimed loading so Forecast of War reveals
  *   and transforms never flash or time out during shader compilation.
- * - Prewarms battle clash `attack`, `reaction`, `hyperscaleAttack`, and `hyperscaleCutin`
- *   sprites right behind them.
+ * - Prewarms battle clash `attack`, `reaction`, `hyperscaleAttack`, `hyperscaleReaction`,
+ *   and `hyperscaleCutin` sprites right behind them.
  */
 export function prewarmMatchSprites(
   units: ReadonlyArray<{ defId: string; faction?: string }>,
@@ -229,6 +229,7 @@ export function prewarmMatchSprites(
     if (entry.attack) secondaryUrls.push(entry.attack);
     if (entry.reaction) secondaryUrls.push(entry.reaction);
     if (entry.hyperscaleAttack) secondaryUrls.push(entry.hyperscaleAttack);
+    if (entry.hyperscaleReaction) secondaryUrls.push(entry.hyperscaleReaction);
     if (entry.hyperscaleCutin) secondaryUrls.push(entry.hyperscaleCutin);
   };
 

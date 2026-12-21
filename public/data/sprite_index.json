@@ -960,6 +960,7 @@
       "reaction": null,
       "hyperscaleIdle": "assets/sprites/goddess_appla_hyper.webp",
       "hyperscaleAttack": "assets/sprites/goddess_appla_hyper_atk.webp",
+      "hyperscaleReaction": "assets/sprites/goddess_appla_hyper_rct.webp",
       "hyperscaleCutin": "assets/sprites/cutin_appla.webp",
       "width": 384,
       "height": 384
@@ -970,6 +971,7 @@
       "reaction": null,
       "hyperscaleIdle": "assets/sprites/goddess_micro_hyper.webp",
       "hyperscaleAttack": "assets/sprites/goddess_micro_hyper_atk.webp",
+      "hyperscaleReaction": "assets/sprites/goddess_micro_hyper_rct.webp",
       "hyperscaleCutin": "assets/sprites/cutin_micro.webp",
       "width": 384,
       "height": 384
@@ -980,6 +982,7 @@
       "reaction": null,
       "hyperscaleIdle": "assets/sprites/goddess_alpha_hyper.webp",
       "hyperscaleAttack": "assets/sprites/goddess_alpha_hyper_atk.webp",
+      "hyperscaleReaction": "assets/sprites/goddess_alpha_hyper_rct.webp",
       "hyperscaleCutin": "assets/sprites/cutin_alpha.webp",
       "width": 384,
       "height": 384
@@ -990,6 +993,7 @@
       "reaction": null,
       "hyperscaleIdle": "assets/sprites/goddess_metty_hyper.webp",
       "hyperscaleAttack": "assets/sprites/goddess_metty_hyper_atk.webp",
+      "hyperscaleReaction": "assets/sprites/goddess_metty_hyper_rct.webp",
       "hyperscaleCutin": "assets/sprites/cutin_metty.webp",
       "width": 384,
       "height": 384
@@ -1000,6 +1004,7 @@
       "reaction": null,
       "hyperscaleIdle": "assets/sprites/goddess_nivi_hyper.webp",
       "hyperscaleAttack": "assets/sprites/goddess_nivi_hyper_atk.webp",
+      "hyperscaleReaction": "assets/sprites/goddess_nivi_hyper_rct.webp",
       "hyperscaleCutin": "assets/sprites/cutin_nivi.webp",
       "width": 384,
       "height": 384

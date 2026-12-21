@@ -111,11 +111,30 @@ const TEST_SPRITE_INDEX: SpriteIndex = {
     },
     'APP-GOD-1': {
       idle: 'assets/sprites/goddess_appla_human.webp',
-      attack: 'assets/sprites/atk_APP-GOD-1.webp',
-      reaction: 'assets/sprites/rct_APP-GOD-1.webp',
+      attack: 'assets/sprites/goddess_appla_human_atk.webp',
+      reaction: null,
       hyperscaleIdle: 'assets/sprites/goddess_appla_hyper.webp',
       hyperscaleAttack: 'assets/sprites/goddess_appla_hyper_atk.webp',
+      hyperscaleReaction: 'assets/sprites/goddess_appla_hyper_rct.webp',
       hyperscaleCutin: 'assets/sprites/cutin_appla.webp',
+    },
+    'MIC-GOD-1': {
+      idle: 'assets/sprites/goddess_micro_human.webp',
+      attack: 'assets/sprites/goddess_micro_human_atk.webp',
+      reaction: null,
+      hyperscaleIdle: 'assets/sprites/goddess_micro_hyper.webp',
+      hyperscaleAttack: 'assets/sprites/goddess_micro_hyper_atk.webp',
+      hyperscaleReaction: 'assets/sprites/goddess_micro_hyper_rct.webp',
+      hyperscaleCutin: 'assets/sprites/cutin_micro.webp',
+    },
+    'ALP-GOD-1': {
+      idle: 'assets/sprites/goddess_alpha_human.webp',
+      attack: 'assets/sprites/goddess_alpha_human_atk.webp',
+      reaction: null,
+      hyperscaleIdle: 'assets/sprites/goddess_alpha_hyper.webp',
+      hyperscaleAttack: 'assets/sprites/goddess_alpha_hyper_atk.webp',
+      hyperscaleReaction: 'assets/sprites/goddess_alpha_hyper_rct.webp',
+      hyperscaleCutin: 'assets/sprites/cutin_alpha.webp',
     },
     'NIV-SOL-1': {
       idle: 'assets/sprites/NIV-SOL-1.webp',
@@ -124,10 +143,11 @@ const TEST_SPRITE_INDEX: SpriteIndex = {
     },
     'NIV-GOD-1': {
       idle: 'assets/sprites/goddess_nivi_human.webp',
-      attack: 'assets/sprites/atk_NIV-GOD-1.webp',
-      reaction: 'assets/sprites/rct_NIV-GOD-1.webp',
+      attack: 'assets/sprites/goddess_nivi_human_atk.webp',
+      reaction: null,
       hyperscaleIdle: 'assets/sprites/goddess_nivi_hyper.webp',
       hyperscaleAttack: 'assets/sprites/goddess_nivi_hyper_atk.webp',
+      hyperscaleReaction: 'assets/sprites/goddess_nivi_hyper_rct.webp',
       hyperscaleCutin: 'assets/sprites/cutin_nivi.webp',
     },
     'NIV-SIG-1': {
@@ -137,10 +157,11 @@ const TEST_SPRITE_INDEX: SpriteIndex = {
     },
     'MET-GOD-1': {
       idle: 'assets/sprites/goddess_metty_human.webp',
-      attack: 'assets/sprites/atk_MET-GOD-1.webp',
-      reaction: 'assets/sprites/rct_MET-GOD-1.webp',
+      attack: 'assets/sprites/goddess_metty_human_atk.webp',
+      reaction: null,
       hyperscaleIdle: 'assets/sprites/goddess_metty_hyper.webp',
       hyperscaleAttack: 'assets/sprites/goddess_metty_hyper_atk.webp',
+      hyperscaleReaction: 'assets/sprites/goddess_metty_hyper_rct.webp',
       hyperscaleCutin: 'assets/sprites/cutin_metty.webp',
     },
     'MET-SOL-1': {
@@ -591,6 +612,45 @@ describe('StandeeManager eager prewarm & Forecast of War zero-placeholder reveal
       expect(manager.getPrewarmStats().fallbackRenders).toBe(fallbacksBeforeReveal);
 
       manager.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prewarms hyperscaleReaction alongside hyperscaleAttack and hyperscaleCutin for all 5 Goddesses', async () => {
+    vi.useFakeTimers();
+    try {
+      prewarmMatchSprites(
+        [
+          { defId: 'APP-GOD-1', faction: 'Appla' },
+          { defId: 'MIC-GOD-1', faction: 'Micro' },
+          { defId: 'ALP-GOD-1', faction: 'Alpha' },
+          { defId: 'MET-GOD-1', faction: 'Metty' },
+          { defId: 'NIV-GOD-1', faction: 'Nivi' },
+        ],
+        TEST_SPRITE_INDEX
+      );
+
+      // Advance past secondaryUrls scheduling (30ms setTimeout / requestIdleCallback)
+      await vi.advanceTimersByTimeAsync(300);
+
+      const expectedHyperReactions = [
+        'goddess_appla_hyper_rct.webp',
+        'goddess_micro_hyper_rct.webp',
+        'goddess_alpha_hyper_rct.webp',
+        'goddess_metty_hyper_rct.webp',
+        'goddess_nivi_hyper_rct.webp',
+      ];
+      for (const file of expectedHyperReactions) {
+        expect(MockImage.requestedUrls.some((u) => u.endsWith(file))).toBe(true);
+      }
+
+      MockImage.flushAll();
+      await flushMicrotasks();
+
+      for (const file of expectedHyperReactions) {
+        expect(isBattleImageDecoded(`assets/sprites/${file}`)).toBe(true);
+      }
     } finally {
       vi.useRealTimers();
     }

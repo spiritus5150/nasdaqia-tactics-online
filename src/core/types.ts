@@ -767,6 +767,7 @@ export interface SpriteIndexEntry {
   reaction?: string | null;
   hyperscaleIdle?: string | null;
   hyperscaleAttack?: string | null;
+  hyperscaleReaction?: string | null;
   hyperscaleCutin?: string | null;
   width?: number;
   height?: number;

@@ -70,12 +70,22 @@ export function normalizeUnitClassLabel(tierOrRole: string, unitClass: string): 
 export function resolveSpritePath(
   spriteIndex: SpriteIndex | null,
   defId: string,
-  variant: 'idle' | 'attack' | 'reaction' | 'hyperscaleIdle' | 'hyperscaleAttack' | 'hyperscaleCutin' = 'idle'
+  variant:
+    | 'idle'
+    | 'attack'
+    | 'reaction'
+    | 'hyperscaleIdle'
+    | 'hyperscaleAttack'
+    | 'hyperscaleReaction'
+    | 'hyperscaleCutin' = 'idle'
 ): string | null {
   if (!spriteIndex) return null;
   const entry = spriteIndex.sprites[defId];
   if (!entry) return null;
-  const rel = entry[variant] ?? entry.idle ?? null;
+  const rel =
+    variant === 'hyperscaleReaction'
+      ? (entry.hyperscaleReaction ?? entry.hyperscaleIdle ?? entry.idle ?? null)
+      : (entry[variant] ?? entry.idle ?? null);
   return rel ? assetUrl(rel) : null;
 }
 

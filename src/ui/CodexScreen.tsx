@@ -19,7 +19,7 @@ export const CodexScreen: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState<CodexCategory>('ALL');
   const [classFilter, setClassFilter] = useState<'ALL' | UnitClass>('ALL');
   const [search, setSearch] = useState('');
-  const [artVariant, setArtVariant] = useState<'idle' | 'attack' | 'reaction' | 'hyperscaleIdle' | 'hyperscaleAttack' | 'hyperscaleCutin'>('idle');
+  const [artVariant, setArtVariant] = useState<'idle' | 'attack' | 'reaction' | 'hyperscaleIdle' | 'hyperscaleAttack' | 'hyperscaleReaction' | 'hyperscaleCutin'>('idle');
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const allEntities = useMemo<Array<{ def: AnyUnitDef; category: Exclude<CodexCategory, 'ALL'> }>>(() => {
@@ -307,6 +307,9 @@ export const CodexScreen: React.FC = () => {
                   </button>
                   <button type="button" className={`btn btn-sm ${artVariant === 'hyperscaleAttack' ? 'btn-active' : ''}`} onClick={() => setArtVariant('hyperscaleAttack')}>
                     HS Attack
+                  </button>
+                  <button type="button" className={`btn btn-sm ${artVariant === 'hyperscaleReaction' ? 'btn-active' : ''}`} onClick={() => setArtVariant('hyperscaleReaction')}>
+                    Hyper Hit
                   </button>
                   <button type="button" className={`btn btn-sm ${artVariant === 'hyperscaleCutin' ? 'btn-active' : ''}`} onClick={() => setArtVariant('hyperscaleCutin')}>
                     Cut-In
