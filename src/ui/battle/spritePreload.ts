@@ -231,6 +231,15 @@ export function prewarmMatchSprites(
     if (entry.hyperscaleAttack) secondaryUrls.push(entry.hyperscaleAttack);
     if (entry.hyperscaleReaction) secondaryUrls.push(entry.hyperscaleReaction);
     if (entry.hyperscaleCutin) secondaryUrls.push(entry.hyperscaleCutin);
+    if (entry.modelVariants) {
+      for (const key of ['2', '1'] as const) {
+        const variant = entry.modelVariants[key];
+        if (!variant) continue;
+        if (variant.idle) priorityUrls.push(variant.idle);
+        if (variant.attack) secondaryUrls.push(variant.attack);
+        if (variant.reaction) secondaryUrls.push(variant.reaction);
+      }
+    }
   };
 
   for (const unit of units) {

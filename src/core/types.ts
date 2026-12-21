@@ -761,6 +761,12 @@ export interface ParsedMap {
 // Local Runtime Sprite & Audio Manifests
 // ---------------------------------------------------------------------------
 
+export interface ModelCountSpriteSet {
+  idle: string;
+  attack?: string | null;
+  reaction?: string | null;
+}
+
 export interface SpriteIndexEntry {
   idle: string | null;
   attack?: string | null;
@@ -769,6 +775,7 @@ export interface SpriteIndexEntry {
   hyperscaleAttack?: string | null;
   hyperscaleReaction?: string | null;
   hyperscaleCutin?: string | null;
+  modelVariants?: Partial<Record<'1' | '2', ModelCountSpriteSet>>;
   width?: number;
   height?: number;
 }

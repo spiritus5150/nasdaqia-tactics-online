@@ -524,15 +524,15 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
       expect(entry.hyperscaleReaction).toBe(expectedHyperRct);
     }
 
-    // Verify gameStore.ts selects hyperscaleReaction when Hyperscaled and reaction when Human Form
+    // Verify gameStore.ts selects hyperscaleReaction when Hyperscaled and reaction when Human Form via resolveModelSpritePath
     const storeSource = fs.readFileSync(path.resolve(process.cwd(), 'src/state/gameStore.ts'), 'utf8');
     expect(storeSource).toMatch(/variant === ['"]hyperscaleReaction['"]/);
     expect(storeSource).toMatch(/entry\.hyperscaleReaction \?\? entry\.hyperscaleIdle \?\? entry\.idle/);
     expect(storeSource).toMatch(/entry\[variant\] \?\? entry\.idle/);
     expect(storeSource).toMatch(
-      /reactionSprite:\s*rawSpritePath\(\s*spriteIndex,\s*defUnit\.defId,\s*defUnit\.isHyperscale \? ['"]hyperscaleReaction['"] : ['"]reaction['"]\s*\)/
+      /reactionSprite:\s*resolveModelSpritePath\(\s*spriteIndex,\s*defUnit\.defId,\s*['"]reaction['"],\s*\{[\s\S]{0,160}isHyperscale:\s*defUnit\.isHyperscale/
     );
-    expect(storeSource).toContain("data/sprite_index.json?v=1.14.3");
+    expect(storeSource).toContain("data/sprite_index.json?v=1.15.0");
 
     // Verify both debug hit-test helpers are exposed on window.__NASDAQIA_DEBUG__
     expect(storeSource).toMatch(/triggerHyperscaleHitTest:\s*\(/);
@@ -549,12 +549,13 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
     expect(humanHelperBody).toMatch(/isHyperscale:\s*false/);
     expect(humanHelperBody).toMatch(/enqueueClash\(clashData\)/);
 
-    // Verify BattleClashModal.tsx swaps to reactionSprite ONLY on hit (isHit === true) and keeps idle on miss
+    // Verify BattleClashModal.tsx keeps idle on miss (!data.isHit) and swaps to reaction/afterReaction on hit
     const modalSource = fs.readFileSync(
       path.resolve(process.cwd(), 'src/ui/battle/BattleClashModal.tsx'),
       'utf8'
     );
-    expect(modalSource).toMatch(/const defUseReaction =\s*data\.isHit\s*&&/);
+    expect(modalSource).toMatch(/if\s*\(!data\.isHit\)\s*\{\s*defActiveUrl\s*=\s*pickFirstReady\(\[defIdleUrl,\s*defReactionUrl\]\)/);
+    expect(modalSource).toMatch(/defActiveUrl\s*=\s*pickFirstReady\(\[defReactionUrl,\s*defIdleUrl\]\)/);
 
     // Verify CodexScreen.tsx exposes the human-form Reaction preview button for Goddesses as well
     const codexSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/CodexScreen.tsx'), 'utf8');
@@ -594,16 +595,16 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
       expect(fs.statSync(humanDiskPath).size).toBeGreaterThan(0);
     }
 
-    // Verify gameStore.ts enqueueClash wires hyperscaleAttack vs attack and exposes triggerHyperscaleAttackTest
+    // Verify gameStore.ts enqueueClash wires hyperscaleAttack vs attack via resolveModelSpritePath and exposes triggerHyperscaleAttackTest
     const storeSource = fs.readFileSync(path.resolve(process.cwd(), 'src/state/gameStore.ts'), 'utf8');
     expect(storeSource).toMatch(
-      /attackSprite:\s*rawSpritePath\(\s*spriteIndex,\s*atkUnit\.defId,\s*atkUnit\.isHyperscale \? ['"]hyperscaleAttack['"] : ['"]attack['"]\s*\)/
+      /attackSprite:\s*resolveModelSpritePath\(\s*spriteIndex,\s*atkUnit\.defId,\s*['"]attack['"],\s*\{[\s\S]{0,160}isHyperscale:\s*atkUnit\.isHyperscale/
     );
-    expect(storeSource).toContain("data/sprite_index.json?v=1.14.3");
+    expect(storeSource).toContain("data/sprite_index.json?v=1.15.0");
 
     const atkHelperIdx = storeSource.indexOf('triggerHyperscaleAttackTest:');
     expect(atkHelperIdx).toBeGreaterThan(-1);
-    const atkHelperEnd = storeSource.indexOf('}, [data, enqueueClash', atkHelperIdx);
+    const atkHelperEnd = storeSource.indexOf('triggerSquadModelDropTest:', atkHelperIdx);
     const atkHelperBody = storeSource.slice(
       atkHelperIdx,
       atkHelperEnd > atkHelperIdx ? atkHelperEnd : atkHelperIdx + 4000
@@ -617,8 +618,8 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
     );
     expect(atkHelperBody).toMatch(/enqueueClash\(clashData\)/);
 
-    // Verify public/sw.js bumped CACHE_NAME to nasdaqia-shell-v8
+    // Verify public/sw.js bumped CACHE_NAME to nasdaqia-shell-v9
     const swSource = fs.readFileSync(path.resolve(process.cwd(), 'public/sw.js'), 'utf8');
-    expect(swSource).toContain("const CACHE_NAME = 'nasdaqia-shell-v8';");
+    expect(swSource).toContain("const CACHE_NAME = 'nasdaqia-shell-v9';");
   });
 });

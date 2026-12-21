@@ -41,6 +41,7 @@ import {
   getLegalMoves,
   getRankBadgeMeta,
   getSkillDefLookupInfo,
+  getSquadModelInfo,
   hasAlphaInMatch,
   isLockdownImmune,
   isMapAvailableNow,
@@ -124,7 +125,7 @@ import type {
   HyperscaleCutInData,
   VignetteSpeed,
 } from '../ui/battle/types';
-import { prewarmMatchSprites } from '../ui/battle/spritePreload';
+import { loadDecodedBattleImage, prewarmMatchSprites } from '../ui/battle/spritePreload';
 import { createDailyChallenge, recordDailyChallengeWin } from '../ai';
 import type { DailyChallenge } from '../ai';
 import { parseRoomCodeFromUrl } from '../net';
@@ -593,6 +594,79 @@ export function rawSpritePath(
   return entry[variant] ?? entry.idle ?? undefined;
 }
 
+export function resolveModelSpritePath(
+  spriteIndex: SpriteIndex | null,
+  defId: string,
+  variant: 'idle' | 'attack' | 'reaction',
+  opts?: { isHyperscale?: boolean; liveModels?: number; baseModels?: number }
+): string | undefined {
+  const entry = spriteIndex?.sprites[defId];
+  if (!entry) return undefined;
+  const baseModels = opts?.baseModels ?? 1;
+  if (
+    !opts?.isHyperscale &&
+    baseModels > 1 &&
+    opts?.liveModels &&
+    opts.liveModels > 0 &&
+    opts.liveModels < baseModels
+  ) {
+    const key = String(opts.liveModels) as '1' | '2';
+    return entry.modelVariants?.[key]?.[variant] ?? rawSpritePath(spriteIndex, defId, variant);
+  }
+  if (opts?.isHyperscale) {
+    const hsVariant =
+      variant === 'attack'
+        ? 'hyperscaleAttack'
+        : variant === 'reaction'
+          ? 'hyperscaleReaction'
+          : 'hyperscaleIdle';
+    return rawSpritePath(spriteIndex, defId, hsVariant);
+  }
+  return rawSpritePath(spriteIndex, defId, variant);
+}
+
+function prewarmModelVariantSprites(
+  units: ReadonlyArray<{ defId: string }>,
+  spriteIndex: SpriteIndex | null
+): void {
+  if (!spriteIndex || typeof Image === 'undefined') return;
+  const seen = new Set<string>();
+  const variantUrls: string[] = [];
+  for (const unit of units) {
+    if (seen.has(unit.defId)) continue;
+    seen.add(unit.defId);
+    const mv = spriteIndex.sprites[unit.defId]?.modelVariants;
+    if (!mv) continue;
+    for (const key of ['2', '1'] as const) {
+      const set = mv[key];
+      if (!set) continue;
+      if (set.idle) variantUrls.push(set.idle);
+      if (set.attack) variantUrls.push(set.attack);
+      if (set.reaction) variantUrls.push(set.reaction);
+    }
+  }
+  if (variantUrls.length === 0) return;
+  const start = () => {
+    for (const rel of variantUrls) {
+      void loadDecodedBattleImage(rel, 0);
+    }
+  };
+  if (typeof window !== 'undefined') {
+    const ric = (
+      window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      }
+    ).requestIdleCallback;
+    if (typeof ric === 'function') {
+      ric(start, { timeout: 300 });
+    } else {
+      globalThis.setTimeout(start, 40);
+    }
+  } else {
+    start();
+  }
+}
+
 export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -753,6 +827,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const [matchMode, setMatchMode] = useState<MatchMode>('skirmish');
   const [gameState, setGameState] = useState<GameState | null>(null);
+  const gameStateRef = useRef<GameState | null>(null);
+  gameStateRef.current = gameState;
   const [parsedMap, setParsedMap] = useState<ParsedMap | null>(null);
   const [viewerPlayer, setViewerPlayer] = useState<PlayerId>('p1');
   const [hotseatDraftPlayer, setHotseatDraftPlayer] = useState<PlayerId>('p1');
@@ -1176,6 +1252,173 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         enqueueClash(clashData);
         return clashData;
       },
+      triggerSquadModelDropTest: (
+        defId: string,
+        opts?: {
+          atkDefId?: string;
+          atkHp?: number;
+          defHpBefore?: number;
+          damage?: number;
+          isHit?: boolean;
+        }
+      ): BattleClashData | null => {
+        const defUnitDef = data?.units.units.find((u) => u.id === defId);
+        if (!defUnitDef) return null;
+        const atkDefId = opts?.atkDefId ?? (defUnitDef.faction === 'Appla' ? 'NIV-SOL-3' : 'APP-SOL-3');
+        const atkUnitDef = data?.units.units.find((u) => u.id === atkDefId);
+        const atkMaxHp = atkUnitDef?.hp ?? 28;
+        const atkBaseModels = atkUnitDef?.models ?? 3;
+        const atkHp = Math.max(1, Math.min(atkMaxHp, Math.round(opts?.atkHp ?? atkMaxHp)));
+        const atkModelInfo = getSquadModelInfo({ hp: atkHp, maxHp: atkMaxHp, baseModels: atkBaseModels });
+        const atkBaseAtk = atkUnitDef?.atk ?? 14;
+        const atkEffAtk = Math.round(atkBaseAtk * atkModelInfo.atkMultiplier);
+
+        const defMaxHp = defUnitDef.hp;
+        const defBaseModels = defUnitDef.models;
+        const defHpBefore = Math.max(1, Math.min(defMaxHp, Math.round(opts?.defHpBefore ?? defMaxHp)));
+        const isHit = opts?.isHit ?? true;
+        const defaultDropDmg =
+          defBaseModels === 3
+            ? Math.max(1, defHpBefore - Math.max(1, Math.ceil(defMaxHp * 0.67) - 1))
+            : Math.max(1, defHpBefore - Math.max(1, Math.ceil(defMaxHp * 0.51) - 1));
+        const damage = isHit ? (opts?.damage ?? defaultDropDmg) : 0;
+        const defHpAfter = isHit ? Math.max(0, defHpBefore - damage) : defHpBefore;
+        const defModelBefore = getSquadModelInfo({ hp: defHpBefore, maxHp: defMaxHp, baseModels: defBaseModels });
+        const defModelAfter = getSquadModelInfo({ hp: defHpAfter, maxHp: defMaxHp, baseModels: defBaseModels });
+        const defModelDropped = defModelAfter.models > 0 && defModelAfter.models < defModelBefore.models;
+        const defBaseAtk = defUnitDef.atk;
+        const defEffAtk = Math.round(defBaseAtk * defModelBefore.atkMultiplier);
+
+        const mapId = 'medium_ipo_trading_floor';
+        const theme = mapThemes?.maps[mapId] ?? null;
+
+        const clashData: BattleClashData = {
+          id: `debug_model_drop_${defId}_${defModelBefore.models}to${defModelAfter.models}_${theaterSeqRef.current++}`,
+          attacker: {
+            id: `debug_atk_${atkDefId}`,
+            defId: atkDefId,
+            name: atkUnitDef?.name ?? (atkDefId === 'NIV-SOL-3' ? 'CUDA Striker' : 'Genius Guard'),
+            owner: 'p1',
+            faction: atkUnitDef?.faction ?? (atkDefId === 'NIV-SOL-3' ? 'Nivi' : 'Appla'),
+            unitClass: atkUnitDef?.class ?? 'Soldier',
+            idleSprite:
+              resolveModelSpritePath(spriteIndex, atkDefId, 'idle', {
+                isHyperscale: false,
+                liveModels: atkModelInfo.models,
+                baseModels: atkBaseModels,
+              }) ?? '',
+            attackSprite:
+              resolveModelSpritePath(spriteIndex, atkDefId, 'attack', {
+                isHyperscale: false,
+                liveModels: atkModelInfo.models,
+                baseModels: atkBaseModels,
+              }) ?? null,
+            isHyperscale: false,
+            hpBefore: atkHp,
+            hpAfter: atkHp,
+            maxHp: atkMaxHp,
+            baseModels: atkBaseModels,
+            atk: atkEffAtk,
+            baseAtk: atkBaseAtk,
+            effectiveAtk: atkEffAtk,
+            atkMultiplier: atkModelInfo.atkMultiplier,
+            def: atkUnitDef?.def ?? 7,
+            isLarge: false,
+            isElite: atkUnitDef?.tier === 'Elite',
+            traits: atkUnitDef?.traits ?? [],
+          },
+          defender: {
+            id: `debug_def_${defId}`,
+            defId,
+            name: defUnitDef.name,
+            owner: 'p2',
+            faction: defUnitDef.faction,
+            unitClass: defUnitDef.class,
+            idleSprite:
+              resolveModelSpritePath(spriteIndex, defId, 'idle', {
+                isHyperscale: false,
+                liveModels: defModelBefore.models,
+                baseModels: defBaseModels,
+              }) ?? '',
+            reactionSprite:
+              resolveModelSpritePath(spriteIndex, defId, 'reaction', {
+                isHyperscale: false,
+                liveModels: defModelBefore.models,
+                baseModels: defBaseModels,
+              }) ?? null,
+            afterIdleSprite: defModelDropped
+              ? (resolveModelSpritePath(spriteIndex, defId, 'idle', {
+                  isHyperscale: false,
+                  liveModels: defModelAfter.models,
+                  baseModels: defBaseModels,
+                }) ?? null)
+              : null,
+            afterReactionSprite: defModelDropped
+              ? (resolveModelSpritePath(spriteIndex, defId, 'reaction', {
+                  isHyperscale: false,
+                  liveModels: defModelAfter.models,
+                  baseModels: defBaseModels,
+                }) ?? null)
+              : null,
+            isHyperscale: false,
+            hpBefore: defHpBefore,
+            hpAfter: defHpAfter,
+            maxHp: defMaxHp,
+            baseModels: defBaseModels,
+            atk: defEffAtk,
+            baseAtk: defBaseAtk,
+            effectiveAtk: defEffAtk,
+            atkMultiplier: defModelBefore.atkMultiplier,
+            def: defUnitDef.def,
+            isLarge: false,
+            isElite: defUnitDef.tier === 'Elite',
+            traits: defUnitDef.traits,
+          },
+          damage,
+          hitPct: 88,
+          critPct: 12,
+          isHit,
+          isCrit: false,
+          isTrueDamage: false,
+          isLethal: isHit && defHpAfter <= 0,
+          weaponClass: 'melee',
+          attackLabel: 'MELEE',
+          distance: 1,
+          terrainType: 'exchange_point',
+          terrainName: 'Trading Floor',
+          terrainDefBonus: 0,
+          mapId,
+          mapBackdrop: theme?.dayBackdrop,
+          isNight: false,
+          shieldMitigated: false,
+          armorPiercing: false,
+          closingBellActive: false,
+          modifiers: [],
+        };
+
+        enqueueClash(clashData);
+        return clashData;
+      },
+      setUnitHpForTest: (unitId: string, hp: number): boolean => {
+        const cur = gameStateRef.current;
+        if (!cur || !cur.units[unitId]) return false;
+        const unit = cur.units[unitId];
+        const clampedHp = Math.max(0, Math.min(unit.maxHp, Math.round(hp)));
+        const nextState: GameState = {
+          ...cur,
+          units: {
+            ...cur.units,
+            [unitId]: {
+              ...unit,
+              hp: clampedHp,
+              alive: clampedHp > 0,
+            },
+          },
+        };
+        gameStateRef.current = nextState;
+        setGameState(nextState);
+        return true;
+      },
     };
   }, [data, enqueueClash, mapThemes, spriteIndex]);
 
@@ -1188,9 +1431,6 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const toastSeqRef = useRef(1);
   const toastTimersRef = useRef<Map<number, number>>(new Map());
   const dailyChallengeRef = useRef<DailyChallenge | null>(null);
-
-  const gameStateRef = useRef<GameState | null>(null);
-  gameStateRef.current = gameState;
 
   const clearToasts = useCallback(() => {
     for (const timerId of toastTimersRef.current.values()) {
@@ -1586,7 +1826,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             if (!r.ok) throw new Error(`map_themes.json HTTP ${r.status}`);
             return r.json() as Promise<MapThemesFile>;
           }),
-          fetch(assetUrl('data/sprite_index.json?v=1.14.3'), { cache: 'no-cache' }).then((r) => {
+          fetch(assetUrl('data/sprite_index.json?v=1.15.0'), { cache: 'no-cache' }).then((r) => {
             if (!r.ok) throw new Error(`sprite_index.json HTTP ${r.status}`);
             return r.json() as Promise<SpriteIndex>;
           }),
@@ -1844,6 +2084,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (prewarmedKeyRef.current === key) return;
     prewarmedKeyRef.current = key;
     prewarmMatchSprites(units, spriteIndex);
+    prewarmModelVariantSprites(units, spriteIndex);
   }, [gameState, spriteIndex]);
 
   // --- Process Battle Events for Theater Overlays & Audio ---
@@ -1922,6 +2163,16 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             clashQueuedTargetId = action.targetId;
             const effAtkStats = computeEffectiveStats(prevState, atkUnit, { isAttacking: true, target: defUnit });
             const effDefStats = computeEffectiveStats(prevState, defUnit);
+            const atkModelInfo = getSquadModelInfo(atkUnit);
+            const defModelBefore = getSquadModelInfo(defUnit);
+            const defModelAfter = getSquadModelInfo({
+              hp: hpAfter,
+              maxHp: defUnit.maxHp,
+              baseModels: defUnit.baseModels,
+            });
+            const defModelDropped =
+              defModelAfter.models > 0 && defModelAfter.models < defModelBefore.models;
+
             enqueueClash({
               attacker: {
                 id: atkUnit.instanceId,
@@ -1931,15 +2182,26 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 faction: atkUnit.faction,
                 unitClass: atkUnit.unitClass,
                 idleSprite:
-                  rawSpritePath(spriteIndex, atkUnit.defId, atkUnit.isHyperscale ? 'hyperscaleIdle' : 'idle') ?? '',
+                  resolveModelSpritePath(spriteIndex, atkUnit.defId, 'idle', {
+                    isHyperscale: atkUnit.isHyperscale,
+                    liveModels: atkModelInfo.models,
+                    baseModels: atkUnit.baseModels,
+                  }) ?? '',
                 attackSprite:
-                  rawSpritePath(spriteIndex, atkUnit.defId, atkUnit.isHyperscale ? 'hyperscaleAttack' : 'attack') ?? null,
+                  resolveModelSpritePath(spriteIndex, atkUnit.defId, 'attack', {
+                    isHyperscale: atkUnit.isHyperscale,
+                    liveModels: atkModelInfo.models,
+                    baseModels: atkUnit.baseModels,
+                  }) ?? null,
                 isHyperscale: atkUnit.isHyperscale,
                 hpBefore: atkUnit.hp,
                 hpAfter: atkUnit.hp,
                 maxHp: atkUnit.maxHp,
                 baseModels: atkUnit.baseModels,
                 atk: Math.round(effAtkStats.atk),
+                baseAtk: atkUnit.atk,
+                effectiveAtk: Math.round(effAtkStats.atk),
+                atkMultiplier: atkModelInfo.atkMultiplier,
                 def: Math.round(effAtkStats.def),
                 isLarge: atkUnit.isLarge,
                 isElite: atkUnit.isElite,
@@ -1953,15 +2215,40 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 faction: defUnit.faction,
                 unitClass: defUnit.unitClass,
                 idleSprite:
-                  rawSpritePath(spriteIndex, defUnit.defId, defUnit.isHyperscale ? 'hyperscaleIdle' : 'idle') ?? '',
+                  resolveModelSpritePath(spriteIndex, defUnit.defId, 'idle', {
+                    isHyperscale: defUnit.isHyperscale,
+                    liveModels: defModelBefore.models,
+                    baseModels: defUnit.baseModels,
+                  }) ?? '',
                 reactionSprite:
-                  rawSpritePath(spriteIndex, defUnit.defId, defUnit.isHyperscale ? 'hyperscaleReaction' : 'reaction') ?? null,
+                  resolveModelSpritePath(spriteIndex, defUnit.defId, 'reaction', {
+                    isHyperscale: defUnit.isHyperscale,
+                    liveModels: defModelBefore.models,
+                    baseModels: defUnit.baseModels,
+                  }) ?? null,
+                afterIdleSprite: defModelDropped
+                  ? (resolveModelSpritePath(spriteIndex, defUnit.defId, 'idle', {
+                      isHyperscale: defUnit.isHyperscale,
+                      liveModels: defModelAfter.models,
+                      baseModels: defUnit.baseModels,
+                    }) ?? null)
+                  : null,
+                afterReactionSprite: defModelDropped
+                  ? (resolveModelSpritePath(spriteIndex, defUnit.defId, 'reaction', {
+                      isHyperscale: defUnit.isHyperscale,
+                      liveModels: defModelAfter.models,
+                      baseModels: defUnit.baseModels,
+                    }) ?? null)
+                  : null,
                 isHyperscale: defUnit.isHyperscale,
                 hpBefore: defUnit.hp,
                 hpAfter,
                 maxHp: defUnit.maxHp,
                 baseModels: defUnit.baseModels,
                 atk: Math.round(effDefStats.atk),
+                baseAtk: defUnit.atk,
+                effectiveAtk: Math.round(effDefStats.atk),
+                atkMultiplier: defModelBefore.atkMultiplier,
                 def: Math.round(effDefStats.def),
                 isLarge: defUnit.isLarge,
                 isElite: defUnit.isElite,
@@ -2733,6 +3020,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         );
         setPendingDeployUnitId(firstUnplaced?.instanceId ?? null);
         prewarmMatchSprites(Object.values(res.state.units), spriteIndex);
+        prewarmModelVariantSprites(Object.values(res.state.units), spriteIndex);
         void audioEngine.playMapMusic(res.state.mapId, res.state.rules.fogOfWarActive, false);
         pushToast('Deploy units onto your highlighted home rows!', 'bull');
       }
@@ -2741,6 +3029,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setPendingDeployUnitId(null);
         setHoveredTile(null, null);
         prewarmMatchSprites(Object.values(res.state.units), spriteIndex);
+        prewarmModelVariantSprites(Object.values(res.state.units), spriteIndex);
         const expectedTrack = resolveMapMusicTrackId(res.state.mapId, res.state.closingBellActive);
         if (audioEngine.getCurrentTrackId() !== expectedTrack) {
           void audioEngine.playMapMusic(
@@ -3298,6 +3587,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setGameState(st);
       gameStateRef.current = st;
       prewarmMatchSprites(Object.values(st.units), spriteIndex);
+      prewarmModelVariantSprites(Object.values(st.units), spriteIndex);
       void audioEngine.playMapMusic('small_silicon_strip', false, false);
       audioEngine.playSfx('sfx_tutorial_step');
       enqueueBanner({

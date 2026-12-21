@@ -16,6 +16,7 @@
  */
 
 import * as THREE from 'three';
+import { getSquadModelInfo } from '../core/combat';
 import { assetUrl } from '../core/dataLoader';
 import { isUnitActiveOnBoard } from '../core/movement';
 import type {
@@ -42,17 +43,7 @@ import {
 export function computeLiveModelCount(
   unit: Pick<UnitInstance, 'hp' | 'maxHp' | 'baseModels'>
 ): number {
-  if (unit.hp <= 0) return 0;
-  const pct = unit.maxHp > 0 ? unit.hp / unit.maxHp : 0;
-  if (unit.baseModels >= 3) {
-    if (pct > 0.66) return 3;
-    if (pct > 0.33) return 2;
-    return 1;
-  }
-  if (unit.baseModels === 2) {
-    return pct > 0.5 ? 2 : 1;
-  }
-  return 1;
+  return getSquadModelInfo(unit).models;
 }
 
 export function getStandeePlaneSpec(
@@ -324,6 +315,12 @@ export class StandeeManager {
       if ((forceHyperscale || entry.hyperscaleIdle) && entry.hyperscaleIdle) {
         this.prewarmTextureKey(entry.hyperscaleIdle);
       }
+      if (entry.modelVariants?.['2']?.idle) {
+        this.prewarmTextureKey(entry.modelVariants['2'].idle);
+      }
+      if (entry.modelVariants?.['1']?.idle) {
+        this.prewarmTextureKey(entry.modelVariants['1'].idle);
+      }
     };
 
     if (gameState.units) {
@@ -496,7 +493,9 @@ export class StandeeManager {
       }
 
       // Check model KO pop!
-      const newModels = computeLiveModelCount(unit);
+      const modelInfo = getSquadModelInfo(unit);
+      const newModels = modelInfo.models;
+      const atkPct = Math.round(modelInfo.atkMultiplier * 100);
       if (newModels < vis.liveModels && !this.reducedMotion) {
         this.spawnBurst(wx, wy + 0.45, wz, STANDEE_BASE_COLORS[unit.unitClass], 14, 1.15);
       }
@@ -523,7 +522,7 @@ export class StandeeManager {
       }
 
       // Update HP bar & team badge canvas only when changed
-      const hpSig = `${unit.owner}|${unit.hp}/${unit.maxHp}|${unit.baseModels}|${newModels}|${isHiddenEnemy ? 1 : 0}|${unit.isHyperscale ? 1 : 0}`;
+      const hpSig = `${unit.owner}|${unit.hp}/${unit.maxHp}|${unit.baseModels}|${newModels}|${atkPct}|${isHiddenEnemy ? 1 : 0}|${unit.isHyperscale ? 1 : 0}`;
       if (vis.hpSig !== hpSig) {
         vis.hpSig = hpSig;
         this.drawUnitBadge(vis.badgeTex, unit, isHiddenEnemy);
@@ -839,6 +838,11 @@ export class StandeeManager {
         this.prewarmTextureKey(hyperKey);
       }
     }
+    if (unit.baseModels > 1) {
+      const variants = this.spriteIndex?.sprites?.[unit.defId]?.modelVariants;
+      if (variants?.['2']?.idle) this.prewarmTextureKey(variants['2'].idle);
+      if (variants?.['1']?.idle) this.prewarmTextureKey(variants['1'].idle);
+    }
 
     return visual;
   }
@@ -849,6 +853,11 @@ export class StandeeManager {
     if (!entry) return `__FALLBACK__:${unit.unitClass}`;
     if (unit.isHyperscale && entry.hyperscaleIdle) {
       return entry.hyperscaleIdle;
+    }
+    const liveModels = getSquadModelInfo(unit).models;
+    if (!unit.isHyperscale && unit.baseModels > 1 && liveModels > 0 && liveModels < unit.baseModels) {
+      const variantIdle = entry.modelVariants?.[String(liveModels) as '1' | '2']?.idle;
+      if (variantIdle) return variantIdle;
     }
     return entry.idle ?? `__FALLBACK__:${unit.unitClass}`;
   }
@@ -1057,7 +1066,9 @@ export class StandeeManager {
 
     const teamHex = unit.owner === 'p1' ? RENDER_TEAM_COLORS.p1 : RENDER_TEAM_COLORS.p2;
     const showModelRow = unit.baseModels > 1 && !isHiddenEnemy;
-    const liveModels = computeLiveModelCount(unit);
+    const modelInfo = getSquadModelInfo(unit);
+    const liveModels = modelInfo.models;
+    const atkPct = Math.round(modelInfo.atkMultiplier * 100);
 
     // Sleek dark pill backing
     const pillY = showModelRow ? 6 : 22;
@@ -1089,13 +1100,13 @@ export class StandeeManager {
     ctx.closePath();
     ctx.fill();
 
-    // Multi-model live pips row directly above the HP bar
+    // Multi-model live pips row directly above the HP bar with model count & active ATK% readout
     if (showModelRow) {
       const pipY = 23;
-      const pipR = 7.5;
-      const pipGap = 22;
+      const pipR = 6.5;
+      const pipGap = 18;
       const total = Math.max(1, unit.baseModels);
-      const startX = barX + 10;
+      const startX = barX + 8;
 
       for (let i = 0; i < total; i++) {
         const cx = startX + i * pipGap;
@@ -1117,11 +1128,19 @@ export class StandeeManager {
         }
       }
 
+      const countX = startX + total * pipGap + 2;
       ctx.fillStyle = '#e2e8f0';
-      ctx.font = '700 16px "JetBrains Mono", monospace';
+      ctx.font = '700 13px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${liveModels}/${unit.baseModels}`, countX, pipY + 1);
+
+      const atkColor = atkPct <= 35 ? '#fb7185' : atkPct < 100 ? '#fbbf24' : '#e2e8f0';
+      ctx.fillStyle = atkColor;
+      ctx.font = '700 13px "JetBrains Mono", monospace';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${liveModels}/${unit.baseModels}`, barX + barW, pipY + 1);
+      ctx.fillText(`${atkPct}% ATK`, barX + barW, pipY + 1);
     }
 
     // HP Bar track
@@ -1146,13 +1165,13 @@ export class StandeeManager {
         ctx.fill();
       }
 
-      // Multi-model KO threshold tick marks (33%/66% or 50%)
+      // Multi-model KO threshold tick marks aligned with getSquadModelInfo breakpoints
       ctx.fillStyle = 'rgba(5, 8, 15, 0.72)';
       if (unit.baseModels >= 3) {
-        ctx.fillRect(barX + barW * 0.33, barY, 3, barH);
-        ctx.fillRect(barX + barW * 0.66, barY, 3, barH);
+        ctx.fillRect(barX + barW * 0.34, barY, 3, barH);
+        ctx.fillRect(barX + barW * 0.67, barY, 3, barH);
       } else if (unit.baseModels === 2) {
-        ctx.fillRect(barX + barW * 0.5, barY, 3, barH);
+        ctx.fillRect(barX + barW * 0.51, barY, 3, barH);
       }
 
       // Crisp tabular HP readout

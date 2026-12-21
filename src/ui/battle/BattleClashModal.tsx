@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { getSquadModelInfo } from '../../core/combat';
 import { FACTION_TO_KEY, type TileType, type UnitClass } from '../../core/types';
 import { audioEngine } from '../../audio/AudioEngine';
 import {
@@ -55,18 +56,6 @@ const TERRAIN_STYLES: Readonly<Record<TileType, TerrainStyle>> = {
   hazard_volatility_rift: { label: 'Volatility Rift', accent: '#ff5277', tint: 'rgba(30, 27, 46, 0.48)', defaultDef: -1 },
 };
 
-function computeAliveModels(hp: number, maxHp: number, baseModels: number): number {
-  if (hp <= 0) return 0;
-  if (baseModels <= 1) return 1;
-  const pct = maxHp > 0 ? (hp * 100) / maxHp : 0;
-  if (baseModels === 2) {
-    return pct >= 51 ? 2 : 1;
-  }
-  if (pct >= 67) return 3;
-  if (pct >= 34) return 2;
-  return 1;
-}
-
 function inferWeaponClass(data: BattleClashData): BattleWeaponClass {
   if (data.weaponClass) return data.weaponClass;
   if (data.attacker.unitClass === 'Siege') return 'siege';
@@ -119,6 +108,8 @@ function getClashPreloadList(current: BattleClashData): Array<string | null | un
     current.attacker.attackSprite,
     current.defender.idleSprite,
     current.defender.reactionSprite,
+    current.defender.afterIdleSprite,
+    current.defender.afterReactionSprite,
     backdropRel,
   ];
 }
@@ -220,16 +211,16 @@ function BattleClashModalInner({
       const t = (ms: number) => Math.max(20, Math.round(ms * scale));
 
       const weapon = inferWeaponClass(current);
-      const modelsBefore = computeAliveModels(
-        current.defender.hpBefore,
-        current.defender.maxHp,
-        current.defender.baseModels
-      );
-      const modelsAfter = computeAliveModels(
-        current.defender.hpAfter,
-        current.defender.maxHp,
-        current.defender.baseModels
-      );
+      const modelsBefore = getSquadModelInfo({
+        hp: current.defender.hpBefore,
+        maxHp: current.defender.maxHp,
+        baseModels: current.defender.baseModels,
+      }).models;
+      const modelsAfter = getSquadModelInfo({
+        hp: current.defender.hpAfter,
+        maxHp: current.defender.maxHp,
+        baseModels: current.defender.baseModels,
+      }).models;
 
       const windupAt = t(120);
       const impactAt = t(320);
@@ -353,6 +344,12 @@ function BattleClashModalInner({
   const atkActionUrl = data.attacker.attackSprite ? resolveBattleAsset(data.attacker.attackSprite) : null;
   const defIdleUrl = data.defender.idleSprite ? resolveBattleAsset(data.defender.idleSprite) : null;
   const defReactionUrl = data.defender.reactionSprite ? resolveBattleAsset(data.defender.reactionSprite) : null;
+  const defAfterIdleUrl = data.defender.afterIdleSprite
+    ? resolveBattleAsset(data.defender.afterIdleSprite)
+    : null;
+  const defAfterReactionUrl = data.defender.afterReactionSprite
+    ? resolveBattleAsset(data.defender.afterReactionSprite)
+    : null;
 
   const atkUseAction =
     Boolean(atkActionUrl && !failedUrls.has(atkActionUrl)) &&
@@ -361,33 +358,81 @@ function BattleClashModalInner({
   const atkHasAction = Boolean(atkActionUrl && !failedUrls.has(atkActionUrl) && atkActionUrl !== atkIdleUrl);
   const atkHasAny = atkHasIdle || atkHasAction;
 
-  const defUseReaction =
-    data.isHit &&
-    Boolean(defReactionUrl && !failedUrls.has(defReactionUrl)) &&
-    (phase === 'impact' || phase === 'drain' || phase === 'hold');
-  const defHasIdle = Boolean(defIdleUrl && !failedUrls.has(defIdleUrl));
-  const defHasReaction = Boolean(
-    defReactionUrl && !failedUrls.has(defReactionUrl) && defReactionUrl !== defIdleUrl
-  );
-  const defHasAny = defHasIdle || defHasReaction;
+  const atkModelInfo = getSquadModelInfo({
+    hp: data.attacker.hpBefore,
+    maxHp: data.attacker.maxHp,
+    baseModels: data.attacker.baseModels,
+  });
+  const atkModels = atkModelInfo.models;
+  const atkMult = data.attacker.atkMultiplier ?? atkModelInfo.atkMultiplier;
+  const atkPct = Math.round(atkMult * 100);
+  const atkRawVal = data.attacker.effectiveAtk ?? data.attacker.atk;
+  const atkDisplay =
+    atkRawVal !== undefined
+      ? Number.isInteger(atkRawVal)
+        ? String(atkRawVal)
+        : atkRawVal.toFixed(1)
+      : null;
+  const atkPowerTone: 'full' | 'degraded' | 'critical' =
+    atkPct <= 35 ? 'critical' : atkPct < 100 ? 'degraded' : 'full';
 
-  const atkModels = computeAliveModels(
-    data.attacker.hpBefore,
-    data.attacker.maxHp,
-    data.attacker.baseModels
-  );
-  const defModelsBefore = computeAliveModels(
-    data.defender.hpBefore,
-    data.defender.maxHp,
-    data.defender.baseModels
-  );
-  const defModelsNow = computeAliveModels(
-    phase === 'drain' || phase === 'hold' || phase === 'exit'
-      ? data.defender.hpAfter
-      : data.defender.hpBefore,
-    data.defender.maxHp,
-    data.defender.baseModels
-  );
+  const defBeforeInfo = getSquadModelInfo({
+    hp: data.defender.hpBefore,
+    maxHp: data.defender.maxHp,
+    baseModels: data.defender.baseModels,
+  });
+  const defAfterInfo = getSquadModelInfo({
+    hp: data.defender.hpAfter,
+    maxHp: data.defender.maxHp,
+    baseModels: data.defender.baseModels,
+  });
+  const defModelsBefore = defBeforeInfo.models;
+  const defModelsAfter = defAfterInfo.models;
+  const defAfterPct = Math.round(defAfterInfo.atkMultiplier * 100);
+  const isPostHitPhase = phase === 'drain' || phase === 'hold' || phase === 'exit';
+  const defModelsNow = isPostHitPhase ? defModelsAfter : defModelsBefore;
+  const droppedModelCount =
+    data.isHit && !data.isLethal ? Math.max(0, defModelsBefore - defModelsAfter) : 0;
+  const isPostDropPhase = droppedModelCount > 0 && isPostHitPhase;
+
+  const isUrlReady = (url: string | null): url is string => Boolean(url && !failedUrls.has(url));
+  const pickFirstReady = (candidates: Array<string | null>): string | null => {
+    for (const c of candidates) {
+      if (isUrlReady(c)) return c;
+    }
+    return null;
+  };
+
+  let defActiveUrl: string | null = null;
+  if (!data.isHit) {
+    defActiveUrl = pickFirstReady([defIdleUrl, defReactionUrl]);
+  } else if (isPostDropPhase) {
+    if (phase === 'drain') {
+      defActiveUrl = pickFirstReady([defAfterReactionUrl, defAfterIdleUrl, defReactionUrl, defIdleUrl]);
+    } else {
+      defActiveUrl = pickFirstReady([defAfterIdleUrl, defIdleUrl, defAfterReactionUrl, defReactionUrl]);
+    }
+  } else if (phase === 'impact' || phase === 'drain' || phase === 'hold') {
+    defActiveUrl = pickFirstReady([defReactionUrl, defIdleUrl]);
+  } else {
+    defActiveUrl = pickFirstReady([defIdleUrl, defReactionUrl]);
+  }
+
+  const defUniqueSprites: Array<{ url: string; alt: string }> = [];
+  const seenDefUrls = new Set<string>();
+  const addDefSprite = (url: string | null, alt: string) => {
+    if (!isUrlReady(url) || seenDefUrls.has(url)) return;
+    seenDefUrls.add(url);
+    defUniqueSprites.push({ url, alt });
+  };
+  addDefSprite(defIdleUrl, data.defender.name);
+  addDefSprite(defReactionUrl, `${data.defender.name} reaction`);
+  addDefSprite(defAfterIdleUrl, `${data.defender.name} damaged`);
+  addDefSprite(defAfterReactionUrl, `${data.defender.name} damaged reaction`);
+  const defHasAny = defUniqueSprites.length > 0;
+  const defDropGhostUrl = isPostDropPhase
+    ? pickFirstReady([defReactionUrl, defIdleUrl])
+    : null;
 
   const showImpactFx = phase === 'impact' || phase === 'drain';
   const showDamagePopup = phase === 'drain' || phase === 'hold' || phase === 'exit';
@@ -484,24 +529,31 @@ function BattleClashModalInner({
         <div className="bt-clash-arena">
           {/* Attacker (Left) */}
           <div className="bt-clash-side bt-clash-side--attacker" style={atkSideStyle}>
-            <div className="bt-squad-pips" aria-label={`${atkModels} of ${data.attacker.baseModels} models`}>
-              {Array.from({ length: Math.max(1, data.attacker.baseModels) }).map((_, i) => (
-                <span
-                  key={i}
-                  className="bt-squad-pip"
-                  data-state={i < atkModels ? 'alive' : 'dead'}
-                >
-                  <svg className="bt-squad-pip-icon" viewBox="0 0 16 16" aria-hidden="true">
-                    <circle cx="8" cy="4.8" r="2.7" />
-                    <path d="M4.2 12.2c0-2.1 1.7-3.6 3.8-3.6s3.8 1.5 3.8 3.6v.6H4.2z" />
-                    <rect x="3" y="13.2" width="10" height="1.5" rx="0.75" />
-                  </svg>
-                </span>
-              ))}
+            <div className="bt-squad-hud">
+              <div className="bt-squad-pips" aria-label={`${atkModels} of ${data.attacker.baseModels} models`}>
+                {Array.from({ length: Math.max(1, data.attacker.baseModels) }).map((_, i) => (
+                  <span
+                    key={i}
+                    className="bt-squad-pip"
+                    data-state={i < atkModels ? 'alive' : 'dead'}
+                  >
+                    <svg className="bt-squad-pip-icon" viewBox="0 0 16 16" aria-hidden="true">
+                      <circle cx="8" cy="4.8" r="2.7" />
+                      <path d="M4.2 12.2c0-2.1 1.7-3.6 3.8-3.6s3.8 1.5 3.8 3.6v.6H4.2z" />
+                      <rect x="3" y="13.2" width="10" height="1.5" rx="0.75" />
+                    </svg>
+                  </span>
+                ))}
+                {data.attacker.baseModels > 1 && (
+                  <span className="bt-squad-label bt-tnum">
+                    {atkModels}/{data.attacker.baseModels}
+                  </span>
+                )}
+              </div>
               {data.attacker.baseModels > 1 && (
-                <span className="bt-squad-label bt-tnum">
-                  {atkModels}/{data.attacker.baseModels}
-                </span>
+                <div className="bt-atk-power-chip bt-tnum" data-tone={atkPowerTone}>
+                  {atkDisplay !== null ? `ATK ${atkDisplay} · ${atkPct}%` : `ATK ${atkPct}%`}
+                </div>
               )}
             </div>
             <div className="bt-clash-sprite-stage">
@@ -539,28 +591,35 @@ function BattleClashModalInner({
 
           {/* Defender (Right) */}
           <div className="bt-clash-side bt-clash-side--defender" style={defSideStyle}>
-            <div className="bt-squad-pips" aria-label={`${defModelsNow} of ${data.defender.baseModels} models`}>
-              {Array.from({ length: Math.max(1, data.defender.baseModels) }).map((_, i) => {
-                const state =
-                  i < defModelsNow
-                    ? 'alive'
-                    : i < defModelsBefore && showDamagePopup
-                      ? 'dropped'
-                      : 'dead';
-                return (
-                  <span key={i} className="bt-squad-pip" data-state={state}>
-                    <svg className="bt-squad-pip-icon" viewBox="0 0 16 16" aria-hidden="true">
-                      <circle cx="8" cy="4.8" r="2.7" />
-                      <path d="M4.2 12.2c0-2.1 1.7-3.6 3.8-3.6s3.8 1.5 3.8 3.6v.6H4.2z" />
-                      <rect x="3" y="13.2" width="10" height="1.5" rx="0.75" />
-                    </svg>
+            <div className="bt-squad-hud">
+              <div className="bt-squad-pips" aria-label={`${defModelsNow} of ${data.defender.baseModels} models`}>
+                {Array.from({ length: Math.max(1, data.defender.baseModels) }).map((_, i) => {
+                  const state =
+                    i < defModelsNow
+                      ? 'alive'
+                      : i < defModelsBefore && showDamagePopup
+                        ? 'dropped'
+                        : 'dead';
+                  return (
+                    <span key={i} className="bt-squad-pip" data-state={state}>
+                      <svg className="bt-squad-pip-icon" viewBox="0 0 16 16" aria-hidden="true">
+                        <circle cx="8" cy="4.8" r="2.7" />
+                        <path d="M4.2 12.2c0-2.1 1.7-3.6 3.8-3.6s3.8 1.5 3.8 3.6v.6H4.2z" />
+                        <rect x="3" y="13.2" width="10" height="1.5" rx="0.75" />
+                      </svg>
+                    </span>
+                  );
+                })}
+                {data.defender.baseModels > 1 && (
+                  <span className="bt-squad-label bt-tnum">
+                    {defModelsNow}/{data.defender.baseModels}
                   </span>
-                );
-              })}
-              {data.defender.baseModels > 1 && (
-                <span className="bt-squad-label bt-tnum">
-                  {defModelsNow}/{data.defender.baseModels}
-                </span>
+                )}
+              </div>
+              {isPostDropPhase && (
+                <div className="bt-model-drop-badge bt-tnum">
+                  -{droppedModelCount} MODEL · {defAfterPct}% ATK
+                </div>
               )}
             </div>
             <div className="bt-clash-sprite-stage">
@@ -570,26 +629,27 @@ function BattleClashModalInner({
               )}
               {defHasAny ? (
                 <>
-                  {defHasIdle && defIdleUrl && (
+                  {defUniqueSprites.map((sprite) => (
                     <img
-                      className={`bt-clash-sprite-img ${!defUseReaction || !defHasReaction ? 'bt-sprite-active' : 'bt-sprite-standby'}`}
-                      src={defIdleUrl}
-                      alt={data.defender.name}
+                      key={sprite.url}
+                      className={`bt-clash-sprite-img ${sprite.url === defActiveUrl ? 'bt-sprite-active' : 'bt-sprite-standby'}`}
+                      src={sprite.url}
+                      alt={sprite.alt}
                       loading="eager"
                       decoding="sync"
                       draggable={false}
-                      onError={() => markFailed(defIdleUrl)}
+                      onError={() => markFailed(sprite.url)}
                     />
-                  )}
-                  {defHasReaction && defReactionUrl && (
+                  ))}
+                  {isPostDropPhase && !isReduced && defDropGhostUrl && (
                     <img
-                      className={`bt-clash-sprite-img ${defUseReaction || !defHasIdle ? 'bt-sprite-active' : 'bt-sprite-standby'}`}
-                      src={defReactionUrl}
-                      alt={`${data.defender.name} reaction`}
+                      className="bt-clash-sprite-img bt-clash-sprite-drop-ghost"
+                      src={defDropGhostUrl}
+                      alt=""
+                      aria-hidden="true"
                       loading="eager"
                       decoding="sync"
                       draggable={false}
-                      onError={() => markFailed(defReactionUrl)}
                     />
                   )}
                 </>

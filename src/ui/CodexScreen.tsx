@@ -5,9 +5,9 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { FACTION_LIST, getGoddessMarketModifier } from '../core';
+import { FACTION_LIST, assetUrl, formatSquadAtkPct, getGoddessMarketModifier } from '../core';
 import type { AnyUnitDef, Faction, UnitClass } from '../core';
-import { useGameStore } from '../state/gameStore';
+import { resolveModelSpritePath, useGameStore } from '../state/gameStore';
 import { TickerRibbon } from './TickerRibbon';
 import { FACTION_META, UnitSwatch, formatCost, formatSignedPct, getBuffTierDisplay, resolveSpritePath } from './uiIcons';
 
@@ -20,6 +20,7 @@ export const CodexScreen: React.FC = () => {
   const [classFilter, setClassFilter] = useState<'ALL' | UnitClass>('ALL');
   const [search, setSearch] = useState('');
   const [artVariant, setArtVariant] = useState<'idle' | 'attack' | 'reaction' | 'hyperscaleIdle' | 'hyperscaleAttack' | 'hyperscaleReaction' | 'hyperscaleCutin'>('idle');
+  const [codexModels, setCodexModels] = useState<number | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const allEntities = useMemo<Array<{ def: AnyUnitDef; category: Exclude<CodexCategory, 'ALL'> }>>(() => {
@@ -72,10 +73,31 @@ export const CodexScreen: React.FC = () => {
   const selDef = selected?.def;
   const selClass: UnitClass = selDef ? ('class' in selDef ? selDef.class : 'Goddess') : 'Soldier';
   const selIsGoddess = selected?.category === 'goddess';
+  const selBaseModels = selDef?.models ?? 1;
+  const selActiveModels =
+    selBaseModels > 1 && codexModels !== null && codexModels >= 1 && codexModels <= selBaseModels
+      ? codexModels
+      : selBaseModels;
+  const selIsStandardPose = artVariant === 'idle' || artVariant === 'attack' || artVariant === 'reaction';
   const selEntry = selDef && spriteIndex ? spriteIndex.sprites[selDef.id] : undefined;
-  const selHasExactVariant = Boolean(selEntry?.[artVariant]);
-  const selSpriteUrl = selDef ? resolveSpritePath(spriteIndex, selDef.id, artVariant) : null;
-  const selImgKey = selDef ? `${selDef.id}:${artVariant}` : '';
+  const selUsingReducedModel = selBaseModels > 1 && selActiveModels < selBaseModels && selIsStandardPose;
+  const selHasExactVariant = selUsingReducedModel
+    ? Boolean(selEntry?.modelVariants?.[String(selActiveModels) as '1' | '2']?.[artVariant as 'idle' | 'attack' | 'reaction'])
+    : Boolean(selEntry?.[artVariant]);
+  const selSpriteUrl = selDef
+    ? selUsingReducedModel
+      ? (() => {
+          const rel = resolveModelSpritePath(
+            spriteIndex,
+            selDef.id,
+            artVariant as 'idle' | 'attack' | 'reaction',
+            { isHyperscale: false, liveModels: selActiveModels, baseModels: selBaseModels }
+          );
+          return rel ? assetUrl(rel) : null;
+        })()
+      : resolveSpritePath(spriteIndex, selDef.id, artVariant)
+    : null;
+  const selImgKey = selDef ? `${selDef.id}:${artVariant}:m${selActiveModels}` : '';
   const selImgBroken = Boolean(selImgKey && brokenImages[selImgKey]);
   const hasFilters = factionFilter !== 'ALL' || categoryFilter !== 'ALL' || classFilter !== 'ALL' || search.trim().length > 0;
 
@@ -214,6 +236,7 @@ export const CodexScreen: React.FC = () => {
                   onClick={() => {
                     setSelectedId(def.id);
                     setArtVariant('idle');
+                    setCodexModels(null);
                   }}
                 >
                   {thumb && !brokenImages[thumbKey] ? (
@@ -283,7 +306,7 @@ export const CodexScreen: React.FC = () => {
                   className="pill pill-flat"
                   style={{ position: 'absolute', bottom: 8, right: 8 }}
                 >
-                  Showing Idle fallback
+                  {selUsingReducedModel ? 'Showing Full-Squad fallback' : 'Showing Idle fallback'}
                 </span>
               )}
             </div>
@@ -315,6 +338,37 @@ export const CodexScreen: React.FC = () => {
                 </>
               )}
             </div>
+
+            {selBaseModels > 1 && selIsStandardPose && (
+              <div
+                style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}
+                data-testid="codex-model-toggle-row"
+              >
+                {(selBaseModels === 3 ? [3, 2, 1] : [2, 1]).map((mCount) => {
+                  const mult =
+                    mCount === selBaseModels
+                      ? 1.0
+                      : selBaseModels === 3 && mCount === 2
+                        ? 0.67
+                        : selBaseModels === 3 && mCount === 1
+                          ? 0.33
+                          : 0.5;
+                  const isActive = selActiveModels === mCount;
+                  const label = mCount === 1 ? '1 Model' : `${mCount} Models`;
+                  return (
+                    <button
+                      key={mCount}
+                      type="button"
+                      className={`btn btn-sm tnum ${isActive ? 'btn-active' : ''}`}
+                      onClick={() => setCodexModels(mCount)}
+                      data-testid={`codex-models-${mCount}`}
+                    >
+                      {label} ({formatSquadAtkPct(mult)})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div>
               <h2 className="font-display" style={{ margin: 0, fontSize: '1.3rem' }}>{selDef.name}</h2>

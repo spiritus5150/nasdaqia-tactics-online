@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { getSquadModelInfo } from '../core/combat';
 import { assetUrl } from '../core/dataLoader';
 import { isUnitActiveOnBoard } from '../core/movement';
 import type { GridPos, SpriteIndex, TileType, UnitInstance } from '../core/types';
@@ -40,7 +41,7 @@ let cachedSpriteIndexPromise: Promise<SpriteIndex | null> | null = null;
 
 function loadDefaultSpriteIndex(): Promise<SpriteIndex | null> {
   if (!cachedSpriteIndexPromise) {
-    cachedSpriteIndexPromise = fetch(assetUrl('data/sprite_index.json'))
+    cachedSpriteIndexPromise = fetch(assetUrl('data/sprite_index.json?v=1.15.0'))
       .then((res) => (res.ok ? (res.json() as Promise<SpriteIndex>) : null))
       .catch(() => null);
   }
@@ -412,6 +413,12 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       if (entry.idle) getCachedImage(entry.idle, true);
       if ((forceHyper || entry.hyperscaleIdle) && entry.hyperscaleIdle) {
         getCachedImage(entry.hyperscaleIdle, true);
+      }
+      if (entry.modelVariants?.['2']?.idle) {
+        getCachedImage(entry.modelVariants['2'].idle, true);
+      }
+      if (entry.modelVariants?.['1']?.idle) {
+        getCachedImage(entry.modelVariants['1'].idle, true);
       }
     };
 
@@ -890,7 +897,17 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
 
         // Sprite cutout thumbnail if loaded, otherwise crisp class initial silhouette
         const entry = effectiveSpriteIndex?.sprites?.[u.defId];
-        const spritePath = u.isHyperscale && entry?.hyperscaleIdle ? entry.hyperscaleIdle : entry?.idle;
+        const modelInfo = getSquadModelInfo(u);
+        const liveModels = modelInfo.models;
+        const atkPct = Math.round(modelInfo.atkMultiplier * 100);
+        let spritePath: string | null | undefined;
+        if (u.isHyperscale && entry?.hyperscaleIdle) {
+          spritePath = entry.hyperscaleIdle;
+        } else if (!u.isHyperscale && u.baseModels > 1 && liveModels > 0 && liveModels < u.baseModels) {
+          spritePath = entry?.modelVariants?.[String(liveModels) as '1' | '2']?.idle ?? entry?.idle;
+        } else {
+          spritePath = entry?.idle;
+        }
         const img = spritePath ? getCachedImage(spritePath, true) : null;
         const isTwoDriveHidden = u.hiddenByTwoDrive && !u.revealedByPaidHype && u.owner !== viewerPlayer;
         if (img && !isTwoDriveHidden) {
@@ -908,30 +925,82 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           ctx.fillText(lbl, cx, cy);
         }
 
-        // Non-outline team indicator badge (▲ P1 Cyan / ▼ P2 Rose) + HP strip
+        // Non-outline team indicator badge (▲ P1 Cyan / ▼ P2 Rose) + Squad pips / ATK% + HP strip
         const teamHex = u.owner === 'p1' ? RENDER_TEAM_COLORS.p1 : RENDER_TEAM_COLORS.p2;
-        const barW = Math.max(16, tileW * (is2x2 ? 1.4 : 0.84));
-        const barY = cy + tileH * (is2x2 ? 0.56 : 0.24);
-        ctx.fillStyle = 'rgba(9,14,26,0.9)';
-        ctx.fillRect(cx - barW / 2, barY, barW, 8);
+        const showModelRow = u.baseModels > 1 && !isTwoDriveHidden;
+        const barW = Math.max(24, tileW * (is2x2 ? 1.4 : 0.94));
+        const barH = showModelRow ? 18 : 9;
+        const barX = cx - barW / 2;
+        const barY = cy + tileH * (is2x2 ? 0.52 : 0.22);
+        ctx.fillStyle = 'rgba(9,14,26,0.92)';
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 3);
+        ctx.fill();
+
+        const hpBarY = showModelRow ? barY + 10 : barY + 1;
+        const hpBarH = 6;
+
         ctx.fillStyle = teamHex;
         ctx.beginPath();
-        const ax = cx - barW / 2 + 4;
+        const ax = barX + 4;
         if (u.owner === 'p1') {
-          ctx.moveTo(ax, barY + 1);
-          ctx.lineTo(ax + 3, barY + 7);
-          ctx.lineTo(ax - 3, barY + 7);
+          ctx.moveTo(ax, hpBarY);
+          ctx.lineTo(ax + 3, hpBarY + hpBarH);
+          ctx.lineTo(ax - 3, hpBarY + hpBarH);
         } else {
-          ctx.moveTo(ax - 3, barY + 1);
-          ctx.lineTo(ax + 3, barY + 1);
-          ctx.lineTo(ax, barY + 7);
+          ctx.moveTo(ax - 3, hpBarY);
+          ctx.lineTo(ax + 3, hpBarY);
+          ctx.lineTo(ax, hpBarY + hpBarH);
         }
         ctx.closePath();
         ctx.fill();
-        const hpPct = u.maxHp > 0 ? Math.max(0, Math.min(1, u.hp / u.maxHp)) : 0;
-        ctx.fillStyle = u.isHyperscale ? '#fbbf24' : teamHex;
+
+        const trackX = barX + 9;
         const fillW = Math.max(0, barW - 11);
-        ctx.fillRect(cx - barW / 2 + 9, barY + 2, fillW * hpPct, 4);
+
+        if (showModelRow) {
+          const pipY = barY + 5;
+          const pipR = 2.2;
+          const pipGap = 6;
+          for (let i = 0; i < u.baseModels; i++) {
+            const px = trackX + 2 + i * pipGap;
+            ctx.beginPath();
+            ctx.arc(px, pipY, pipR, 0, Math.PI * 2);
+            ctx.fillStyle = i < liveModels ? '#fef08a' : '#334155';
+            ctx.fill();
+          }
+          const atkColor = atkPct <= 35 ? '#fb7185' : atkPct < 100 ? '#fbbf24' : '#e2e8f0';
+          ctx.fillStyle = atkColor;
+          ctx.font = '700 8px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          const readout = barW >= 62 ? `${liveModels}/${u.baseModels} ${atkPct}% ATK` : `${atkPct}%`;
+          ctx.fillText(readout, barX + barW - 2, pipY + 0.5);
+        }
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(trackX, hpBarY + 1, fillW, 4);
+
+        if (isTwoDriveHidden) {
+          ctx.fillStyle = '#818cf8';
+          ctx.font = '700 7px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('SYNC ??', trackX + fillW / 2, hpBarY + 3);
+        } else {
+          const hpPct = u.maxHp > 0 ? Math.max(0, Math.min(1, u.hp / u.maxHp)) : 0;
+          ctx.fillStyle = u.isHyperscale ? '#fbbf24' : teamHex;
+          ctx.fillRect(trackX, hpBarY + 1, fillW * hpPct, 4);
+
+          // Align threshold ticks with exact getSquadModelInfo breakpoints
+          ctx.fillStyle = 'rgba(5, 8, 15, 0.78)';
+          if (u.baseModels >= 3) {
+            ctx.fillRect(trackX + fillW * 0.34, hpBarY + 1, 1.2, 4);
+            ctx.fillRect(trackX + fillW * 0.67, hpBarY + 1, 1.2, 4);
+          } else if (u.baseModels === 2) {
+            ctx.fillRect(trackX + fillW * 0.51, hpBarY + 1, 1.2, 4);
+          }
+        }
       }
       publishStandeeStats(
         units.map((u) => ({

@@ -35,12 +35,17 @@ export interface BattleClashUnitData {
   idleSprite: string;
   attackSprite?: string | null;
   reactionSprite?: string | null;
+  afterIdleSprite?: string | null;
+  afterReactionSprite?: string | null;
   isHyperscale?: boolean;
   hpBefore: number;
   hpAfter: number;
   maxHp: number;
   baseModels: number;
   atk?: number;
+  baseAtk?: number;
+  effectiveAtk?: number;
+  atkMultiplier?: number;
   def?: number;
   isLarge?: boolean;
   isElite?: boolean;

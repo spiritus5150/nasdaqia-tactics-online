@@ -6,6 +6,7 @@
  */
 
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { formatSquadAtkPct, getSquadModelInfo } from '../core';
 import type { CombatForecast, UnitInstance } from '../core';
 import { UnitSwatch } from './uiIcons';
 
@@ -67,6 +68,16 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
   const currentPct = Math.max(0, Math.min(100, (defender.hp / Math.max(1, defender.maxHp)) * 100));
   const afterPct = Math.max(0, Math.min(100, (afterHp / Math.max(1, defender.maxHp)) * 100));
   const deltaPct = Math.max(0, currentPct - afterPct);
+
+  const atkModelInfo = getSquadModelInfo(attacker);
+  const defModelBefore = getSquadModelInfo(defender);
+  const defAfterHitHp = Math.max(0, defender.hp - forecast.baseDamage);
+  const defModelAfter = getSquadModelInfo({
+    hp: defAfterHitHp,
+    maxHp: defender.maxHp,
+    baseModels: defender.baseModels,
+  });
+  const defModelsLost = Math.max(0, defModelBefore.models - defModelAfter.models);
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
@@ -152,20 +163,32 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
 
       {/* Post-hit HP Bar Preview + Model KO ticks */}
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 'var(--type-micro)', marginBottom: 4 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 'var(--type-micro)', marginBottom: 4 }}>
           <span className="text-secondary">
             HP {defender.hp}/{defender.maxHp} →{' '}
             <strong className={forecast.isLethal ? 'text-danger' : 'text-primary'}>
               {afterHp}
             </strong>
+            {defender.baseModels > 1 && (
+              <span className="font-mono text-muted" style={{ marginLeft: 6 }} data-testid="forecast-models-delta">
+                MODELS {defModelBefore.models} -&gt; {defModelAfter.models}
+              </span>
+            )}
           </span>
-          {forecast.isLethal ? (
-            <span className="pill pill-danger">LETHAL CHECK</span>
-          ) : forecast.critIsLethal ? (
-            <span className="pill pill-warn">CRIT LETHAL</span>
-          ) : (
-            <span className="pill pill-bull">NO COUNTER</span>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+            {defender.baseModels > 1 && !forecast.isLethal && defModelsLost > 0 && (
+              <span className="pill pill-warn" data-testid="forecast-model-ko-pill">
+                MODEL KO (-{defModelsLost}) · {formatSquadAtkPct(defModelAfter.atkMultiplier)} ATK
+              </span>
+            )}
+            {forecast.isLethal ? (
+              <span className="pill pill-danger">LETHAL CHECK</span>
+            ) : forecast.critIsLethal ? (
+              <span className="pill pill-warn">CRIT LETHAL</span>
+            ) : (
+              <span className="pill pill-bull">NO COUNTER</span>
+            )}
+          </div>
         </div>
         <div className="forecast-hp-track">
           <div
@@ -234,6 +257,11 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
 
       {/* Breakdown Chips */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+        {attacker.baseModels > 1 && atkModelInfo.models < attacker.baseModels && (
+          <span className="pill pill-warn" data-testid="forecast-attacker-squad-chip">
+            SQUAD {atkModelInfo.models}/{attacker.baseModels} · {formatSquadAtkPct(atkModelInfo.atkMultiplier)} ATK
+          </span>
+        )}
         {(forecast.isLethal || forecast.critIsLethal) && (
           <span className="pill pill-flat">NO COUNTER</span>
         )}

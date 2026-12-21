@@ -111,6 +111,21 @@ export function getSquadModelInfo(unit: Pick<UnitInstance, 'hp' | 'maxHp' | 'bas
   return { models: 1, atkMultiplier: 1.0 };
 }
 
+export function formatSquadAtkPct(atkMultiplier: number): string {
+  return `${Math.round(atkMultiplier * 100)}%`;
+}
+
+export function getSquadModelBreakpoints(maxHp: number, baseModels: number): number[] {
+  if (maxHp <= 0) return [];
+  if (baseModels === 3) {
+    return [Math.ceil(maxHp * 0.34), Math.ceil(maxHp * 0.67)];
+  }
+  if (baseModels === 2) {
+    return [Math.ceil(maxHp * 0.51)];
+  }
+  return [];
+}
+
 export function getPremiumMarginsBonuses(
   state: GameState,
   unit: UnitInstance

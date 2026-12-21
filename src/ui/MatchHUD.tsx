@@ -10,15 +10,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   HYPERSCALE_COST,
+  assetUrl,
   computeEffectiveStats,
   computeVisibilityView,
   findPlayerGoddess,
+  formatSquadAtkPct,
   getAlgorithmFlankStacks,
   getEffectiveGoddessSkillCost,
   getEffectiveMov,
   getFlankForUnitPos,
   getGoddessMarketModifier,
   getLiveUnitCount,
+  getSquadModelInfo,
   getUnitSignatureOrExecSkillId,
   getSkillDefLookupInfo,
   hasAlphaInMatch,
@@ -28,7 +31,7 @@ import {
 import type { FlankIndex, UnitClass, UnitInstance, VisibilityView } from '../core';
 import { BoardCanvas } from '../render';
 import type { BoardCanvasHandle } from '../render/types';
-import { useGameStore } from '../state/gameStore';
+import { resolveModelSpritePath, useGameStore } from '../state/gameStore';
 import { ALPHA_ACTIVE_SUNSET_ID } from '../state/skillPreview';
 import { CombatForecastCard } from './CombatForecastCard';
 import { TickerRibbon } from './TickerRibbon';
@@ -287,6 +290,19 @@ export const MatchHUD: React.FC = () => {
 
   const selectedEffStats = selectedUnit ? computeEffectiveStats(gameState, selectedUnit) : null;
   const selectedEffMov = selectedUnit ? getEffectiveMov(gameState, selectedUnit) : null;
+  const selectedModelInfo = selectedUnit ? getSquadModelInfo(selectedUnit) : null;
+  const selectedPortraitRel = selectedUnit
+    ? resolveModelSpritePath(spriteIndex, selectedUnit.defId, 'idle', {
+        isHyperscale: selectedUnit.isHyperscale,
+        liveModels: selectedModelInfo?.models,
+        baseModels: selectedUnit.baseModels,
+      })
+    : undefined;
+  const selectedPortraitUrl = selectedPortraitRel
+    ? assetUrl(selectedPortraitRel)
+    : selectedUnit
+      ? resolveSpritePath(spriteIndex, selectedUnit.defId, selectedUnit.isHyperscale ? 'hyperscaleIdle' : 'idle')
+      : null;
 
   const selectedTileType = selectedUnit
     ? gameState.tiles[selectedUnit.y]?.[selectedUnit.x] ?? 'plain'
@@ -1216,6 +1232,14 @@ export const MatchHUD: React.FC = () => {
                 <div className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)' }}>
                   {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)} · {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
                 </div>
+                {selectedUnit.baseModels > 1 && selectedModelInfo && (
+                  <span
+                    className={`pill tnum ${selectedModelInfo.models < selectedUnit.baseModels ? 'pill-warn' : 'pill-bull'}`}
+                    data-testid="unit-models-pill"
+                  >
+                    MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
+                  </span>
+                )}
                 {selectedUnit.algorithmAtkStacks > 0 && (
                   <span className="passive-chip is-active tnum" data-testid="unit-algorithm-badge">
                     ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
@@ -1413,8 +1437,18 @@ export const MatchHUD: React.FC = () => {
                       <TeamBadge owner={selectedUnit.owner} compact />
                     </div>
                     <div className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
-                      HP {selectedUnit.hp}/{selectedUnit.maxHp} · A{Math.round(selectedEffStats?.atk ?? selectedUnit.atk)} D{Math.round(selectedEffStats?.def ?? selectedUnit.def)} M{selectedEffMov ?? selectedUnit.mov} R{selectedUnit.rangeMin}-{selectedUnit.rangeMax}
+                      HP {selectedUnit.hp}/{selectedUnit.maxHp} · ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)} · D{Math.round(selectedEffStats?.def ?? selectedUnit.def)} M{selectedEffMov ?? selectedUnit.mov} R{selectedUnit.rangeMin}-{selectedUnit.rangeMax}
                     </div>
+                    {selectedUnit.baseModels > 1 && selectedModelInfo && (
+                      <div style={{ marginTop: 2 }}>
+                        <span
+                          className={`pill tnum ${selectedModelInfo.models < selectedUnit.baseModels ? 'pill-warn' : 'pill-bull'}`}
+                          data-testid="unit-models-pill"
+                        >
+                          MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -1787,9 +1821,9 @@ export const MatchHUD: React.FC = () => {
           ) : selectedUnit ? (
             <>
               <div className="dock-portrait">
-                {resolveSpritePath(spriteIndex, selectedUnit.defId, selectedUnit.isHyperscale ? 'hyperscaleIdle' : 'idle') ? (
+                {selectedPortraitUrl ? (
                   <img
-                    src={resolveSpritePath(spriteIndex, selectedUnit.defId, selectedUnit.isHyperscale ? 'hyperscaleIdle' : 'idle')!}
+                    src={selectedPortraitUrl}
                     alt={selectedUnit.name}
                   />
                 ) : (
@@ -1804,6 +1838,14 @@ export const MatchHUD: React.FC = () => {
                   <span className="pill pill-indigo">
                     {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)}
                   </span>
+                  {selectedUnit.baseModels > 1 && selectedModelInfo && (
+                    <span
+                      className={`pill tnum ${selectedModelInfo.models < selectedUnit.baseModels ? 'pill-warn' : 'pill-bull'}`}
+                      data-testid="unit-models-pill"
+                    >
+                      MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
+                    </span>
+                  )}
                   <span className="pill pill-flat">
                     {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
                   </span>

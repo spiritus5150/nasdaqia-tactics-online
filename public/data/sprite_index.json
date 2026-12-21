@@ -7,147 +7,369 @@
       "attack": "assets/sprites/atk_APP-SOL-1.webp",
       "reaction": "assets/sprites/rct_APP-SOL-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-SOL-1_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-SOL-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-SOL-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-SOL-1_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-SOL-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-SOL-1_m1.webp"
+        }
+      }
     },
     "APP-SOL-2": {
       "idle": "assets/sprites/APP-SOL-2.webp",
       "attack": "assets/sprites/atk_APP-SOL-2.webp",
       "reaction": "assets/sprites/rct_APP-SOL-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-SOL-2_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-SOL-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-SOL-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-SOL-2_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-SOL-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-SOL-2_m1.webp"
+        }
+      }
     },
     "APP-SOL-3": {
       "idle": "assets/sprites/APP-SOL-3.webp",
       "attack": "assets/sprites/atk_APP-SOL-3.webp",
       "reaction": "assets/sprites/rct_APP-SOL-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-SOL-3_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-SOL-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-SOL-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-SOL-3_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-SOL-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-SOL-3_m1.webp"
+        }
+      }
     },
     "APP-TNK-1": {
       "idle": "assets/sprites/APP-TNK-1.webp",
       "attack": "assets/sprites/atk_APP-TNK-1.webp",
       "reaction": "assets/sprites/rct_APP-TNK-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-TNK-1_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-TNK-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-TNK-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-TNK-1_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-TNK-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-TNK-1_m1.webp"
+        }
+      }
     },
     "APP-TNK-2": {
       "idle": "assets/sprites/APP-TNK-2.webp",
       "attack": "assets/sprites/atk_APP-TNK-2.webp",
       "reaction": "assets/sprites/rct_APP-TNK-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/APP-TNK-2_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-TNK-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-TNK-2_m1.webp"
+        }
+      }
     },
     "APP-TNK-3": {
       "idle": "assets/sprites/APP-TNK-3.webp",
       "attack": "assets/sprites/atk_APP-TNK-3.webp",
       "reaction": "assets/sprites/rct_APP-TNK-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/APP-TNK-3_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-TNK-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-TNK-3_m1.webp"
+        }
+      }
     },
     "APP-RNG-1": {
       "idle": "assets/sprites/APP-RNG-1.webp",
       "attack": "assets/sprites/atk_APP-RNG-1.webp",
       "reaction": "assets/sprites/rct_APP-RNG-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-RNG-1_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-RNG-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-RNG-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-RNG-1_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-RNG-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-RNG-1_m1.webp"
+        }
+      }
     },
     "APP-RNG-2": {
       "idle": "assets/sprites/APP-RNG-2.webp",
       "attack": "assets/sprites/atk_APP-RNG-2.webp",
       "reaction": "assets/sprites/rct_APP-RNG-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/APP-RNG-2_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-RNG-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-RNG-2_m1.webp"
+        }
+      }
     },
     "APP-RNG-3": {
       "idle": "assets/sprites/APP-RNG-3.webp",
       "attack": "assets/sprites/atk_APP-RNG-3.webp",
       "reaction": "assets/sprites/rct_APP-RNG-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/APP-RNG-3_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-RNG-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-RNG-3_m1.webp"
+        }
+      }
     },
     "APP-CAV-1": {
       "idle": "assets/sprites/APP-CAV-1.webp",
       "attack": "assets/sprites/atk_APP-CAV-1.webp",
       "reaction": "assets/sprites/rct_APP-CAV-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-CAV-1_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-CAV-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-CAV-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-CAV-1_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-CAV-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-CAV-1_m1.webp"
+        }
+      }
     },
     "APP-CAV-2": {
       "idle": "assets/sprites/APP-CAV-2.webp",
       "attack": "assets/sprites/atk_APP-CAV-2.webp",
       "reaction": "assets/sprites/rct_APP-CAV-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-CAV-2_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-CAV-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-CAV-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-CAV-2_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-CAV-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-CAV-2_m1.webp"
+        }
+      }
     },
     "APP-CAV-3": {
       "idle": "assets/sprites/APP-CAV-3.webp",
       "attack": "assets/sprites/atk_APP-CAV-3.webp",
       "reaction": "assets/sprites/rct_APP-CAV-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-CAV-3_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-CAV-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-CAV-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-CAV-3_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-CAV-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-CAV-3_m1.webp"
+        }
+      }
     },
     "APP-DMG-1": {
       "idle": "assets/sprites/APP-DMG-1.webp",
       "attack": "assets/sprites/atk_APP-DMG-1.webp",
       "reaction": "assets/sprites/rct_APP-DMG-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-DMG-1_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-DMG-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-DMG-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-DMG-1_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-DMG-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-DMG-1_m1.webp"
+        }
+      }
     },
     "APP-DMG-2": {
       "idle": "assets/sprites/APP-DMG-2.webp",
       "attack": "assets/sprites/atk_APP-DMG-2.webp",
       "reaction": "assets/sprites/rct_APP-DMG-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-DMG-2_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-DMG-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-DMG-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-DMG-2_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-DMG-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-DMG-2_m1.webp"
+        }
+      }
     },
     "APP-DMG-3": {
       "idle": "assets/sprites/APP-DMG-3.webp",
       "attack": "assets/sprites/atk_APP-DMG-3.webp",
       "reaction": "assets/sprites/rct_APP-DMG-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/APP-DMG-3_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-DMG-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-DMG-3_m1.webp"
+        }
+      }
     },
     "APP-FOD-1": {
       "idle": "assets/sprites/APP-FOD-1.webp",
       "attack": "assets/sprites/atk_APP-FOD-1.webp",
       "reaction": "assets/sprites/rct_APP-FOD-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-FOD-1_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-FOD-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-FOD-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-FOD-1_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-FOD-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-FOD-1_m1.webp"
+        }
+      }
     },
     "APP-FOD-2": {
       "idle": "assets/sprites/APP-FOD-2.webp",
       "attack": "assets/sprites/atk_APP-FOD-2.webp",
       "reaction": "assets/sprites/rct_APP-FOD-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-FOD-2_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-FOD-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-FOD-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-FOD-2_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-FOD-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-FOD-2_m1.webp"
+        }
+      }
     },
     "APP-FOD-3": {
       "idle": "assets/sprites/APP-FOD-3.webp",
       "attack": "assets/sprites/atk_APP-FOD-3.webp",
       "reaction": "assets/sprites/rct_APP-FOD-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-FOD-3_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-FOD-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-FOD-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-FOD-3_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-FOD-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-FOD-3_m1.webp"
+        }
+      }
     },
     "APP-SPC-1": {
       "idle": "assets/sprites/APP-SPC-1.webp",
       "attack": "assets/sprites/atk_APP-SPC-1.webp",
       "reaction": "assets/sprites/rct_APP-SPC-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-SPC-1_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-SPC-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-SPC-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-SPC-1_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-SPC-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-SPC-1_m1.webp"
+        }
+      }
     },
     "APP-SPC-2": {
       "idle": "assets/sprites/APP-SPC-2.webp",
       "attack": "assets/sprites/atk_APP-SPC-2.webp",
       "reaction": "assets/sprites/rct_APP-SPC-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/APP-SPC-2_m2.webp",
+          "attack": "assets/sprites/models/atk_APP-SPC-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_APP-SPC-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/APP-SPC-2_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-SPC-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-SPC-2_m1.webp"
+        }
+      }
     },
     "APP-SPC-3": {
       "idle": "assets/sprites/APP-SPC-3.webp",
       "attack": "assets/sprites/atk_APP-SPC-3.webp",
       "reaction": "assets/sprites/rct_APP-SPC-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/APP-SPC-3_m1.webp",
+          "attack": "assets/sprites/models/atk_APP-SPC-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_APP-SPC-3_m1.webp"
+        }
+      }
     },
     "APP-SGE-1": {
       "idle": "assets/sprites/APP-SGE-1.webp",
@@ -175,147 +397,369 @@
       "attack": "assets/sprites/atk_MIC-SOL-1.webp",
       "reaction": "assets/sprites/rct_MIC-SOL-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-SOL-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-SOL-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SOL-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-SOL-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-SOL-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SOL-1_m1.webp"
+        }
+      }
     },
     "MIC-SOL-2": {
       "idle": "assets/sprites/MIC-SOL-2.webp",
       "attack": "assets/sprites/atk_MIC-SOL-2.webp",
       "reaction": "assets/sprites/rct_MIC-SOL-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-SOL-2_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-SOL-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SOL-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-SOL-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-SOL-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SOL-2_m1.webp"
+        }
+      }
     },
     "MIC-SOL-3": {
       "idle": "assets/sprites/MIC-SOL-3.webp",
       "attack": "assets/sprites/atk_MIC-SOL-3.webp",
       "reaction": "assets/sprites/rct_MIC-SOL-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-SOL-3_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-SOL-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SOL-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-SOL-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-SOL-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SOL-3_m1.webp"
+        }
+      }
     },
     "MIC-TNK-1": {
       "idle": "assets/sprites/MIC-TNK-1.webp",
       "attack": "assets/sprites/atk_MIC-TNK-1.webp",
       "reaction": "assets/sprites/rct_MIC-TNK-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-TNK-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-TNK-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-TNK-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-TNK-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-TNK-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-TNK-1_m1.webp"
+        }
+      }
     },
     "MIC-TNK-2": {
       "idle": "assets/sprites/MIC-TNK-2.webp",
       "attack": "assets/sprites/atk_MIC-TNK-2.webp",
       "reaction": "assets/sprites/rct_MIC-TNK-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MIC-TNK-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-TNK-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-TNK-2_m1.webp"
+        }
+      }
     },
     "MIC-TNK-3": {
       "idle": "assets/sprites/MIC-TNK-3.webp",
       "attack": "assets/sprites/atk_MIC-TNK-3.webp",
       "reaction": "assets/sprites/rct_MIC-TNK-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MIC-TNK-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-TNK-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-TNK-3_m1.webp"
+        }
+      }
     },
     "MIC-RNG-1": {
       "idle": "assets/sprites/MIC-RNG-1.webp",
       "attack": "assets/sprites/atk_MIC-RNG-1.webp",
       "reaction": "assets/sprites/rct_MIC-RNG-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-RNG-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-RNG-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-RNG-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-RNG-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-RNG-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-RNG-1_m1.webp"
+        }
+      }
     },
     "MIC-RNG-2": {
       "idle": "assets/sprites/MIC-RNG-2.webp",
       "attack": "assets/sprites/atk_MIC-RNG-2.webp",
       "reaction": "assets/sprites/rct_MIC-RNG-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MIC-RNG-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-RNG-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-RNG-2_m1.webp"
+        }
+      }
     },
     "MIC-RNG-3": {
       "idle": "assets/sprites/MIC-RNG-3.webp",
       "attack": "assets/sprites/atk_MIC-RNG-3.webp",
       "reaction": "assets/sprites/rct_MIC-RNG-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MIC-RNG-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-RNG-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-RNG-3_m1.webp"
+        }
+      }
     },
     "MIC-CAV-1": {
       "idle": "assets/sprites/MIC-CAV-1.webp",
       "attack": "assets/sprites/atk_MIC-CAV-1.webp",
       "reaction": "assets/sprites/rct_MIC-CAV-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-CAV-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-CAV-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-CAV-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-CAV-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-CAV-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-CAV-1_m1.webp"
+        }
+      }
     },
     "MIC-CAV-2": {
       "idle": "assets/sprites/MIC-CAV-2.webp",
       "attack": "assets/sprites/atk_MIC-CAV-2.webp",
       "reaction": "assets/sprites/rct_MIC-CAV-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-CAV-2_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-CAV-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-CAV-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-CAV-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-CAV-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-CAV-2_m1.webp"
+        }
+      }
     },
     "MIC-CAV-3": {
       "idle": "assets/sprites/MIC-CAV-3.webp",
       "attack": "assets/sprites/atk_MIC-CAV-3.webp",
       "reaction": "assets/sprites/rct_MIC-CAV-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-CAV-3_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-CAV-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-CAV-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-CAV-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-CAV-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-CAV-3_m1.webp"
+        }
+      }
     },
     "MIC-DMG-1": {
       "idle": "assets/sprites/MIC-DMG-1.webp",
       "attack": "assets/sprites/atk_MIC-DMG-1.webp",
       "reaction": "assets/sprites/rct_MIC-DMG-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-DMG-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-DMG-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-DMG-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-DMG-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-DMG-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-DMG-1_m1.webp"
+        }
+      }
     },
     "MIC-DMG-2": {
       "idle": "assets/sprites/MIC-DMG-2.webp",
       "attack": "assets/sprites/atk_MIC-DMG-2.webp",
       "reaction": "assets/sprites/rct_MIC-DMG-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-DMG-2_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-DMG-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-DMG-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-DMG-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-DMG-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-DMG-2_m1.webp"
+        }
+      }
     },
     "MIC-DMG-3": {
       "idle": "assets/sprites/MIC-DMG-3.webp",
       "attack": "assets/sprites/atk_MIC-DMG-3.webp",
       "reaction": "assets/sprites/rct_MIC-DMG-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MIC-DMG-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-DMG-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-DMG-3_m1.webp"
+        }
+      }
     },
     "MIC-FOD-1": {
       "idle": "assets/sprites/MIC-FOD-1.webp",
       "attack": "assets/sprites/atk_MIC-FOD-1.webp",
       "reaction": "assets/sprites/rct_MIC-FOD-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-FOD-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-FOD-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-FOD-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-FOD-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-FOD-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-FOD-1_m1.webp"
+        }
+      }
     },
     "MIC-FOD-2": {
       "idle": "assets/sprites/MIC-FOD-2.webp",
       "attack": "assets/sprites/atk_MIC-FOD-2.webp",
       "reaction": "assets/sprites/rct_MIC-FOD-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-FOD-2_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-FOD-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-FOD-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-FOD-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-FOD-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-FOD-2_m1.webp"
+        }
+      }
     },
     "MIC-FOD-3": {
       "idle": "assets/sprites/MIC-FOD-3.webp",
       "attack": "assets/sprites/atk_MIC-FOD-3.webp",
       "reaction": "assets/sprites/rct_MIC-FOD-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-FOD-3_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-FOD-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-FOD-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-FOD-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-FOD-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-FOD-3_m1.webp"
+        }
+      }
     },
     "MIC-SPC-1": {
       "idle": "assets/sprites/MIC-SPC-1.webp",
       "attack": "assets/sprites/atk_MIC-SPC-1.webp",
       "reaction": "assets/sprites/rct_MIC-SPC-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-SPC-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-SPC-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SPC-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-SPC-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-SPC-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SPC-1_m1.webp"
+        }
+      }
     },
     "MIC-SPC-2": {
       "idle": "assets/sprites/MIC-SPC-2.webp",
       "attack": "assets/sprites/atk_MIC-SPC-2.webp",
       "reaction": "assets/sprites/rct_MIC-SPC-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MIC-SPC-2_m2.webp",
+          "attack": "assets/sprites/models/atk_MIC-SPC-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SPC-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MIC-SPC-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-SPC-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SPC-2_m1.webp"
+        }
+      }
     },
     "MIC-SPC-3": {
       "idle": "assets/sprites/MIC-SPC-3.webp",
       "attack": "assets/sprites/atk_MIC-SPC-3.webp",
       "reaction": "assets/sprites/rct_MIC-SPC-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MIC-SPC-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MIC-SPC-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MIC-SPC-3_m1.webp"
+        }
+      }
     },
     "MIC-SGE-1": {
       "idle": "assets/sprites/MIC-SGE-1.webp",
@@ -343,147 +787,369 @@
       "attack": "assets/sprites/atk_ALP-SOL-1.webp",
       "reaction": "assets/sprites/rct_ALP-SOL-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-SOL-1_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-SOL-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SOL-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-SOL-1_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-SOL-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SOL-1_m1.webp"
+        }
+      }
     },
     "ALP-SOL-2": {
       "idle": "assets/sprites/ALP-SOL-2.webp",
       "attack": "assets/sprites/atk_ALP-SOL-2.webp",
       "reaction": "assets/sprites/rct_ALP-SOL-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-SOL-2_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-SOL-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SOL-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-SOL-2_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-SOL-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SOL-2_m1.webp"
+        }
+      }
     },
     "ALP-SOL-3": {
       "idle": "assets/sprites/ALP-SOL-3.webp",
       "attack": "assets/sprites/atk_ALP-SOL-3.webp",
       "reaction": "assets/sprites/rct_ALP-SOL-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-SOL-3_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-SOL-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SOL-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-SOL-3_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-SOL-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SOL-3_m1.webp"
+        }
+      }
     },
     "ALP-TNK-1": {
       "idle": "assets/sprites/ALP-TNK-1.webp",
       "attack": "assets/sprites/atk_ALP-TNK-1.webp",
       "reaction": "assets/sprites/rct_ALP-TNK-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-TNK-1_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-TNK-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-TNK-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-TNK-1_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-TNK-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-TNK-1_m1.webp"
+        }
+      }
     },
     "ALP-TNK-2": {
       "idle": "assets/sprites/ALP-TNK-2.webp",
       "attack": "assets/sprites/atk_ALP-TNK-2.webp",
       "reaction": "assets/sprites/rct_ALP-TNK-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/ALP-TNK-2_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-TNK-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-TNK-2_m1.webp"
+        }
+      }
     },
     "ALP-TNK-3": {
       "idle": "assets/sprites/ALP-TNK-3.webp",
       "attack": "assets/sprites/atk_ALP-TNK-3.webp",
       "reaction": "assets/sprites/rct_ALP-TNK-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/ALP-TNK-3_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-TNK-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-TNK-3_m1.webp"
+        }
+      }
     },
     "ALP-RNG-1": {
       "idle": "assets/sprites/ALP-RNG-1.webp",
       "attack": "assets/sprites/atk_ALP-RNG-1.webp",
       "reaction": "assets/sprites/rct_ALP-RNG-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-RNG-1_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-RNG-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-RNG-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-RNG-1_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-RNG-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-RNG-1_m1.webp"
+        }
+      }
     },
     "ALP-RNG-2": {
       "idle": "assets/sprites/ALP-RNG-2.webp",
       "attack": "assets/sprites/atk_ALP-RNG-2.webp",
       "reaction": "assets/sprites/rct_ALP-RNG-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/ALP-RNG-2_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-RNG-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-RNG-2_m1.webp"
+        }
+      }
     },
     "ALP-RNG-3": {
       "idle": "assets/sprites/ALP-RNG-3.webp",
       "attack": "assets/sprites/atk_ALP-RNG-3.webp",
       "reaction": "assets/sprites/rct_ALP-RNG-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/ALP-RNG-3_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-RNG-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-RNG-3_m1.webp"
+        }
+      }
     },
     "ALP-CAV-1": {
       "idle": "assets/sprites/ALP-CAV-1.webp",
       "attack": "assets/sprites/atk_ALP-CAV-1.webp",
       "reaction": "assets/sprites/rct_ALP-CAV-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-CAV-1_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-CAV-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-CAV-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-CAV-1_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-CAV-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-CAV-1_m1.webp"
+        }
+      }
     },
     "ALP-CAV-2": {
       "idle": "assets/sprites/ALP-CAV-2.webp",
       "attack": "assets/sprites/atk_ALP-CAV-2.webp",
       "reaction": "assets/sprites/rct_ALP-CAV-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-CAV-2_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-CAV-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-CAV-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-CAV-2_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-CAV-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-CAV-2_m1.webp"
+        }
+      }
     },
     "ALP-CAV-3": {
       "idle": "assets/sprites/ALP-CAV-3.webp",
       "attack": "assets/sprites/atk_ALP-CAV-3.webp",
       "reaction": "assets/sprites/rct_ALP-CAV-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-CAV-3_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-CAV-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-CAV-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-CAV-3_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-CAV-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-CAV-3_m1.webp"
+        }
+      }
     },
     "ALP-DMG-1": {
       "idle": "assets/sprites/ALP-DMG-1.webp",
       "attack": "assets/sprites/atk_ALP-DMG-1.webp",
       "reaction": "assets/sprites/rct_ALP-DMG-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-DMG-1_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-DMG-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-DMG-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-DMG-1_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-DMG-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-DMG-1_m1.webp"
+        }
+      }
     },
     "ALP-DMG-2": {
       "idle": "assets/sprites/ALP-DMG-2.webp",
       "attack": "assets/sprites/atk_ALP-DMG-2.webp",
       "reaction": "assets/sprites/rct_ALP-DMG-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-DMG-2_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-DMG-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-DMG-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-DMG-2_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-DMG-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-DMG-2_m1.webp"
+        }
+      }
     },
     "ALP-DMG-3": {
       "idle": "assets/sprites/ALP-DMG-3.webp",
       "attack": "assets/sprites/atk_ALP-DMG-3.webp",
       "reaction": "assets/sprites/rct_ALP-DMG-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/ALP-DMG-3_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-DMG-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-DMG-3_m1.webp"
+        }
+      }
     },
     "ALP-FOD-1": {
       "idle": "assets/sprites/ALP-FOD-1.webp",
       "attack": "assets/sprites/atk_ALP-FOD-1.webp",
       "reaction": "assets/sprites/rct_ALP-FOD-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-FOD-1_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-FOD-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-FOD-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-FOD-1_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-FOD-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-FOD-1_m1.webp"
+        }
+      }
     },
     "ALP-FOD-2": {
       "idle": "assets/sprites/ALP-FOD-2.webp",
       "attack": "assets/sprites/atk_ALP-FOD-2.webp",
       "reaction": "assets/sprites/rct_ALP-FOD-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-FOD-2_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-FOD-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-FOD-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-FOD-2_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-FOD-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-FOD-2_m1.webp"
+        }
+      }
     },
     "ALP-FOD-3": {
       "idle": "assets/sprites/ALP-FOD-3.webp",
       "attack": "assets/sprites/atk_ALP-FOD-3.webp",
       "reaction": "assets/sprites/rct_ALP-FOD-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-FOD-3_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-FOD-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-FOD-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-FOD-3_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-FOD-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-FOD-3_m1.webp"
+        }
+      }
     },
     "ALP-SPC-1": {
       "idle": "assets/sprites/ALP-SPC-1.webp",
       "attack": "assets/sprites/atk_ALP-SPC-1.webp",
       "reaction": "assets/sprites/rct_ALP-SPC-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-SPC-1_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-SPC-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SPC-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-SPC-1_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-SPC-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SPC-1_m1.webp"
+        }
+      }
     },
     "ALP-SPC-2": {
       "idle": "assets/sprites/ALP-SPC-2.webp",
       "attack": "assets/sprites/atk_ALP-SPC-2.webp",
       "reaction": "assets/sprites/rct_ALP-SPC-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/ALP-SPC-2_m2.webp",
+          "attack": "assets/sprites/models/atk_ALP-SPC-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SPC-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/ALP-SPC-2_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-SPC-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SPC-2_m1.webp"
+        }
+      }
     },
     "ALP-SPC-3": {
       "idle": "assets/sprites/ALP-SPC-3.webp",
       "attack": "assets/sprites/atk_ALP-SPC-3.webp",
       "reaction": "assets/sprites/rct_ALP-SPC-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/ALP-SPC-3_m1.webp",
+          "attack": "assets/sprites/models/atk_ALP-SPC-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_ALP-SPC-3_m1.webp"
+        }
+      }
     },
     "ALP-SGE-1": {
       "idle": "assets/sprites/ALP-SGE-1.webp",
@@ -511,147 +1177,369 @@
       "attack": "assets/sprites/atk_MET-SOL-1.webp",
       "reaction": "assets/sprites/rct_MET-SOL-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-SOL-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-SOL-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-SOL-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-SOL-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-SOL-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-SOL-1_m1.webp"
+        }
+      }
     },
     "MET-SOL-2": {
       "idle": "assets/sprites/MET-SOL-2.webp",
       "attack": "assets/sprites/atk_MET-SOL-2.webp",
       "reaction": "assets/sprites/rct_MET-SOL-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-SOL-2_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-SOL-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-SOL-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-SOL-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-SOL-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-SOL-2_m1.webp"
+        }
+      }
     },
     "MET-SOL-3": {
       "idle": "assets/sprites/MET-SOL-3.webp",
       "attack": "assets/sprites/atk_MET-SOL-3.webp",
       "reaction": "assets/sprites/rct_MET-SOL-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-SOL-3_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-SOL-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-SOL-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-SOL-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-SOL-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-SOL-3_m1.webp"
+        }
+      }
     },
     "MET-TNK-1": {
       "idle": "assets/sprites/MET-TNK-1.webp",
       "attack": "assets/sprites/atk_MET-TNK-1.webp",
       "reaction": "assets/sprites/rct_MET-TNK-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-TNK-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-TNK-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-TNK-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-TNK-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-TNK-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-TNK-1_m1.webp"
+        }
+      }
     },
     "MET-TNK-2": {
       "idle": "assets/sprites/MET-TNK-2.webp",
       "attack": "assets/sprites/atk_MET-TNK-2.webp",
       "reaction": "assets/sprites/rct_MET-TNK-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MET-TNK-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-TNK-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-TNK-2_m1.webp"
+        }
+      }
     },
     "MET-TNK-3": {
       "idle": "assets/sprites/MET-TNK-3.webp",
       "attack": "assets/sprites/atk_MET-TNK-3.webp",
       "reaction": "assets/sprites/rct_MET-TNK-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MET-TNK-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-TNK-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-TNK-3_m1.webp"
+        }
+      }
     },
     "MET-RNG-1": {
       "idle": "assets/sprites/MET-RNG-1.webp",
       "attack": "assets/sprites/atk_MET-RNG-1.webp",
       "reaction": "assets/sprites/rct_MET-RNG-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-RNG-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-RNG-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-RNG-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-RNG-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-RNG-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-RNG-1_m1.webp"
+        }
+      }
     },
     "MET-RNG-2": {
       "idle": "assets/sprites/MET-RNG-2.webp",
       "attack": "assets/sprites/atk_MET-RNG-2.webp",
       "reaction": "assets/sprites/rct_MET-RNG-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MET-RNG-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-RNG-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-RNG-2_m1.webp"
+        }
+      }
     },
     "MET-RNG-3": {
       "idle": "assets/sprites/MET-RNG-3.webp",
       "attack": "assets/sprites/atk_MET-RNG-3.webp",
       "reaction": "assets/sprites/rct_MET-RNG-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MET-RNG-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-RNG-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-RNG-3_m1.webp"
+        }
+      }
     },
     "MET-CAV-1": {
       "idle": "assets/sprites/MET-CAV-1.webp",
       "attack": "assets/sprites/atk_MET-CAV-1.webp",
       "reaction": "assets/sprites/rct_MET-CAV-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-CAV-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-CAV-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-CAV-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-CAV-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-CAV-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-CAV-1_m1.webp"
+        }
+      }
     },
     "MET-CAV-2": {
       "idle": "assets/sprites/MET-CAV-2.webp",
       "attack": "assets/sprites/atk_MET-CAV-2.webp",
       "reaction": "assets/sprites/rct_MET-CAV-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-CAV-2_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-CAV-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-CAV-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-CAV-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-CAV-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-CAV-2_m1.webp"
+        }
+      }
     },
     "MET-CAV-3": {
       "idle": "assets/sprites/MET-CAV-3.webp",
       "attack": "assets/sprites/atk_MET-CAV-3.webp",
       "reaction": "assets/sprites/rct_MET-CAV-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-CAV-3_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-CAV-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-CAV-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-CAV-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-CAV-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-CAV-3_m1.webp"
+        }
+      }
     },
     "MET-DMG-1": {
       "idle": "assets/sprites/MET-DMG-1.webp",
       "attack": "assets/sprites/atk_MET-DMG-1.webp",
       "reaction": "assets/sprites/rct_MET-DMG-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-DMG-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-DMG-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-DMG-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-DMG-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-DMG-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-DMG-1_m1.webp"
+        }
+      }
     },
     "MET-DMG-2": {
       "idle": "assets/sprites/MET-DMG-2.webp",
       "attack": "assets/sprites/atk_MET-DMG-2.webp",
       "reaction": "assets/sprites/rct_MET-DMG-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-DMG-2_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-DMG-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-DMG-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-DMG-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-DMG-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-DMG-2_m1.webp"
+        }
+      }
     },
     "MET-DMG-3": {
       "idle": "assets/sprites/MET-DMG-3.webp",
       "attack": "assets/sprites/atk_MET-DMG-3.webp",
       "reaction": "assets/sprites/rct_MET-DMG-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MET-DMG-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-DMG-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-DMG-3_m1.webp"
+        }
+      }
     },
     "MET-FOD-1": {
       "idle": "assets/sprites/MET-FOD-1.webp",
       "attack": "assets/sprites/atk_MET-FOD-1.webp",
       "reaction": "assets/sprites/rct_MET-FOD-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-FOD-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-FOD-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-FOD-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-FOD-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-FOD-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-FOD-1_m1.webp"
+        }
+      }
     },
     "MET-FOD-2": {
       "idle": "assets/sprites/MET-FOD-2.webp",
       "attack": "assets/sprites/atk_MET-FOD-2.webp",
       "reaction": "assets/sprites/rct_MET-FOD-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-FOD-2_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-FOD-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-FOD-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-FOD-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-FOD-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-FOD-2_m1.webp"
+        }
+      }
     },
     "MET-FOD-3": {
       "idle": "assets/sprites/MET-FOD-3.webp",
       "attack": "assets/sprites/atk_MET-FOD-3.webp",
       "reaction": "assets/sprites/rct_MET-FOD-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-FOD-3_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-FOD-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-FOD-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-FOD-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-FOD-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-FOD-3_m1.webp"
+        }
+      }
     },
     "MET-SPC-1": {
       "idle": "assets/sprites/MET-SPC-1.webp",
       "attack": "assets/sprites/atk_MET-SPC-1.webp",
       "reaction": "assets/sprites/rct_MET-SPC-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-SPC-1_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-SPC-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-SPC-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-SPC-1_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-SPC-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-SPC-1_m1.webp"
+        }
+      }
     },
     "MET-SPC-2": {
       "idle": "assets/sprites/MET-SPC-2.webp",
       "attack": "assets/sprites/atk_MET-SPC-2.webp",
       "reaction": "assets/sprites/rct_MET-SPC-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/MET-SPC-2_m2.webp",
+          "attack": "assets/sprites/models/atk_MET-SPC-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_MET-SPC-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/MET-SPC-2_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-SPC-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-SPC-2_m1.webp"
+        }
+      }
     },
     "MET-SPC-3": {
       "idle": "assets/sprites/MET-SPC-3.webp",
       "attack": "assets/sprites/atk_MET-SPC-3.webp",
       "reaction": "assets/sprites/rct_MET-SPC-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/MET-SPC-3_m1.webp",
+          "attack": "assets/sprites/models/atk_MET-SPC-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_MET-SPC-3_m1.webp"
+        }
+      }
     },
     "MET-SGE-1": {
       "idle": "assets/sprites/MET-SGE-1.webp",
@@ -679,147 +1567,369 @@
       "attack": "assets/sprites/atk_NIV-SOL-1.webp",
       "reaction": "assets/sprites/rct_NIV-SOL-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-SOL-1_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-SOL-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SOL-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-SOL-1_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-SOL-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SOL-1_m1.webp"
+        }
+      }
     },
     "NIV-SOL-2": {
       "idle": "assets/sprites/NIV-SOL-2.webp",
       "attack": "assets/sprites/atk_NIV-SOL-2.webp",
       "reaction": "assets/sprites/rct_NIV-SOL-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-SOL-2_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-SOL-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SOL-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-SOL-2_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-SOL-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SOL-2_m1.webp"
+        }
+      }
     },
     "NIV-SOL-3": {
       "idle": "assets/sprites/NIV-SOL-3.webp",
       "attack": "assets/sprites/atk_NIV-SOL-3.webp",
       "reaction": "assets/sprites/rct_NIV-SOL-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-SOL-3_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-SOL-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SOL-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-SOL-3_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-SOL-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SOL-3_m1.webp"
+        }
+      }
     },
     "NIV-TNK-1": {
       "idle": "assets/sprites/NIV-TNK-1.webp",
       "attack": "assets/sprites/atk_NIV-TNK-1.webp",
       "reaction": "assets/sprites/rct_NIV-TNK-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-TNK-1_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-TNK-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-TNK-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-TNK-1_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-TNK-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-TNK-1_m1.webp"
+        }
+      }
     },
     "NIV-TNK-2": {
       "idle": "assets/sprites/NIV-TNK-2.webp",
       "attack": "assets/sprites/atk_NIV-TNK-2.webp",
       "reaction": "assets/sprites/rct_NIV-TNK-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/NIV-TNK-2_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-TNK-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-TNK-2_m1.webp"
+        }
+      }
     },
     "NIV-TNK-3": {
       "idle": "assets/sprites/NIV-TNK-3.webp",
       "attack": "assets/sprites/atk_NIV-TNK-3.webp",
       "reaction": "assets/sprites/rct_NIV-TNK-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/NIV-TNK-3_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-TNK-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-TNK-3_m1.webp"
+        }
+      }
     },
     "NIV-RNG-1": {
       "idle": "assets/sprites/NIV-RNG-1.webp",
       "attack": "assets/sprites/atk_NIV-RNG-1.webp",
       "reaction": "assets/sprites/rct_NIV-RNG-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-RNG-1_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-RNG-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-RNG-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-RNG-1_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-RNG-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-RNG-1_m1.webp"
+        }
+      }
     },
     "NIV-RNG-2": {
       "idle": "assets/sprites/NIV-RNG-2.webp",
       "attack": "assets/sprites/atk_NIV-RNG-2.webp",
       "reaction": "assets/sprites/rct_NIV-RNG-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/NIV-RNG-2_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-RNG-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-RNG-2_m1.webp"
+        }
+      }
     },
     "NIV-RNG-3": {
       "idle": "assets/sprites/NIV-RNG-3.webp",
       "attack": "assets/sprites/atk_NIV-RNG-3.webp",
       "reaction": "assets/sprites/rct_NIV-RNG-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/NIV-RNG-3_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-RNG-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-RNG-3_m1.webp"
+        }
+      }
     },
     "NIV-CAV-1": {
       "idle": "assets/sprites/NIV-CAV-1.webp",
       "attack": "assets/sprites/atk_NIV-CAV-1.webp",
       "reaction": "assets/sprites/rct_NIV-CAV-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-CAV-1_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-CAV-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-CAV-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-CAV-1_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-CAV-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-CAV-1_m1.webp"
+        }
+      }
     },
     "NIV-CAV-2": {
       "idle": "assets/sprites/NIV-CAV-2.webp",
       "attack": "assets/sprites/atk_NIV-CAV-2.webp",
       "reaction": "assets/sprites/rct_NIV-CAV-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-CAV-2_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-CAV-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-CAV-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-CAV-2_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-CAV-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-CAV-2_m1.webp"
+        }
+      }
     },
     "NIV-CAV-3": {
       "idle": "assets/sprites/NIV-CAV-3.webp",
       "attack": "assets/sprites/atk_NIV-CAV-3.webp",
       "reaction": "assets/sprites/rct_NIV-CAV-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-CAV-3_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-CAV-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-CAV-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-CAV-3_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-CAV-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-CAV-3_m1.webp"
+        }
+      }
     },
     "NIV-DMG-1": {
       "idle": "assets/sprites/NIV-DMG-1.webp",
       "attack": "assets/sprites/atk_NIV-DMG-1.webp",
       "reaction": "assets/sprites/rct_NIV-DMG-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-DMG-1_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-DMG-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-DMG-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-DMG-1_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-DMG-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-DMG-1_m1.webp"
+        }
+      }
     },
     "NIV-DMG-2": {
       "idle": "assets/sprites/NIV-DMG-2.webp",
       "attack": "assets/sprites/atk_NIV-DMG-2.webp",
       "reaction": "assets/sprites/rct_NIV-DMG-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-DMG-2_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-DMG-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-DMG-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-DMG-2_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-DMG-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-DMG-2_m1.webp"
+        }
+      }
     },
     "NIV-DMG-3": {
       "idle": "assets/sprites/NIV-DMG-3.webp",
       "attack": "assets/sprites/atk_NIV-DMG-3.webp",
       "reaction": "assets/sprites/rct_NIV-DMG-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/NIV-DMG-3_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-DMG-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-DMG-3_m1.webp"
+        }
+      }
     },
     "NIV-FOD-1": {
       "idle": "assets/sprites/NIV-FOD-1.webp",
       "attack": "assets/sprites/atk_NIV-FOD-1.webp",
       "reaction": "assets/sprites/rct_NIV-FOD-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-FOD-1_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-FOD-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-FOD-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-FOD-1_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-FOD-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-FOD-1_m1.webp"
+        }
+      }
     },
     "NIV-FOD-2": {
       "idle": "assets/sprites/NIV-FOD-2.webp",
       "attack": "assets/sprites/atk_NIV-FOD-2.webp",
       "reaction": "assets/sprites/rct_NIV-FOD-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-FOD-2_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-FOD-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-FOD-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-FOD-2_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-FOD-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-FOD-2_m1.webp"
+        }
+      }
     },
     "NIV-FOD-3": {
       "idle": "assets/sprites/NIV-FOD-3.webp",
       "attack": "assets/sprites/atk_NIV-FOD-3.webp",
       "reaction": "assets/sprites/rct_NIV-FOD-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-FOD-3_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-FOD-3_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-FOD-3_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-FOD-3_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-FOD-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-FOD-3_m1.webp"
+        }
+      }
     },
     "NIV-SPC-1": {
       "idle": "assets/sprites/NIV-SPC-1.webp",
       "attack": "assets/sprites/atk_NIV-SPC-1.webp",
       "reaction": "assets/sprites/rct_NIV-SPC-1.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-SPC-1_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-SPC-1_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SPC-1_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-SPC-1_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-SPC-1_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SPC-1_m1.webp"
+        }
+      }
     },
     "NIV-SPC-2": {
       "idle": "assets/sprites/NIV-SPC-2.webp",
       "attack": "assets/sprites/atk_NIV-SPC-2.webp",
       "reaction": "assets/sprites/rct_NIV-SPC-2.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "2": {
+          "idle": "assets/sprites/models/NIV-SPC-2_m2.webp",
+          "attack": "assets/sprites/models/atk_NIV-SPC-2_m2.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SPC-2_m2.webp"
+        },
+        "1": {
+          "idle": "assets/sprites/models/NIV-SPC-2_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-SPC-2_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SPC-2_m1.webp"
+        }
+      }
     },
     "NIV-SPC-3": {
       "idle": "assets/sprites/NIV-SPC-3.webp",
       "attack": "assets/sprites/atk_NIV-SPC-3.webp",
       "reaction": "assets/sprites/rct_NIV-SPC-3.webp",
       "width": 256,
-      "height": 256
+      "height": 256,
+      "modelVariants": {
+        "1": {
+          "idle": "assets/sprites/models/NIV-SPC-3_m1.webp",
+          "attack": "assets/sprites/models/atk_NIV-SPC-3_m1.webp",
+          "reaction": "assets/sprites/models/rct_NIV-SPC-3_m1.webp"
+        }
+      }
     },
     "NIV-SGE-1": {
       "idle": "assets/sprites/NIV-SGE-1.webp",
