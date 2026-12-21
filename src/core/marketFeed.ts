@@ -478,6 +478,8 @@ export interface MarketFeedOptions {
   fetchFn?: typeof fetch;
   /** Custom storage backend (pass `null` to disable localStorage). */
   storage?: StorageLike | null;
+  /** Optional primary remote reader (e.g. Firestore `config/market_state`). */
+  readPrimary?: () => Promise<MarketState | null>;
 }
 
 export type MarketFeedStatus = 'live' | 'cached' | 'stale_fallback' | 'offline_fallback';
@@ -579,9 +581,10 @@ function formatStatusLabel(state: MarketState, isStale: boolean, isFallback: boo
 }
 
 /**
- * Fetches `data/market_state.json` once with `{ cache: 'no-store' }`, caches
- * valid snapshots in `localStorage` (`nasdaqia_market_state_v1`), gracefully
- * falls back to cached data on network errors, and enforces `stale_after_hours`.
+ * Fetches `config/market_state` (when `readPrimary` is provided) and
+ * `data/market_state.json` (`{ cache: 'no-store' }`) concurrently, selects the
+ * freshest valid snapshot, caches it in `localStorage` (`nasdaqia_market_state_v1`),
+ * gracefully falls back to cached data on network errors, and enforces `stale_after_hours`.
  */
 export async function loadMarketState(
   options?: MarketFeedOptions
@@ -591,10 +594,7 @@ export async function loadMarketState(
   const fetcher = options?.fetchFn ?? globalThis.fetch;
   const url = options?.url ?? assetUrl('data/market_state.json');
 
-  let candidate: MarketState | null = null;
-  let usedCache = false;
-
-  try {
+  const fetchStaticSnapshot = async (): Promise<MarketState | null> => {
     const res = await fetcher(url, { cache: 'no-store' });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
@@ -603,9 +603,42 @@ export async function loadMarketState(
     if (!validateMarketState(json)) {
       throw new Error('Invalid market_state.json schema');
     }
-    candidate = json;
-    writeCachedMarketState(storage, json);
-  } catch {
+    return json;
+  };
+
+  const fetchPrimarySnapshot = async (): Promise<MarketState | null> => {
+    if (!options?.readPrimary) return null;
+    const snap = await options.readPrimary();
+    return snap && validateMarketState(snap) ? snap : null;
+  };
+
+  const [primaryRes, staticRes] = await Promise.allSettled([
+    fetchPrimarySnapshot(),
+    fetchStaticSnapshot(),
+  ]);
+
+  const primarySnap = primaryRes.status === 'fulfilled' ? primaryRes.value : null;
+  const staticSnap = staticRes.status === 'fulfilled' ? staticRes.value : null;
+
+  let candidate: MarketState | null = null;
+  let usedCache = false;
+
+  if (primarySnap && staticSnap) {
+    const primaryMs = Date.parse(primarySnap.updated_at_iso);
+    const staticMs = Date.parse(staticSnap.updated_at_iso);
+    candidate =
+      Number.isFinite(staticMs) && Number.isFinite(primaryMs) && staticMs > primaryMs
+        ? staticSnap
+        : primarySnap;
+  } else if (primarySnap) {
+    candidate = primarySnap;
+  } else if (staticSnap) {
+    candidate = staticSnap;
+  }
+
+  if (candidate) {
+    writeCachedMarketState(storage, candidate);
+  } else {
     const cached = readCachedMarketState(storage);
     if (cached) {
       candidate = cached;

@@ -221,9 +221,9 @@ def run_audit() -> None:
             enter_btn = page1.locator('[data-testid="enter-exchange-btn"]')
             enter_btn.wait_for(state="visible", timeout=10000)
 
-            # Verify v1.16.3 version label
+            # Verify v1.16.4 version label
             subtag = page1.locator(".enter-exchange-subtag").inner_text()
-            assert "v1.16.3" in subtag.lower(), f"Expected v1.16.3 on EnterExchangeScreen, got {subtag!r}"
+            assert "v1.16.4" in subtag.lower(), f"Expected v1.16.4 on EnterExchangeScreen, got {subtag!r}"
             assert_no_emojis(page1, "EnterExchangeScreen")
 
             # Click Enter Stock Exchange immediately (even while manifests are delayed!)
@@ -320,6 +320,10 @@ def run_audit() -> None:
                     )
 
                 page2.route("**/data/market_state.json*", fulfill_mixed)
+                page2.route(
+                    "**/*firestore.googleapis.com/**",
+                    lambda r: r.fulfill(status=200, content_type="application/json", body="{}"),
+                )
                 page2.goto(base_url, wait_until="networkidle")
 
                 # Check Market Status HH:MM:SS timestamp on EnterExchangeScreen before clicking Enter Muted

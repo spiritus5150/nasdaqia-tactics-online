@@ -1,11 +1,9 @@
 name: Update Nasdaqia Market State
 
 on:
-  schedule:
-    # Mon-Fri intraday updates across US market hours (covers EDT & EST; --skip-if-unchanged avoids noise)
-    - cron: '42 13,14,15,16,17,18,19 * * 1-5'
-    # Mon-Fri post-close settlement & retry slots (covers both EDT & EST year-round)
-    - cron: '17 20,21,22 * * 1-5'
+  # Automatic weekday market updates now run via Firebase Cloud Functions v2 (`functions/marketSync.js`)
+  # triggered by Google Cloud Scheduler (Mon–Fri 6:35 AM, 9:45 AM, and 1:15 PM PT -> Firestore `config/market_state`).
+  # This workflow remains available strictly for manual static JSON fallback refreshes if ever needed.
   workflow_dispatch:
     inputs:
       mode:

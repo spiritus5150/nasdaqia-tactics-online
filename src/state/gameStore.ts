@@ -128,6 +128,7 @@ import { createTransportAsync } from './transportBridge';
 import type { NetMessage, NetTransport } from './transportBridge';
 import { TUTORIAL_STEPS } from './tutorialSteps';
 import { FACTION_META } from '../ui/uiIcons';
+import { readFirestoreMarketState } from '../firebase/marketClient';
 
 // Cached dynamic loader so Firebase SDK (~1.6 MB) is never pulled into the initial entry chunk (PF-01 / PF-12)
 let firebaseModPromise: Promise<typeof import('../firebase')> | null = null;
@@ -137,6 +138,8 @@ function loadFirebase(): Promise<typeof import('../firebase')> {
   }
   return firebaseModPromise;
 }
+
+const readPrimaryMarketState = () => readFirestoreMarketState();
 
 const ROOM_CODE_URL_REGEX = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
 function parseRoomCodeFromUrl(): string | null {
@@ -2139,7 +2142,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             if (!r.ok) throw new Error(`sprite_index.json HTTP ${r.status}`);
             return r.json() as Promise<SpriteIndex>;
           }),
-          loadMarketState(),
+          loadMarketState({ readPrimary: readPrimaryMarketState }),
           fetch(assetUrl('data/ranking_tiers.json'))
             .then((r) => (r.ok ? (r.json() as Promise<RankingConfig>) : DEFAULT_RANKING_CONFIG))
             .catch(() => DEFAULT_RANKING_CONFIG),
@@ -2212,7 +2215,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (inFlight || !alive) return;
       inFlight = true;
       try {
-        const fresh = await loadMarketState();
+        const fresh = await loadMarketState({ readPrimary: readPrimaryMarketState });
         if (!alive) return;
         lastMarketFetchAtRef.current = Date.now();
         setMarketFeed((prev) => {
@@ -3676,7 +3679,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const merged: MatchSetupConfig = { ...setupConfig, ...override };
         const feedSnapshot =
           marketFeed?.state ??
-          (await loadMarketState()).state;
+          (await loadMarketState({ readPrimary: readPrimaryMarketState })).state;
 
         // Preload tactical AI asynchronously for vs-AI modes (PF-01)
         if (
@@ -4114,7 +4117,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       await ensureAIControllerLoaded();
       const mapDef = await ensureMapLoaded('small_silicon_strip');
       if (!mapDef) return;
-      const feedSnapshot = marketFeed?.state ?? (await loadMarketState()).state;
+      const feedSnapshot = marketFeed?.state ?? (await loadMarketState({ readPrimary: readPrimaryMarketState })).state;
       const initial = createInitialState({
         data,
         mapDef,
