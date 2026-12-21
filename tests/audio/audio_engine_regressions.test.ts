@@ -27,6 +27,9 @@ interface MockBufferSourceNode {
 interface MockAudioElement {
   src: string;
   loop: boolean;
+  muted: boolean;
+  volume: number;
+  readyState: number;
   paused: boolean;
   currentTime: number;
   duration: number;
@@ -36,6 +39,7 @@ interface MockAudioElement {
   pause: ReturnType<typeof vi.fn>;
   play: ReturnType<typeof vi.fn>;
   canPlayType: ReturnType<typeof vi.fn>;
+  setAttribute: ReturnType<typeof vi.fn>;
   addEventListener: ReturnType<typeof vi.fn>;
   removeEventListener: ReturnType<typeof vi.fn>;
   removeAttribute: ReturnType<typeof vi.fn>;
@@ -58,10 +62,13 @@ function makeAudioElement(playImpl?: () => Promise<void>): MockAudioElement {
   const el: MockAudioElement = {
     src: '',
     loop: false,
+    muted: false,
+    volume: 1,
+    readyState: 1,
     paused: true,
     currentTime: 0,
     duration: 120,
-    crossOrigin: 'anonymous',
+    crossOrigin: '',
     preload: 'auto',
     load: vi.fn(),
     pause: vi.fn(() => {
@@ -72,6 +79,7 @@ function makeAudioElement(playImpl?: () => Promise<void>): MockAudioElement {
       if (playImpl) return playImpl();
     }),
     canPlayType: vi.fn((mime: string) => (mime.includes('ogg') ? 'probably' : 'maybe')),
+    setAttribute: vi.fn(),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
     removeAttribute: vi.fn((attr: string) => {
@@ -256,7 +264,7 @@ describe('AudioEngine v1.16.0 regressions (RB-17, RB-18, RB-19)', () => {
     engine.dispose();
   });
 
-  it('RB-17: does not retry .mp3 on NotAllowedError or AbortError, but retries on codec error', async () => {
+  it('RB-17: prefers .mp3 first, does not retry .ogg on NotAllowedError or AbortError, but retries on codec error', async () => {
     const { createdElements } = installWebAudioMocks('running');
     (globalThis as unknown as { fetch: unknown }).fetch = makeManifestFetch();
 
@@ -264,33 +272,33 @@ describe('AudioEngine v1.16.0 regressions (RB-17, RB-18, RB-19)', () => {
     await engine.loadManifests();
     await engine.unlock();
 
-    // 1. NotAllowedError -> must NOT switch src to .mp3 or call play() a second time
+    // 1. NotAllowedError -> must NOT switch src to .ogg or call play() a second time
     const deck1 = createdElements[1];
     const notAllowed = Object.assign(new Error('Autoplay blocked'), { name: 'NotAllowedError' });
     deck1.play.mockRejectedValueOnce(notAllowed);
 
     await engine.playMusic('mus_a', { fadeMs: 0 });
     expect(deck1.play).toHaveBeenCalledTimes(1);
-    expect(deck1.src).toContain('.ogg');
-    expect(deck1.src).not.toContain('.mp3');
+    expect(deck1.src).toContain('.mp3');
+    expect(deck1.src).not.toContain('.ogg');
 
-    // 2. AbortError -> must NOT switch src to .mp3
+    // 2. AbortError -> must NOT switch src to .ogg
     const deck0 = createdElements[0];
     const abortErr = Object.assign(new Error('Aborted'), { name: 'AbortError' });
     deck0.play.mockRejectedValueOnce(abortErr);
 
     await engine.playMusic('mus_b', { fadeMs: 0 });
     expect(deck0.play).toHaveBeenCalledTimes(1);
-    expect(deck0.src).toContain('.ogg');
+    expect(deck0.src).toContain('.mp3');
 
-    // 3. NotSupportedError (codec failure) -> SHOULD fallback to .mp3
+    // 3. NotSupportedError (codec failure) -> SHOULD fallback to .ogg
     deck1.play.mockReset();
     const codecErr = Object.assign(new Error('Unsupported codec'), { name: 'NotSupportedError' });
     deck1.play.mockRejectedValueOnce(codecErr).mockResolvedValueOnce(undefined);
 
     await engine.playMusic('mus_a', { fadeMs: 0, restart: true });
     expect(deck1.play).toHaveBeenCalledTimes(2);
-    expect(deck1.src).toContain('.mp3');
+    expect(deck1.src).toContain('.ogg');
     engine.dispose();
   });
 
@@ -477,6 +485,107 @@ describe('AudioEngine v1.16.0 regressions (RB-17, RB-18, RB-19)', () => {
 
     resolveResume();
     await playJob;
+    expect(engine.isPlaying()).toBe(true);
+    engine.dispose();
+  });
+
+  it('v1.16.2: direct-media single-deck mode skips createMediaElementSource, reuses deck 0, and plays .mp3 without AudioContext', async () => {
+    const { mockCtx, createdElements } = installWebAudioMocks('suspended');
+    (globalThis as unknown as { fetch: unknown }).fetch = makeManifestFetch();
+
+    const engine = new AudioEngine({ forceDirectMusic: true });
+    await engine.loadManifests();
+
+    // Play bootstrap track then switch tracks while AudioContext is still suspended
+    await engine.playMusic('mus_title_lobby', { fadeMs: 0 });
+    expect(engine.isPlaying()).toBe(true);
+    expect(mockCtx.createMediaElementSource).not.toHaveBeenCalled();
+    expect(createdElements[0].src).toContain('mus_title_lobby.mp3');
+    expect(createdElements[0].crossOrigin).toBe('');
+    expect(createdElements[0].setAttribute).toHaveBeenCalledWith('playsinline', 'true');
+
+    await engine.playMusic('mus_a', { fadeMs: 0 });
+    expect(createdElements[0].src).toContain('a.mp3');
+    expect(createdElements[1].play).not.toHaveBeenCalled();
+
+    engine.setMuted(true);
+    expect(createdElements[0].muted).toBe(true);
+    engine.setMuted(false);
+    expect(createdElements[0].muted).toBe(false);
+    expect(createdElements[0].volume).toBeGreaterThan(0);
+
+    await engine.playMusic('mus_b', { fadeMs: 0 });
+    expect(createdElements[0].src).toContain('b.mp3');
+    expect(createdElements[1].play).not.toHaveBeenCalled();
+    engine.dispose();
+  });
+
+  it('v1.16.2: bootstrap mus_title_lobby plays immediately before loadManifests resolves', async () => {
+    const { createdElements } = installWebAudioMocks('running');
+    (globalThis as unknown as { fetch: unknown }).fetch = makeManifestFetch({ delayMs: 80 });
+
+    const engine = new AudioEngine({ forceDirectMusic: true });
+    // Do NOT await loadManifests() — simulate instant tap on Enter Stock Exchange
+    await engine.playMusic('mus_title_lobby', { fadeMs: 0 });
+
+    expect(engine.isPlaying()).toBe(true);
+    expect(createdElements[0].src).toContain('mus_title_lobby.mp3');
+    expect(createdElements[0].play).toHaveBeenCalledTimes(1);
+    engine.dispose();
+  });
+
+  it('v1.16.2: resumes iOS "interrupted" AudioContext state in unlock() and playSfx()', async () => {
+    const { mockCtx, createdSources } = installWebAudioMocks('suspended');
+    (mockCtx as { state: string }).state = 'interrupted';
+    (globalThis as unknown as { fetch: unknown }).fetch = makeManifestFetch();
+
+    const engine = new AudioEngine();
+    await engine.loadManifests();
+
+    engine.playSfx('sfx_ui_click');
+    await new Promise((r) => setTimeout(r, 25));
+
+    expect(mockCtx.resume).toHaveBeenCalled();
+    expect(createdSources.length).toBe(1);
+    expect(createdSources[0].start).toHaveBeenCalledWith(0);
+    engine.dispose();
+  });
+
+  it('v1.16.2: unlock() starts pendingMusic synchronously before ctx.resume() resolves', async () => {
+    const { mockCtx, createdElements } = installWebAudioMocks('running');
+    (globalThis as unknown as { fetch: unknown }).fetch = makeManifestFetch();
+
+    const engine = new AudioEngine();
+    await engine.loadManifests();
+    await engine.unlock();
+
+    // Queue pendingMusic via NotAllowedError on deck1
+    const notAllowed = Object.assign(new Error('blocked'), { name: 'NotAllowedError' });
+    createdElements[1].play.mockRejectedValueOnce(notAllowed);
+    await engine.playMusic('mus_a', { fadeMs: 0 });
+    expect(engine.isPlaying()).toBe(false);
+
+    // Re-suspend AudioContext and block resume() on a deferred list of resolvers
+    mockCtx.state = 'suspended';
+    const resumeResolvers: Array<() => void> = [];
+    mockCtx.resume.mockImplementation(
+      () =>
+        new Promise<void>((res) => {
+          resumeResolvers.push(() => {
+            mockCtx.state = 'running';
+            res();
+          });
+        })
+    );
+
+    const beforeDeck0Calls = createdElements[0].play.mock.calls.length;
+    const unlockJob = engine.unlock();
+
+    // Before ctx.resume() resolves, pendingMusic play() must ALREADY have been invoked synchronously!
+    expect(createdElements[0].play.mock.calls.length).toBe(beforeDeck0Calls + 1);
+
+    for (const r of resumeResolvers) r();
+    await unlockJob;
     expect(engine.isPlaying()).toBe(true);
     engine.dispose();
   });

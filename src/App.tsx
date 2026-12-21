@@ -2,7 +2,12 @@
  * Nasdaqia Tactics Online v1 — Root App Shell
  */
 
-import React, { Suspense, lazy } from 'react';
+import React, { Component, Suspense, lazy, type ErrorInfo, type ReactNode } from 'react';
+import {
+  BattleClashModal,
+  EventBanner,
+  HyperscaleCutIn,
+} from './ui/battle';
 import { GameStoreProvider, useGameStore } from './state/gameStore';
 import { EnterExchangeScreen } from './ui/EnterExchangeScreen';
 import { PrivacyCurtain } from './ui/PrivacyCurtain';
@@ -52,17 +57,6 @@ const HelpModal = lazy(() =>
   import('./ui/HelpModal').then((m) => ({ default: m.HelpModal }))
 );
 
-// Lazy-loaded battle theater overlays (fetched only when triggered)
-const BattleClashModal = lazy(() =>
-  import('./ui/battle/BattleClashModal').then((m) => ({ default: m.BattleClashModal }))
-);
-const HyperscaleCutIn = lazy(() =>
-  import('./ui/battle/HyperscaleCutIn').then((m) => ({ default: m.HyperscaleCutIn }))
-);
-const EventBanner = lazy(() =>
-  import('./ui/battle/EventBanner').then((m) => ({ default: m.EventBanner }))
-);
-
 const ScreenLoadingFallback: React.FC = () => (
   <div
     className="app-root"
@@ -82,6 +76,60 @@ const ScreenLoadingFallback: React.FC = () => (
     </div>
   </div>
 );
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  message: string;
+}
+
+class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      message: error?.message || 'A screen module failed to load.',
+    };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error('[AppErrorBoundary] Recovered from render/load error:', error, info);
+  }
+
+  render(): ReactNode {
+    if (this.state.hasError) {
+      return (
+        <div
+          className="app-root"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            textAlign: 'center',
+          }}
+        >
+          <div className="modal-card" style={{ maxWidth: 460, padding: 20 }}>
+            <h1 className="font-display text-danger" style={{ margin: '0 0 8px' }}>
+              Display Interrupted
+            </h1>
+            <p className="text-secondary" style={{ fontSize: 'var(--type-body)', marginBottom: 16 }}>
+              {this.state.message}
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => window.location.reload()}
+            >
+              Reload Exchange
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const AppContent: React.FC = () => {
   const {
@@ -197,42 +245,34 @@ const AppContent: React.FC = () => {
       <PrivacyCurtain />
       <TutorialCoach />
 
-      {/* Battle Theater Overlays */}
-      <Suspense fallback={null}>
-        {activeClash && (
-          <BattleClashModal
-            data={activeClash}
-            speed={prefs.vignetteSpeed}
-            reducedMotion={prefs.reducedMotion}
-            onComplete={dismissClash}
-            onSkip={dismissClash}
-          />
-        )}
-        {activeCutIn && (
-          <HyperscaleCutIn
-            data={activeCutIn}
-            speed={prefs.vignetteSpeed}
-            reducedMotion={prefs.reducedMotion}
-            onComplete={dismissCutIn}
-            onSkip={dismissCutIn}
-          />
-        )}
-        {activeBanner && (
-          <EventBanner
-            data={activeBanner}
-            speed={prefs.vignetteSpeed}
-            reducedMotion={prefs.reducedMotion}
-            onDismiss={dismissBanner}
-            onRematch={() => void startMatch()}
-            onViewReplay={() => {
-              if (currentReplayLog) setActiveReplayToView(currentReplayLog);
-              dismissBanner();
-              setScreen('replay');
-            }}
-            onReturnToLobby={leaveMatchToTitle}
-          />
-        )}
-      </Suspense>
+      {/* Battle Theater Overlays (statically bundled for instant 0ms mount & zero CSS flash) */}
+      <BattleClashModal
+        data={activeClash}
+        speed={prefs.vignetteSpeed}
+        reducedMotion={prefs.reducedMotion}
+        onComplete={dismissClash}
+        onSkip={dismissClash}
+      />
+      <HyperscaleCutIn
+        data={activeCutIn}
+        speed={prefs.vignetteSpeed}
+        reducedMotion={prefs.reducedMotion}
+        onComplete={dismissCutIn}
+        onSkip={dismissCutIn}
+      />
+      <EventBanner
+        data={activeBanner}
+        speed={prefs.vignetteSpeed}
+        reducedMotion={prefs.reducedMotion}
+        onDismiss={dismissBanner}
+        onRematch={() => void startMatch()}
+        onViewReplay={() => {
+          if (currentReplayLog) setActiveReplayToView(currentReplayLog);
+          dismissBanner();
+          setScreen('replay');
+        }}
+        onReturnToLobby={leaveMatchToTitle}
+      />
 
       {/* Ephemeral Toast Stack */}
       <div className="toast-container" aria-live="polite">
@@ -259,9 +299,11 @@ const AppContent: React.FC = () => {
 
 export function App(): React.ReactElement {
   return (
-    <GameStoreProvider>
-      <AppContent />
-    </GameStoreProvider>
+    <AppErrorBoundary>
+      <GameStoreProvider>
+        <AppContent />
+      </GameStoreProvider>
+    </AppErrorBoundary>
   );
 }
 

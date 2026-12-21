@@ -343,9 +343,8 @@ export const JukeboxScreen: React.FC = () => {
                         className="btn btn-sm btn-touch jukebox-play-btn"
                         style={{ minWidth: 38, minHeight: 38 }}
                         onClick={() => {
-                          void audioEngine.unlock().then(() =>
-                            audioEngine.playMusic(tr.id, { fadeMs: 350, restart: true })
-                          );
+                          void audioEngine.playMusic(tr.id, { fadeMs: 350, restart: true });
+                          void audioEngine.unlock();
                         }}
                         aria-label={`Play ${tr.title}`}
                       >

@@ -1,7 +1,16 @@
 import { assetUrl } from '../../core/dataLoader';
 import type { SpriteIndex } from '../../core/types';
 
-const DEFAULT_PRELOAD_TIMEOUT_MS = 3000;
+const DEFAULT_PRELOAD_TIMEOUT_MS = 1500;
+
+function isCrossOriginUrl(url: string): boolean {
+  if (typeof window === 'undefined' || !window.location?.href) return false;
+  try {
+    return new URL(url, window.location.href).origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Persistent in-memory cache of preloaded + decoded image URLs and their
@@ -90,10 +99,10 @@ function getOrStartRawImageLoad(url: string): Promise<HTMLImageElement | null> {
     };
 
     const img = new Image();
-    if (!/^(?:data:|blob:)/i.test(url)) {
+    if (!/^(?:data:|blob:)/i.test(url) && isCrossOriginUrl(url)) {
       img.crossOrigin = 'anonymous';
     }
-    img.decoding = 'sync';
+    img.decoding = 'async';
 
     const handleLoaded = () => {
       if (typeof img.decode === 'function') {

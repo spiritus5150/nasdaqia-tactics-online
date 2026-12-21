@@ -100,9 +100,6 @@ function unitInitials(name: string): string {
 }
 
 function getClashPreloadList(current: BattleClashData): Array<string | null | undefined> {
-  const backdropRel =
-    current.mapBackdrop ??
-    (current.mapId ? `assets/maps/${current.mapId}_${current.isNight ? 'night' : 'day'}.webp` : null);
   return [
     current.attacker.idleSprite,
     current.attacker.attackSprite,
@@ -110,7 +107,6 @@ function getClashPreloadList(current: BattleClashData): Array<string | null | un
     current.defender.reactionSprite,
     current.defender.afterIdleSprite,
     current.defender.afterReactionSprite,
-    backdropRel,
   ];
 }
 
@@ -142,6 +138,8 @@ function BattleClashModalInner({
   const [barHp, setBarHp] = useState<number>(data.defender.hpBefore);
   const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
   const doneRef = useRef(false);
+  const mountedAtRef = useRef<number>(0);
+  const startMsRef = useRef<number>(0);
   const timersRef = useRef<number[]>([]);
   const rafRef = useRef<number | null>(null);
 
@@ -174,6 +172,19 @@ function BattleClashModalInner({
     [clearTimers]
   );
 
+  const handleUserSkip = useCallback(() => {
+    if (!isReduced) {
+      const now = performance.now();
+      if (
+        (mountedAtRef.current > 0 && now - mountedAtRef.current < 300) ||
+        (startMsRef.current > 0 && now - startMsRef.current < 250)
+      ) {
+        return;
+      }
+    }
+    finish(true);
+  }, [isReduced, finish]);
+
   // Choreography timeline synced to docs/AAA_UI_DESIGN_SYSTEM.md §4.2
   // Strictly gated behind preloading & decoding all combatant sprites + backdrop first!
   useEffect(() => {
@@ -181,6 +192,8 @@ function BattleClashModalInner({
     if (!current || !clashKey) return;
     let cancelled = false;
     doneRef.current = false;
+    mountedAtRef.current = performance.now();
+    startMsRef.current = 0;
     setFailedUrls(new Set());
     setDisplayedHp(current.defender.hpBefore);
     setBarHp(current.defender.hpBefore);
@@ -206,6 +219,7 @@ function BattleClashModalInner({
       if (cancelled || doneRef.current) return;
       clearTimers();
       setShowLoadingHint(false);
+      startMsRef.current = performance.now();
 
       const scale = isReduced ? 0.3 : speed === 'fast' ? 0.55 : 1;
       const t = (ms: number) => Math.max(20, Math.round(ms * scale));
@@ -301,7 +315,7 @@ function BattleClashModalInner({
     if (alreadyWarm) {
       startChoreography();
     } else {
-      void preloadAndDecodeImages(preloadList, 3000).then(() => {
+      void preloadAndDecodeImages(preloadList, 1200).then(() => {
         if (!cancelled && !doneRef.current) {
           startChoreography();
         }
@@ -322,12 +336,12 @@ function BattleClashModalInner({
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        finish(true);
+        handleUserSkip();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [clashKey, speed, finish]);
+  }, [clashKey, speed, handleUserSkip]);
 
   if (!data || speed === 'skip') return null;
 
@@ -483,7 +497,7 @@ function BattleClashModalInner({
       role="dialog"
       aria-modal="true"
       aria-label={`Battle clash: ${data.attacker.name} attacks ${data.defender.name}`}
-      onClick={() => finish(true)}
+      onClick={() => handleUserSkip()}
     >
       <div className="bt-clash-frame" style={frameStyle}>
         {backdropUrl && (

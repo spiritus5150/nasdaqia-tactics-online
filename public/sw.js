@@ -1,12 +1,8 @@
-// Nasdaqia Tactics Online — Lightweight offline shell Service Worker
+// Nasdaqia Tactics Online — Minimal self-healing Service Worker
 // Respects relative scope so it works on both localhost (/) and GitHub Pages (/nasdaqia-tactics-online/).
 
-const CACHE_NAME = 'nasdaqia-shell-v12';
-const MEDIA_CACHE_NAME = 'nasdaqia-media-v1';
-const MEDIA_CACHE_MAX_ENTRIES = 200;
-
+const CACHE_NAME = 'nasdaqia-shell-v13';
 const IMMUTABLE_ASSET_RE = /\/assets\/.*-[A-Za-z0-9_-]{8}\.(?:js|css)$/;
-const RUNTIME_MEDIA_RE = /\/assets\/.*\.(?:webp|png|jpe?g|svg)$/i;
 
 const resolveScopeUrl = (relPath) => new URL(relPath, self.registration.scope).toString();
 
@@ -18,26 +14,7 @@ const SHELL_PATHS = [
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
-  './data/game_config.json',
-  './data/units.json',
-  './data/signatures.json',
-  './data/executives.json',
-  './data/goddesses.json',
-  './data/tiles.json',
-  './data/maps/index.json',
 ];
-
-async function trimCache(cacheName, maxEntries) {
-  try {
-    const cache = await caches.open(cacheName);
-    const keys = await cache.keys();
-    if (keys.length <= maxEntries) return;
-    const excess = keys.length - maxEntries;
-    await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)));
-  } catch {
-    // Ignore cache eviction errors
-  }
-}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -59,7 +36,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith('nasdaqia-shell-') && k !== CACHE_NAME)
+            .filter((k) => k !== CACHE_NAME)
             .map((k) => caches.delete(k))
         )
       )
@@ -83,14 +60,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Always network-first for all canonical/live /data/*.json manifests and HTML navigations
+  // Network-first (no-store) for HTML navigations and /data/*.json so updates land immediately
   const isDataJson = url.pathname.includes('/data/') && url.pathname.endsWith('.json');
-  const isMarketState = url.pathname.endsWith('/data/market_state.json');
   const isNavigation = request.mode === 'navigate';
 
   if (isDataJson || isNavigation) {
     event.respondWith(
-      fetch(request, isMarketState ? { cache: 'no-store' } : undefined)
+      fetch(request, { cache: 'no-store' })
         .then((res) => {
           if (res.status === 200) {
             const copy = res.clone();
@@ -107,7 +83,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Immutable content-hashed Vite JS/CSS bundles: Cache-First with zero background re-fetch
+  // Immutable content-hashed Vite JS/CSS bundles: Cache-First with network fill
   if (IMMUTABLE_ASSET_RE.test(url.pathname)) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
@@ -123,38 +99,5 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Runtime media (.webp sprites, maps, tiles): Cache-First in separate bounded LRU cache
-  if (RUNTIME_MEDIA_RE.test(url.pathname)) {
-    event.respondWith(
-      caches.open(MEDIA_CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(request);
-        if (cached) return cached;
-        const res = await fetch(request);
-        if (res.status === 200) {
-          cache
-            .put(request, res.clone())
-            .then(() => trimCache(MEDIA_CACHE_NAME, MEDIA_CACHE_MAX_ENTRIES))
-            .catch(() => {});
-        }
-        return res;
-      })
-    );
-    return;
-  }
-
-  // Stale-while-revalidate for remaining static shell assets (icons, manifest, etc.)
-  event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then((cached) => {
-      const networkPromise = fetch(request)
-        .then((res) => {
-          if (res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkPromise;
-    })
-  );
+  // All remaining static assets (sprites, maps, tiles, icons) use the browser's standard HTTP cache directly.
 });

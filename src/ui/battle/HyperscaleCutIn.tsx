@@ -98,6 +98,7 @@ function HyperscaleCutInInner({
   const [showLoadingHint, setShowLoadingHint] = useState(false);
   const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
   const doneRef = useRef(false);
+  const mountedAtRef = useRef<number>(0);
   const startMsRef = useRef<number>(0);
   const timersRef = useRef<number[]>([]);
 
@@ -129,14 +130,15 @@ function HyperscaleCutInInner({
   const handleUserSkip = useCallback(() => {
     const current = dataRef.current;
     if (!current) return;
-    // 250ms safety floor after animation starts prevents accidental double-click skip
-    if (
-      current.mode === 'hyperscale' &&
-      !isReduced &&
-      startMsRef.current > 0 &&
-      performance.now() - startMsRef.current < 250
-    ) {
-      return;
+    // 300ms safety floor from mount + 250ms after hyperscale choreography starts prevents accidental tap-skip
+    if (!isReduced) {
+      const now = performance.now();
+      if (
+        (mountedAtRef.current > 0 && now - mountedAtRef.current < 300) ||
+        (current.mode === 'hyperscale' && startMsRef.current > 0 && now - startMsRef.current < 250)
+      ) {
+        return;
+      }
     }
     finish(true);
   }, [isReduced, finish]);
@@ -146,6 +148,7 @@ function HyperscaleCutInInner({
     if (!current || !cutInKey) return;
     let cancelled = false;
     doneRef.current = false;
+    mountedAtRef.current = performance.now();
     startMsRef.current = 0;
     setFailedUrls(new Set());
     setShowLoadingHint(false);
@@ -226,7 +229,7 @@ function HyperscaleCutInInner({
     if (alreadyWarm) {
       startChoreography();
     } else {
-      void preloadAndDecodeImages(preloadList, 3000).then(() => {
+      void preloadAndDecodeImages(preloadList, 1200).then(() => {
         if (!cancelled && !doneRef.current) {
           startChoreography();
         }

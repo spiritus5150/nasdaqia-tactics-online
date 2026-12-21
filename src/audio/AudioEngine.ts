@@ -3,11 +3,19 @@
  *
  * - Loads `data/music_manifest.json` and `data/sfx_manifest.json` via `assetUrl()`
  *   so every fetch works on both localhost (`/`) and GitHub Pages subpaths.
- * - Unlocks Web Audio cleanly on the first pointer/key/touch gesture.
- * - Streams music on dual crossfading HTMLAudio decks routed through Web Audio
+ * - Prefers `.mp3` universally (zero WebKit/iOS `.ogg` NotSupportedError retry loss)
+ *   with automatic `.ogg` fallback on real codec/media errors.
+ * - Includes built-in bootstrap entries for `mus_title_lobby` and `sfx_opening_bell_ring`
+ *   so tapping "ENTER STOCK EXCHANGE" plays audio synchronously inside the tap turn
+ *   even before JSON manifests finish loading.
+ * - On mobile / iOS / WebKit / standalone PWA, plays music directly on a single
+ *   persistently unlocked HTMLAudioElement (never routed through
+ *   `createMediaElementSource`, never `crossOrigin = 'anonymous'`, never gated behind
+ *   `AudioContext.state === 'running'`).
+ * - On desktop browsers, uses dual crossfading HTMLAudio decks routed through Web Audio
  *   `GainNode`s and an `AnalyserNode` for real-time Jukebox frequency bars.
- * - Lazily fetches and decodes SFX (`fetch` + `decodeAudioData`, preferring
- *   `.ogg` Opus with automatic `.mp3` fallback) with polyphony pooling.
+ * - Handles iOS `'interrupted'` AudioContext state and app foreground resume.
+ * - Lazily fetches and decodes SFX (`fetch` + `decodeAudioData`) with polyphony pooling.
  * - Persists `masterVolume`, `musicVolume`, `sfxVolume`, and `muted` under
  *   `localStorage["nasdaqia_audio_prefs_v1"]`.
  */
@@ -20,6 +28,11 @@ const DEFAULT_STOP_FADE_MS = 350;
 const MAX_TOTAL_SFX_VOICES = 24;
 const DEFAULT_MAX_VOICES_PER_CUE = 4;
 const ANALYSER_FFT_SIZE = 256; // 128 frequency bins
+
+export interface AudioEngineOptions {
+  /** Override automatic mobile/WebKit/PWA direct-media single-deck mode (useful for tests). */
+  forceDirectMusic?: boolean;
+}
 
 export interface MusicTrackEntry {
   id: string;
@@ -110,6 +123,42 @@ const DEFAULT_PREFS: AudioPrefs = {
   muted: false,
 };
 
+const BOOTSTRAP_MUSIC_TRACKS: readonly MusicTrackEntry[] = [
+  {
+    id: 'mus_title_lobby',
+    title: 'Opening Bell Lounge',
+    genre: 'Synth-Jazz Trading Floor Groove',
+    bpm: 112,
+    durationSec: 145.72,
+    loop: true,
+    hasChoir: false,
+    mood: 'Upbeat',
+    ogg: 'assets/audio/music/mus_title_lobby.ogg',
+    mp3: 'assets/audio/music/mus_title_lobby.mp3',
+    description: '',
+  },
+];
+
+const BOOTSTRAP_MUSIC_BY_ID = new Map<string, MusicTrackEntry>(
+  BOOTSTRAP_MUSIC_TRACKS.map((t) => [t.id, t])
+);
+
+const BOOTSTRAP_SFX_CUES: readonly SfxCueEntry[] = [
+  {
+    id: 'sfx_opening_bell_ring',
+    category: 'event',
+    label: 'Opening Bell',
+    description: '',
+    durationSec: 1.5,
+    ogg: 'assets/audio/sfx/sfx_opening_bell_ring.ogg',
+    mp3: 'assets/audio/sfx/sfx_opening_bell_ring.mp3',
+  },
+];
+
+const BOOTSTRAP_SFX_BY_ID = new Map<string, SfxCueEntry>(
+  BOOTSTRAP_SFX_CUES.map((c) => [c.id, c])
+);
+
 const MAP_MUSIC_FALLBACKS: Readonly<Record<string, string>> = {
   small_silicon_strip: 'mus_map_silicon_strip',
   small_data_center_bridges: 'mus_map_data_center_bridges',
@@ -145,11 +194,13 @@ export function resolveMapMusicTrackId(
 interface MusicDeck {
   index: 0 | 1;
   audio: HTMLAudioElement;
-  source: MediaElementAudioSourceNode;
-  gain: GainNode;
+  source: MediaElementAudioSourceNode | null;
+  gain: GainNode | null;
   trackId: string | null;
+  currentUrl: string;
   fallbackAttempted: boolean;
   fadeTimer: number | null;
+  volumeRafId: number | null;
   onEnded: () => void;
   onError: () => void;
 }
@@ -166,6 +217,31 @@ type AudioContextConstructor = new () => AudioContext;
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(1, value));
+}
+
+function isResumableContextState(state: string): boolean {
+  return state === 'suspended' || state === 'interrupted';
+}
+
+function detectDirectMusicMode(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return false;
+  }
+  const ua = navigator.userAgent || '';
+  const platform = navigator.platform || '';
+  const maxTouchPoints = navigator.maxTouchPoints || 0;
+
+  const isIOSDevice =
+    /iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && maxTouchPoints > 1);
+  const isSafariWebKit =
+    /Safari/i.test(ua) && !/Chrome|CriOS|Chromium|Edg|EdgiOS|Firefox|FxiOS|OPR/i.test(ua);
+  const isStandalonePwa =
+    Boolean(window.matchMedia?.('(display-mode: standalone)').matches) ||
+    Boolean((navigator as { standalone?: boolean }).standalone);
+  const isMobileTouch =
+    maxTouchPoints > 0 && /Android|Mobile|iPhone|iPad|iPod/i.test(ua);
+
+  return isIOSDevice || isSafariWebKit || isStandalonePwa || isMobileTouch;
 }
 
 function getAudioContextCtor(): AudioContextConstructor | null {
@@ -239,6 +315,8 @@ function normalizeCues(raw: unknown): SfxCueEntry[] {
 }
 
 export class AudioEngine {
+  private readonly useDirectMusic: boolean;
+
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
@@ -252,7 +330,9 @@ export class AudioEngine {
   private prefs: AudioPrefs = safeLoadPrefs();
   private unlocked = false;
   private unlockListenersBound = false;
+  private lifecycleListenersBound = false;
   private readonly handleUnlockGestureBound: () => void;
+  private readonly handleForegroundBound: () => void;
 
   private musicTracks: MusicTrackEntry[] = [];
   private musicById = new Map<string, MusicTrackEntry>();
@@ -273,14 +353,27 @@ export class AudioEngine {
   private coreSfxPreloaded = false;
   private transitionSeq = 0;
 
-  private supportsOpusOggCached: boolean | null = null;
   private listeners = new Set<AudioListener>();
 
-  constructor() {
+  constructor(options?: AudioEngineOptions) {
+    this.useDirectMusic = options?.forceDirectMusic ?? detectDirectMusicMode();
     this.handleUnlockGestureBound = () => {
       void this.unlock();
     };
+    this.handleForegroundBound = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      this.recoverOnForeground();
+    };
     this.bindUnlockListeners();
+    this.bindLifecycleListeners();
+  }
+
+  private getMusicEntry(trackId: string): MusicTrackEntry | undefined {
+    return this.musicById.get(trackId) ?? BOOTSTRAP_MUSIC_BY_ID.get(trackId);
+  }
+
+  private getSfxEntry(cueId: string): SfxCueEntry | undefined {
+    return this.sfxById.get(cueId) ?? BOOTSTRAP_SFX_BY_ID.get(cueId);
   }
 
   // -------------------------------------------------------------------------
@@ -365,7 +458,7 @@ export class AudioEngine {
   }
 
   // -------------------------------------------------------------------------
-  // Manifest Loading & Autoplay Unlock
+  // Manifest Loading, Unlock & Lifecycle Recovery
   // -------------------------------------------------------------------------
 
   async init(): Promise<void> {
@@ -421,7 +514,11 @@ export class AudioEngine {
       this.warmCoreSfx();
 
       // If caller queued music before manifests finished loading, kick it off without blocking manifestsPromise.
-      if (this.pendingMusic && this.unlocked && this.musicById.has(this.pendingMusic.id)) {
+      if (
+        this.pendingMusic &&
+        (this.unlocked || this.useDirectMusic) &&
+        this.getMusicEntry(this.pendingMusic.id)
+      ) {
         const queued = this.pendingMusic;
         this.pendingMusic = null;
         void this.playMusic(queued.id, queued.opts);
@@ -449,28 +546,93 @@ export class AudioEngine {
     this.unlockListenersBound = true;
     const opts: AddEventListenerOptions = { capture: true, passive: true };
     window.addEventListener('pointerdown', this.handleUnlockGestureBound, opts);
-    window.addEventListener('keydown', this.handleUnlockGestureBound, opts);
     window.addEventListener('touchstart', this.handleUnlockGestureBound, opts);
+    window.addEventListener('touchend', this.handleUnlockGestureBound, opts);
+    window.addEventListener('click', this.handleUnlockGestureBound, opts);
+    window.addEventListener('keydown', this.handleUnlockGestureBound, opts);
   }
 
   private unbindUnlockListeners(): void {
     if (!this.unlockListenersBound || typeof window === 'undefined') return;
     this.unlockListenersBound = false;
     window.removeEventListener('pointerdown', this.handleUnlockGestureBound, true);
-    window.removeEventListener('keydown', this.handleUnlockGestureBound, true);
     window.removeEventListener('touchstart', this.handleUnlockGestureBound, true);
+    window.removeEventListener('touchend', this.handleUnlockGestureBound, true);
+    window.removeEventListener('click', this.handleUnlockGestureBound, true);
+    window.removeEventListener('keydown', this.handleUnlockGestureBound, true);
+  }
+
+  private bindLifecycleListeners(): void {
+    if (this.lifecycleListenersBound || typeof window === 'undefined') return;
+    this.lifecycleListenersBound = true;
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleForegroundBound);
+    }
+    window.addEventListener('pageshow', this.handleForegroundBound);
+  }
+
+  private unbindLifecycleListeners(): void {
+    if (!this.lifecycleListenersBound || typeof window === 'undefined') return;
+    this.lifecycleListenersBound = false;
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleForegroundBound);
+    }
+    window.removeEventListener('pageshow', this.handleForegroundBound);
+  }
+
+  private recoverOnForeground(): void {
+    if (this.ctx && isResumableContextState(this.ctx.state)) {
+      void this.ctx
+        .resume()
+        .then(() => {
+          if (this.ctx && this.ctx.state === 'running') {
+            this.unlocked = true;
+            this.applyGainTargets(true);
+            this.emit();
+          }
+        })
+        .catch(() => {});
+    }
+    if (this.playing && this.decks) {
+      const active = this.decks[this.activeDeckIndex];
+      if (active.trackId && active.audio.paused) {
+        const retryTrackId = active.trackId;
+        void active.audio.play().catch(() => {
+          this.playing = false;
+          this.pendingMusic = { id: retryTrackId, opts: { fadeMs: 250 } };
+          this.bindUnlockListeners();
+          this.emit();
+        });
+      }
+    }
   }
 
   async unlock(): Promise<boolean> {
-    const ctx = this.ensureGraph();
-    if (!ctx) return false;
+    // CRITICAL iOS FIX: start any queued pendingMusic synchronously BEFORE awaiting ctx.resume()
+    // so Safari / standalone iOS PWAs keep transient user activation for HTMLAudioElement.play().
+    let pendingPlay: Promise<void> | null = null;
+    if (this.pendingMusic && this.getMusicEntry(this.pendingMusic.id)) {
+      const queued = this.pendingMusic;
+      this.pendingMusic = null;
+      pendingPlay = this.playMusic(queued.id, queued.opts);
+    }
 
-    if (ctx.state === 'suspended') {
+    const ctx = this.ensureGraph();
+    if (!ctx) {
+      if (pendingPlay) await pendingPlay;
+      return this.useDirectMusic && Boolean(this.decks);
+    }
+
+    if (isResumableContextState(ctx.state)) {
       try {
         await ctx.resume();
       } catch {
         // Still waiting for a valid user gesture in strict browsers.
       }
+    }
+
+    if (pendingPlay) {
+      await pendingPlay;
     }
 
     if (ctx.state === 'running') {
@@ -487,13 +649,6 @@ export class AudioEngine {
           this.playSfx(queuedSfx.cueId, queuedSfx.opts);
         }
       }
-      if (this.pendingMusic) {
-        const queued = this.pendingMusic;
-        if (this.musicById.has(queued.id)) {
-          this.pendingMusic = null;
-          await this.playMusic(queued.id, queued.opts);
-        }
-      }
       // Keep unlock listeners bound if music is still pending (e.g. manifests not loaded yet or play rejected)
       if (!this.pendingMusic) {
         this.unbindUnlockListeners();
@@ -502,6 +657,7 @@ export class AudioEngine {
       this.emit();
       return true;
     }
+
     this.bindUnlockListeners();
     return false;
   }
@@ -509,6 +665,17 @@ export class AudioEngine {
   // -------------------------------------------------------------------------
   // Web Audio Graph & Deck Setup
   // -------------------------------------------------------------------------
+
+  private ensureDirectDeck(): MusicDeck | null {
+    if (typeof Audio === 'undefined') return null;
+    if (!this.decks) {
+      this.decks = [
+        this.createDeck(0, null, null),
+        this.createDeck(1, null, null),
+      ];
+    }
+    return this.decks[0];
+  }
 
   private ensureGraph(): AudioContext | null {
     if (this.ctx) return this.ctx;
@@ -537,27 +704,42 @@ export class AudioEngine {
     this.analyser = analyser;
     this.freqScratch = new Uint8Array(analyser.frequencyBinCount);
 
-    this.decks = [
-      this.createDeck(0, ctx, musicGain),
-      this.createDeck(1, ctx, musicGain),
-    ];
+    if (!this.decks) {
+      this.decks = [
+        this.createDeck(0, this.useDirectMusic ? null : ctx, this.useDirectMusic ? null : musicGain),
+        this.createDeck(1, this.useDirectMusic ? null : ctx, this.useDirectMusic ? null : musicGain),
+      ];
+    }
 
     this.applyGainTargets(true);
     this.unlocked = ctx.state === 'running';
     return ctx;
   }
 
-  private createDeck(index: 0 | 1, ctx: AudioContext, dest: GainNode): MusicDeck {
+  private createDeck(
+    index: 0 | 1,
+    ctx: AudioContext | null,
+    dest: GainNode | null
+  ): MusicDeck {
     const audio = new Audio();
-    audio.crossOrigin = 'anonymous';
     audio.preload = 'auto';
     audio.loop = true;
+    audio.setAttribute?.('playsinline', 'true');
+    audio.setAttribute?.('webkit-playsinline', 'true');
 
-    const source = ctx.createMediaElementSource(audio);
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, ctx.currentTime);
-    source.connect(gain);
-    gain.connect(dest);
+    let source: MediaElementAudioSourceNode | null = null;
+    let gain: GainNode | null = null;
+
+    if (ctx && dest && !this.useDirectMusic) {
+      audio.crossOrigin = 'anonymous';
+      source = ctx.createMediaElementSource(audio);
+      gain = ctx.createGain();
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      source.connect(gain);
+      gain.connect(dest);
+    } else {
+      this.applyDirectDeckVolume(audio, 1);
+    }
 
     const deck: MusicDeck = {
       index,
@@ -565,8 +747,10 @@ export class AudioEngine {
       source,
       gain,
       trackId: null,
+      currentUrl: '',
       fallbackAttempted: false,
       fadeTimer: null,
+      volumeRafId: null,
       onEnded: () => {
         if (this.activeDeckIndex !== deck.index) return;
         if (!deck.audio.loop) {
@@ -575,20 +759,9 @@ export class AudioEngine {
         }
       },
       onError: () => {
-        if (!deck.trackId || deck.fallbackAttempted) return;
-        const entry = this.musicById.get(deck.trackId);
-        if (!entry) return;
-        const mp3Url = assetUrl(entry.mp3);
-        if (entry.mp3 && !deck.audio.currentSrc.endsWith(entry.mp3)) {
-          deck.fallbackAttempted = true;
-          deck.audio.src = mp3Url;
-          deck.audio.load();
-          if (this.activeDeckIndex === deck.index && this.playing) {
-            void deck.audio.play().catch(() => {
-              this.playing = false;
-              this.emit();
-            });
-          }
+        // Fallback retries are coordinated exclusively inside playMusic() to avoid double-load races.
+        if (deck.trackId && this.activeDeckIndex === deck.index) {
+          console.warn(`[AudioEngine] Deck media error for "${deck.trackId}"`);
         }
       },
     };
@@ -598,49 +771,60 @@ export class AudioEngine {
     return deck;
   }
 
-  private applyGainTargets(immediate = false): void {
-    if (!this.ctx || !this.masterGain || !this.musicGain || !this.sfxGain) return;
-    const now = this.ctx.currentTime;
-    const masterTarget = this.prefs.muted ? 0 : this.prefs.masterVolume;
-    const musicTarget = this.prefs.musicVolume;
-    const sfxTarget = this.prefs.sfxVolume;
-
-    this.masterGain.gain.cancelScheduledValues(now);
-    this.musicGain.gain.cancelScheduledValues(now);
-    this.sfxGain.gain.cancelScheduledValues(now);
-
-    if (immediate) {
-      this.masterGain.gain.setValueAtTime(masterTarget, now);
-      this.musicGain.gain.setValueAtTime(musicTarget, now);
-      this.sfxGain.gain.setValueAtTime(sfxTarget, now);
-    } else {
-      this.masterGain.gain.setTargetAtTime(masterTarget, now, 0.015);
-      this.musicGain.gain.setTargetAtTime(musicTarget, now, 0.015);
-      this.sfxGain.gain.setTargetAtTime(sfxTarget, now, 0.015);
+  private applyDirectDeckVolume(audio: HTMLAudioElement, deckScale: number): void {
+    audio.muted =
+      this.prefs.muted || this.prefs.masterVolume <= 0 || this.prefs.musicVolume <= 0;
+    try {
+      audio.volume = clamp01(this.prefs.masterVolume * this.prefs.musicVolume * deckScale);
+    } catch {
+      // Read-only on iOS Safari; muted flag controls silence cleanly.
     }
   }
 
-  private supportsOggOpus(): boolean {
-    if (this.supportsOpusOggCached !== null) return this.supportsOpusOggCached;
-    if (typeof Audio === 'undefined') {
-      this.supportsOpusOggCached = true;
-      return true;
+  private applyGainTargets(immediate = false): void {
+    if (this.ctx && this.masterGain && this.musicGain && this.sfxGain) {
+      const now = this.ctx.currentTime;
+      const masterTarget = this.prefs.muted ? 0 : this.prefs.masterVolume;
+      const musicTarget = this.prefs.musicVolume;
+      const sfxTarget = this.prefs.sfxVolume;
+
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.musicGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.cancelScheduledValues(now);
+
+      if (immediate) {
+        this.masterGain.gain.setValueAtTime(masterTarget, now);
+        this.musicGain.gain.setValueAtTime(musicTarget, now);
+        this.sfxGain.gain.setValueAtTime(sfxTarget, now);
+      } else {
+        this.masterGain.gain.setTargetAtTime(masterTarget, now, 0.015);
+        this.musicGain.gain.setTargetAtTime(musicTarget, now, 0.015);
+        this.sfxGain.gain.setTargetAtTime(sfxTarget, now, 0.015);
+      }
     }
-    try {
-      const probe = new Audio();
-      const canPlay = probe.canPlayType('audio/ogg; codecs="opus"');
-      this.supportsOpusOggCached = canPlay === 'probably' || canPlay === 'maybe';
-    } catch {
-      this.supportsOpusOggCached = false;
+
+    if (this.useDirectMusic && this.decks) {
+      this.applyDirectDeckVolume(this.decks[this.activeDeckIndex].audio, this.playing ? 1 : 0);
     }
-    return this.supportsOpusOggCached;
   }
 
   private pickMediaUrl(entry: { ogg: string; mp3: string }): string {
-    if (this.supportsOggOpus() && entry.ogg) {
-      return assetUrl(entry.ogg);
+    // Prefer MP3 universally for instant WebKit/iOS/Android/Desktop compatibility with zero retry loss.
+    if (entry.mp3) {
+      return assetUrl(entry.mp3);
     }
-    return assetUrl(entry.mp3 || entry.ogg);
+    return assetUrl(entry.ogg);
+  }
+
+  private pickFallbackMediaUrl(
+    entry: { ogg: string; mp3: string },
+    primaryUrl: string
+  ): string | null {
+    const mp3Url = entry.mp3 ? assetUrl(entry.mp3) : '';
+    const oggUrl = entry.ogg ? assetUrl(entry.ogg) : '';
+    if (oggUrl && primaryUrl !== oggUrl) return oggUrl;
+    if (mp3Url && primaryUrl !== mp3Url) return mp3Url;
+    return null;
   }
 
   private clearDeckTimer(deck: MusicDeck): void {
@@ -648,23 +832,157 @@ export class AudioEngine {
       window.clearTimeout(deck.fadeTimer);
       deck.fadeTimer = null;
     }
+    if (deck.volumeRafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(deck.volumeRafId);
+      deck.volumeRafId = null;
+    }
   }
 
   // -------------------------------------------------------------------------
   // Music Streaming & Crossfading
   // -------------------------------------------------------------------------
 
+  private async playMusicDirect(
+    trackId: string,
+    track: MusicTrackEntry,
+    opts: PlayMusicOptions
+  ): Promise<void> {
+    const deck = this.ensureDirectDeck();
+    if (!deck) {
+      this.transitionSeq++;
+      this.currentTrackId = trackId;
+      this.pendingMusic = { id: trackId, opts };
+      this.bindUnlockListeners();
+      this.emit();
+      return;
+    }
+
+    const loop = opts.loop ?? track.loop;
+    const restart = opts.restart ?? false;
+
+    if (
+      !restart &&
+      deck.trackId === trackId &&
+      this.playing &&
+      !deck.audio.paused
+    ) {
+      deck.audio.loop = loop;
+      return;
+    }
+
+    const seq = ++this.transitionSeq;
+    this.clearDeckTimer(deck);
+
+    // Kick off AudioContext resume purely in the background for SFX without gating HTMLAudioElement.
+    if (this.ctx && isResumableContextState(this.ctx.state)) {
+      void this.ctx.resume().catch(() => {});
+    }
+
+    const primaryUrl = this.pickMediaUrl(track);
+    const fallbackUrl = this.pickFallbackMediaUrl(track, primaryUrl);
+    const isSameSource = deck.currentUrl === primaryUrl && Boolean(deck.audio.src);
+
+    deck.trackId = trackId;
+    deck.fallbackAttempted = !fallbackUrl;
+    deck.audio.loop = loop;
+
+    if (isSameSource) {
+      try {
+        if (deck.audio.readyState >= 1) {
+          deck.audio.currentTime = 0;
+        }
+      } catch {
+        // Ignore seek errors while metadata loads.
+      }
+    } else {
+      deck.currentUrl = primaryUrl;
+      deck.audio.src = primaryUrl;
+      deck.audio.load();
+    }
+
+    this.applyDirectDeckVolume(deck.audio, 1);
+
+    this.activeDeckIndex = 0;
+    this.currentTrackId = trackId;
+    this.pendingMusic = null;
+    this.playing = true;
+    this.emit();
+
+    const silenceSupersededDeck = (): void => {
+      this.clearDeckTimer(deck);
+      try {
+        deck.audio.pause();
+      } catch {
+        // Ignore cleanup errors.
+      }
+    };
+
+    try {
+      await deck.audio.play();
+      if (seq !== this.transitionSeq) {
+        silenceSupersededDeck();
+        return;
+      }
+      if (!this.pendingMusic) {
+        this.unbindUnlockListeners();
+      }
+      this.warmCoreSfx();
+    } catch (err) {
+      if (seq !== this.transitionSeq) {
+        silenceSupersededDeck();
+        return;
+      }
+      const errName =
+        err && typeof err === 'object' && 'name' in err
+          ? String((err as { name?: unknown }).name)
+          : '';
+      const isNonCodecError = errName === 'NotAllowedError' || errName === 'AbortError';
+      if (!isNonCodecError && !deck.fallbackAttempted && fallbackUrl) {
+        deck.fallbackAttempted = true;
+        deck.currentUrl = fallbackUrl;
+        deck.audio.src = fallbackUrl;
+        deck.audio.load();
+        try {
+          await deck.audio.play();
+          if (seq !== this.transitionSeq) {
+            silenceSupersededDeck();
+            return;
+          }
+          if (!this.pendingMusic) {
+            this.unbindUnlockListeners();
+          }
+          this.warmCoreSfx();
+          return;
+        } catch {
+          if (seq !== this.transitionSeq) {
+            silenceSupersededDeck();
+            return;
+          }
+        }
+      }
+      this.playing = false;
+      this.pendingMusic = { id: trackId, opts };
+      this.bindUnlockListeners();
+      this.emit();
+    }
+  }
+
   async playMusic(trackId: string, opts: PlayMusicOptions = {}): Promise<void> {
     if (!this.manifestsPromise) {
       void this.loadManifests();
     }
-    const track = this.musicById.get(trackId);
+    const track = this.getMusicEntry(trackId);
     if (!track) {
       this.transitionSeq++;
       this.currentTrackId = trackId;
       this.pendingMusic = { id: trackId, opts };
       this.bindUnlockListeners();
       this.emit();
+      return;
+    }
+
+    if (this.useDirectMusic) {
+      await this.playMusicDirect(trackId, track, opts);
       return;
     }
 
@@ -699,8 +1017,9 @@ export class AudioEngine {
 
     // Kick off AudioContext resume without awaiting before nextDeck.audio.play()
     // so browsers preserve synchronous transient user activation.
-    const resumePromise =
-      ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
+    const resumePromise = isResumableContextState(ctx.state)
+      ? ctx.resume().catch(() => {})
+      : Promise.resolve();
 
     const nextIndex: 0 | 1 = this.activeDeckIndex === 0 ? 1 : 0;
     const nextDeck = this.decks[nextIndex];
@@ -711,7 +1030,7 @@ export class AudioEngine {
     const now = ctx.currentTime;
 
     // Fade out previous deck cleanly if active.
-    if (currentDeck.trackId && !currentDeck.audio.paused && fadeSec > 0) {
+    if (currentDeck.trackId && !currentDeck.audio.paused && fadeSec > 0 && currentDeck.gain) {
       const startGain = currentDeck.gain.gain.value;
       currentDeck.gain.gain.cancelScheduledValues(now);
       currentDeck.gain.gain.setValueAtTime(startGain, now);
@@ -720,32 +1039,55 @@ export class AudioEngine {
       currentDeck.fadeTimer = window.setTimeout(() => {
         if (this.activeDeckIndex !== deckToStop.index) {
           deckToStop.audio.pause();
-          deckToStop.audio.currentTime = 0;
+          try {
+            if (deckToStop.audio.readyState >= 1) deckToStop.audio.currentTime = 0;
+          } catch {
+            // Ignore seek errors on unloaded deck.
+          }
         }
         deckToStop.fadeTimer = null;
       }, fadeMs + 60);
     } else if (currentDeck !== nextDeck) {
-      currentDeck.gain.gain.cancelScheduledValues(now);
-      currentDeck.gain.gain.setValueAtTime(0, now);
+      if (currentDeck.gain) {
+        currentDeck.gain.gain.cancelScheduledValues(now);
+        currentDeck.gain.gain.setValueAtTime(0, now);
+      }
       currentDeck.audio.pause();
-      currentDeck.audio.currentTime = 0;
+      try {
+        if (currentDeck.audio.readyState >= 1) currentDeck.audio.currentTime = 0;
+      } catch {
+        // Ignore seek errors on unloaded deck.
+      }
     }
 
-    // Prepare incoming deck.
-    const url = this.pickMediaUrl(track);
-    nextDeck.trackId = trackId;
-    nextDeck.fallbackAttempted = !this.supportsOggOpus() || !track.ogg;
-    nextDeck.audio.loop = loop;
-    nextDeck.audio.src = url;
-    nextDeck.audio.currentTime = 0;
-    nextDeck.audio.load();
+    // Prepare incoming deck (do NOT set currentTime = 0 right before load() on a new src).
+    const primaryUrl = this.pickMediaUrl(track);
+    const fallbackUrl = this.pickFallbackMediaUrl(track, primaryUrl);
+    const isSameSource = nextDeck.currentUrl === primaryUrl && Boolean(nextDeck.audio.src);
 
-    nextDeck.gain.gain.cancelScheduledValues(now);
-    if (fadeSec > 0) {
-      nextDeck.gain.gain.setValueAtTime(0.0001, now);
-      nextDeck.gain.gain.linearRampToValueAtTime(1, now + fadeSec);
+    nextDeck.trackId = trackId;
+    nextDeck.fallbackAttempted = !fallbackUrl;
+    nextDeck.audio.loop = loop;
+    if (isSameSource) {
+      try {
+        if (nextDeck.audio.readyState >= 1) nextDeck.audio.currentTime = 0;
+      } catch {
+        // Ignore seek errors.
+      }
     } else {
-      nextDeck.gain.gain.setValueAtTime(1, now);
+      nextDeck.currentUrl = primaryUrl;
+      nextDeck.audio.src = primaryUrl;
+      nextDeck.audio.load();
+    }
+
+    if (nextDeck.gain) {
+      nextDeck.gain.gain.cancelScheduledValues(now);
+      if (fadeSec > 0) {
+        nextDeck.gain.gain.setValueAtTime(0.0001, now);
+        nextDeck.gain.gain.linearRampToValueAtTime(1, now + fadeSec);
+      } else {
+        nextDeck.gain.gain.setValueAtTime(1, now);
+      }
     }
 
     this.activeDeckIndex = nextIndex;
@@ -757,13 +1099,13 @@ export class AudioEngine {
     const silenceSupersededDeck = (deck: MusicDeck): void => {
       this.clearDeckTimer(deck);
       try {
-        if (this.ctx) {
+        if (this.ctx && deck.gain) {
           const t = this.ctx.currentTime;
           deck.gain.gain.cancelScheduledValues(t);
           deck.gain.gain.setValueAtTime(0, t);
         }
         deck.audio.pause();
-        deck.audio.currentTime = 0;
+        if (deck.audio.readyState >= 1) deck.audio.currentTime = 0;
       } catch {
         // Ignore cleanup errors on superseded deck.
       }
@@ -812,10 +1154,11 @@ export class AudioEngine {
           ? String((err as { name?: unknown }).name)
           : '';
       const isNonCodecError = errName === 'NotAllowedError' || errName === 'AbortError';
-      // Fallback to mp3 once if playback failed due to a codec/media error on ogg.
-      if (!isNonCodecError && !nextDeck.fallbackAttempted && track.mp3) {
+      // Fallback to alternate codec (.ogg) once if playback failed due to a codec/media error.
+      if (!isNonCodecError && !nextDeck.fallbackAttempted && fallbackUrl) {
         nextDeck.fallbackAttempted = true;
-        nextDeck.audio.src = assetUrl(track.mp3);
+        nextDeck.currentUrl = fallbackUrl;
+        nextDeck.audio.src = fallbackUrl;
         nextDeck.audio.load();
         try {
           await nextDeck.audio.play();
@@ -850,7 +1193,7 @@ export class AudioEngine {
     fadeMs = DEFAULT_CROSSFADE_MS
   ): Promise<void> {
     const resolvedId = resolveMapMusicTrackId(mapId, closingBell, this.musicTracks);
-    if (this.musicById.has(resolvedId) || !this.manifestsLoaded) {
+    if (this.getMusicEntry(resolvedId) || !this.manifestsLoaded) {
       await this.playMusic(resolvedId, { fadeMs });
       return;
     }
@@ -863,37 +1206,49 @@ export class AudioEngine {
     this.transitionSeq++;
     this.playing = false;
 
-    if (!this.ctx || !this.decks) {
+    if (!this.decks) {
       this.emit();
       return;
     }
 
-    const now = this.ctx.currentTime;
     const clampedMs = Math.max(0, fadeMs);
     const fadeSec = clampedMs / 1000;
+    const now = this.ctx?.currentTime ?? 0;
 
     for (const deck of this.decks) {
       this.clearDeckTimer(deck);
       if (deck.audio.paused) {
-        deck.gain.gain.cancelScheduledValues(now);
-        deck.gain.gain.setValueAtTime(0, now);
+        if (deck.gain && this.ctx) {
+          deck.gain.gain.cancelScheduledValues(now);
+          deck.gain.gain.setValueAtTime(0, now);
+        }
         continue;
       }
-      if (fadeSec > 0) {
+      if (deck.gain && this.ctx && fadeSec > 0) {
         const startGain = deck.gain.gain.value;
         deck.gain.gain.cancelScheduledValues(now);
         deck.gain.gain.setValueAtTime(startGain, now);
         deck.gain.gain.linearRampToValueAtTime(0, now + fadeSec);
         deck.fadeTimer = window.setTimeout(() => {
           deck.audio.pause();
-          deck.audio.currentTime = 0;
+          try {
+            if (deck.audio.readyState >= 1) deck.audio.currentTime = 0;
+          } catch {
+            // Ignore.
+          }
           deck.fadeTimer = null;
         }, clampedMs + 50);
       } else {
-        deck.gain.gain.cancelScheduledValues(now);
-        deck.gain.gain.setValueAtTime(0, now);
+        if (deck.gain && this.ctx) {
+          deck.gain.gain.cancelScheduledValues(now);
+          deck.gain.gain.setValueAtTime(0, now);
+        }
         deck.audio.pause();
-        deck.audio.currentTime = 0;
+        try {
+          if (deck.audio.readyState >= 1) deck.audio.currentTime = 0;
+        } catch {
+          // Ignore.
+        }
       }
     }
 
@@ -921,14 +1276,13 @@ export class AudioEngine {
     const inflight = this.sfxLoading.get(cueId);
     if (inflight) return inflight;
 
-    const cue = this.sfxById.get(cueId);
+    const cue = this.getSfxEntry(cueId);
     const ctx = this.ensureGraph();
     if (!cue || !ctx || typeof fetch !== 'function') return null;
 
     const promise = (async (): Promise<AudioBuffer | null> => {
-      const preferOgg = this.supportsOggOpus() && Boolean(cue.ogg);
-      const primaryUrl = assetUrl(preferOgg ? cue.ogg : cue.mp3);
-      const fallbackUrl = preferOgg && cue.mp3 ? assetUrl(cue.mp3) : null;
+      const primaryUrl = this.pickMediaUrl(cue);
+      const fallbackUrl = this.pickFallbackMediaUrl(cue, primaryUrl);
 
       try {
         const buffer = await this.decodeSfxUrl(ctx, primaryUrl);
@@ -984,7 +1338,7 @@ export class AudioEngine {
     if (!ctx || !this.sfxGain) return;
 
     if (ctx.state !== 'running') {
-      if (ctx.state === 'suspended') {
+      if (isResumableContextState(ctx.state)) {
         if (cueId !== 'sfx_ui_hover') {
           this.pendingSfx = { cueId, opts, requestedAtMs: nowMs };
         }
@@ -1033,8 +1387,8 @@ export class AudioEngine {
       this.spawnSfxVoice(cueId, buf, this.ctx, this.sfxGain, opts);
     };
 
-    // Lazily load and trigger once decoded, awaiting in-flight manifests if needed.
-    if (!this.manifestsLoaded) {
+    // Bootstrap cues can load immediately even before manifests finish downloading.
+    if (!this.manifestsLoaded && !BOOTSTRAP_SFX_BY_ID.has(cueId)) {
       void this.loadManifests()
         .then(() => this.loadSfxBuffer(cueId))
         .then(finishLazyPlay);
@@ -1154,7 +1508,7 @@ export class AudioEngine {
   }
 
   getCurrentTrack(): MusicTrackEntry | null {
-    return this.currentTrackId ? (this.musicById.get(this.currentTrackId) ?? null) : null;
+    return this.currentTrackId ? (this.getMusicEntry(this.currentTrackId) ?? null) : null;
   }
 
   isPlaying(): boolean {
@@ -1178,6 +1532,30 @@ export class AudioEngine {
   }
 
   getFrequencyData(target?: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
+    if (this.useDirectMusic) {
+      const len = target?.length ?? this.freqScratch.length;
+      const out = target ?? this.freqScratch;
+      if (!this.playing || this.prefs.muted) {
+        out.fill(0);
+        return out;
+      }
+      const deck = this.decks?.[this.activeDeckIndex];
+      const t = deck && Number.isFinite(deck.audio.currentTime) ? deck.audio.currentTime : 0;
+      const bpm = this.getCurrentTrack()?.bpm ?? 116;
+      const beat = t * (bpm / 60);
+      const pulse = Math.pow(0.5 + 0.5 * Math.sin(beat * Math.PI * 2), 2);
+      const level = this.prefs.masterVolume * this.prefs.musicVolume;
+      for (let i = 0; i < len; i++) {
+        const binNorm = i / Math.max(1, len - 1);
+        const bassEnv = Math.exp(-binNorm * 3.1);
+        const wave = 0.55 + 0.45 * Math.sin(beat * Math.PI * 1.5 + i * 0.47);
+        const shimmer = 0.5 + 0.5 * Math.cos(t * 7.3 + i * 0.91);
+        const val = (0.18 + bassEnv * 0.62 * pulse + 0.28 * wave * shimmer) * level;
+        out[i] = Math.max(0, Math.min(255, Math.round(val * 255)));
+      }
+      return out;
+    }
+
     if (!this.analyser) {
       const out = target ?? new Uint8Array(ANALYSER_FFT_SIZE / 2);
       out.fill(0);
@@ -1217,6 +1595,7 @@ export class AudioEngine {
       (window as unknown as { __NASDAQIA_AUDIO_STATE__?: unknown }).__NASDAQIA_AUDIO_STATE__ = {
         ...snap,
         currentTrackTitle: this.getCurrentTrack()?.title ?? null,
+        directMusic: this.useDirectMusic,
       };
     }
     for (const cb of this.listeners) {
@@ -1233,6 +1612,7 @@ export class AudioEngine {
     this.pendingSfx = null;
     this.coreSfxPreloaded = false;
     this.unbindUnlockListeners();
+    this.unbindLifecycleListeners();
     for (const voice of [...this.activeVoices]) {
       this.stopVoice(voice, true);
     }
@@ -1252,8 +1632,8 @@ export class AudioEngine {
           // Ignore.
         }
         try {
-          deck.source.disconnect();
-          deck.gain.disconnect();
+          deck.source?.disconnect();
+          deck.gain?.disconnect();
         } catch {
           // Ignore.
         }

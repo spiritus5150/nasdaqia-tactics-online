@@ -11,12 +11,13 @@ import type { MarketState } from '../../src/core/types';
 describe('v1.16.1 Audio SW Bypass & Daily Market Feed Regressions', () => {
   const rootDir = process.cwd();
 
-  it('public/sw.js bumps shell cache to v12, bypasses /assets/audio/, and uses no-store for market_state.json', () => {
+  it('public/sw.js bumps shell cache to v13, removes media cache bloat, purges old caches, bypasses /assets/audio/, and uses no-store', () => {
     const swText = fs.readFileSync(path.resolve(rootDir, 'public/sw.js'), 'utf8');
-    expect(swText).toContain("const CACHE_NAME = 'nasdaqia-shell-v12'");
+    expect(swText).toContain("const CACHE_NAME = 'nasdaqia-shell-v13'");
+    expect(swText).not.toContain('nasdaqia-media-v1');
+    expect(swText).toContain('.filter((k) => k !== CACHE_NAME)');
     expect(swText).toContain("/assets/audio/");
     expect(swText).toContain("cache: 'no-store'");
-    expect(swText).toContain("/data/market_state.json");
   });
 
   it('loadMarketState requests data/market_state.json with { cache: "no-store" }', async () => {

@@ -221,9 +221,9 @@ def run_audit() -> None:
             enter_btn = page1.locator('[data-testid="enter-exchange-btn"]')
             enter_btn.wait_for(state="visible", timeout=10000)
 
-            # Verify v1.16.1 version label
+            # Verify v1.16.2 version label
             subtag = page1.locator(".enter-exchange-subtag").inner_text()
-            assert "v1.16.1" in subtag.lower(), f"Expected v1.16.1 on EnterExchangeScreen, got {subtag!r}"
+            assert "v1.16.2" in subtag.lower(), f"Expected v1.16.2 on EnterExchangeScreen, got {subtag!r}"
             assert_no_emojis(page1, "EnterExchangeScreen")
 
             # Click Enter Stock Exchange immediately (even while manifests are delayed!)
@@ -307,7 +307,8 @@ def run_audit() -> None:
             # PART 2: Daily Goddess Stock Market Display (Desktop + Mobile)
             # ===============================================================
             for label, vp in [("desktop-1440x900", {"width": 1440, "height": 900}), ("mobile-390x844", {"width": 390, "height": 844})]:
-                ctx2 = browser.new_context(viewport=vp)
+                # Block SW on fixture context so page2.route deterministically intercepts data/market_state.json
+                ctx2 = browser.new_context(viewport=vp, service_workers="block")
                 page2 = ctx2.new_page()
                 attach_error_listeners(page2)
 

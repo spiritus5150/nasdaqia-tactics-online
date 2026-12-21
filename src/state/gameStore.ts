@@ -767,12 +767,13 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } else if (opts?.muted === false) {
       audioEngine.setMuted(false);
     }
-    // Trigger opening bell and lobby music synchronously inside the user gesture before unlock
+    // Trigger opening bell and lobby music synchronously inside the user gesture;
+    // playMusic runs directly on mobile/iOS/WebKit without waiting on AudioContext.resume().
+    void audioEngine.unlock();
     if (!opts?.muted && !audioEngine.muted) {
       audioEngine.playSfx('sfx_opening_bell_ring', { volume: 0.45 });
     }
     void audioEngine.playMusic('mus_title_lobby', { fadeMs: 450 });
-    void audioEngine.unlock();
     setHasEnteredExchange(true);
   }, []);
 
@@ -2408,7 +2409,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     prewarmedKeyRef.current = key;
     prewarmMatchSprites(units, spriteIndex);
     prewarmModelVariantSprites(units, spriteIndex);
-  }, [gameState, spriteIndex]);
+    const theme = mapThemes?.maps[gameState.mapId];
+    if (theme) {
+      if (theme.dayBackdrop) void loadDecodedBattleImage(theme.dayBackdrop, 0);
+      if (theme.nightBackdrop) void loadDecodedBattleImage(theme.nightBackdrop, 0);
+    }
+  }, [gameState, mapThemes, spriteIndex]);
 
   // --- Process Battle Events for Theater Overlays & Audio ---
   const processEvents = useCallback(
