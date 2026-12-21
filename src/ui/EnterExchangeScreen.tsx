@@ -11,18 +11,41 @@
  * across 1440x900, 1280x720, 390x844, and 844x390.
  */
 
-import React, { useEffect, useRef } from 'react';
-import { APP_VERSION_LABEL, assetUrl } from '../core';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { audioEngine } from '../audio/AudioEngine';
+import { APP_VERSION_LABEL, assetUrl, getAvailableMaps } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { mountMenuSnow } from './menuSnow';
 import { TickerRibbon } from './TickerRibbon';
 
 export const EnterExchangeScreen: React.FC = () => {
-  const { mapThemes, marketFeed, onlineRoomCode, enterExchange, prefs } = useGameStore();
+  const { data, ready, mapThemes, marketFeed, onlineRoomCode, enterExchange, prefs } = useGameStore();
   const containerRef = useRef<HTMLDivElement>(null);
+  const [pendingEntry, setPendingEntry] = useState(false);
+  const [trackCount, setTrackCount] = useState(() => audioEngine.getMusicTracks().length || 16);
 
   const heroBackdrop = assetUrl(mapThemes?.titleBackdrop ?? 'assets/maps/title_exchange_hero.webp');
-  const officialLogo = assetUrl('nasdaqia-official-logo-1024.png');
+  const officialLogoWebp = assetUrl('nasdaqia-official-logo-320.webp');
+  const officialLogoPng = assetUrl('nasdaqia-official-logo-1024.png');
+
+  const goddessCount = data?.goddesses?.goddesses?.length ?? 5;
+  const boardCount = useMemo(() => {
+    if (data?.mapIndex?.maps) {
+      return getAvailableMaps(data.mapIndex.maps).length;
+    }
+    return 10;
+  }, [data]);
+
+  useEffect(() => {
+    const liveCount = audioEngine.getMusicTracks().length;
+    if (liveCount > 0) setTrackCount(liveCount);
+  }, [ready]);
+
+  useEffect(() => {
+    if (ready && pendingEntry) {
+      setPendingEntry(false);
+    }
+  }, [ready, pendingEntry]);
 
   useEffect(() => {
     const snow = mountMenuSnow(containerRef.current, {
@@ -31,6 +54,13 @@ export const EnterExchangeScreen: React.FC = () => {
     });
     return () => snow.destroy();
   }, [prefs.reducedMotion]);
+
+  const handleEnter = (opts?: { muted?: boolean }) => {
+    if (!ready) {
+      setPendingEntry(true);
+    }
+    enterExchange(opts);
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -41,11 +71,11 @@ export const EnterExchangeScreen: React.FC = () => {
         return;
       }
       e.preventDefault();
-      enterExchange();
+      handleEnter();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enterExchange]);
+  }, [enterExchange, ready]);
 
   return (
     <div ref={containerRef} className="enter-exchange-screen" data-testid="enter-exchange-screen">
@@ -56,9 +86,12 @@ export const EnterExchangeScreen: React.FC = () => {
         placement="top"
       />
 
-      <div
+      <img
         className="title-backdrop enter-exchange-backdrop"
-        style={{ backgroundImage: `url("${heroBackdrop}")` }}
+        src={heroBackdrop}
+        alt=""
+        fetchPriority="high"
+        decoding="async"
         aria-hidden="true"
       />
       <div className="enter-exchange-scrim" aria-hidden="true" />
@@ -72,14 +105,17 @@ export const EnterExchangeScreen: React.FC = () => {
 
           <div className="enter-exchange-logo-wrap">
             <div className="enter-exchange-logo-halo" aria-hidden="true" />
-            <img
-              className="enter-exchange-logo"
-              src={officialLogo}
-              alt="Nasdaqia Official Logo"
-              width={160}
-              height={160}
-              decoding="async"
-            />
+            <picture>
+              <source srcSet={officialLogoWebp} type="image/webp" />
+              <img
+                className="enter-exchange-logo"
+                src={officialLogoPng}
+                alt="Nasdaqia Official Logo"
+                width={160}
+                height={160}
+                decoding="async"
+              />
+            </picture>
           </div>
 
           <div className="enter-exchange-titles">
@@ -98,9 +134,11 @@ export const EnterExchangeScreen: React.FC = () => {
               type="button"
               className="btn btn-cta enter-exchange-cta"
               data-testid="enter-exchange-btn"
-              onClick={() => enterExchange()}
+              onClick={() => handleEnter()}
             >
-              <span className="enter-exchange-cta-label">ENTER STOCK EXCHANGE</span>
+              <span className="enter-exchange-cta-label">
+                {pendingEntry && !ready ? 'OPENING FLOOR…' : 'ENTER STOCK EXCHANGE'}
+              </span>
               <span className="enter-exchange-cta-arrow" aria-hidden="true">→</span>
             </button>
 
@@ -112,7 +150,7 @@ export const EnterExchangeScreen: React.FC = () => {
                 type="button"
                 className="enter-exchange-muted-btn"
                 data-testid="enter-exchange-muted-btn"
-                onClick={() => enterExchange({ muted: true })}
+                onClick={() => handleEnter({ muted: true })}
               >
                 Enter Muted
               </button>
@@ -126,7 +164,7 @@ export const EnterExchangeScreen: React.FC = () => {
                 {marketFeed?.statusLabel ?? 'Ready'}
               </strong>
             </span>
-            <span>5 Goddesses · 9 Boards · 14 Original Tracks</span>
+            <span>{goddessCount} Goddesses · {boardCount} Boards · {trackCount} Original Tracks</span>
           </footer>
         </main>
       </div>

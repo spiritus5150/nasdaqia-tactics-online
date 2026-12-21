@@ -216,6 +216,8 @@ export class StandeeManager {
   private recoilAnims = new Map<string, HitRecoilState>();
   private projectiles: ProjectileVisual[] = [];
   private particles: ParticleBurst[] = [];
+  private burstPool: THREE.Mesh[] = [];
+  private trailPool: THREE.Mesh[] = [];
   private impactRings: ImpactRingVisual[] = [];
   private starbursts: StarburstVisual[] = [];
   private popups: FloatingPopup[] = [];
@@ -238,6 +240,12 @@ export class StandeeManager {
   private readonly sigShadowGeo = new THREE.PlaneGeometry(2.1, 2.1);
   private readonly bloomGeo = new THREE.PlaneGeometry(1.38, 1.38);
   private readonly sigBloomGeo = new THREE.PlaneGeometry(2.65, 2.65);
+  private readonly barHGeo = new THREE.BoxGeometry(0.34, 0.014, 0.038);
+  private readonly barVGeo = new THREE.BoxGeometry(0.038, 0.014, 0.34);
+  private readonly iceGeo = new THREE.ConeGeometry(0.11, 0.36, 5);
+  private readonly moteGeo = new THREE.OctahedronGeometry(0.065, 0);
+  private readonly hyperRingGeo = new THREE.RingGeometry(0.46, 0.54, 24);
+  private readonly sharedUnitGeos: ReadonlySet<THREE.BufferGeometry>;
   private readonly burstGeo = new THREE.BoxGeometry(0.055, 0.055, 0.22);
   private readonly trailGeo = new THREE.SphereGeometry(0.072, 6, 6);
   private readonly impactRingGeo = new THREE.RingGeometry(0.32, 0.46, 28);
@@ -260,8 +268,21 @@ export class StandeeManager {
     this.sigShadowGeo.rotateX(-Math.PI / 2);
     this.bloomGeo.rotateX(-Math.PI / 2);
     this.sigBloomGeo.rotateX(-Math.PI / 2);
+    this.hyperRingGeo.rotateX(-Math.PI / 2);
     this.impactRingGeo.rotateX(-Math.PI / 2);
     this.projConeGeo.rotateX(Math.PI / 2);
+
+    this.sharedUnitGeos = new Set<THREE.BufferGeometry>([
+      this.discShadowGeo,
+      this.sigShadowGeo,
+      this.bloomGeo,
+      this.sigBloomGeo,
+      this.barHGeo,
+      this.barVGeo,
+      this.iceGeo,
+      this.moteGeo,
+      this.hyperRingGeo,
+    ]);
 
     this.shadowTex = this.makeRadialTex('rgba(5,8,15,0.48)', 'rgba(5,8,15,0)');
     this.bloomTex = this.makeRadialTex('rgba(253,224,71,0.78)', 'rgba(253,224,71,0)');
@@ -651,13 +672,11 @@ export class StandeeManager {
 
       // Subtle inlaid #f59e0b gold chamfer corner brackets per maps_terrain_spec.md §6.1
       const goldMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.85 });
-      const barH = new THREE.BoxGeometry(0.34, 0.014, 0.038);
-      const barV = new THREE.BoxGeometry(0.038, 0.014, 0.34);
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          const bh = new THREE.Mesh(barH, goldMat);
+          const bh = new THREE.Mesh(this.barHGeo, goldMat);
           bh.position.set(sx * 0.62, 0.162, sz * 0.77);
-          const bv = new THREE.Mesh(barV, goldMat);
+          const bv = new THREE.Mesh(this.barVGeo, goldMat);
           bv.position.set(sx * 0.77, 0.162, sz * 0.62);
           root.add(bh, bv);
         }
@@ -721,7 +740,6 @@ export class StandeeManager {
 
     // Status: Frozen cyan icicles
     const frozenGroup = new THREE.Group();
-    const iceGeo = new THREE.ConeGeometry(0.11, 0.36, 5);
     const iceMat = new THREE.MeshStandardMaterial({
       color: '#67e8f9',
       emissive: '#0284c7',
@@ -730,10 +748,10 @@ export class StandeeManager {
       opacity: 0.72,
       roughness: 0.12,
     });
-    const ic1 = new THREE.Mesh(iceGeo, iceMat);
+    const ic1 = new THREE.Mesh(this.iceGeo, iceMat);
     ic1.position.set(-0.28, plinthTopY + 0.18, 0.12);
     ic1.rotation.z = 0.22;
-    const ic2 = new THREE.Mesh(iceGeo, iceMat);
+    const ic2 = new THREE.Mesh(this.iceGeo, iceMat);
     ic2.position.set(0.28, plinthTopY + 0.15, 0.12);
     ic2.rotation.z = -0.26;
     ic2.scale.setScalar(0.8);
@@ -761,16 +779,13 @@ export class StandeeManager {
 
     // Status: Hyperscale orbiting golden aura motes
     const hyperAuraGroup = new THREE.Group();
-    const moteGeo = new THREE.OctahedronGeometry(0.065, 0);
     const moteMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
     for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(moteGeo, moteMat);
+      const m = new THREE.Mesh(this.moteGeo, moteMat);
       const ang = (i / 6) * Math.PI * 2;
       m.position.set(Math.cos(ang) * 0.52, 0.25 + (i % 3) * 0.28, Math.sin(ang) * 0.52);
       hyperAuraGroup.add(m);
     }
-    const ringGeo = new THREE.RingGeometry(0.46, 0.54, 24);
-    ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
       color: '#f59e0b',
       transparent: true,
@@ -779,7 +794,7 @@ export class StandeeManager {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
+    const ring = new THREE.Mesh(this.hyperRingGeo, ringMat);
     ring.position.y = plinthTopY + 0.04;
     hyperAuraGroup.add(ring);
     hyperAuraGroup.visible = false;
@@ -1026,6 +1041,45 @@ export class StandeeManager {
     _isHiddenEnemy: boolean,
     spriteKey: string
   ): void {
+    const colorHex = vis.actedDimmed ? 0xbfc7d4 : 0xffffff;
+
+    // Fast path: reuse existing single-plane mesh & material with zero placeholder flash
+    if (vis.modelMeshes.length === 1) {
+      const mesh = vis.modelMeshes[0];
+      const mat = mesh.material as THREE.MeshBasicMaterial;
+      mat.color.setHex(colorHex);
+
+      if (spriteKey === '__TWODRIVE_HIDDEN__') {
+        mat.map = this.hiddenCutoutTex;
+        mat.needsUpdate = true;
+        return;
+      }
+      if (spriteKey.startsWith('__FALLBACK__:')) {
+        mat.map = this.getTextureForKey(spriteKey, unit.unitClass);
+        mat.needsUpdate = true;
+        return;
+      }
+
+      const loaded = this.ensureTextureLoading(spriteKey);
+      if (loaded) {
+        if (mat.map !== loaded) {
+          mat.map = loaded;
+          mat.needsUpdate = true;
+        }
+        return;
+      }
+
+      // New variant is still decoding: retain current loaded sprite texture if one is already shown
+      const fallbackTex = this.fallbackTexCache.get(unit.unitClass);
+      const hasLoadedSprite =
+        mat.map !== null && mat.map !== this.hiddenCutoutTex && mat.map !== fallbackTex;
+      if (!hasLoadedSprite) {
+        mat.map = this.getTextureForKey(spriteKey, unit.unitClass);
+        mat.needsUpdate = true;
+      }
+      return;
+    }
+
     for (const m of vis.modelMeshes) {
       vis.modelGroup.remove(m);
       m.geometry.dispose();
@@ -1042,7 +1096,7 @@ export class StandeeManager {
       map: tex,
       alphaTest: 0.25,
       side: THREE.DoubleSide,
-      color: vis.actedDimmed ? 0xbfc7d4 : 0xffffff,
+      color: colorHex,
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(0, 0, 0);
@@ -1193,7 +1247,19 @@ export class StandeeManager {
       const cx = vis.footprint === '2x2' ? p.x + 0.5 : p.x;
       const cy = vis.footprint === '2x2' ? p.y + 0.5 : p.y;
       const { wx, wz } = tileToWorld(cx, cy, this.cols, this.rows);
-      return new THREE.Vector3(wx, this.getElevation(p.x, p.y), wz);
+      let elev = this.getElevation(p.x, p.y);
+      if (vis.footprint === '2x2') {
+        for (let dy = 0; dy <= 1; dy++) {
+          for (let dx = 0; dx <= 1; dx++) {
+            const tx = p.x + dx;
+            const ty = p.y + dy;
+            if (tx >= 0 && tx < this.cols && ty >= 0 && ty < this.rows) {
+              elev = Math.max(elev, this.getElevation(tx, ty));
+            }
+          }
+        }
+      }
+      return new THREE.Vector3(wx, elev, wz);
     });
     const duration = Math.min(0.7, Math.max(0.16, (path.length - 1) * 0.14));
     this.moveAnims.set(unitId, { unitId, points, elapsed: 0, duration });
@@ -1482,6 +1548,41 @@ export class StandeeManager {
     });
   }
 
+  private acquireParticleMesh(
+    kind: 'burst' | 'trail',
+    colorHex: string,
+    opacity: number
+  ): THREE.Mesh {
+    const pool = kind === 'burst' ? this.burstPool : this.trailPool;
+    const reused = pool.pop();
+    if (reused) {
+      const mat = reused.material as THREE.MeshBasicMaterial;
+      mat.color.set(colorHex);
+      mat.opacity = opacity;
+      reused.scale.setScalar(1);
+      reused.rotation.set(0, 0, 0);
+      return reused;
+    }
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    return new THREE.Mesh(kind === 'burst' ? this.burstGeo : this.trailGeo, mat);
+  }
+
+  private releaseParticleMesh(mesh: THREE.Mesh): void {
+    this.fxGroup.remove(mesh);
+    const pool = mesh.geometry === this.burstGeo ? this.burstPool : this.trailPool;
+    if (pool.length < 96) {
+      pool.push(mesh);
+    } else {
+      (mesh.material as THREE.Material).dispose();
+    }
+  }
+
   private spawnBurst(
     x: number,
     y: number,
@@ -1491,14 +1592,7 @@ export class StandeeManager {
     speedScale = 1.0
   ): void {
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.96,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const mesh = new THREE.Mesh(this.burstGeo, mat);
+      const mesh = this.acquireParticleMesh('burst', colorHex, 0.96);
       mesh.position.set(x, y, z);
       const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
       const spd = (1.3 + Math.random() * 2.5) * speedScale;
@@ -1522,14 +1616,7 @@ export class StandeeManager {
   }
 
   private spawnTrailDot(pos: THREE.Vector3, isCrit: boolean): void {
-    const mat = new THREE.MeshBasicMaterial({
-      color: isCrit ? '#fef08a' : '#f97316',
-      transparent: true,
-      opacity: 0.78,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(this.trailGeo, mat);
+    const mesh = this.acquireParticleMesh('trail', isCrit ? '#fef08a' : '#f97316', 0.78);
     mesh.position.set(
       pos.x + (Math.random() - 0.5) * 0.06,
       pos.y + (Math.random() - 0.5) * 0.06,
@@ -1554,12 +1641,17 @@ export class StandeeManager {
   public update(dt: number, elapsed: number, cameraYaw: number, cameraPitch = 0.56): void {
     const clampedDt = Math.min(Math.max(dt, 0), 0.1);
     const tiltX = -Math.max(0, Math.PI / 2 - cameraPitch);
+    const sinYaw = Math.sin(cameraYaw);
+    const cosYaw = Math.cos(cameraYaw);
 
     // Billboard all cutouts cleanly toward camera yaw + pitch so 1×1 sprites never squish vertically
     for (const vis of this.visuals.values()) {
       vis.modelGroup.rotation.order = 'YXZ';
       vis.modelGroup.rotation.y = cameraYaw;
       vis.modelGroup.rotation.x = tiltX;
+      const badgeOffset = vis.footprint === '2x2' ? 0.92 : 0.46;
+      vis.badgeSprite.position.x = sinYaw * badgeOffset;
+      vis.badgeSprite.position.z = cosYaw * badgeOffset;
       if (vis.bloomMesh && vis.bloomMesh.visible && !this.reducedMotion) {
         const s = 0.96 + 0.08 * Math.sin(elapsed * 4.2);
         vis.bloomMesh.scale.set(s, s, 1);
@@ -1760,8 +1852,7 @@ export class StandeeManager {
       const m = pt.mesh.material as THREE.MeshBasicMaterial;
       m.opacity = Math.max(0, (1 - u) * 0.95);
       if (u >= 1) {
-        this.fxGroup.remove(pt.mesh);
-        m.dispose();
+        this.releaseParticleMesh(pt.mesh);
         this.particles.splice(i, 1);
       }
     }
@@ -1923,7 +2014,7 @@ export class StandeeManager {
     this.group.remove(vis.root);
     vis.root.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
-      if (mesh.geometry && mesh.geometry !== this.discShadowGeo && mesh.geometry !== this.sigShadowGeo && mesh.geometry !== this.bloomGeo && mesh.geometry !== this.sigBloomGeo) {
+      if (mesh.geometry && !this.sharedUnitGeos.has(mesh.geometry)) {
         mesh.geometry.dispose();
       }
       if (mesh.material) {
@@ -1971,6 +2062,14 @@ export class StandeeManager {
       (pt.mesh.material as THREE.Material).dispose();
     }
     this.particles = [];
+    for (const mesh of this.burstPool) {
+      (mesh.material as THREE.Material).dispose();
+    }
+    this.burstPool = [];
+    for (const mesh of this.trailPool) {
+      (mesh.material as THREE.Material).dispose();
+    }
+    this.trailPool = [];
     for (const pop of this.popups) {
       this.fxGroup.remove(pop.sprite);
       pop.mat.dispose();
@@ -1996,6 +2095,11 @@ export class StandeeManager {
     this.sigShadowGeo.dispose();
     this.bloomGeo.dispose();
     this.sigBloomGeo.dispose();
+    this.barHGeo.dispose();
+    this.barVGeo.dispose();
+    this.iceGeo.dispose();
+    this.moteGeo.dispose();
+    this.hyperRingGeo.dispose();
     this.burstGeo.dispose();
     this.trailGeo.dispose();
     this.impactRingGeo.dispose();

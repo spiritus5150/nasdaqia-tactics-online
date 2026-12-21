@@ -354,7 +354,9 @@ export function recordDailyChallengeWin(
   let nextStreak = 1;
   if (rec.lastCompletedDate) {
     const diff = dayDiff(rec.lastCompletedDate, marketDate);
-    if (diff === 1) {
+    const prevWeekday = new Date(`${rec.lastCompletedDate}T00:00:00Z`).getUTCDay();
+    const isFridayToMonday = diff === 3 && prevWeekday === 5;
+    if (diff === 1 || isFridayToMonday) {
       nextStreak = rec.currentStreak + 1;
     } else if (diff < 0) {
       // Backfilled older date: keep existing streak unchanged

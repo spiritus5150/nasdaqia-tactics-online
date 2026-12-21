@@ -8,7 +8,7 @@
  */
 
 import { FACTION_LIST, type Faction } from './types';
-import type { PlayerRankState, SeasonArchiveEntry } from './rankingEngine';
+import { getTierForShares, type PlayerRankState, type SeasonArchiveEntry } from './rankingEngine';
 
 export const CAREER_STATS_STORAGE_KEY = 'nasdaqia_tactics_career_stats_v1';
 export const MAX_RECENT_MATCHES = 15;
@@ -308,10 +308,12 @@ export function mergeCareerStats(
   for (const faction of FACTION_LIST) {
     const ga = a.goddessStats[faction];
     const gb = b.goddessStats[faction];
+    const wins = Math.max(ga.wins, gb.wins);
+    const losses = Math.max(ga.losses, gb.losses);
     const merged: GoddessCareerStat = {
-      matches: Math.max(ga.matches, gb.matches),
-      wins: Math.max(ga.wins, gb.wins),
-      losses: Math.max(ga.losses, gb.losses),
+      matches: Math.max(ga.matches, gb.matches, wins + losses),
+      wins,
+      losses,
       damageDealt: Math.max(ga.damageDealt, gb.damageDealt),
       hyperscales: Math.max(ga.hyperscales, gb.hyperscales),
     };
@@ -338,11 +340,14 @@ export function mergeCareerStats(
     })
     .slice(0, MAX_RECENT_MATCHES);
 
+  const totalWins = Math.max(a.wins, b.wins, sumWins);
+  const totalLosses = Math.max(a.losses, b.losses, sumLosses);
+
   return {
     version: '1.0.0',
-    totalMatches: Math.max(a.totalMatches, b.totalMatches, sumMatches),
-    wins: Math.max(a.wins, b.wins, sumWins),
-    losses: Math.max(a.losses, b.losses, sumLosses),
+    totalMatches: Math.max(a.totalMatches, b.totalMatches, sumMatches, totalWins + totalLosses),
+    wins: totalWins,
+    losses: totalLosses,
     totalDamageDealt: Math.max(a.totalDamageDealt, b.totalDamageDealt, sumDamage),
     totalExchangesCaptured: Math.max(a.totalExchangesCaptured, b.totalExchangesCaptured),
     totalHyperscales: Math.max(a.totalHyperscales, b.totalHyperscales, sumHyperscales),
@@ -362,16 +367,20 @@ export function mergeRankStates(
       ? cloud.paper
       : local.paper;
 
-  const pickTrading =
-    cloud.trading.gamesPlayed > local.trading.gamesPlayed ||
-    (cloud.trading.gamesPlayed === local.trading.gamesPlayed &&
-      cloud.trading.peakShares > local.trading.peakShares)
-      ? cloud.trading
-      : local.trading;
+  const hasLocalSeason = Boolean(local.seasonId);
+  const hasCloudSeason = Boolean(cloud.seasonId);
+  const seasonCmp =
+    hasLocalSeason && hasCloudSeason ? cloud.seasonId.localeCompare(local.seasonId) : 0;
+  const seasonId =
+    hasLocalSeason && hasCloudSeason
+      ? seasonCmp >= 0
+        ? cloud.seasonId
+        : local.seasonId
+      : cloud.seasonId || local.seasonId;
 
   const seasonById = new Map<string, SeasonArchiveEntry>();
-  for (const entry of [...(local.seasonHistory ?? []), ...(cloud.seasonHistory ?? [])]) {
-    if (!entry || !entry.seasonId) continue;
+  const upsertArchive = (entry: SeasonArchiveEntry) => {
+    if (!entry || !entry.seasonId) return;
     const prev = seasonById.get(entry.seasonId);
     if (
       !prev ||
@@ -380,18 +389,51 @@ export function mergeRankStates(
     ) {
       seasonById.set(entry.seasonId, { ...entry });
     }
+  };
+
+  for (const entry of [...(local.seasonHistory ?? []), ...(cloud.seasonHistory ?? [])]) {
+    upsertArchive(entry);
+  }
+
+  let mergedTrading: PlayerRankState['trading'];
+  if (hasLocalSeason && hasCloudSeason && seasonCmp !== 0) {
+    // Different seasons: take trading exclusively from the newer season (no cross-season Math.max)
+    const newer = seasonCmp > 0 ? cloud : local;
+    const older = seasonCmp > 0 ? local : cloud;
+    mergedTrading = {
+      ...newer.trading,
+      recentOpponents: [...(newer.trading.recentOpponents ?? [])],
+    };
+    // Archive the older season's trading record if not already represented with higher progress
+    const olderPeakTier = getTierForShares(older.trading.peakShares);
+    upsertArchive({
+      seasonId: older.seasonId,
+      finalShares: older.trading.shares,
+      peakShares: older.trading.peakShares,
+      peakTierId: olderPeakTier.id,
+      peakTierName: olderPeakTier.name,
+      gamesPlayed: older.trading.gamesPlayed,
+      wins: older.trading.wins,
+      losses: older.trading.losses,
+      draws: older.trading.draws,
+    });
+  } else {
+    const pickTrading =
+      cloud.trading.gamesPlayed > local.trading.gamesPlayed ||
+      (cloud.trading.gamesPlayed === local.trading.gamesPlayed &&
+        cloud.trading.peakShares > local.trading.peakShares)
+        ? cloud.trading
+        : local.trading;
+    mergedTrading = {
+      ...pickTrading,
+      peakShares: Math.max(local.trading.peakShares, cloud.trading.peakShares),
+      recentOpponents: [...(pickTrading.recentOpponents ?? [])],
+    };
   }
 
   const seasonHistory = Array.from(seasonById.values()).sort((x, y) =>
     x.seasonId.localeCompare(y.seasonId)
   );
-
-  const seasonId =
-    cloud.seasonId && local.seasonId
-      ? cloud.seasonId.localeCompare(local.seasonId) >= 0
-        ? cloud.seasonId
-        : local.seasonId
-      : cloud.seasonId || local.seasonId;
 
   return {
     version: cloud.version || local.version,
@@ -400,11 +442,7 @@ export function mergeRankStates(
       ...pickPaper,
       peakShares: Math.max(local.paper.peakShares, cloud.paper.peakShares),
     },
-    trading: {
-      ...pickTrading,
-      peakShares: Math.max(local.trading.peakShares, cloud.trading.peakShares),
-      recentOpponents: [...(pickTrading.recentOpponents ?? [])],
-    },
+    trading: mergedTrading,
     seasonHistory,
   };
 }

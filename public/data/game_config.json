@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "game_version": "v1.15.1",
+  "game_version": "v1.16.0",
   "match_tiers": {
     "small": {
       "funding_cap_usd": 24,
@@ -79,6 +79,10 @@
         "IPO Trading Floor",
         "Antitrust Canyon",
         "Cloud Campus"
+      ],
+      "seasonal_maps": [
+        "Winter Bell Plaza",
+        "Midnight Countdown Plaza"
       ]
     },
     "large": {

@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { FactionKey, MarketState, TickerSymbol } from '../core';
 import { getBuffTierDisplay, getVixDisplay, formatSignedPct } from './uiIcons';
 
@@ -28,6 +29,7 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
   locked = false,
 }) => {
   const ribbonRef = useRef<HTMLElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const [popover, setPopover] = useState<{
     sym: TickerSymbol | '^VIX';
     x: number;
@@ -39,7 +41,8 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
     if (!popover) return;
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null;
-      if (ribbonRef.current && target && ribbonRef.current.contains(target)) return;
+      if (target && ribbonRef.current?.contains(target)) return;
+      if (target && popoverRef.current?.contains(target)) return;
       setPopover(null);
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -164,31 +167,35 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
         </div>
       </div>
 
-      {popover && (
-        <div
-          className="ticker-popover tnum"
-          style={{ left: popover.x, top: popover.y }}
-          role="dialog"
-          aria-label={`${popover.sym} quote details`}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <strong className="font-mono">{popover.sym}</strong>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={() => setPopover(null)}
-              aria-label="Close quote details"
-            >
-              ×
-            </button>
-          </div>
-          {popover.lines.map((line, i) => (
-            <div key={i} className="text-secondary" style={{ fontSize: 'var(--type-micro)', marginBottom: 3 }}>
-              {line}
+      {popover &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            className="ticker-popover tnum"
+            style={{ left: popover.x, top: popover.y }}
+            role="dialog"
+            aria-label={`${popover.sym} quote details`}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <strong className="font-mono">{popover.sym}</strong>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => setPopover(null)}
+                aria-label="Close quote details"
+              >
+                ×
+              </button>
             </div>
-          ))}
-        </div>
-      )}
+            {popover.lines.map((line, i) => (
+              <div key={i} className="text-secondary" style={{ fontSize: 'var(--type-micro)', marginBottom: 3 }}>
+                {line}
+              </div>
+            ))}
+          </div>,
+          document.body
+        )}
     </section>
   );
 };

@@ -30,6 +30,7 @@ import type {
   SignatureDef,
   SignaturesFile,
   SpawnTokenDef,
+  SpriteIndex,
   TileDef,
   TileType,
   TilesFile,
@@ -132,13 +133,7 @@ async function fetchJson<T>(relPath: string, options?: LoadOptions): Promise<T> 
     }
 
     const fetcher = options?.fetchFn ?? globalThis.fetch;
-    const rawUrl = assetUrl(relPath);
-    const shouldBust =
-      !isNodeRuntime() &&
-      !options?.fetchFn &&
-      relPath.endsWith('.json') &&
-      !rawUrl.includes('?');
-    const url = shouldBust ? `${rawUrl}?v=1.14.0` : rawUrl;
+    const url = assetUrl(relPath);
     try {
       const res = await fetcher(url, {
         cache: options?.cacheMode ?? 'default',
@@ -208,6 +203,14 @@ export function loadAssetManifest(options?: LoadOptions): Promise<AssetManifest>
   return fetchJson<AssetManifest>('data/asset_manifest.json', options);
 }
 
+export function loadSpriteIndex(options?: LoadOptions): Promise<SpriteIndex> {
+  return fetchJson<SpriteIndex>('data/sprite_index.json', options);
+}
+
+export function loadMapThemes<T = Record<string, unknown>>(options?: LoadOptions): Promise<T> {
+  return fetchJson<T>('data/map_themes.json', options);
+}
+
 export function loadRawMarketState(options?: LoadOptions): Promise<MarketState> {
   return fetchJson<MarketState>('data/market_state.json', {
     ...options,
@@ -249,7 +252,7 @@ export function buildTileDefLookup(tilesFile: TilesFile): Record<TileType, TileD
 }
 
 export async function loadCanonicalData(options?: LoadOptions): Promise<CanonicalGameData> {
-  const [config, units, signatures, executives, goddesses, tiles, mapIndex, assetManifest] =
+  const [config, units, signatures, executives, goddesses, tiles, mapIndex] =
     await Promise.all([
       loadGameConfig(options),
       loadUnits(options),
@@ -258,7 +261,6 @@ export async function loadCanonicalData(options?: LoadOptions): Promise<Canonica
       loadGoddesses(options),
       loadTiles(options),
       loadMapIndex(options),
-      loadAssetManifest(options),
     ]);
 
   const unitsById: Record<string, UnitDef> = {};
@@ -290,7 +292,6 @@ export async function loadCanonicalData(options?: LoadOptions): Promise<Canonica
     goddesses,
     tiles,
     mapIndex,
-    assetManifest,
     unitsById,
     signaturesById,
     tokensById,

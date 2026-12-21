@@ -4,17 +4,18 @@
  * Idle / Attack / Reaction cutout viewer + Goddess Human / Hyperscale / Cut-In art switcher.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { FACTION_LIST, assetUrl, formatSquadAtkPct, getGoddessMarketModifier } from '../core';
 import type { AnyUnitDef, Faction, UnitClass } from '../core';
 import { resolveModelSpritePath, useGameStore } from '../state/gameStore';
 import { TickerRibbon } from './TickerRibbon';
 import { FACTION_META, UnitSwatch, formatCost, formatSignedPct, getBuffTierDisplay, resolveSpritePath } from './uiIcons';
+import { useDialogA11y } from './useDialogA11y';
 
 type CodexCategory = 'ALL' | 'goddess' | 'executive' | 'signature' | 'base' | 'token';
 
 export const CodexScreen: React.FC = () => {
-  const { data, spriteIndex, marketFeed, setScreen } = useGameStore();
+  const { data, spriteIndex, marketFeed, setScreen, isMobile, viewportSize } = useGameStore();
   const [factionFilter, setFactionFilter] = useState<'ALL' | Faction>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<CodexCategory>('ALL');
   const [classFilter, setClassFilter] = useState<'ALL' | UnitClass>('ALL');
@@ -22,6 +23,15 @@ export const CodexScreen: React.FC = () => {
   const [artVariant, setArtVariant] = useState<'idle' | 'attack' | 'reaction' | 'hyperscaleIdle' | 'hyperscaleAttack' | 'hyperscaleReaction' | 'hyperscaleCutin'>('idle');
   const [codexModels, setCodexModels] = useState<number | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [inspectorModalOpen, setInspectorModalOpen] = useState(false);
+  const inspectorRef = useRef<HTMLElement | null>(null);
+  const useModalInspector = isMobile || viewportSize.w < 1024 || viewportSize.h < 540;
+
+  useDialogA11y({
+    open: useModalInspector && inspectorModalOpen,
+    onClose: () => setInspectorModalOpen(false),
+    containerRef: inspectorRef,
+  });
 
   const allEntities = useMemo<Array<{ def: AnyUnitDef; category: Exclude<CodexCategory, 'ALL'> }>>(() => {
     if (!data) return [];
@@ -127,7 +137,7 @@ export const CodexScreen: React.FC = () => {
         </button>
       </div>
 
-      <div className="codex-layout">
+      <div className={`codex-layout ${useModalInspector ? 'is-modal-inspector' : ''}`}>
         {/* Left Filter Rail */}
         <aside className="scroll-y" style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingRight: 4 }}>
           <div style={{ display: 'flex', gap: 4 }}>
@@ -237,6 +247,7 @@ export const CodexScreen: React.FC = () => {
                     setSelectedId(def.id);
                     setArtVariant('idle');
                     setCodexModels(null);
+                    if (useModalInspector) setInspectorModalOpen(true);
                   }}
                 >
                   {thumb && !brokenImages[thumbKey] ? (
@@ -271,13 +282,43 @@ export const CodexScreen: React.FC = () => {
           </div>
         </section>
 
-        {/* Right Detail Inspector */}
-        {selDef && (
-          <aside className="codex-detail scroll-y" data-faction={FACTION_META[selDef.faction].key}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <span className="pill pill-indigo">{selDef.id}</span>
-              <span className="pill pill-hype">{selDef.faction} · {selClass}</span>
-            </div>
+        {/* Right Detail Inspector (inline on desktop; modal sheet on mobile/narrow viewports) */}
+        {selDef && (!useModalInspector || inspectorModalOpen) && (
+          <div
+            className={useModalInspector ? 'modal-backdrop builder-inspector-backdrop' : undefined}
+            style={useModalInspector ? undefined : { display: 'contents' }}
+            onClick={
+              useModalInspector
+                ? (e) => {
+                    if (e.target === e.currentTarget) setInspectorModalOpen(false);
+                  }
+                : undefined
+            }
+          >
+            <aside
+              ref={useModalInspector ? inspectorRef : undefined}
+              className={`codex-detail scroll-y ${useModalInspector ? 'builder-inspector-modal' : ''}`}
+              data-faction={FACTION_META[selDef.faction].key}
+              role={useModalInspector ? 'dialog' : undefined}
+              aria-modal={useModalInspector ? true : undefined}
+              aria-label={useModalInspector ? `${selDef.name} Codex Details` : undefined}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span className="pill pill-indigo">{selDef.id}</span>
+                  <span className="pill pill-hype">{selDef.faction} · {selClass}</span>
+                </div>
+                {useModalInspector && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost btn-touch"
+                    onClick={() => setInspectorModalOpen(false)}
+                    aria-label="Close entity details"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
 
             <div
               className="codex-detail-preview"
@@ -492,7 +533,8 @@ export const CodexScreen: React.FC = () => {
                 ))}
               </div>
             )}
-          </aside>
+            </aside>
+          </div>
         )}
       </div>
     </div>

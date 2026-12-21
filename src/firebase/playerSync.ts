@@ -24,7 +24,6 @@ import {
 } from 'firebase/firestore';
 import {
   getTierForShares,
-  isNewYearsSeason,
   sanitizeTraderHandle,
   type Faction,
   type RankTierId,
@@ -42,6 +41,16 @@ export const LEADERBOARD_COLLECTION = 'leaderboard';
 const MAX_RANK_STATE_JSON = 16000;
 const MAX_CAREER_STATS_JSON = 16000;
 const MAX_SAVED_ARMIES_JSON = 32000;
+
+/**
+ * Matches `isNewYears2xWindow()` in `firestore.rules` (annual, UTC-offset-safe):
+ * Dec 30..31 UTC or Jan 1..2 UTC.
+ */
+export function isUtcNewYears2xWindow(now: Date = new Date()): boolean {
+  const month = now.getUTCMonth() + 1;
+  const day = now.getUTCDate();
+  return (month === 12 && day >= 30) || (month === 1 && day <= 2);
+}
 
 export interface CloudPlayerProfile {
   uid: string;
@@ -280,11 +289,12 @@ export async function syncLeaderboardEntry(
       Math.max(paperGames, minNextPaperGames)
     );
     const deltaPaperGames = nextPaperGames - prevPaperGames;
+    const deltaPaperWins = nextPaperWins - prevPaperWins;
 
     let nextPaperShares = prevPaperShares;
     let nextPaperStreak = prevPaperStreak;
     if (deltaPaperGames > 0) {
-      const maxGainDelta = deltaPaperGames * (isNewYearsSeason() ? 64 : 32);
+      const maxGainDelta = deltaPaperWins * (isUtcNewYears2xWindow() ? 64 : 32);
       const maxLossDelta = deltaPaperGames * 32;
       nextPaperShares = clampNumber(
         entry.paperShares,
@@ -330,32 +340,79 @@ export async function syncLeaderboardEntry(
 /**
  * Atomically marks a completed `/ranked_queue/{ticketId}` as claimed for `role`
  * and updates the player's Live Trading PvP stats on `/leaderboard/{uid}` (Rule B).
+ *
+ * Reads `/leaderboard/{uid}` (creating it if missing) and `/ranked_queue/{ticketId}`
+ * first so all deltas (`tradingGames = prev + 1`, `tradingWins/Losses/Streak/Shares`,
+ * `totalMatches = prev + 1`) strictly satisfy `firestore.rules` Rule B.
  */
 export async function claimTradingLeaderboardUpdate(
   params: ClaimTradingLeaderboardParams
-): Promise<void> {
+): Promise<boolean> {
   const { uid, ticketId, role, entryInput } = params;
   const leaderboardPath = `${LEADERBOARD_COLLECTION}/${uid}`;
   const leaderboardRef = doc(db, LEADERBOARD_COLLECTION, uid);
   const ticketRef = doc(db, 'ranked_queue', ticketId);
 
-  const tradingShares = clampNumber(entryInput.tradingShares, 0, 10000);
-  const tradingWins = clampNumber(entryInput.tradingWins, 0, 100000);
-  const tradingLosses = clampNumber(entryInput.tradingLosses, 0, 100000);
-  const tradingGames = Math.min(
-    100000,
-    Math.max(clampNumber(entryInput.tradingGames, 0, 100000), tradingWins + tradingLosses)
-  );
-  const tradingStreak = clampNumber(entryInput.tradingStreak, -1000, 1000);
-  const totalMatches = Math.min(
-    200000,
-    Math.max(
-      clampNumber(entryInput.totalMatches, 0, 200000),
-      clampNumber(entryInput.paperGames, 0, 100000) + tradingGames
-    )
-  );
-
   try {
+    const ticketSnap = await getDoc(ticketRef);
+    if (!ticketSnap.exists()) return false;
+    const ticketData = ticketSnap.data();
+    if (ticketData.status !== 'completed') return false;
+
+    const alreadyClaimed =
+      role === 'host'
+        ? Boolean(ticketData.hostTradingClaimed)
+        : Boolean(ticketData.guestTradingClaimed);
+    if (alreadyClaimed) return true;
+
+    const winnerUid = typeof ticketData.winnerUid === 'string' ? ticketData.winnerUid : '';
+    const isWin = winnerUid === uid;
+    const isLoss = winnerUid !== '' && winnerUid !== uid;
+    if (!isWin && !isLoss) return false;
+
+    let lbSnap = await getDoc(leaderboardRef);
+    if (!lbSnap.exists()) {
+      await syncLeaderboardEntry(uid, entryInput);
+      lbSnap = await getDoc(leaderboardRef);
+      if (!lbSnap.exists()) return false;
+    }
+
+    const prev = lbSnap.data();
+    const prevTradingGames = typeof prev.tradingGames === 'number' ? prev.tradingGames : 0;
+    const prevTradingWins = typeof prev.tradingWins === 'number' ? prev.tradingWins : 0;
+    const prevTradingLosses = typeof prev.tradingLosses === 'number' ? prev.tradingLosses : 0;
+    const prevTradingShares = typeof prev.tradingShares === 'number' ? prev.tradingShares : 1000;
+    const prevTradingStreak = typeof prev.tradingStreak === 'number' ? prev.tradingStreak : 0;
+    const prevTotalMatches = typeof prev.totalMatches === 'number' ? prev.totalMatches : 0;
+
+    const tradingGames = Math.min(100000, prevTradingGames + 1);
+    const tradingWins = isWin ? Math.min(100000, prevTradingWins + 1) : prevTradingWins;
+    const tradingLosses = isLoss ? Math.min(100000, prevTradingLosses + 1) : prevTradingLosses;
+    const tradingStreak = isWin
+      ? prevTradingStreak > 0
+        ? Math.min(1000, prevTradingStreak + 1)
+        : 1
+      : prevTradingStreak < 0
+      ? Math.max(-1000, prevTradingStreak - 1)
+      : -1;
+
+    const ticketMapId = typeof ticketData.mapId === 'string' ? ticketData.mapId : '';
+    const maxWinGain =
+      ticketMapId === 'medium_new_years_2027' && isUtcNewYears2xWindow() ? 80 : 40;
+    const tradingShares = isWin
+      ? clampNumber(
+          entryInput.tradingShares,
+          prevTradingShares,
+          Math.min(10000, prevTradingShares + maxWinGain)
+        )
+      : clampNumber(
+          entryInput.tradingShares,
+          Math.max(0, prevTradingShares - 40),
+          prevTradingShares
+        );
+
+    const totalMatches = Math.min(200000, prevTotalMatches + 1);
+
     const batch = writeBatch(db);
     if (role === 'host') {
       batch.update(ticketRef, {
@@ -385,6 +442,7 @@ export async function claimTradingLeaderboardUpdate(
     });
 
     await batch.commit();
+    return true;
   } catch (err) {
     if (isFirestorePermissionError(err)) {
       handleFirestoreError(err, OperationType.UPDATE, leaderboardPath);

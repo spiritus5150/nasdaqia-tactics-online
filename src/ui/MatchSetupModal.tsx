@@ -11,6 +11,7 @@ import { assetUrl, isMapAvailableNow } from '../core';
 import type { MatchTierId } from '../core';
 import type { AIDifficulty } from '../state/aiBridge';
 import { useGameStore } from '../state/gameStore';
+import { useDialogA11y } from './useDialogA11y';
 
 const TIER_INFO: ReadonlyArray<{ id: MatchTierId; label: string; cap: string; sub: string }> = [
   { id: 'small', label: 'Small', cap: '$24', sub: '16×16 · 0 Exec · 0 Sig' },
@@ -39,8 +40,15 @@ export const MatchSetupModal: React.FC = () => {
   } = useGameStore();
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const modalCardRef = useRef<HTMLDivElement | null>(null);
   const [thumbMode, setThumbMode] = useState<'day' | 'night'>('day');
   const [tracks, setTracks] = useState<MusicTrackEntry[]>(() => audioEngine.getMusicTracks());
+
+  useDialogA11y({
+    open: setupModalOpen && Boolean(data),
+    onClose: () => setSetupModalOpen(false),
+    containerRef: modalCardRef,
+  });
 
   useEffect(() => {
     if (!setupModalOpen) return;
@@ -99,7 +107,7 @@ export const MatchSetupModal: React.FC = () => {
         if (e.target === e.currentTarget) setSetupModalOpen(false);
       }}
     >
-      <div className="modal-card">
+      <div ref={modalCardRef} className="modal-card">
         <div className="modal-header">
           <div>
             <h2 id="match-setup-title" className="font-display" style={{ margin: 0, fontSize: '1.2rem' }}>
@@ -198,6 +206,15 @@ export const MatchSetupModal: React.FC = () => {
                             style={{ background: 'rgba(9, 14, 26, 0.9)' }}
                           >
                             LIMITED TIME · DEC
+                          </span>
+                        )}
+                        {m.seasonal === 'new_years' && (
+                          <span
+                            className="pill pill-hype"
+                            data-testid="map-seasonal-badge"
+                            style={{ background: 'rgba(9, 14, 26, 0.9)' }}
+                          >
+                            NEW YEAR&apos;S · 2× SHARES
                           </span>
                         )}
                         {isSelected && (

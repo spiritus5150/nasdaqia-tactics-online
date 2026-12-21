@@ -227,7 +227,7 @@ function BattleClashModalInner({
       const drainAt = t(current.isCrit && current.isHit ? 500 : 440);
       const holdAt = t(current.isCrit && current.isHit ? 860 : 760);
       const exitAt = t(current.isCrit && current.isHit ? 1240 : 1000);
-      const endAt = isReduced ? 360 : t(current.isCrit && current.isHit ? 1380 : 1100);
+      const endAt = Math.max(exitAt + 60, isReduced ? 360 : t(current.isCrit && current.isHit ? 1380 : 1100));
 
       setPhase('enter');
       safePlaySfx('sfx_ui_click', 0.45);
@@ -641,7 +641,7 @@ function BattleClashModalInner({
                       onError={() => markFailed(sprite.url)}
                     />
                   ))}
-                  {isPostDropPhase && !isReduced && defDropGhostUrl && (
+                  {isPostDropPhase && !isReduced && defDropGhostUrl && defDropGhostUrl !== defActiveUrl && (
                     <img
                       className="bt-clash-sprite-img bt-clash-sprite-drop-ghost"
                       src={defDropGhostUrl}

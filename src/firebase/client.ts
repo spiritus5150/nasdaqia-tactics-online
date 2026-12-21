@@ -6,9 +6,11 @@ import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  onAuthStateChanged,
   signInWithPopup,
   signOut,
   type Auth,
+  type Unsubscribe,
   type User,
 } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
@@ -23,6 +25,10 @@ export const auth: Auth = getAuth(app);
 export const db: Firestore = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
 export const functions: Functions = getFunctions(app, 'us-central1');
+
+export function subscribeToAuthState(callback: (user: User | null) => void): Unsubscribe {
+  return onAuthStateChanged(auth, callback);
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -39,16 +45,7 @@ export interface FirestoreErrorInfo {
   path: string | null;
   authInfo: {
     userId: string | undefined;
-    email: string | null | undefined;
-    emailVerified: boolean | undefined;
     isAnonymous: boolean | undefined;
-    tenantId: string | null | undefined;
-    providerInfo: Array<{
-      providerId: string;
-      displayName: string | null;
-      email: string | null;
-      photoUrl: string | null;
-    }>;
   };
 }
 
@@ -61,24 +58,24 @@ export function handleFirestoreError(
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
       userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
       isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData.map((provider) => ({
-          providerId: provider.providerId,
-          displayName: provider.displayName,
-          email: provider.email,
-          photoUrl: provider.photoURL,
-        })) || [],
     },
     operationType,
     path,
   };
 
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  if (import.meta.env.DEV) {
+    console.error('Firestore Error:', errInfo);
+  }
+
+  const target = path ? ` (${path})` : '';
+  const sanitized = new Error(`Cloud sync permission denied during ${operationType}${target}.`);
+  Object.defineProperty(sanitized, 'cause', {
+    value: errInfo,
+    enumerable: false,
+    configurable: true,
+  });
+  throw sanitized;
 }
 
 export function isFirestorePermissionError(error: unknown): boolean {

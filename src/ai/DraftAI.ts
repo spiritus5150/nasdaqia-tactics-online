@@ -1029,7 +1029,7 @@ export function deploySmartUnits(
       flankBuckets[1] += 1;
     } else if (u.roleCategory === 'goddess') {
       // Put Goddess in center or strong push flank to amplify Bravery ATK aura!
-      const gf: FlankIndex = isEliteDifficulty(difficulty) ? 1 : 1;
+      const gf: FlankIndex = isEliteDifficulty(difficulty) ? strongPushFlank : 1;
       desiredFlank.set(u.instanceId, gf);
       flankBuckets[gf] += 1;
     } else if (u.roleCategory === 'executive') {

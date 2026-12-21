@@ -49,6 +49,16 @@ export const TitleScreen: React.FC = () => {
   const availableMapCount = data
     ? getAvailableMaps(data.mapIndex.maps).length
     : 9 + (holidaySeasonActive ? 1 : 0) + (newYearsSeasonActive ? 1 : 0);
+  const goddessCount = data?.goddesses.goddesses.length ?? 5;
+  const entityCount = data
+    ? data.goddesses.goddesses.length +
+      data.signatures.signatures.length +
+      data.signatures.spawn_tokens.length +
+      data.executives.executives.length +
+      data.units.units.length
+    : 141;
+  const [trackCount, setTrackCount] = useState<number>(() => audioEngine.getMusicTracks().length || 16);
+  const [sfxCount, setSfxCount] = useState<number>(() => audioEngine.getSfxCues().length || 44);
   const [nowPlayingTitle, setNowPlayingTitle] = useState<string | null>(
     () => audioEngine.getCurrentTrack()?.title ?? null
   );
@@ -62,7 +72,15 @@ export const TitleScreen: React.FC = () => {
   }, [prefs.reducedMotion]);
 
   useEffect(() => {
+    const refreshAudioCounts = () => {
+      const m = audioEngine.getMusicTracks().length;
+      const s = audioEngine.getSfxCues().length;
+      if (m > 0) setTrackCount(m);
+      if (s > 0) setSfxCount(s);
+    };
+    refreshAudioCounts();
     return audioEngine.subscribe((snap) => {
+      refreshAudioCounts();
       const tr = audioEngine.getCurrentTrack();
       setNowPlayingTitle(tr?.title ?? (snap.currentTrackId === 'mus_title_lobby' ? 'Opening Bell Lounge' : null));
     });
@@ -240,11 +258,27 @@ export const TitleScreen: React.FC = () => {
                 >
                   CUSTOMIZE
                 </button>
+                {holidaySeasonActive && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-touch"
+                    data-testid="btn-play-holiday-board"
+                    onClick={() =>
+                      void startMatch({
+                        mode: 'skirmish',
+                        tier: 'medium_ranked',
+                        mapId: HOLIDAY_MAP_ID,
+                      })
+                    }
+                  >
+                    WINTER BELL PLAZA
+                  </button>
+                )}
               </div>
             </section>
           )}
 
-          {holidaySeasonActive && (
+          {!newYearsSeasonActive && holidaySeasonActive && (
             <section
               className="holiday-banner"
               data-testid="holiday-board-announcement"
@@ -444,7 +478,7 @@ export const TitleScreen: React.FC = () => {
               className="title-util-btn"
               onClick={() => setScreen('codex')}
             >
-              Codex (141)
+              Codex ({entityCount})
             </button>
             <button
               type="button"
@@ -490,7 +524,7 @@ export const TitleScreen: React.FC = () => {
               </span>
             )}
             <span>
-              5 Goddesses · 141 Entities · {availableMapCount} Maps · {holidaySeasonActive ? 15 : 14} Tracks · 44 SFX
+              {goddessCount} Goddesses · {entityCount} Entities · {availableMapCount} Maps · {trackCount} Tracks · {sfxCount} SFX
             </span>
           </div>
         </div>

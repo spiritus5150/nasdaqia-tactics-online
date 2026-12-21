@@ -8,12 +8,7 @@ import './styles/tokens.css';
 import './styles/global.css';
 import './styles/layout.css';
 import './styles/screens.css';
-import { registerNasdaqiaAI } from './ai';
-import { registerNasdaqiaNetplay } from './net';
 import { App } from './App';
-
-registerNasdaqiaAI();
-registerNasdaqiaNetplay();
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {

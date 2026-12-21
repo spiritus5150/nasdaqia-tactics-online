@@ -431,7 +431,6 @@ kbd,
   background: var(--surface-inset);
   color: var(--text-primary);
   font-size: var(--type-body);
-  outline: none;
   transition: border-color var(--dur-fast) var(--ease-snap);
 }
 
@@ -447,7 +446,12 @@ kbd,
   background: var(--surface-inset);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-pill);
-  outline: none;
+}
+
+.slider-field:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 4px rgba(5, 8, 15, 0.85);
 }
 
 .slider-field::-webkit-slider-thumb {

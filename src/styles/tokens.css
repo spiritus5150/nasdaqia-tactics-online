@@ -5,8 +5,6 @@
    for 2x2 Signature Obsidian plinth contrast separation).
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
-
 :root {
   /* --- Typography Families --- */
   --font-display: 'Chakra Petch', 'Space Grotesk', system-ui, -apple-system, sans-serif;
@@ -20,8 +18,8 @@
   --type-h2: 1.125rem;
   --type-h3: 0.875rem;
   --type-body: 0.8125rem;
-  --type-ui: 0.75rem;
-  --type-micro: 0.6875rem;
+  --type-ui: 11.5px;
+  --type-micro: 11px;
 
   /* --- Backgrounds & Canvas Void --- */
   --bg-void: #05080f;
@@ -169,6 +167,7 @@
   --z-canvas: 0;
   --z-board-hud: 10;
   --z-shell: 20;
+  --z-screen: 25;
   --z-forecast: 30;
   --z-sheet: 40;
   --z-drawer: 50;
@@ -274,6 +273,7 @@
 
 .low-fx #hud-flanks,
 .low-fx .forecast-card,
+.low-fx .skill-preview-card,
 .low-fx .privacy-curtain,
 .low-fx .mode-card,
 .low-fx .coach-card {

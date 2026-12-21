@@ -9,9 +9,10 @@
  * - Global Top-50 Leaderboard panel with Paper/Trading sub-toggle & Google Sign-In prompt
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { APP_VERSION_LABEL, formatShares, type RankTierId, type RankingTrackId } from '../core';
 import { useGameStore } from '../state/gameStore';
+import { useDialogA11y } from './useDialogA11y';
 
 type RankingsModalTab = RankingTrackId | 'leaderboard';
 
@@ -77,18 +78,13 @@ export const RankingsModal: React.FC = () => {
     rankState.trading.gamesPlayed > 0 ? 'trading' : 'paper'
   );
   const [lbTrack, setLbTrack] = useState<RankingTrackId>('trading');
+  const modalCardRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!rankingsModalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setRankingsModalOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [rankingsModalOpen, setRankingsModalOpen]);
+  useDialogA11y({
+    open: rankingsModalOpen,
+    onClose: () => setRankingsModalOpen(false),
+    containerRef: modalCardRef,
+  });
 
   useEffect(() => {
     if (!rankingsModalOpen || activeTab !== 'leaderboard' || !authUser) return;
@@ -131,7 +127,7 @@ export const RankingsModal: React.FC = () => {
         if (e.target === e.currentTarget) setRankingsModalOpen(false);
       }}
     >
-      <div className="modal-card rankings-modal-card" style={{ maxWidth: 680 }}>
+      <div ref={modalCardRef} className="modal-card rankings-modal-card" style={{ maxWidth: 680 }}>
         <div className="modal-header">
           <div>
             <h2

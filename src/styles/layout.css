@@ -218,7 +218,7 @@
 }
 
 .hud-hype-badge {
-  font-size: 9px;
+  font-size: var(--type-micro);
   letter-spacing: 0.05em;
   padding: 1px 4px;
   border-radius: 3px;
@@ -558,7 +558,7 @@
   flex-wrap: wrap;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--type-micro);
 }
 
 .passive-chip {
@@ -571,7 +571,7 @@
   border: 1px solid var(--border-hairline);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--type-micro);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -901,7 +901,7 @@
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 10.5px;
+  font-size: var(--type-micro);
   line-height: 1.35;
   color: var(--text-secondary);
   min-width: 0;
@@ -909,7 +909,7 @@
 
 .skill-preview-rule-row .pill {
   flex-shrink: 0;
-  font-size: 9px;
+  font-size: var(--type-micro);
   letter-spacing: 0.04em;
 }
 
@@ -919,7 +919,7 @@
   align-items: center;
   gap: 5px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--type-micro);
   color: var(--text-muted);
 }
 

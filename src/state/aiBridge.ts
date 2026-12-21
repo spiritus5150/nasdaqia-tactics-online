@@ -454,15 +454,37 @@ function buildBasicFallbackAI(): AIController {
 }
 
 let activeAIController: AIController = buildBasicFallbackAI();
+let customAIRegistered = false;
+let aiLoadPromise: Promise<AIController> | null = null;
 
 export function registerAIController(ctrl: AIController): void {
   activeAIController = ctrl;
+  customAIRegistered = true;
 }
 
 export function getAIController(): AIController {
   return activeAIController;
 }
 
+export function ensureAIControllerLoaded(): Promise<AIController> {
+  if (customAIRegistered) {
+    return Promise.resolve(activeAIController);
+  }
+  if (!aiLoadPromise) {
+    aiLoadPromise = import('../ai')
+      .then((mod) => {
+        if (!customAIRegistered && typeof mod.registerNasdaqiaAI === 'function') {
+          mod.registerNasdaqiaAI();
+        }
+        return activeAIController;
+      })
+      .catch(() => activeAIController);
+  }
+  return aiLoadPromise;
+}
+
 export function resetToFallbackAI(): void {
   activeAIController = buildBasicFallbackAI();
+  customAIRegistered = false;
+  aiLoadPromise = null;
 }

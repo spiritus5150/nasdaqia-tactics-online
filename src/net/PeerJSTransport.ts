@@ -162,6 +162,7 @@ export class PeerJSTransport implements RichNetTransport {
   private conn: DataConnectionLike | null = null;
   private roomCode: string | null = null;
   private role: PeerRole | null = null;
+  private localPlayer: PlayerId | null = null;
   private status: TransportStatus = 'idle';
   private statusDetail = 'PeerJS WebRTC transport ready.';
   private seqCounter = 0;
@@ -174,6 +175,7 @@ export class PeerJSTransport implements RichNetTransport {
   private connectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts = 0;
   private intentionallyClosed = false;
+  private receivedBye = false;
   private readonly pendingQueue: string[] = [];
 
   private readonly messageListeners = new Set<(msg: NetMessage) => void>();
@@ -360,8 +362,18 @@ export class PeerJSTransport implements RichNetTransport {
 
     if (env.type === 'BYE') {
       const p = env.payload as WirePayloadMap['BYE'];
+      this.receivedBye = true;
+      this.intentionallyClosed = true;
       this.stopHeartbeat();
+      const oldConn = this.conn;
       this.conn = null;
+      if (oldConn) {
+        try {
+          oldConn.close();
+        } catch {
+          // Ignore close error after peer BYE.
+        }
+      }
       this.setStatus('disconnected', p.reason || 'Opponent left the room.');
       return;
     }
@@ -388,6 +400,10 @@ export class PeerJSTransport implements RichNetTransport {
     }
   }
 
+  private resolveLocalPlayer(): PlayerId {
+    return this.localPlayer ?? (this.role === 'host' ? 'p1' : 'p2');
+  }
+
   private attachConnection(conn: DataConnectionLike): void {
     if (this.conn && this.conn !== conn) {
       try {
@@ -399,9 +415,11 @@ export class PeerJSTransport implements RichNetTransport {
     }
 
     this.conn = conn;
+    let opened = false;
 
     const markOpen = () => {
-      if (this.intentionallyClosed) return;
+      if (opened || this.intentionallyClosed || this.receivedBye) return;
+      opened = true;
       if (this.connectTimer !== null) {
         clearTimeout(this.connectTimer);
         this.connectTimer = null;
@@ -410,7 +428,7 @@ export class PeerJSTransport implements RichNetTransport {
       this.lastInboundAt = Date.now();
       this.setStatus('connected', `Connected to room ${this.roomCode}.`);
       this.sendEnvelopeInternal('HELLO', {
-        player: this.role === 'host' ? 'p1' : 'p2',
+        player: this.resolveLocalPlayer(),
         version: this.options.protocolVersion,
       });
       this.flushPendingQueue();
@@ -423,12 +441,12 @@ export class PeerJSTransport implements RichNetTransport {
       if (this.conn === conn) {
         this.conn = null;
       }
-      if (!this.intentionallyClosed) {
+      if (!this.intentionallyClosed && !this.receivedBye) {
         this.handleConnectionLost('Peer connection closed.');
       }
     });
     conn.on('error', (err) => {
-      if (!this.intentionallyClosed) {
+      if (!this.intentionallyClosed && !this.receivedBye) {
         this.handleConnectionLost(`DataChannel error: ${extractErrorType(err)}`);
       }
     });
@@ -529,7 +547,9 @@ export class PeerJSTransport implements RichNetTransport {
   async createRoom(preferredCode?: string): Promise<string> {
     this.disconnect();
     this.intentionallyClosed = false;
+    this.receivedBye = false;
     this.role = 'host';
+    this.localPlayer = 'p1';
     this.reconnectAttempts = 0;
 
     const factory = this.options.peerFactory ?? defaultPeerFactory;
@@ -546,23 +566,48 @@ export class PeerJSTransport implements RichNetTransport {
 
     let lastErr: unknown = null;
     for (let attempt = 0; attempt < maxCodeAttempts; attempt++) {
+      if (this.intentionallyClosed) {
+        return '';
+      }
       const code = hasExplicitCode ? explicit : generateRoomCode();
       const peerId = buildPeerId(code);
       try {
         const peer = await factory(peerId, this.buildPeerOptions());
+        if (this.intentionallyClosed) {
+          try {
+            peer.destroy();
+          } catch {
+            // Ignore destroy error after disconnect.
+          }
+          return '';
+        }
         this.peer = peer;
         this.roomCode = code;
 
         await new Promise<void>((resolve, reject) => {
           let settled = false;
+          let openTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+            openTimer = null;
+            finishReject(new Error('Signaling open timed out.'));
+          }, this.options.connectTimeoutMs);
+
+          const clearOpenTimer = () => {
+            if (openTimer !== null) {
+              clearTimeout(openTimer);
+              openTimer = null;
+            }
+          };
+
           const finishResolve = () => {
             if (settled) return;
             settled = true;
+            clearOpenTimer();
             resolve();
           };
           const finishReject = (err: unknown) => {
             if (settled) return;
             settled = true;
+            clearOpenTimer();
             reject(err);
           };
 
@@ -613,6 +658,9 @@ export class PeerJSTransport implements RichNetTransport {
       } catch (err) {
         lastErr = err;
         this.cleanupPeerOnly();
+        if (this.intentionallyClosed) {
+          return '';
+        }
         const errType = extractErrorType(err);
         if (errType === 'unavailable-id' && attempt + 1 < maxCodeAttempts) {
           continue;
@@ -621,6 +669,9 @@ export class PeerJSTransport implements RichNetTransport {
       }
     }
 
+    if (this.intentionallyClosed) {
+      return '';
+    }
     const msg = `Failed to create P2P room: ${extractErrorType(lastErr)}`;
     this.setStatus('error', msg);
     throw lastErr instanceof Error ? lastErr : new Error(msg);
@@ -644,25 +695,51 @@ export class PeerJSTransport implements RichNetTransport {
     }
 
     this.intentionallyClosed = false;
+    this.receivedBye = false;
     this.role = 'guest';
+    if (!isRetry || this.localPlayer === null) {
+      this.localPlayer = 'p2';
+    }
     this.roomCode = normalized;
     this.setStatus('connecting', `Connecting to room ${normalized}...`);
 
     const factory = this.options.peerFactory ?? defaultPeerFactory;
     try {
       const peer = await factory(undefined, this.buildPeerOptions());
+      if (this.intentionallyClosed) {
+        try {
+          peer.destroy();
+        } catch {
+          // Ignore destroy error after disconnect.
+        }
+        return;
+      }
       this.peer = peer;
 
       await new Promise<void>((resolve, reject) => {
         let settled = false;
+        let openTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+          openTimer = null;
+          finishReject(new Error('Signaling open timed out.'));
+        }, this.options.connectTimeoutMs);
+
+        const clearOpenTimer = () => {
+          if (openTimer !== null) {
+            clearTimeout(openTimer);
+            openTimer = null;
+          }
+        };
+
         const finishResolve = () => {
           if (settled) return;
           settled = true;
+          clearOpenTimer();
           resolve();
         };
         const finishReject = (err: unknown) => {
           if (settled) return;
           settled = true;
+          clearOpenTimer();
           reject(err);
         };
 
@@ -700,6 +777,9 @@ export class PeerJSTransport implements RichNetTransport {
       });
     } catch (err) {
       this.cleanupPeerOnly();
+      if (this.intentionallyClosed) {
+        return;
+      }
       const msg = `Failed to join room ${normalized}: ${extractErrorType(err)}`;
       this.setStatus('error', msg);
       throw err instanceof Error ? err : new Error(msg);
@@ -708,7 +788,7 @@ export class PeerJSTransport implements RichNetTransport {
 
   send(msg: NetMessage): void {
     if (!this.role || !this.roomCode) return;
-    const defaultHostPlayer: PlayerId = this.role === 'host' ? 'p1' : 'p2';
+    const defaultHostPlayer: PlayerId = this.resolveLocalPlayer();
     const env = netMessageToWireEnvelope(
       msg,
       {
@@ -787,7 +867,7 @@ export class PeerJSTransport implements RichNetTransport {
   }
 
   requestResync(reason: string, lastKnownSeq: number, localStateHash?: string): void {
-    const player: PlayerId = this.role === 'host' ? 'p1' : 'p2';
+    const player: PlayerId = this.resolveLocalPlayer();
     this.sendEnvelopeInternal('STATE_RESYNC_REQUEST', {
       player,
       reason: reason.slice(0, 128),
@@ -821,7 +901,7 @@ export class PeerJSTransport implements RichNetTransport {
           },
           'BYE',
           {
-            player: this.role === 'host' ? 'p1' : 'p2',
+            player: this.resolveLocalPlayer(),
             reason: 'Peer disconnected cleanly.',
           }
         );
@@ -835,6 +915,7 @@ export class PeerJSTransport implements RichNetTransport {
     this.pendingQueue.length = 0;
     this.roomCode = null;
     this.role = null;
+    this.localPlayer = null;
     this.latencyMs = null;
     this.remotePeerInfo = null;
     this.lastInboundAt = 0;
@@ -850,6 +931,14 @@ export class PeerJSTransport implements RichNetTransport {
 
   getRole(): PeerRole | null {
     return this.role;
+  }
+
+  getLocalPlayer(): PlayerId | null {
+    return this.localPlayer;
+  }
+
+  setLocalPlayer(player: PlayerId): void {
+    this.localPlayer = player;
   }
 
   getLatencyMs(): number | null {

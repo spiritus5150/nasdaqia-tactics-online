@@ -37,7 +37,6 @@ import {
   addEarningsCallPing,
   addHype,
   applyHeal,
-  checkHyperscaleRevert,
   cloneGameState,
   computeFlankCpForTurn,
   emitEvent,
@@ -1230,9 +1229,15 @@ export function applyAction(
         ? getVisibleEnemyIds(prevState, actorPlayer)
         : [];
       const prevEpOwners: Record<string, PlayerId | null> = {};
+      const prevEpCapturedAtTurn: Record<string, number | null> = {};
       for (const ep of prevState.exchangePoints) {
         prevEpOwners[ep.id] = ep.owner;
+        prevEpCapturedAtTurn[ep.id] = ep.capturedAtTurn;
       }
+      const prevMonopolyTurnsHeld: Record<PlayerId, number> = {
+        p1: prevState.players.p1.monopolyTurnsHeld,
+        p2: prevState.players.p2.monopolyTurnsHeld,
+      };
 
       const draft = cloneGameState(prevState);
       const batch: BattleEvent[] = [];
@@ -1248,6 +1253,8 @@ export function applyAction(
         prevHasActivatedThisTurn: unit.hasActivatedThisTurn,
         prevFlankCp: [...pState.flankCp] as [number, number, number],
         prevExchangePointOwners: prevEpOwners,
+        prevExchangePointCapturedAtTurn: prevEpCapturedAtTurn,
+        prevMonopolyTurnsHeld,
         prevRevealedEnemyIds,
         prevPlayerHasActedThisTurn: pState.hasActedThisTurn,
         locked: false,
@@ -1290,17 +1297,17 @@ export function applyAction(
         });
       }
 
-      // Alpha Bot — Web Crawling Monetized Flank entry trigger (TC-WEB-03/04)
-      const alphaBot = Object.values(draft.units).find(
-        (u) => isUnitActiveOnBoard(u) && u.defId === 'ALP-SIG-1'
-      );
-      if (alphaBot) {
-        const abFlank = getUnitPrimaryFlank(alphaBot, draft.flankColumns);
-        if (
-          abFlank === draft.monetizedFlank &&
-          startFlank !== draft.monetizedFlank &&
-          moveCheck.flanksEntered.includes(draft.monetizedFlank)
-        ) {
+      // Alpha Bot — Web Crawling Monetized Flank entry trigger (TC-WEB-03/04, mirror-safe)
+      if (startFlank !== draft.monetizedFlank && moveCheck.flanksEntered.includes(draft.monetizedFlank)) {
+        const alphaBots = Object.values(draft.units)
+          .filter(
+            (u) =>
+              isUnitActiveOnBoard(u) &&
+              u.defId === 'ALP-SIG-1' &&
+              getUnitPrimaryFlank(u, draft.flankColumns) === draft.monetizedFlank
+          )
+          .sort((a, b) => a.instanceId.localeCompare(b.instanceId));
+        for (const alphaBot of alphaBots) {
           const alphaPlayer = draft.players[alphaBot.owner];
           if (
             !alphaPlayer.webCrawlingEnteredUnitIds.includes(draftUnit.instanceId) &&
@@ -1372,6 +1379,13 @@ export function applyAction(
         if (ep.id in undo.prevExchangePointOwners) {
           ep.owner = undo.prevExchangePointOwners[ep.id];
         }
+        if (undo.prevExchangePointCapturedAtTurn && ep.id in undo.prevExchangePointCapturedAtTurn) {
+          ep.capturedAtTurn = undo.prevExchangePointCapturedAtTurn[ep.id];
+        }
+      }
+      if (undo.prevMonopolyTurnsHeld) {
+        draft.players.p1.monopolyTurnsHeld = undo.prevMonopolyTurnsHeld.p1;
+        draft.players.p2.monopolyTurnsHeld = undo.prevMonopolyTurnsHeld.p2;
       }
       draft.pendingUndo = null;
       emitEvent(draft, batch, {
@@ -1390,6 +1404,9 @@ export function applyAction(
       }
       if (actorPlayer !== prevState.activePlayer) {
         return failAction(prevState, 'WRONG_PLAYER', 'Not your turn.');
+      }
+      if (prevState.players[actorPlayer].proPilotPromptPending) {
+        return failAction(prevState, 'PROPILOT_PENDING', 'Resolve ProPilot prompt before attacking.');
       }
       const attacker = prevState.units[action.attackerId];
       if (!attacker || !isUnitActiveOnBoard(attacker) || attacker.owner !== actorPlayer) {
@@ -1528,6 +1545,9 @@ export function applyAction(
       if (actorPlayer !== prevState.activePlayer) {
         return failAction(prevState, 'WRONG_PLAYER', 'Not your turn.');
       }
+      if (prevState.players[actorPlayer].proPilotPromptPending) {
+        return failAction(prevState, 'PROPILOT_PENDING', 'Resolve ProPilot prompt before activating Hyperscale.');
+      }
       const goddess = findPlayerGoddess(prevState, actorPlayer);
       if (!goddess || !isUnitActiveOnBoard(goddess)) {
         return failAction(prevState, 'INVALID_UNIT', 'Goddess is not active.');
@@ -1567,6 +1587,9 @@ export function applyAction(
       if (actorPlayer !== prevState.activePlayer) {
         return failAction(prevState, 'WRONG_PLAYER', 'Not your turn.');
       }
+      if (prevState.players[actorPlayer].proPilotPromptPending) {
+        return failAction(prevState, 'PROPILOT_PENDING', 'Resolve ProPilot prompt before using a skill.');
+      }
       const actor = prevState.units[action.actorId];
       if (!actor || !isUnitActiveOnBoard(actor) || actor.owner !== actorPlayer) {
         return failAction(prevState, 'INVALID_UNIT', 'Skill actor invalid or not owned by active player.');
@@ -1598,6 +1621,9 @@ export function applyAction(
       }
       if (actorPlayer !== prevState.activePlayer) {
         return failAction(prevState, 'WRONG_PLAYER', 'Not your turn.');
+      }
+      if (prevState.players[actorPlayer].proPilotPromptPending) {
+        return failAction(prevState, 'PROPILOT_PENDING', 'Resolve ProPilot prompt before using Sunset.');
       }
       if (prevState.players[actorPlayer].faction !== 'Alpha') {
         return failAction(prevState, 'INVALID_ACTION', 'Only Alpha can use Active Sunset.');
@@ -1652,6 +1678,9 @@ export function applyAction(
       }
       if (actorPlayer !== prevState.activePlayer) {
         return failAction(prevState, 'WRONG_PLAYER', 'Not your turn.');
+      }
+      if (prevState.players[actorPlayer].proPilotPromptPending) {
+        return failAction(prevState, 'PROPILOT_PENDING', 'Resolve ProPilot prompt before revealing a unit.');
       }
       const target = prevState.units[action.unitId];
       if (!target || !isUnitActiveOnBoard(target) || target.owner === actorPlayer) {
@@ -1820,6 +1849,7 @@ export function applyAction(
 
       // Expire end_of_owner_turn / end_of_enemy_turn global effects
       const nextGlobal: ActiveEffect[] = [];
+      const expiredTwoDrivePlayers = new Set<PlayerId>();
       for (const eff of draft.globalEffects) {
         const shouldTick =
           (eff.expiresAt === 'end_of_owner_turn' && eff.sourcePlayer === actorPlayer) ||
@@ -1832,12 +1862,7 @@ export function applyAction(
           eff.remainingTurns -= 1;
           if (eff.remainingTurns <= 0) {
             if (eff.kind === 'TWODRIVE_HIDE' && eff.targetPlayer) {
-              for (const u of Object.values(draft.units)) {
-                if (u.owner === eff.targetPlayer) {
-                  u.hiddenByTwoDrive = false;
-                  u.revealedByPaidHype = false;
-                }
-              }
+              expiredTwoDrivePlayers.add(eff.targetPlayer);
             }
             emitEvent(draft, batch, {
               type: 'EFFECT_EXPIRED',
@@ -1850,6 +1875,24 @@ export function applyAction(
         nextGlobal.push(eff);
       }
       draft.globalEffects = nextGlobal;
+
+      // Only clear hiddenByTwoDrive when no active TWODRIVE_HIDE remains for that player
+      for (const targetPlayer of expiredTwoDrivePlayers) {
+        const stillHidden = draft.globalEffects.some(
+          (e) =>
+            e.kind === 'TWODRIVE_HIDE' &&
+            e.targetPlayer === targetPlayer &&
+            e.remainingTurns > 0
+        );
+        if (!stillHidden) {
+          for (const u of Object.values(draft.units)) {
+            if (u.owner === targetPlayer) {
+              u.hiddenByTwoDrive = false;
+              u.revealedByPaidHype = false;
+            }
+          }
+        }
+      }
 
       // Expire unit-scoped effects
       for (const u of Object.values(draft.units)) {
@@ -1911,19 +1954,18 @@ export function applyAction(
       draft.turnNumber += 1;
       draft.activePlayer = nextPlayer;
 
-      // Check Hyperscale revert safety at start of turn (still 0H after prev turn)
-      checkHyperscaleRevert(draft, batch, nextPlayer);
-
       let rng: RngCursor = { state: draft.rngState, seq: draft.rngSeq };
       rng = triggerTurnStartSystems(draft, batch, nextPlayer, rng);
       draft.rngState = rng.state;
       draft.rngSeq = rng.seq;
 
-      emitEvent(draft, batch, {
-        type: 'TURN_START',
-        player: nextPlayer,
-        message: `Round ${draft.round} — ${nextPlayer.toUpperCase()} turn begins.`,
-      });
+      if (draft.phase !== 'FINISHED') {
+        emitEvent(draft, batch, {
+          type: 'TURN_START',
+          player: nextPlayer,
+          message: `Round ${draft.round} — ${nextPlayer.toUpperCase()} turn begins.`,
+        });
+      }
 
       return commit(draft, batch);
     }

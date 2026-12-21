@@ -2,30 +2,86 @@
  * Nasdaqia Tactics Online v1 — Root App Shell
  */
 
-import React from 'react';
-import {
-  BattleClashModal,
-  EventBanner,
-  HyperscaleCutIn,
-} from './ui/battle';
+import React, { Suspense, lazy } from 'react';
 import { GameStoreProvider, useGameStore } from './state/gameStore';
-import { AccountModal } from './ui/AccountModal';
-import { ArmyBuilderScreen } from './ui/ArmyBuilderScreen';
-import { CodexScreen } from './ui/CodexScreen';
-import { DraftScreen } from './ui/DraftScreen';
 import { EnterExchangeScreen } from './ui/EnterExchangeScreen';
-import { HelpModal } from './ui/HelpModal';
-import { JukeboxScreen } from './ui/JukeboxScreen';
-import { MatchHUD } from './ui/MatchHUD';
-import { MatchSetupModal } from './ui/MatchSetupModal';
-import { OnlineLobbyModal } from './ui/OnlineLobbyModal';
 import { PrivacyCurtain } from './ui/PrivacyCurtain';
-import { RankedPlaylistModal } from './ui/RankedPlaylistModal';
-import { RankingsModal } from './ui/RankingsModal';
-import { ReplayViewerScreen } from './ui/ReplayViewerScreen';
-import { SettingsDrawer } from './ui/SettingsDrawer';
 import { TitleScreen } from './ui/TitleScreen';
 import { TutorialCoach } from './ui/TutorialCoach';
+
+// Lazy-loaded secondary screens (keeps Three.js, src/render, and heavy screens off initial bundle)
+const DraftScreen = lazy(() =>
+  import('./ui/DraftScreen').then((m) => ({ default: m.DraftScreen }))
+);
+const MatchHUD = lazy(() =>
+  import('./ui/MatchHUD').then((m) => ({ default: m.MatchHUD }))
+);
+const ArmyBuilderScreen = lazy(() =>
+  import('./ui/ArmyBuilderScreen').then((m) => ({ default: m.ArmyBuilderScreen }))
+);
+const CodexScreen = lazy(() =>
+  import('./ui/CodexScreen').then((m) => ({ default: m.CodexScreen }))
+);
+const JukeboxScreen = lazy(() =>
+  import('./ui/JukeboxScreen').then((m) => ({ default: m.JukeboxScreen }))
+);
+const ReplayViewerScreen = lazy(() =>
+  import('./ui/ReplayViewerScreen').then((m) => ({ default: m.ReplayViewerScreen }))
+);
+
+// Lazy-loaded modals & drawers (fetched only when opened)
+const MatchSetupModal = lazy(() =>
+  import('./ui/MatchSetupModal').then((m) => ({ default: m.MatchSetupModal }))
+);
+const OnlineLobbyModal = lazy(() =>
+  import('./ui/OnlineLobbyModal').then((m) => ({ default: m.OnlineLobbyModal }))
+);
+const RankingsModal = lazy(() =>
+  import('./ui/RankingsModal').then((m) => ({ default: m.RankingsModal }))
+);
+const RankedPlaylistModal = lazy(() =>
+  import('./ui/RankedPlaylistModal').then((m) => ({ default: m.RankedPlaylistModal }))
+);
+const AccountModal = lazy(() =>
+  import('./ui/AccountModal').then((m) => ({ default: m.AccountModal }))
+);
+const SettingsDrawer = lazy(() =>
+  import('./ui/SettingsDrawer').then((m) => ({ default: m.SettingsDrawer }))
+);
+const HelpModal = lazy(() =>
+  import('./ui/HelpModal').then((m) => ({ default: m.HelpModal }))
+);
+
+// Lazy-loaded battle theater overlays (fetched only when triggered)
+const BattleClashModal = lazy(() =>
+  import('./ui/battle/BattleClashModal').then((m) => ({ default: m.BattleClashModal }))
+);
+const HyperscaleCutIn = lazy(() =>
+  import('./ui/battle/HyperscaleCutIn').then((m) => ({ default: m.HyperscaleCutIn }))
+);
+const EventBanner = lazy(() =>
+  import('./ui/battle/EventBanner').then((m) => ({ default: m.EventBanner }))
+);
+
+const ScreenLoadingFallback: React.FC = () => (
+  <div
+    className="app-root"
+    style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+    }}
+  >
+    <div
+      className="font-mono text-hype"
+      style={{ fontSize: 'var(--type-micro)', letterSpacing: '0.16em' }}
+    >
+      LOADING EXCHANGE FLOOR…
+    </div>
+  </div>
+);
 
 const AppContent: React.FC = () => {
   const {
@@ -34,6 +90,13 @@ const AppContent: React.FC = () => {
     hasEnteredExchange,
     screen,
     setScreen,
+    setupModalOpen,
+    onlineModalOpen,
+    rankingsModalOpen,
+    rankedPlaylistModalTrack,
+    accountModalOpen,
+    helpOpen,
+    activeDrawer,
     prefs,
     activeClash,
     dismissClash,
@@ -69,6 +132,15 @@ const AppContent: React.FC = () => {
     );
   }
 
+  // PF-06: Render EnterExchangeScreen immediately on mount without gating behind !ready
+  if (!hasEnteredExchange) {
+    return (
+      <div className="app-root">
+        <EnterExchangeScreen />
+      </div>
+    );
+  }
+
   if (!ready) {
     return (
       <div
@@ -100,63 +172,67 @@ const AppContent: React.FC = () => {
     );
   }
 
-  if (!hasEnteredExchange) {
-    return (
-      <div className="app-root">
-        <EnterExchangeScreen />
-      </div>
-    );
-  }
-
   return (
     <div className="app-root">
       {screen === 'title' && <TitleScreen />}
-      {screen === 'draft' && <DraftScreen />}
-      {screen === 'match' && <MatchHUD />}
-      {screen === 'builder' && <ArmyBuilderScreen />}
-      {screen === 'codex' && <CodexScreen />}
-      {screen === 'jukebox' && <JukeboxScreen />}
-      {screen === 'replay' && <ReplayViewerScreen />}
+      <Suspense fallback={<ScreenLoadingFallback />}>
+        {screen === 'draft' && <DraftScreen />}
+        {screen === 'match' && <MatchHUD />}
+        {screen === 'builder' && <ArmyBuilderScreen />}
+        {screen === 'codex' && <CodexScreen />}
+        {screen === 'jukebox' && <JukeboxScreen />}
+        {screen === 'replay' && <ReplayViewerScreen />}
+      </Suspense>
 
       {/* Persistent Modals & Drawers */}
-      <MatchSetupModal />
-      <OnlineLobbyModal />
-      <RankingsModal />
-      <RankedPlaylistModal />
-      <AccountModal />
-      <SettingsDrawer />
-      <HelpModal />
+      <Suspense fallback={null}>
+        {setupModalOpen && <MatchSetupModal />}
+        {onlineModalOpen && <OnlineLobbyModal />}
+        {rankingsModalOpen && <RankingsModal />}
+        {Boolean(rankedPlaylistModalTrack) && <RankedPlaylistModal />}
+        {accountModalOpen && <AccountModal />}
+        {activeDrawer === 'settings' && <SettingsDrawer />}
+        {helpOpen && <HelpModal />}
+      </Suspense>
       <PrivacyCurtain />
       <TutorialCoach />
 
       {/* Battle Theater Overlays */}
-      <BattleClashModal
-        data={activeClash}
-        speed={prefs.vignetteSpeed}
-        reducedMotion={prefs.reducedMotion}
-        onComplete={dismissClash}
-        onSkip={dismissClash}
-      />
-      <HyperscaleCutIn
-        data={activeCutIn}
-        speed={prefs.vignetteSpeed}
-        reducedMotion={prefs.reducedMotion}
-        onComplete={dismissCutIn}
-        onSkip={dismissCutIn}
-      />
-      <EventBanner
-        data={activeBanner}
-        speed={prefs.vignetteSpeed}
-        reducedMotion={prefs.reducedMotion}
-        onDismiss={dismissBanner}
-        onRematch={() => void startMatch()}
-        onViewReplay={() => {
-          if (currentReplayLog) setActiveReplayToView(currentReplayLog);
-          dismissBanner();
-          setScreen('replay');
-        }}
-        onReturnToLobby={leaveMatchToTitle}
-      />
+      <Suspense fallback={null}>
+        {activeClash && (
+          <BattleClashModal
+            data={activeClash}
+            speed={prefs.vignetteSpeed}
+            reducedMotion={prefs.reducedMotion}
+            onComplete={dismissClash}
+            onSkip={dismissClash}
+          />
+        )}
+        {activeCutIn && (
+          <HyperscaleCutIn
+            data={activeCutIn}
+            speed={prefs.vignetteSpeed}
+            reducedMotion={prefs.reducedMotion}
+            onComplete={dismissCutIn}
+            onSkip={dismissCutIn}
+          />
+        )}
+        {activeBanner && (
+          <EventBanner
+            data={activeBanner}
+            speed={prefs.vignetteSpeed}
+            reducedMotion={prefs.reducedMotion}
+            onDismiss={dismissBanner}
+            onRematch={() => void startMatch()}
+            onViewReplay={() => {
+              if (currentReplayLog) setActiveReplayToView(currentReplayLog);
+              dismissBanner();
+              setScreen('replay');
+            }}
+            onReturnToLobby={leaveMatchToTitle}
+          />
+        )}
+      </Suspense>
 
       {/* Ephemeral Toast Stack */}
       <div className="toast-container" aria-live="polite">

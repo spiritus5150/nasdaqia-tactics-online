@@ -12,7 +12,6 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
 import { audioEngine, resolveMapMusicTrackId } from '../audio/AudioEngine';
 import {
   DEFAULT_NEW_YEARS_2027_EVENT,
@@ -96,21 +95,6 @@ import type {
   UnitInstance,
   VixRegime,
 } from '../core';
-import {
-  auth,
-  claimTradingLeaderboardUpdate,
-  db,
-  fetchActiveSeasonalEvent,
-  fetchCloudProfile,
-  fetchTopLeaderboard,
-  joinOrCreateRankedQueue,
-  rankedClient,
-  reportRankedMatchOutcome,
-  saveCloudProfile,
-  signInWithGooglePopup,
-  signOutFirebase,
-  syncLeaderboardEntry,
-} from '../firebase';
 import type {
   LeaderboardEntry,
   RankedQueueHandle,
@@ -126,10 +110,9 @@ import type {
   VignetteSpeed,
 } from '../ui/battle/types';
 import { loadDecodedBattleImage, prewarmMatchSprites } from '../ui/battle/spritePreload';
-import { createDailyChallenge, recordDailyChallengeWin } from '../ai';
 import type { DailyChallenge } from '../ai';
-import { parseRoomCodeFromUrl } from '../net';
-import { getAIController } from './aiBridge';
+import type { RichNetTransport } from '../net/TransportAdapter';
+import { ensureAIControllerLoaded, getAIController } from './aiBridge';
 import type { AIDifficulty } from './aiBridge';
 import { getPresetFor } from './presets';
 import { saveReplayToHistory } from './replayStore';
@@ -141,10 +124,85 @@ import {
 import type { SavedArmy } from './savedArmies';
 import { ALPHA_ACTIVE_SUNSET_ID, buildSkillPreview } from './skillPreview';
 import type { TargetingSkillState } from './skillPreview';
-import { createTransport } from './transportBridge';
-import type { NetTransport } from './transportBridge';
+import { createTransportAsync } from './transportBridge';
+import type { NetMessage, NetTransport } from './transportBridge';
 import { TUTORIAL_STEPS } from './tutorialSteps';
 import { FACTION_META } from '../ui/uiIcons';
+
+// Cached dynamic loader so Firebase SDK (~1.6 MB) is never pulled into the initial entry chunk (PF-01 / PF-12)
+let firebaseModPromise: Promise<typeof import('../firebase')> | null = null;
+function loadFirebase(): Promise<typeof import('../firebase')> {
+  if (!firebaseModPromise) {
+    firebaseModPromise = import('../firebase');
+  }
+  return firebaseModPromise;
+}
+
+const ROOM_CODE_URL_REGEX = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
+function parseRoomCodeFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = (params.get('room') ?? '').trim().toUpperCase();
+    return ROOM_CODE_URL_REGEX.test(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+interface PendingTradingClaim {
+  ticketId: string;
+  role: 'host' | 'guest';
+  uid: string;
+}
+
+const PENDING_TRADING_CLAIMS_KEY = 'nasdaqia_pending_trading_claims_v1';
+
+function loadPendingTradingClaims(): PendingTradingClaim[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(PENDING_TRADING_CLAIMS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (c): c is PendingTradingClaim =>
+        Boolean(c) &&
+        typeof c === 'object' &&
+        typeof (c as PendingTradingClaim).ticketId === 'string' &&
+        ((c as PendingTradingClaim).role === 'host' || (c as PendingTradingClaim).role === 'guest') &&
+        typeof (c as PendingTradingClaim).uid === 'string'
+    );
+  } catch {
+    return [];
+  }
+}
+
+function savePendingTradingClaims(claims: PendingTradingClaim[]): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(PENDING_TRADING_CLAIMS_KEY, JSON.stringify(claims.slice(0, 12)));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function addPendingTradingClaim(claim: PendingTradingClaim): void {
+  const existing = loadPendingTradingClaims().filter((c) => c.ticketId !== claim.ticketId);
+  savePendingTradingClaims([claim, ...existing]);
+}
+
+function removePendingTradingClaim(ticketId: string): void {
+  savePendingTradingClaims(loadPendingTradingClaims().filter((c) => c.ticketId !== ticketId));
+}
+
+function isRichNetTransport(t: NetTransport | null): t is RichNetTransport {
+  return Boolean(
+    t &&
+      typeof (t as Partial<RichNetTransport>).onEnvelope === 'function' &&
+      typeof (t as Partial<RichNetTransport>).verifyActionStateHash === 'function'
+  );
+}
 
 export type { TargetingSkillState } from './skillPreview';
 
@@ -455,6 +513,7 @@ export interface GameStoreValue {
   // Responsive & QA prefs
   prefs: UiPrefs;
   updatePrefs: (patch: Partial<UiPrefs>) => void;
+  resetPrefsToDefaults: () => void;
   cycleUiMode: () => void;
   isMobile: boolean;
   isLandscape: boolean;
@@ -467,7 +526,13 @@ export interface GameStoreValue {
   // Match setup & state
   setupConfig: MatchSetupConfig;
   setSetupConfig: (patch: Partial<MatchSetupConfig>) => void;
-  startMatch: (override?: Partial<MatchSetupConfig>) => Promise<void>;
+  startMatch: (
+    override?: Partial<MatchSetupConfig> & {
+      matchSeed?: number;
+      viewerPlayer?: PlayerId;
+      transport?: NetTransport | null;
+    }
+  ) => Promise<void>;
   startQuickSkirmish: () => Promise<void>;
   startRankedSkirmish: (tier: MatchTierId) => Promise<void>;
   startTutorialMatch: () => Promise<void>;
@@ -516,7 +581,7 @@ export interface GameStoreValue {
   boardEvents: BoardVisualEvent[];
 
   // Actions
-  dispatchAction: (action: Action) => { ok: boolean; error?: string };
+  dispatchAction: (action: Action, opts?: { fromRemote?: boolean }) => { ok: boolean; error?: string };
   handleTileClick: (pos: GridPos) => void;
   handleUnitClick: (unitId: string, pos: GridPos) => void;
   submitBlindGoddessPick: (goddessId: string, draftPlayer?: PlayerId) => void;
@@ -757,7 +822,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // Cloud Account, Career Stats, Global Leaderboards & Ranked Online Matchmaking (v1.8)
   const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
-  const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [authLoading, setAuthLoading] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authPopupFallbackUrl, setAuthPopupFallbackUrl] = useState<string | null>(null);
   const [traderHandle, setTraderHandle] = useState<string>(() => loadLocalTraderHandle());
@@ -775,13 +840,28 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const traderHandleRef = useRef<string>(traderHandle);
   traderHandleRef.current = traderHandle;
   const hasCustomHandleRef = useRef<boolean>(false);
+  const cloudProfileHydratedRef = useRef<boolean>(false);
   const careerStatsRef = useRef<PlayerCareerStats>(careerStats);
   careerStatsRef.current = careerStats;
   const authSyncSeqRef = useRef<number>(0);
+  const firebaseAuthStartedRef = useRef<boolean>(false);
+  const firebaseAuthUnsubRef = useRef<(() => void) | null>(null);
+  const matchSeqRef = useRef<number>(0);
+  const mapsByIdRef = useRef<Record<string, MapDef>>(mapsById);
+  mapsByIdRef.current = mapsById;
+  const inFlightMapsRef = useRef<Map<string, Promise<MapDef | null>>>(new Map());
+  const screenRef = useRef<AppScreen>(screen);
+  screenRef.current = screen;
+  const activeDrawerRef = useRef<ActiveDrawer>(activeDrawer);
+  activeDrawerRef.current = activeDrawer;
   const rankedOnlineMatchRef = useRef<RankedOnlineMatchContext | null>(null);
   const rankedQueueHandleRef = useRef<RankedQueueHandle | null>(null);
   const rankedQueueTimerRef = useRef<number | null>(null);
+  const rankedQueueSearchWindowRef = useRef<number>(250);
   const rankedTransportRef = useRef<NetTransport | null>(null);
+  const activeNetTransportRef = useRef<NetTransport | null>(null);
+  const netTransportUnsubsRef = useRef<Array<() => void>>([]);
+  const pendingTicketUnsubRef = useRef<(() => void) | null>(null);
 
   const paperRankBadge = useMemo(
     () => getRankBadgeMeta(rankState.paper, 'paper', rankingConfig),
@@ -975,7 +1055,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    const allowDebugHooks =
+      import.meta.env.DEV ||
+      (typeof window !== 'undefined' &&
+        (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'));
+    if (!allowDebugHooks || typeof window === 'undefined') return;
     type HyperscaleGoddessId = 'APP-GOD-1' | 'MIC-GOD-1' | 'ALP-GOD-1' | 'MET-GOD-1' | 'NIV-GOD-1';
     const GODDESS_FALLBACKS: Readonly<
       Record<HyperscaleGoddessId, { name: string; faction: BattleClashData['defender']['faction'] }>
@@ -1461,6 +1545,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
   const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastsRef = useRef<ToastItem[]>(toasts);
+  toastsRef.current = toasts;
   const toastSeqRef = useRef(1);
   const toastTimersRef = useRef<Map<number, number>>(new Map());
   const dailyChallengeRef = useRef<DailyChallenge | null>(null);
@@ -1470,6 +1556,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       window.clearTimeout(timerId);
     }
     toastTimersRef.current.clear();
+    toastsRef.current = [];
     setToasts([]);
   }, []);
 
@@ -1486,39 +1573,79 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const cleanText = text.trim();
     if (!cleanText) return;
     const id = toastSeqRef.current++;
-    setToasts((prev) => {
-      const kept: ToastItem[] = [];
-      for (const t of prev) {
-        if (t.text === cleanText && t.kind === kind) {
-          const oldTimer = toastTimersRef.current.get(t.id);
-          if (oldTimer !== undefined) {
-            window.clearTimeout(oldTimer);
-            toastTimersRef.current.delete(t.id);
-          }
-        } else {
-          kept.push(t);
+
+    // Perform timer cleanup outside React state updater (SN-18)
+    const prev = toastsRef.current;
+    const kept: ToastItem[] = [];
+    for (const t of prev) {
+      if (t.text === cleanText && t.kind === kind) {
+        const oldTimer = toastTimersRef.current.get(t.id);
+        if (oldTimer !== undefined) {
+          window.clearTimeout(oldTimer);
+          toastTimersRef.current.delete(t.id);
         }
+      } else {
+        kept.push(t);
       }
-      // Keep at most 3 simultaneous toasts; cancel timers for any evicted older ones
-      const overflowCount = Math.max(0, kept.length - 2);
-      for (let i = 0; i < overflowCount; i++) {
-        const evicted = kept[i];
-        const evictedTimer = toastTimersRef.current.get(evicted.id);
-        if (evictedTimer !== undefined) {
-          window.clearTimeout(evictedTimer);
-          toastTimersRef.current.delete(evicted.id);
-        }
+    }
+    const overflowCount = Math.max(0, kept.length - 2);
+    for (let i = 0; i < overflowCount; i++) {
+      const evicted = kept[i];
+      const evictedTimer = toastTimersRef.current.get(evicted.id);
+      if (evictedTimer !== undefined) {
+        window.clearTimeout(evictedTimer);
+        toastTimersRef.current.delete(evicted.id);
       }
-      return [...kept.slice(-2), { id, text: cleanText, kind }];
-    });
+    }
+    const nextToasts = [...kept.slice(-2), { id, text: cleanText, kind }];
+    toastsRef.current = nextToasts;
+    setToasts(nextToasts);
+
     const timerId = window.setTimeout(() => {
       toastTimersRef.current.delete(id);
-      setToasts((prev) => prev.filter((t) => t.id !== id));
+      setToasts((cur) => {
+        const filtered = cur.filter((t) => t.id !== id);
+        toastsRef.current = filtered;
+        return filtered;
+      });
     }, 2900);
     toastTimersRef.current.set(id, timerId);
   }, []);
 
-  // --- Firebase Auth, Cross-Device Cloud Sync & Global Leaderboards (v1.8) ---
+  // --- Firebase Auth, Cross-Device Cloud Sync & Global Leaderboards (v1.8, lazy-loaded for PF-01/PF-12) ---
+  const buildLeaderboardEntryInput = useCallback(
+    (opts: {
+      uid: string;
+      handle: string;
+      rank: PlayerRankState;
+      career: PlayerCareerStats;
+    }) => {
+      const cfg = rankingConfigRef.current;
+      const paperBadge = getRankBadgeMeta(opts.rank.paper, 'paper', cfg);
+      const tradingBadge = getRankBadgeMeta(opts.rank.trading, 'trading', cfg);
+      return {
+        uid: opts.uid,
+        traderHandle: sanitizeTraderHandle(opts.handle),
+        paperShares: opts.rank.paper.shares,
+        paperTierId: paperBadge.tierId,
+        paperWins: opts.rank.paper.wins,
+        paperLosses: opts.rank.paper.losses,
+        paperGames: opts.rank.paper.gamesPlayed,
+        paperStreak: opts.rank.paper.streak,
+        tradingShares: opts.rank.trading.shares,
+        tradingTierId: tradingBadge.tierId,
+        tradingInPlacement: tradingBadge.inPlacement,
+        tradingWins: opts.rank.trading.wins,
+        tradingLosses: opts.rank.trading.losses,
+        tradingGames: opts.rank.trading.gamesPlayed,
+        tradingStreak: opts.rank.trading.streak,
+        favoriteGoddess: getFavoriteGoddess(opts.career),
+        totalMatches: opts.career.totalMatches,
+      };
+    },
+    []
+  );
+
   const syncCloudProgress = useCallback(
     async (opts: {
       user: AuthUserSummary;
@@ -1530,15 +1657,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       createIfMissing?: boolean;
     }): Promise<void> => {
       const { user, rank, career, handle, hasCustomHandle } = opts;
-      const cfg = rankingConfigRef.current;
       const armiesList = opts.armies ?? loadSavedArmies();
       const safeHandle = sanitizeTraderHandle(handle);
+      const fb = await loadFirebase();
 
-      const paperBadge = getRankBadgeMeta(rank.paper, 'paper', cfg);
-      const tradingBadge = getRankBadgeMeta(rank.trading, 'trading', cfg);
-      const favoriteGoddess = getFavoriteGoddess(career);
-
-      await saveCloudProfile(
+      await fb.saveCloudProfile(
         user.uid,
         {
           uid: user.uid,
@@ -1552,36 +1675,22 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         opts.createIfMissing ?? true
       );
 
-      await syncLeaderboardEntry(user.uid, {
-        uid: user.uid,
-        traderHandle: safeHandle,
-        paperShares: rank.paper.shares,
-        paperTierId: paperBadge.tierId,
-        paperWins: rank.paper.wins,
-        paperLosses: rank.paper.losses,
-        paperGames: rank.paper.gamesPlayed,
-        paperStreak: rank.paper.streak,
-        tradingShares: rank.trading.shares,
-        tradingTierId: tradingBadge.tierId,
-        tradingInPlacement: tradingBadge.inPlacement,
-        tradingWins: rank.trading.wins,
-        tradingLosses: rank.trading.losses,
-        tradingGames: rank.trading.gamesPlayed,
-        tradingStreak: rank.trading.streak,
-        favoriteGoddess,
-        totalMatches: career.totalMatches,
-      });
+      await fb.syncLeaderboardEntry(
+        user.uid,
+        buildLeaderboardEntryInput({ uid: user.uid, handle: safeHandle, rank, career })
+      );
     },
-    []
+    [buildLeaderboardEntryInput]
   );
 
   const refreshLeaderboards = useCallback(async (): Promise<void> => {
     setLeaderboardLoading(true);
     setLeaderboardError(null);
     try {
+      const fb = await loadFirebase();
       const [paper, trading] = await Promise.all([
-        fetchTopLeaderboard('paper', 50),
-        fetchTopLeaderboard('trading', 50),
+        fb.fetchTopLeaderboard('paper', 50),
+        fb.fetchTopLeaderboard('trading', 50),
       ]);
       setLeaderboardPaper(paper);
       setLeaderboardTrading(trading);
@@ -1593,11 +1702,67 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, []);
 
+  const reconcilePendingTradingClaims = useCallback(
+    async (user: AuthUserSummary): Promise<void> => {
+      const pending = loadPendingTradingClaims().filter((c) => c.uid === user.uid);
+      if (pending.length === 0) return;
+      try {
+        const fb = await loadFirebase();
+        let anyClaimed = false;
+        for (const item of pending) {
+          try {
+            const ticket = await fb.fetchRankedTicket(item.ticketId);
+            if (!ticket || ticket.status === 'cancelled' || ticket.status === 'disputed') {
+              removePendingTradingClaim(item.ticketId);
+              continue;
+            }
+            if (ticket.status === 'completed') {
+              const ok = await fb.claimTradingLeaderboardUpdate({
+                uid: user.uid,
+                ticketId: item.ticketId,
+                role: item.role,
+                entryInput: buildLeaderboardEntryInput({
+                  uid: user.uid,
+                  handle: traderHandleRef.current,
+                  rank: rankStateRef.current,
+                  career: careerStatsRef.current,
+                }),
+              });
+              if (ok) {
+                removePendingTradingClaim(item.ticketId);
+                anyClaimed = true;
+              }
+            }
+          } catch {
+            // Keep pending for next reconciliation attempt
+          }
+        }
+        if (anyClaimed) {
+          void refreshLeaderboards();
+        }
+      } catch {
+        // Non-fatal
+      }
+    },
+    [buildLeaderboardEntryInput, refreshLeaderboards]
+  );
+
   const stopRankedQueueTimer = useCallback(() => {
     if (rankedQueueTimerRef.current !== null) {
       window.clearInterval(rankedQueueTimerRef.current);
       rankedQueueTimerRef.current = null;
     }
+  }, []);
+
+  const detachNetTransportListeners = useCallback(() => {
+    for (const unsub of netTransportUnsubsRef.current) {
+      try {
+        unsub();
+      } catch {
+        // Ignore teardown errors
+      }
+    }
+    netTransportUnsubsRef.current = [];
   }, []);
 
   const cancelRankedOnlineQueue = useCallback(async (): Promise<void> => {
@@ -1611,6 +1776,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         // Best-effort ticket cancellation
       }
     }
+    detachNetTransportListeners();
     if (rankedTransportRef.current) {
       try {
         rankedTransportRef.current.disconnect();
@@ -1619,13 +1785,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       rankedTransportRef.current = null;
     }
+    activeNetTransportRef.current = null;
     rankedOnlineMatchRef.current = null;
     setRankedQueueState(IDLE_RANKED_QUEUE_STATE);
-  }, [stopRankedQueueTimer]);
+  }, [detachNetTransportListeners, stopRankedQueueTimer]);
 
   useEffect(() => {
     return () => {
       stopRankedQueueTimer();
+      detachNetTransportListeners();
+      if (pendingTicketUnsubRef.current) {
+        pendingTicketUnsubRef.current();
+        pendingTicketUnsubRef.current = null;
+      }
       const handle = rankedQueueHandleRef.current;
       rankedQueueHandleRef.current = null;
       if (handle) {
@@ -1639,114 +1811,151 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         rankedTransportRef.current = null;
       }
-    };
-  }, [stopRankedQueueTimer]);
-
-  useEffect(() => {
-    let alive = true;
-    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
-      const seq = ++authSyncSeqRef.current;
-      if (!fbUser) {
-        authUserRef.current = null;
-        hasCustomHandleRef.current = false;
-        setAuthUser(null);
-        setAuthLoading(false);
-        setHandleLocked(false);
-        setNeedsHandleSetup(false);
-        return;
+      activeNetTransportRef.current = null;
+      if (firebaseAuthUnsubRef.current) {
+        firebaseAuthUnsubRef.current();
+        firebaseAuthUnsubRef.current = null;
       }
-
-      const summary: AuthUserSummary = {
-        uid: fbUser.uid,
-        email: fbUser.email ?? null,
-        displayName: fbUser.displayName ?? null,
-        photoURL: fbUser.photoURL ?? null,
-      };
-      authUserRef.current = summary;
-      setAuthUser(summary);
-      setAuthError(null);
-      setAuthPopupFallbackUrl(null);
-      setAuthLoading(false);
-
-      void (async () => {
-        void fetchActiveSeasonalEvent(db)
-          .then((ev) => {
-            if (alive) setActiveSeasonalEvent(ev);
-          })
-          .catch(() => {});
-
-        try {
-          const cloud = await fetchCloudProfile(summary.uid);
-          if (!alive || authSyncSeqRef.current !== seq) return;
-
-          const cfg = rankingConfigRef.current;
-          const localRank = ensureCurrentQuarterSeason(rankStateRef.current, new Date(), cfg).state;
-          const cloudRank = cloud ? parseCloudRankState(cloud.rankStateJson, cfg) : null;
-          const mergedRank = cloudRank
-            ? ensureCurrentQuarterSeason(mergeRankStates(localRank, cloudRank), new Date(), cfg).state
-            : localRank;
-
-          const localCareer = careerStatsRef.current;
-          const cloudCareer = cloud ? parseCloudCareerStats(cloud.careerStatsJson) : null;
-          const mergedCareer = cloudCareer
-            ? mergeCareerStats(localCareer, cloudCareer)
-            : localCareer;
-
-          const cloudArmies = cloud ? parseSavedArmiesJson(cloud.savedArmiesJson) : [];
-          const mergedArmies = mergeAndPersistSavedArmies(cloudArmies);
-
-          rankStateRef.current = mergedRank;
-          setRankState(mergedRank);
-          saveRankState(mergedRank);
-
-          careerStatsRef.current = mergedCareer;
-          setCareerStats(mergedCareer);
-          saveCareerStats(mergedCareer);
-
-          const hasCustom = Boolean(cloud?.hasCustomHandle);
-          const resolvedHandle = hasCustom && cloud
-            ? sanitizeTraderHandle(cloud.traderHandle)
-            : sanitizeTraderHandle(summary.displayName || cloud?.traderHandle || 'Trader');
-
-          traderHandleRef.current = resolvedHandle;
-          hasCustomHandleRef.current = hasCustom;
-          setTraderHandle(resolvedHandle);
-          saveLocalTraderHandle(resolvedHandle);
-          setHandleLocked(hasCustom);
-          setNeedsHandleSetup(!hasCustom);
-
-          await syncCloudProgress({
-            user: summary,
-            rank: mergedRank,
-            career: mergedCareer,
-            handle: resolvedHandle,
-            hasCustomHandle: hasCustom,
-            armies: mergedArmies,
-            createIfMissing: true,
-          });
-
-          if (!alive || authSyncSeqRef.current !== seq) return;
-          void refreshLeaderboards();
-        } catch (err) {
-          if (!alive || authSyncSeqRef.current !== seq) return;
-          const msg = err instanceof Error ? err.message : 'Cloud profile sync failed.';
-          setAuthError(msg);
-          pushToast('Cloud sync unavailable — playing with local profile.', 'warn');
-        }
-      })();
-    });
-
-    return () => {
-      alive = false;
-      unsubscribe();
     };
-  }, [pushToast, refreshLeaderboards, syncCloudProgress]);
+  }, [detachNetTransportListeners, stopRankedQueueTimer]);
+
+  const ensureFirebaseAuthInit = useCallback(() => {
+    if (firebaseAuthStartedRef.current) return;
+    firebaseAuthStartedRef.current = true;
+    let alive = true;
+    setAuthLoading(true);
+
+    void loadFirebase()
+      .then((fb) => {
+        if (!alive) return;
+        const unsubscribe = fb.subscribeToAuthState((fbUser) => {
+          const seq = ++authSyncSeqRef.current;
+          if (!fbUser) {
+            authUserRef.current = null;
+            hasCustomHandleRef.current = false;
+            cloudProfileHydratedRef.current = false;
+            setAuthUser(null);
+            setAuthLoading(false);
+            setHandleLocked(false);
+            setNeedsHandleSetup(false);
+            return;
+          }
+
+          const summary: AuthUserSummary = {
+            uid: fbUser.uid,
+            email: fbUser.email ?? null,
+            displayName: fbUser.displayName ?? null,
+            photoURL: fbUser.photoURL ?? null,
+          };
+          authUserRef.current = summary;
+          cloudProfileHydratedRef.current = false;
+          setAuthUser(summary);
+          setAuthError(null);
+          setAuthPopupFallbackUrl(null);
+          setAuthLoading(false);
+
+          void (async () => {
+            void fb
+              .fetchActiveSeasonalEvent(fb.db)
+              .then((ev) => {
+                if (alive) setActiveSeasonalEvent(ev);
+              })
+              .catch(() => {});
+
+            try {
+              const cloud = await fb.fetchCloudProfile(summary.uid);
+              if (!alive || authSyncSeqRef.current !== seq) return;
+
+              const cfg = rankingConfigRef.current;
+              const localRank = ensureCurrentQuarterSeason(rankStateRef.current, new Date(), cfg).state;
+              const cloudRank = cloud ? parseCloudRankState(cloud.rankStateJson, cfg) : null;
+              const mergedRank = cloudRank
+                ? ensureCurrentQuarterSeason(mergeRankStates(localRank, cloudRank), new Date(), cfg).state
+                : localRank;
+
+              const localCareer = careerStatsRef.current;
+              const cloudCareer = cloud ? parseCloudCareerStats(cloud.careerStatsJson) : null;
+              const mergedCareer = cloudCareer
+                ? mergeCareerStats(localCareer, cloudCareer)
+                : localCareer;
+
+              const cloudArmies = cloud ? parseSavedArmiesJson(cloud.savedArmiesJson) : [];
+              const mergedArmies = mergeAndPersistSavedArmies(cloudArmies);
+
+              rankStateRef.current = mergedRank;
+              setRankState(mergedRank);
+              saveRankState(mergedRank);
+
+              careerStatsRef.current = mergedCareer;
+              setCareerStats(mergedCareer);
+              saveCareerStats(mergedCareer);
+
+              const hasCustom = Boolean(cloud?.hasCustomHandle);
+              const resolvedHandle =
+                hasCustom && cloud
+                  ? sanitizeTraderHandle(cloud.traderHandle)
+                  : sanitizeTraderHandle(summary.displayName || cloud?.traderHandle || 'Trader');
+
+              traderHandleRef.current = resolvedHandle;
+              hasCustomHandleRef.current = hasCustom;
+              cloudProfileHydratedRef.current = true;
+              setTraderHandle(resolvedHandle);
+              saveLocalTraderHandle(resolvedHandle);
+              setHandleLocked(hasCustom);
+              setNeedsHandleSetup(!hasCustom);
+
+              await syncCloudProgress({
+                user: summary,
+                rank: mergedRank,
+                career: mergedCareer,
+                handle: resolvedHandle,
+                hasCustomHandle: hasCustom,
+                armies: mergedArmies,
+                createIfMissing: true,
+              });
+
+              if (!alive || authSyncSeqRef.current !== seq) return;
+              void reconcilePendingTradingClaims(summary);
+              void refreshLeaderboards();
+            } catch (err) {
+              cloudProfileHydratedRef.current = true;
+              if (!alive || authSyncSeqRef.current !== seq) return;
+              const msg = err instanceof Error ? err.message : 'Cloud profile sync failed.';
+              setAuthError(msg);
+              pushToast('Cloud sync unavailable — playing with local profile.', 'warn');
+            }
+          })();
+        });
+        firebaseAuthUnsubRef.current = () => {
+          alive = false;
+          unsubscribe();
+        };
+      })
+      .catch(() => {
+        setAuthLoading(false);
+      });
+  }, [pushToast, reconcilePendingTradingClaims, refreshLeaderboards, syncCloudProgress]);
+
+  // Defer Firebase SDK dynamic import strictly until Enter Exchange or cloud modal interaction (PF-01 / PF-12)
+  useEffect(() => {
+    if (hasEnteredExchange || accountModalOpen || rankingsModalOpen || rankedPlaylistModalTrack !== null) {
+      ensureFirebaseAuthInit();
+    }
+  }, [
+    accountModalOpen,
+    ensureFirebaseAuthInit,
+    hasEnteredExchange,
+    rankedPlaylistModalTrack,
+    rankingsModalOpen,
+  ]);
 
   const signInWithGoogle = useCallback(async (): Promise<boolean> => {
+    ensureFirebaseAuthInit();
     setAuthError(null);
     setAuthPopupFallbackUrl(null);
     try {
-      const res = await signInWithGooglePopup();
+      const fb = await loadFirebase();
+      const res = await fb.signInWithGooglePopup();
       if (res.user) {
         const summary: AuthUserSummary = {
           uid: res.user.uid,
@@ -1773,14 +1982,16 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       pushToast(msg, 'error');
       return false;
     }
-  }, [pushToast]);
+  }, [ensureFirebaseAuthInit, pushToast]);
 
   const signOutUser = useCallback(async (): Promise<void> => {
     await cancelRankedOnlineQueue();
     try {
-      await signOutFirebase();
+      const fb = await loadFirebase();
+      await fb.signOutFirebase();
       authUserRef.current = null;
       hasCustomHandleRef.current = false;
+      cloudProfileHydratedRef.current = false;
       setAuthUser(null);
       setAuthError(null);
       setAuthPopupFallbackUrl(null);
@@ -1810,42 +2021,91 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       const nextHandle = validation.handle;
       const user = authUserRef.current;
-      if (user && user.uid !== '__mock_test_uid__') {
+
+      // Signed-out users: update local handle without permanently locking (SN-05)
+      if (!user) {
+        traderHandleRef.current = nextHandle;
+        setTraderHandle(nextHandle);
+        saveLocalTraderHandle(nextHandle);
+        pushToast(`Local Trader Handle set to @${nextHandle} (sign in to lock permanently).`, 'info');
+        return { ok: true };
+      }
+
+      if (user.uid !== '__mock_test_uid__') {
+        if (!cloudProfileHydratedRef.current) {
+          return {
+            ok: false,
+            error: 'Cloud profile is still syncing — please wait a moment and try again.',
+          };
+        }
+
+        const fb = await loadFirebase();
+        // Step 1: Commit permanent handle lock to users_private/{uid} first (SN-05)
         try {
-          await syncCloudProgress({
-            user,
-            rank: rankStateRef.current,
-            career: careerStatsRef.current,
-            handle: nextHandle,
-            hasCustomHandle: true,
-          });
+          await fb.saveCloudProfile(
+            user.uid,
+            {
+              uid: user.uid,
+              email: user.email ?? '',
+              traderHandle: nextHandle,
+              hasCustomHandle: true,
+              rankStateJson: JSON.stringify(rankStateRef.current),
+              careerStatsJson: JSON.stringify(careerStatsRef.current),
+              savedArmiesJson: JSON.stringify(loadSavedArmies()),
+            },
+            true
+          );
           setAuthError(null);
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Failed to save handle to cloud.';
           setAuthError(msg);
           return { ok: false, error: msg };
         }
+
+        // Lock local state immediately once saveCloudProfile succeeds (SN-05)
+        traderHandleRef.current = nextHandle;
+        hasCustomHandleRef.current = true;
+        setTraderHandle(nextHandle);
+        saveLocalTraderHandle(nextHandle);
+        setHandleLocked(true);
+        setNeedsHandleSetup(false);
+
+        // Step 2: Best-effort leaderboard update (never rolls back permanent lock)
+        try {
+          await fb.syncLeaderboardEntry(
+            user.uid,
+            buildLeaderboardEntryInput({
+              uid: user.uid,
+              handle: nextHandle,
+              rank: rankStateRef.current,
+              career: careerStatsRef.current,
+            })
+          );
+          void refreshLeaderboards();
+        } catch {
+          // Non-fatal: next sync will update leaderboard handle
+        }
+
+        pushToast(`Permanent Trader Handle locked: @${nextHandle}`, 'bull');
+        return { ok: true };
       }
 
+      // Mock QA test account path
       traderHandleRef.current = nextHandle;
       hasCustomHandleRef.current = true;
       setTraderHandle(nextHandle);
       saveLocalTraderHandle(nextHandle);
       setHandleLocked(true);
       setNeedsHandleSetup(false);
-      if (user && user.uid !== '__mock_test_uid__') {
-        void refreshLeaderboards();
-      }
-
       pushToast(`Permanent Trader Handle locked: @${nextHandle}`, 'bull');
       return { ok: true };
     },
-    [pushToast, refreshLeaderboards, syncCloudProgress]
+    [buildLeaderboardEntryInput, pushToast, refreshLeaderboards]
   );
 
   const syncSavedArmiesNow = useCallback(async (): Promise<void> => {
     const user = authUserRef.current;
-    if (!user) return;
+    if (!user || !cloudProfileHydratedRef.current) return;
     try {
       await syncCloudProgress({
         user,
@@ -1868,11 +2128,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       try {
         const [canonical, themesRes, spritesRes, market, rankCfgRes] = await Promise.all([
           loadCanonicalData(),
-          fetch(assetUrl('data/map_themes.json?v=1.14.0'), { cache: 'no-cache' }).then((r) => {
+          fetch(assetUrl('data/map_themes.json')).then((r) => {
             if (!r.ok) throw new Error(`map_themes.json HTTP ${r.status}`);
             return r.json() as Promise<MapThemesFile>;
           }),
-          fetch(assetUrl('data/sprite_index.json?v=1.15.0'), { cache: 'no-cache' }).then((r) => {
+          fetch(assetUrl('data/sprite_index.json')).then((r) => {
             if (!r.ok) throw new Error(`sprite_index.json HTTP ${r.status}`);
             return r.json() as Promise<SpriteIndex>;
           }),
@@ -1893,21 +2153,6 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           setRankingConfig(rankCfgRes);
         }
 
-        // Preload default map def (and seasonal Holiday / New Year's boards when active)
-        const [defaultMap, holidayMap, newYearsMap] = await Promise.all([
-          loadMap('medium_ipo_trading_floor').catch(() => null),
-          isSnowSeason() ? loadMap(HOLIDAY_MAP_ID).catch(() => null) : Promise.resolve(null),
-          isNewYearsSeason() ? loadMap(NEW_YEARS_MAP_ID).catch(() => null) : Promise.resolve(null),
-        ]);
-        if (alive && (defaultMap || holidayMap || newYearsMap)) {
-          setMapsById((prev) => ({
-            ...prev,
-            ...(defaultMap ? { [defaultMap.map_id]: defaultMap } : {}),
-            ...(holidayMap ? { [holidayMap.map_id]: holidayMap } : {}),
-            ...(newYearsMap ? { [newYearsMap.map_id]: newYearsMap } : {}),
-          }));
-        }
-
         // Parse shareable ?room=WXYZ query parameter (subpath & alphabet safe)
         if (typeof window !== 'undefined') {
           const room = parseRoomCodeFromUrl();
@@ -1917,7 +2162,24 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           }
         }
 
+        // Mark ready immediately after Wave 1 so startup is never blocked on map JSONs (PF-06)
         setReady(true);
+
+        // Background Wave 2 preload of default + active seasonal boards
+        void Promise.all([
+          loadMap('medium_ipo_trading_floor').catch(() => null),
+          isSnowSeason() ? loadMap(HOLIDAY_MAP_ID).catch(() => null) : Promise.resolve(null),
+          isNewYearsSeason() ? loadMap(NEW_YEARS_MAP_ID).catch(() => null) : Promise.resolve(null),
+        ]).then(([defaultMap, holidayMap, newYearsMap]) => {
+          if (alive && (defaultMap || holidayMap || newYearsMap)) {
+            setMapsById((prev) => ({
+              ...prev,
+              ...(defaultMap ? { [defaultMap.map_id]: defaultMap } : {}),
+              ...(holidayMap ? { [holidayMap.map_id]: holidayMap } : {}),
+              ...(newYearsMap ? { [newYearsMap.map_id]: newYearsMap } : {}),
+            }));
+          }
+        });
       } catch (err) {
         if (!alive) return;
         setLoadError(err instanceof Error ? err.message : String(err));
@@ -1935,6 +2197,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   // Background market feed auto-refresh (never mutates active match's frozen lockedMarketState)
+  // Mounts once via screenRef (SN-21)
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
     let alive = true;
@@ -1974,7 +2237,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     document.addEventListener('visibilitychange', onVisibilityChange);
     const intervalId = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && screen !== 'match') {
+      if (document.visibilityState === 'visible' && screenRef.current !== 'match') {
         void refreshMarket();
       }
     }, POLL_INTERVAL_MS);
@@ -1984,7 +2247,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.clearInterval(intervalId);
     };
-  }, [screen]);
+  }, []);
 
   // --- Unified Responsive Class Resolver (.is-desktop / .is-mobile + QA flags) ---
   useEffect(() => {
@@ -2028,6 +2291,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   }, []);
 
+  const resetPrefsToDefaults = useCallback(() => {
+    const defaults = { ...DEFAULT_UI_PREFS };
+    persistUiPrefs(defaults);
+    setPrefs(defaults);
+  }, []);
+
   const cycleUiMode = useCallback(() => {
     audioEngine.playSfx('sfx_ui_click');
     setPrefs((prev) => {
@@ -2053,43 +2322,49 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     audioEngine.playSfx('sfx_cam_switch');
   }, []);
 
-  // Mutually exclusive drawers
+  // Mutually exclusive drawers (side-effects kept outside state updater for SN-18)
   const openDrawer = useCallback((drawer: ActiveDrawer) => {
-    setActiveDrawer((prev) => {
-      const next = prev === drawer ? null : drawer;
-      if (next !== null) {
-        audioEngine.playSfx('sfx_ui_drawer_open');
-        setUnitSheetState(0);
-        if (hoveredTileRef.current !== null) {
-          hoveredTileRef.current = null;
-          setHoveredTileState(null);
-          setHoveredScreenPos(null);
-        }
-      } else {
-        audioEngine.playSfx('sfx_ui_drawer_close');
+    const next = activeDrawerRef.current === drawer ? null : drawer;
+    activeDrawerRef.current = next;
+    setActiveDrawer(next);
+    if (next !== null) {
+      audioEngine.playSfx('sfx_ui_drawer_open');
+      setUnitSheetState(0);
+      if (hoveredTileRef.current !== null) {
+        hoveredTileRef.current = null;
+        setHoveredTileState(null);
+        setHoveredScreenPos(null);
       }
-      return next;
-    });
+    } else {
+      audioEngine.playSfx('sfx_ui_drawer_close');
+    }
   }, []);
 
   const closeAllDrawers = useCallback(() => {
+    activeDrawerRef.current = null;
     setActiveDrawer(null);
     setHelpOpen(false);
   }, []);
 
-  const ensureMapLoaded = useCallback(
-    async (mapId: string): Promise<MapDef | null> => {
-      if (mapsById[mapId]) return mapsById[mapId];
-      try {
-        const loaded = await loadMap(mapId);
+  const ensureMapLoaded = useCallback(async (mapId: string): Promise<MapDef | null> => {
+    const cached = mapsByIdRef.current[mapId];
+    if (cached) return cached;
+    const existingPromise = inFlightMapsRef.current.get(mapId);
+    if (existingPromise) return existingPromise;
+
+    const promise = loadMap(mapId)
+      .then((loaded) => {
+        mapsByIdRef.current = { ...mapsByIdRef.current, [mapId]: loaded };
         setMapsById((prev) => ({ ...prev, [mapId]: loaded }));
         return loaded;
-      } catch {
-        return null;
-      }
-    },
-    [mapsById]
-  );
+      })
+      .catch(() => null)
+      .finally(() => {
+        inFlightMapsRef.current.delete(mapId);
+      });
+    inFlightMapsRef.current.set(mapId, promise);
+    return promise;
+  }, []);
 
   const setSetupConfig = useCallback((patch: Partial<MatchSetupConfig>) => {
     setSetupConfigState((prev) => ({ ...prev, ...patch }));
@@ -2771,6 +3046,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           });
 
           let bannerRankSummary: EventBannerRankSummary | undefined;
+          let rankedMatchCounted = true;
           const isPaperMode = matchMode === 'ranked_skirmish';
           const isTradingMode = matchMode === 'ranked_online';
           const matchedOnlineOpp = rankedOnlineMatchRef.current;
@@ -2808,6 +3084,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   cfg
                 );
 
+            rankedMatchCounted = recorded.summary.counted;
             rankStateRef.current = recorded.state;
             setRankState(recorded.state);
             saveRankState(recorded.state);
@@ -2816,12 +3093,14 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             if (isPaperMode && authUserRef.current && rankedSkirmishSessionIdRef.current) {
               const sid = rankedSkirmishSessionIdRef.current;
               rankedSkirmishSessionIdRef.current = null;
-              void rankedClient
-                .completeRankedSkirmish({
-                  sessionId: sid,
-                  outcome: matchOutcome,
-                  turnsPlayed: nextState.round,
-                })
+              void loadFirebase()
+                .then((fb) =>
+                  fb.rankedClient.completeRankedSkirmish({
+                    sessionId: sid,
+                    outcome: matchOutcome,
+                    turnsPlayed: nextState.round,
+                  })
+                )
                 .catch(() => {
                   // Graceful fallback on Starter Tier where Cloud Functions v2 are not deployed
                 });
@@ -2904,44 +3183,92 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   // Non-fatal: localStorage already holds updated rank and career stats
                 }
 
-                if (isTradingMode && matchedOnlineOpp) {
+                // Skip outcome/claim when match did not count (Turn-3 guardrail, SN-02)
+                if (isTradingMode && matchedOnlineOpp && rankedMatchCounted) {
                   try {
-                    const outcome = await reportRankedMatchOutcome(matchedOnlineOpp.ticketId, {
+                    const fb = await loadFirebase();
+                    const entryInput = buildLeaderboardEntryInput({
+                      uid: signedInUser.uid,
+                      handle: latestHandle,
+                      rank: latestRank,
+                      career: nextCareer,
+                    });
+                    const outcome = await fb.reportRankedMatchOutcome(matchedOnlineOpp.ticketId, {
                       myUid: signedInUser.uid,
                       winnerUid: viewerWon ? signedInUser.uid : matchedOnlineOpp.opponentUid,
                       isForfeit: winnerReason === 'FORFEIT' && !viewerWon,
                     });
                     if (outcome?.status === 'completed') {
-                      const cfg = rankingConfigRef.current;
-                      const paperBadge = getRankBadgeMeta(latestRank.paper, 'paper', cfg);
-                      const tradingBadge = getRankBadgeMeta(latestRank.trading, 'trading', cfg);
-                      await claimTradingLeaderboardUpdate({
+                      const claimed = await fb.claimTradingLeaderboardUpdate({
                         uid: signedInUser.uid,
                         ticketId: matchedOnlineOpp.ticketId,
                         role: matchedOnlineOpp.role,
-                        entryInput: {
-                          uid: signedInUser.uid,
-                          traderHandle: sanitizeTraderHandle(latestHandle),
-                          paperShares: latestRank.paper.shares,
-                          paperTierId: paperBadge.tierId,
-                          paperWins: latestRank.paper.wins,
-                          paperLosses: latestRank.paper.losses,
-                          paperGames: latestRank.paper.gamesPlayed,
-                          paperStreak: latestRank.paper.streak,
-                          tradingShares: latestRank.trading.shares,
-                          tradingTierId: tradingBadge.tierId,
-                          tradingInPlacement: tradingBadge.inPlacement,
-                          tradingWins: latestRank.trading.wins,
-                          tradingLosses: latestRank.trading.losses,
-                          tradingGames: latestRank.trading.gamesPlayed,
-                          tradingStreak: latestRank.trading.streak,
-                          favoriteGoddess: getFavoriteGoddess(nextCareer),
-                          totalMatches: nextCareer.totalMatches,
-                        },
+                        entryInput,
                       });
+                      if (claimed) {
+                        removePendingTradingClaim(matchedOnlineOpp.ticketId);
+                      }
+                    } else if (outcome?.status === 'pending_outcome') {
+                      // First reporter: persist pending claim and watch ticket until opponent confirms (SN-02)
+                      addPendingTradingClaim({
+                        ticketId: matchedOnlineOpp.ticketId,
+                        role: matchedOnlineOpp.role,
+                        uid: signedInUser.uid,
+                      });
+                      if (pendingTicketUnsubRef.current) {
+                        pendingTicketUnsubRef.current();
+                        pendingTicketUnsubRef.current = null;
+                      }
+                      const unsub = fb.subscribeToRankedTicket(
+                        matchedOnlineOpp.ticketId,
+                        (updatedTicket) => {
+                          if (updatedTicket.status === 'completed') {
+                            unsub();
+                            if (pendingTicketUnsubRef.current === unsub) {
+                              pendingTicketUnsubRef.current = null;
+                            }
+                            void fb
+                              .claimTradingLeaderboardUpdate({
+                                uid: signedInUser.uid,
+                                ticketId: matchedOnlineOpp.ticketId,
+                                role: matchedOnlineOpp.role,
+                                entryInput,
+                              })
+                              .then((ok) => {
+                                if (ok) {
+                                  removePendingTradingClaim(matchedOnlineOpp.ticketId);
+                                  void refreshLeaderboards();
+                                }
+                              })
+                              .catch(() => {});
+                          } else if (updatedTicket.status === 'disputed') {
+                            unsub();
+                            if (pendingTicketUnsubRef.current === unsub) {
+                              pendingTicketUnsubRef.current = null;
+                            }
+                            removePendingTradingClaim(matchedOnlineOpp.ticketId);
+                            pushToast(
+                              'Match outcome was disputed by opponent — no Trading Shares awarded.',
+                              'warn'
+                            );
+                          }
+                        }
+                      );
+                      pendingTicketUnsubRef.current = unsub;
+                    } else if (outcome?.status === 'disputed') {
+                      removePendingTradingClaim(matchedOnlineOpp.ticketId);
+                      pushToast(
+                        'Match outcome conflict detected — ticket marked disputed.',
+                        'warn'
+                      );
                     }
                   } catch {
-                    // Non-fatal: outcome confirmation or atomic claim can be retried
+                    // Non-fatal: outcome confirmation or atomic claim can be retried on next sign-in
+                    addPendingTradingClaim({
+                      ticketId: matchedOnlineOpp.ticketId,
+                      role: matchedOnlineOpp.role,
+                      uid: signedInUser.uid,
+                    });
                   }
                 }
 
@@ -2978,6 +3305,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     },
     [
+      buildLeaderboardEntryInput,
       data,
       emitBoardEvent,
       enqueueBanner,
@@ -2999,14 +3327,16 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // --- Central Action Dispatcher ---
   const dispatchAction = useCallback(
-    (action: Action): { ok: boolean; error?: string } => {
+    (action: Action, opts?: { fromRemote?: boolean }): { ok: boolean; error?: string } => {
       const prev = gameStateRef.current;
       if (!prev || !data) return { ok: false, error: 'No active match' };
 
       const res = applyAction(prev, action, data);
       if (!res.ok) {
-        audioEngine.playSfx('sfx_ui_invalid');
-        pushToast(res.message, 'error');
+        if (!opts?.fromRemote) {
+          audioEngine.playSfx('sfx_ui_invalid');
+          pushToast(res.message, 'error');
+        }
         return { ok: false, error: res.message };
       }
 
@@ -3024,37 +3354,62 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         // Optional packet serialization fallback
       }
 
+      const stateHashAfter = res.state.stateHash || computeStateHash(res.state);
       const entry: ReplayActionEntry = {
         seq: res.state.actionSeq,
         player: actorPlayer,
         action,
         packetHex,
-        stateHashAfter: res.state.stateHash || computeStateHash(res.state),
+        stateHashAfter,
         turn: res.state.turnNumber,
         round: res.state.round,
       };
-      replayActionsRef.current = [...replayActionsRef.current, entry];
+      replayActionsRef.current.push(entry);
 
-      const replaySnapshot: ReplayLog = {
-        schemaVersion: '1.0.0',
-        matchId: res.state.matchId,
-        matchSeed: res.state.matchSeed,
-        rules: res.state.rules,
-        lockedMarketState: res.state.lockedMarketState,
-        createdAtIso: res.state.lockedMarketState.updated_at_iso,
-        actions: replayActionsRef.current,
-        finalStateHash: res.state.stateHash,
-        winner: res.state.winner,
-      };
-      setCurrentReplayLog(replaySnapshot);
+      // Transmit local actions over P2P transport without echo loops (SN-01)
+      if (
+        !opts?.fromRemote &&
+        (matchMode === 'online' || matchMode === 'ranked_online') &&
+        activeNetTransportRef.current
+      ) {
+        try {
+          activeNetTransportRef.current.send({
+            type: 'ACTION',
+            action,
+            packetHex,
+            stateHashAfter,
+          });
+        } catch {
+          // Best-effort P2P send
+        }
+      }
+
+      // Build ReplayLog lazily on FINISHED instead of cloning on every action (SN-20)
       if (res.state.phase === 'FINISHED') {
+        const replaySnapshot: ReplayLog = {
+          schemaVersion: '1.0.0',
+          matchId: res.state.matchId,
+          matchSeed: res.state.matchSeed,
+          rules: res.state.rules,
+          lockedMarketState: res.state.lockedMarketState,
+          createdAtIso: res.state.lockedMarketState.updated_at_iso,
+          actions: [...replayActionsRef.current],
+          finalStateHash: res.state.stateHash,
+          winner: res.state.winner,
+        };
+        setCurrentReplayLog(replaySnapshot);
         saveReplayToHistory(replaySnapshot);
         if (matchMode === 'daily' && res.state.winner?.winner === 'p1') {
-          const st = recordDailyChallengeWin(res.state.lockedMarketState.market_date);
-          pushToast(
-            `Daily Challenge cleared! Streak: ${st.currentStreak} (Best: ${st.bestStreak})`,
-            'bull'
-          );
+          const marketDate = res.state.lockedMarketState.market_date;
+          void import('../ai')
+            .then((aiMod) => {
+              const st = aiMod.recordDailyChallengeWin(marketDate);
+              pushToast(
+                `Daily Challenge cleared! Streak: ${st.currentStreak} (Best: ${st.bestStreak})`,
+                'bull'
+              );
+            })
+            .catch(() => {});
         }
       }
 
@@ -3184,25 +3539,156 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [data, enqueueBanner, matchMode, prefs.vignetteSpeed, processEvents, pushToast, setHoveredTile, spriteIndex, viewerPlayer]
   );
 
+  const dispatchActionRef = useRef(dispatchAction);
+  dispatchActionRef.current = dispatchAction;
+
+  const attachNetTransport = useCallback(
+    (transport: NetTransport | null) => {
+      detachNetTransportListeners();
+      activeNetTransportRef.current = transport;
+      if (!transport) return;
+
+      const unsubs: Array<() => void> = [];
+
+      // Play P2P connected SFX when peer links (DI-06)
+      unsubs.push(
+        transport.onStatus((status, detail) => {
+          if (status === 'connected') {
+            audioEngine.playSfx('sfx_p2p_connected');
+          } else if (status === 'disconnected' && detail) {
+            pushToast(detail, 'warn');
+          }
+        })
+      );
+
+      // Apply incoming remote NetMessages without echo loops (SN-01)
+      unsubs.push(
+        transport.onMessage((msg: NetMessage) => {
+          if (msg.type === 'BLIND_PICK_REVEAL') {
+            dispatchActionRef.current(
+              { type: 'PICK_GODDESS', player: msg.player, goddessId: msg.goddessId },
+              { fromRemote: true }
+            );
+          } else if (msg.type === 'DRAFT_SUBMIT') {
+            dispatchActionRef.current(
+              { type: 'SUBMIT_DRAFT', player: msg.player, unitIds: msg.unitIds },
+              { fromRemote: true }
+            );
+          } else if (msg.type === 'ACTION') {
+            const res = dispatchActionRef.current(msg.action, { fromRemote: true });
+            if (res.ok && msg.stateHashAfter && isRichNetTransport(transport)) {
+              const cur = gameStateRef.current;
+              if (cur) {
+                const actualHash = cur.stateHash || computeStateHash(cur);
+                const ok = transport.verifyActionStateHash(
+                  msg.packetHex ?? '',
+                  actualHash,
+                  msg.stateHashAfter,
+                  cur.actionSeq
+                );
+                if (!ok) {
+                  transport.requestResync('State hash mismatch', cur.actionSeq, actualHash);
+                }
+              }
+            }
+          }
+        })
+      );
+
+      // Wire RichNetTransport envelopes for DEPLOY_BATCH & STATE_RESYNC (SN-01)
+      if (isRichNetTransport(transport)) {
+        unsubs.push(
+          transport.onEnvelope((env) => {
+            if (env.type === 'DEPLOY_BATCH') {
+              const payload = env.payload as {
+                player: PlayerId;
+                placements: Array<{ unitId: string; x: number; y: number }>;
+                confirm: boolean;
+              };
+              for (const pl of payload.placements) {
+                dispatchActionRef.current(
+                  { type: 'PLACE_UNIT', player: payload.player, ...pl },
+                  { fromRemote: true }
+                );
+              }
+              if (payload.confirm) {
+                dispatchActionRef.current(
+                  { type: 'CONFIRM_DEPLOY', player: payload.player },
+                  { fromRemote: true }
+                );
+              }
+            } else if (env.type === 'STATE_RESYNC_REQUEST') {
+              const req = env.payload as { player: PlayerId };
+              const cur = gameStateRef.current;
+              if (cur && transport.getRole() === 'host') {
+                transport.sendResyncSnapshot(cur, req.player);
+              }
+            } else if (env.type === 'STATE_RESYNC_SNAPSHOT') {
+              const snap = env.payload as { state: GameState };
+              if (snap.state && snap.state.matchId === gameStateRef.current?.matchId) {
+                gameStateRef.current = snap.state;
+                setGameState(snap.state);
+                pushToast('Board state resynchronized with host.', 'info');
+              }
+            }
+          })
+        );
+        unsubs.push(
+          transport.onStateMismatch((info) => {
+            const cur = gameStateRef.current;
+            if (cur) {
+              transport.requestResync(
+                `Hash mismatch on ${info.actionType}`,
+                cur.actionSeq,
+                cur.stateHash
+              );
+            }
+          })
+        );
+      }
+
+      netTransportUnsubsRef.current = unsubs;
+    },
+    [detachNetTransportListeners, pushToast]
+  );
+
   // --- Start Match Helper ---
   const startMatch = useCallback(
-    async (override?: Partial<MatchSetupConfig>) => {
+    async (
+      override?: Partial<MatchSetupConfig> & {
+        matchSeed?: number;
+        viewerPlayer?: PlayerId;
+        transport?: NetTransport | null;
+      }
+    ) => {
       if (!data || startingMatchRef.current) return;
       startingMatchRef.current = true;
+      const myMatchSeq = ++matchSeqRef.current;
       try {
         const merged: MatchSetupConfig = { ...setupConfig, ...override };
         const feedSnapshot =
           marketFeed?.state ??
           (await loadMarketState()).state;
 
+        // Preload tactical AI asynchronously for vs-AI modes (PF-01)
+        if (
+          merged.mode !== 'hotseat' &&
+          merged.mode !== 'online' &&
+          merged.mode !== 'ranked_online'
+        ) {
+          await ensureAIControllerLoaded();
+        }
+
         let cfg: MatchSetupConfig = merged;
         let seed =
-          ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1;
+          override?.matchSeed ??
+          (((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1);
         let activeChallenge: DailyChallenge | null = null;
         let rankedMeta: ActiveRankedMatchMeta | null = null;
 
         if (merged.mode === 'daily') {
-          activeChallenge = createDailyChallenge(feedSnapshot, data);
+          const aiMod = await import('../ai');
+          activeChallenge = aiMod.createDailyChallenge(feedSnapshot, data);
           seed = activeChallenge.seed;
           cfg = {
             ...merged,
@@ -3278,14 +3764,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         rankedSkirmishSessionIdRef.current = null;
         if (cfg.mode === 'ranked_skirmish' && authUserRef.current) {
-          void rankedClient
-            .startRankedSkirmish({
-              aiDifficulty: rankedMeta?.opponentId ?? cfg.difficulty,
-              mapId: cfg.mapId,
-              mode: 'ranked',
-            })
+          const reqDifficulty = rankedMeta?.opponentId ?? cfg.difficulty;
+          const reqMapId = cfg.mapId;
+          void loadFirebase()
+            .then((fb) =>
+              fb.rankedClient.startRankedSkirmish({
+                aiDifficulty: reqDifficulty,
+                mapId: reqMapId,
+                mode: 'ranked',
+              })
+            )
             .then((res) => {
-              if (res?.sessionId) {
+              // Guard against stale response if user left or started a newer match (SN-18)
+              if (matchSeqRef.current === myMatchSeq && res?.sessionId) {
                 rankedSkirmishSessionIdRef.current = res.sessionId;
               }
             })
@@ -3337,24 +3828,34 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         });
 
         replayActionsRef.current = [];
+        setCurrentReplayLog(null);
         prewarmedKeyRef.current = '';
         hyperscalesThisMatchRef.current = 0;
         recordedCareerMatchIdRef.current = null;
+        recordedRankMatchIdRef.current = null;
         if (cfg.mode !== 'ranked_online') {
           rankedOnlineMatchRef.current = null;
         }
+        if (cfg.mode === 'online' || cfg.mode === 'ranked_online') {
+          attachNetTransport(override?.transport ?? rankedTransportRef.current ?? null);
+        } else {
+          attachNetTransport(null);
+        }
+
+        const initialViewer: PlayerId = override?.viewerPlayer ?? 'p1';
         clearToasts();
         setMatchMode(cfg.mode);
         setGameState(initial);
         gameStateRef.current = initial;
         setParsedMap(parsed);
-        setViewerPlayer('p1');
+        setViewerPlayer(initialViewer);
         setHotseatDraftPlayer('p1');
         setSelectedUnitId(null);
         setHoveredTile(null, null);
         setPendingDeployUnitId(null);
         setTargetingSkill(null);
         setUnitSheetState(0);
+        activeDrawerRef.current = null;
         setActiveDrawer(null);
         setSetupModalOpen(false);
         setOnlineModalOpen(false);
@@ -3381,7 +3882,18 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         startingMatchRef.current = false;
       }
     },
-    [clearTheaterQueues, clearToasts, data, ensureMapLoaded, marketFeed, prefs.vixRegimeOverride, pushToast, setHoveredTile, setupConfig]
+    [
+      attachNetTransport,
+      clearTheaterQueues,
+      clearToasts,
+      data,
+      ensureMapLoaded,
+      marketFeed,
+      prefs.vixRegimeOverride,
+      pushToast,
+      setHoveredTile,
+      setupConfig,
+    ]
   );
 
   const startQuickSkirmish = useCallback(async () => {
@@ -3426,37 +3938,61 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       const mapIdsForTier = Array.from(tierMapSet);
 
+      rankedQueueSearchWindowRef.current = computeRankedSearchWindow(0);
       setRankedQueueState({
         status: 'searching',
         playlistId: tier,
         elapsedSec: 0,
-        searchWindow: computeRankedSearchWindow(0),
+        searchWindow: rankedQueueSearchWindowRef.current,
         opponentHandle: null,
         opponentShares: null,
         roomCode: null,
         error: null,
       });
 
+      const onPageHide = () => {
+        const h = rankedQueueHandleRef.current;
+        if (h) {
+          void h.cancel().catch(() => {});
+        }
+      };
+      if (typeof window !== 'undefined') {
+        window.addEventListener('pagehide', onPageHide, { once: true });
+      }
+
       rankedQueueTimerRef.current = window.setInterval(() => {
         setRankedQueueState((prev) => {
           if (prev.status !== 'searching') return prev;
           const nextElapsed = prev.elapsedSec + 1;
+          const nextWindow = computeRankedSearchWindow(nextElapsed);
+          if (nextWindow > rankedQueueSearchWindowRef.current) {
+            rankedQueueSearchWindowRef.current = nextWindow;
+            const activeHandle = rankedQueueHandleRef.current;
+            if (activeHandle?.expandSearch) {
+              void activeHandle.expandSearch(nextWindow);
+            }
+          }
           return {
             ...prev,
             elapsedSec: nextElapsed,
-            searchWindow: computeRankedSearchWindow(nextElapsed),
+            searchWindow: nextWindow,
           };
         });
       }, 1000);
 
       try {
-        const handle = await joinOrCreateRankedQueue({
+        const fb = await loadFirebase();
+        const handle = await fb.joinOrCreateRankedQueue({
           uid: user.uid,
           traderHandle: traderHandleRef.current,
           tradingShares: rankStateRef.current.trading.shares,
           playlistId: tier,
           mapIdsForTier,
+          maxSharesDiff: rankedQueueSearchWindowRef.current,
           onMatched: (ticket: RankedQueueTicket, role: 'host' | 'guest') => {
+            if (typeof window !== 'undefined') {
+              window.removeEventListener('pagehide', onPageHide);
+            }
             stopRankedQueueTimer();
             const opponentUid = role === 'host' ? ticket.guestUid : ticket.hostUid;
             const opponentHandle = role === 'host' ? ticket.guestHandle : ticket.hostHandle;
@@ -3491,7 +4027,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   error: null,
                 }));
 
-                const transport = createTransport();
+                const transport = await createTransportAsync();
                 rankedTransportRef.current = transport;
                 if (role === 'host') {
                   await transport.createRoom(ticket.roomCode);
@@ -3505,6 +4041,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   mode: 'ranked_online',
                   tier: ticket.playlistId,
                   mapId: ticket.mapId,
+                  matchSeed: ticket.matchSeed,
+                  viewerPlayer: role === 'host' ? 'p1' : 'p2',
+                  transport,
                 });
                 setRankedQueueState(IDLE_RANKED_QUEUE_STATE);
                 pushToast(
@@ -3524,6 +4063,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             })();
           },
           onError: (err: Error) => {
+            if (typeof window !== 'undefined') {
+              window.removeEventListener('pagehide', onPageHide);
+            }
             stopRankedQueueTimer();
             setRankedQueueState((prev) => ({
               ...prev,
@@ -3535,6 +4077,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         });
         rankedQueueHandleRef.current = handle;
       } catch (err) {
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('pagehide', onPageHide);
+        }
         stopRankedQueueTimer();
         const msg = err instanceof Error ? err.message : 'Failed to join Ranked Online queue.';
         setRankedQueueState({
@@ -3556,7 +4101,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const startTutorialMatch = useCallback(async () => {
     if (!data || startingMatchRef.current) return;
     startingMatchRef.current = true;
+    matchSeqRef.current++;
     try {
+      await ensureAIControllerLoaded();
       const mapDef = await ensureMapLoaded('small_silicon_strip');
       if (!mapDef) return;
       const feedSnapshot = marketFeed?.state ?? (await loadMarketState()).state;
@@ -3578,10 +4125,13 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       });
       const parsed = parseMapGrid(mapDef, { enableV11Terrain: true, enableVixHazards: false });
       replayActionsRef.current = [];
+      setCurrentReplayLog(null);
       prewarmedKeyRef.current = '';
       hyperscalesThisMatchRef.current = 0;
       recordedCareerMatchIdRef.current = null;
+      recordedRankMatchIdRef.current = null;
       rankedOnlineMatchRef.current = null;
+      attachNetTransport(null);
       clearTheaterQueues();
       clearToasts();
       setBoardEvents([]);
@@ -3597,6 +4147,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setPendingDeployUnitId(null);
       setUnitSheetState(0);
       setTargetingSkill(null);
+      activeDrawerRef.current = null;
       setActiveDrawer(null);
       setSetupModalOpen(false);
       setOnlineModalOpen(false);
@@ -3610,26 +4161,46 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setAiThinking(false);
       setScreen('match');
 
-      // Fast-track Appla vs Micro $24 preset and deploy automatically
+      // Fast-track Appla vs Micro $24 preset and record every setup action in replayActionsRef (SN-11)
+      const applyAndRecord = (cur: GameState, action: Action): GameState => {
+        const res = applyAction(cur, action, data);
+        if (!res.ok) return cur;
+        const actorPlayer = action.player ?? cur.activePlayer;
+        let packetHex: string | undefined;
+        try {
+          packetHex = packetToHex(
+            encodeActionPacket(action, { player: actorPlayer, seed: res.state.matchSeed })
+          );
+        } catch {
+          // Optional packet serialization fallback
+        }
+        replayActionsRef.current.push({
+          seq: res.state.actionSeq,
+          player: actorPlayer,
+          action,
+          packetHex,
+          stateHashAfter: res.state.stateHash || computeStateHash(res.state),
+          turn: res.state.turnNumber,
+          round: res.state.round,
+        });
+        return res.state;
+      };
+
       const ai = getAIController();
       const p1G = data.goddessesByFaction.Appla.id;
       const p2G = data.goddessesByFaction.Micro.id;
-      let st = applyAction(initial, { type: 'PICK_GODDESS', player: 'p1', goddessId: p1G }, data).state;
-      st = applyAction(st, { type: 'PICK_GODDESS', player: 'p2', goddessId: p2G }, data).state;
-      st = applyAction(st, { type: 'SUBMIT_DRAFT', player: 'p1', unitIds: getPresetFor('Appla', 'small').unitIds }, data).state;
-      st = applyAction(st, { type: 'SUBMIT_DRAFT', player: 'p2', unitIds: getPresetFor('Micro', 'small').unitIds }, data).state;
+      let st = applyAndRecord(initial, { type: 'PICK_GODDESS', player: 'p1', goddessId: p1G });
+      st = applyAndRecord(st, { type: 'PICK_GODDESS', player: 'p2', goddessId: p2G });
+      st = applyAndRecord(st, { type: 'SUBMIT_DRAFT', player: 'p1', unitIds: getPresetFor('Appla', 'small').unitIds });
+      st = applyAndRecord(st, { type: 'SUBMIT_DRAFT', player: 'p2', unitIds: getPresetFor('Micro', 'small').unitIds });
       for (const p of ai.deployUnits(st, 'p1', data, 'easy')) {
-        const r = applyAction(st, { type: 'PLACE_UNIT', player: 'p1', ...p }, data);
-        if (r.ok) st = r.state;
+        st = applyAndRecord(st, { type: 'PLACE_UNIT', player: 'p1', ...p });
       }
       for (const p of ai.deployUnits(st, 'p2', data, 'easy')) {
-        const r = applyAction(st, { type: 'PLACE_UNIT', player: 'p2', ...p }, data);
-        if (r.ok) st = r.state;
+        st = applyAndRecord(st, { type: 'PLACE_UNIT', player: 'p2', ...p });
       }
-      const r1 = applyAction(st, { type: 'CONFIRM_DEPLOY', player: 'p1' }, data);
-      if (r1.ok) st = r1.state;
-      const r2 = applyAction(st, { type: 'CONFIRM_DEPLOY', player: 'p2' }, data);
-      if (r2.ok) st = r2.state;
+      st = applyAndRecord(st, { type: 'CONFIRM_DEPLOY', player: 'p1' });
+      st = applyAndRecord(st, { type: 'CONFIRM_DEPLOY', player: 'p2' });
       setGameState(st);
       gameStateRef.current = st;
       prewarmMatchSprites(Object.values(st.units), spriteIndex);
@@ -3644,16 +4215,21 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } finally {
       startingMatchRef.current = false;
     }
-  }, [clearTheaterQueues, clearToasts, data, enqueueBanner, ensureMapLoaded, marketFeed, setHoveredTile, spriteIndex]);
+  }, [attachNetTransport, clearTheaterQueues, clearToasts, data, enqueueBanner, ensureMapLoaded, marketFeed, setHoveredTile, spriteIndex]);
 
   const leaveMatchToTitle = useCallback(() => {
+    matchSeqRef.current++;
     setScreen('title');
     setGameState(null);
     gameStateRef.current = null;
     prewarmedKeyRef.current = '';
     hyperscalesThisMatchRef.current = 0;
     recordedCareerMatchIdRef.current = null;
+    recordedRankMatchIdRef.current = null;
+    rankedSkirmishSessionIdRef.current = null;
     rankedOnlineMatchRef.current = null;
+    detachNetTransportListeners();
+    activeNetTransportRef.current = null;
     if (rankedTransportRef.current) {
       try {
         rankedTransportRef.current.disconnect();
@@ -3668,6 +4244,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setPendingDeployUnitId(null);
     setUnitSheetState(0);
     setTargetingSkill(null);
+    activeDrawerRef.current = null;
     setActiveDrawer(null);
     setAiThinking(false);
     clearTheaterQueues();
@@ -3680,7 +4257,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     activeRankedMatchMetaRef.current = null;
     dailyChallengeRef.current = null;
     void audioEngine.playMusic('mus_title_lobby', { fadeMs: 500 });
-  }, [clearTheaterQueues, clearToasts, setHoveredTile]);
+  }, [clearTheaterQueues, clearToasts, detachNetTransportListeners, setHoveredTile]);
 
   // --- Draft & Deploy Flow Wrappers ---
   const submitBlindGoddessPick = useCallback(
@@ -3764,7 +4341,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const autoDeployCurrentPlayer = useCallback(() => {
     if (!data || !gameStateRef.current || gameStateRef.current.phase !== 'DEPLOY') return;
-    const p = matchMode === 'hotseat' ? viewerPlayer : 'p1';
+    const p =
+      matchMode === 'hotseat' || matchMode === 'online' || matchMode === 'ranked_online'
+        ? viewerPlayer
+        : 'p1';
     const placements = getAIController().deployUnits(
       gameStateRef.current,
       p,
@@ -3784,7 +4364,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const confirmDeployment = useCallback(() => {
     if (!gameStateRef.current || gameStateRef.current.phase !== 'DEPLOY') return;
-    const p = matchMode === 'hotseat' ? viewerPlayer : 'p1';
+    const p =
+      matchMode === 'hotseat' || matchMode === 'online' || matchMode === 'ranked_online'
+        ? viewerPlayer
+        : 'p1';
     const res = dispatchAction({ type: 'CONFIRM_DEPLOY', player: p });
     if (!res.ok) return;
     audioEngine.playSfx('sfx_deploy_lock');
@@ -4438,8 +5021,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setAiPostOverlayCooldown(true);
       const beatMs = prefs.vignetteSpeed === 'skip' ? 100 : prefs.vignetteSpeed === 'fast' ? 240 : 380;
       const timer = window.setTimeout(() => setAiPostOverlayCooldown(false), beatMs);
-      return () => window.clearTimeout(timer);
+      return () => {
+        window.clearTimeout(timer);
+        setAiPostOverlayCooldown(false);
+      };
     }
+    setAiPostOverlayCooldown(false);
     return undefined;
   }, [overlayBusy, screen, gameState?.phase, gameState?.activePlayer, matchMode, prefs.vignetteSpeed]);
 
@@ -4458,6 +5045,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       overlayBusy ||
       aiPostOverlayCooldown
     ) {
+      setAiThinking(false);
       return;
     }
 
@@ -4482,7 +5070,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setAiThinking(false);
     }, prefs.vignetteSpeed === 'skip' ? 180 : 480);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      setAiThinking(false);
+    };
   }, [
     screen,
     gameState,
@@ -4495,10 +5086,68 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     dispatchAction,
   ]);
 
-  // --- Global Keyboard Shortcuts ---
+  // --- Global Keyboard Shortcuts (mounted once via ref for SN-21, unified anyModalOpen + top-down Escape for UX-06) ---
+  const keydownStateRef = useRef({
+    hasEnteredExchange,
+    activeClash,
+    activeCutIn,
+    activeBanner,
+    helpOpen,
+    accountModalOpen,
+    rankingsModalOpen,
+    rankedPlaylistModalTrack,
+    setupModalOpen,
+    onlineModalOpen,
+    activeDrawer,
+    targetingSkill,
+    selectedUnitId,
+    privacyCurtainOpen,
+    overlayBusy,
+    aiPostOverlayCooldown,
+    screen,
+    isMobile,
+    dismissClash,
+    dismissCutIn,
+    toggleMute,
+    setCameraPreset,
+    openDrawer,
+    triggerUndoMove,
+    cycleNextReadyUnit,
+    triggerEndTurn,
+  });
+  keydownStateRef.current = {
+    hasEnteredExchange,
+    activeClash,
+    activeCutIn,
+    activeBanner,
+    helpOpen,
+    accountModalOpen,
+    rankingsModalOpen,
+    rankedPlaylistModalTrack,
+    setupModalOpen,
+    onlineModalOpen,
+    activeDrawer,
+    targetingSkill,
+    selectedUnitId,
+    privacyCurtainOpen,
+    overlayBusy,
+    aiPostOverlayCooldown,
+    screen,
+    isMobile,
+    dismissClash,
+    dismissCutIn,
+    toggleMute,
+    setCameraPreset,
+    openDrawer,
+    triggerUndoMove,
+    cycleNextReadyUnit,
+    triggerEndTurn,
+  };
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!hasEnteredExchange) return;
+      const s = keydownStateRef.current;
+      if (!s.hasEnteredExchange) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -4508,132 +5157,133 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             target.isContentEditable)
       );
 
+      const anyModalOpen = Boolean(
+        s.helpOpen ||
+          s.accountModalOpen ||
+          s.rankingsModalOpen ||
+          s.rankedPlaylistModalTrack !== null ||
+          s.setupModalOpen ||
+          s.onlineModalOpen ||
+          s.activeDrawer ||
+          s.privacyCurtainOpen
+      );
+
       if (e.key === 'Escape') {
-        if (activeClash) {
-          dismissClash();
+        if (s.activeClash) {
+          s.dismissClash();
           return;
         }
-        if (activeCutIn) {
-          dismissCutIn();
+        if (s.activeCutIn) {
+          s.dismissCutIn();
           return;
         }
-        if (helpOpen) {
+        if (s.helpOpen) {
           setHelpOpen(false);
           return;
         }
-        if (activeDrawer) {
+        if (s.accountModalOpen) {
+          // AccountModal may own an inner confirmation dialog; let modal handler stopPropagation if needed
+          if (!e.defaultPrevented) setAccountModalOpen(false);
+          return;
+        }
+        if (s.rankingsModalOpen) {
+          setRankingsModalOpen(false);
+          return;
+        }
+        if (s.rankedPlaylistModalTrack !== null) {
+          setRankedPlaylistModalTrack(null);
+          return;
+        }
+        if (s.setupModalOpen) {
+          setSetupModalOpen(false);
+          return;
+        }
+        if (s.onlineModalOpen) {
+          setOnlineModalOpen(false);
+          return;
+        }
+        if (s.activeDrawer) {
+          activeDrawerRef.current = null;
           setActiveDrawer(null);
           return;
         }
-        if (targetingSkill) {
+        if (s.targetingSkill) {
           setTargetingSkill(null);
           return;
         }
-        if (selectedUnitId) {
+        if (s.selectedUnitId) {
           setSelectedUnitId(null);
           setUnitSheetState(0);
           return;
         }
-        if (setupModalOpen) setSetupModalOpen(false);
-        if (onlineModalOpen) setOnlineModalOpen(false);
-        if (accountModalOpen) setAccountModalOpen(false);
         return;
       }
 
       if (inInput || e.repeat) return;
 
       if (e.key === '?') {
-        e.preventDefault();
-        setHelpOpen((p) => !p);
+        if (!anyModalOpen || s.helpOpen) {
+          e.preventDefault();
+          setHelpOpen((p) => !p);
+        }
         return;
       }
+
+      if (anyModalOpen) return;
 
       if (e.key === 'm' || e.key === 'M') {
-        toggleMute();
+        s.toggleMute();
         return;
       }
 
-      if (screen !== 'match') return;
+      if (s.screen !== 'match') return;
 
       if (e.key === '1') {
-        setCameraPreset('top_down');
+        s.setCameraPreset('top_down');
       } else if (e.key === '2') {
-        setCameraPreset('orbit_2_5d');
+        s.setCameraPreset('orbit_2_5d');
       } else if (e.key === '3') {
-        setCameraPreset('eye_level');
+        s.setCameraPreset('eye_level');
       } else if (e.key === 'l' || e.key === 'L') {
-        if (isMobile) {
-          openDrawer('legend');
+        if (s.isMobile) {
+          s.openDrawer('legend');
         } else {
           setRightRailOpen(true);
           setRightRailTab((prev) => (prev === 'legend' ? 'log' : 'legend'));
         }
       } else if (e.key === 'g' || e.key === 'G') {
-        if (isMobile) openDrawer('goddess');
+        if (s.isMobile) s.openDrawer('goddess');
         else if (gameStateRef.current) {
           const g = findPlayerGoddess(gameStateRef.current, gameStateRef.current.activePlayer);
           if (g) setSelectedUnitId(g.instanceId);
         }
       } else if (e.key === 'u' || e.key === 'U') {
-        triggerUndoMove();
+        s.triggerUndoMove();
       } else if (e.key === 'Tab') {
-        if (!helpOpen && !activeDrawer && !setupModalOpen && !onlineModalOpen && !accountModalOpen && !privacyCurtainOpen) {
-          e.preventDefault();
-          cycleNextReadyUnit();
-        }
+        e.preventDefault();
+        s.cycleNextReadyUnit();
       } else if (e.key === ' ' || e.key === 'e' || e.key === 'E') {
         const curSt = gameStateRef.current;
         const hasProPilot = Boolean(
           curSt && curSt.players[curSt.activePlayer]?.proPilotPromptPending
         );
         if (
-          !helpOpen &&
-          !activeDrawer &&
-          !setupModalOpen &&
-          !onlineModalOpen &&
-          !accountModalOpen &&
-          !targetingSkill &&
+          !s.targetingSkill &&
           !hasProPilot &&
-          !overlayBusy &&
-          !aiPostOverlayCooldown &&
-          activeBanner?.kind !== 'VICTORY' &&
-          activeBanner?.kind !== 'DEFEAT' &&
-          !privacyCurtainOpen
+          !s.overlayBusy &&
+          !s.aiPostOverlayCooldown &&
+          s.activeBanner?.kind !== 'VICTORY' &&
+          s.activeBanner?.kind !== 'DEFEAT'
         ) {
           e.preventDefault();
-          triggerEndTurn();
+          s.triggerEndTurn();
         }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    accountModalOpen,
-    activeBanner,
-    activeClash,
-    activeCutIn,
-    activeDrawer,
-    aiPostOverlayCooldown,
-    cycleNextReadyUnit,
-    dismissClash,
-    dismissCutIn,
-    hasEnteredExchange,
-    helpOpen,
-    isMobile,
-    onlineModalOpen,
-    openDrawer,
-    overlayBusy,
-    privacyCurtainOpen,
-    screen,
-    selectedUnitId,
-    setCameraPreset,
-    setupModalOpen,
-    targetingSkill,
-    toggleMute,
-    triggerEndTurn,
-    triggerUndoMove,
-  ]);
+  }, []);
 
   const advanceTutorial = useCallback(() => {
     audioEngine.playSfx('sfx_tutorial_step');
@@ -4714,6 +5364,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       closeAllDrawers,
       prefs,
       updatePrefs,
+      resetPrefsToDefaults,
       cycleUiMode,
       isMobile,
       isLandscape,
@@ -4851,6 +5502,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       closeAllDrawers,
       prefs,
       updatePrefs,
+      resetPrefsToDefaults,
       cycleUiMode,
       isMobile,
       isLandscape,

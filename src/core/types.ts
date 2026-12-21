@@ -703,7 +703,7 @@ export interface MapDef {
   symmetry: MapSymmetry;
   symmetry_note?: string;
   sig_2x2_verified: boolean;
-  seasonal?: 'december';
+  seasonal?: 'december' | 'new_years';
   tactical_identity: string;
   exchange_points: MapExchangePointDef[];
   art_theme: MapArtTheme;
@@ -723,7 +723,7 @@ export interface MapIndexEntry {
   exchange_point_count: number;
   symmetry: MapSymmetry;
   sig_2x2_verified: boolean;
-  seasonal?: 'december';
+  seasonal?: 'december' | 'new_years';
   file: string;
 }
 
@@ -820,7 +820,7 @@ export interface CanonicalGameData {
   goddesses: GoddessesFile;
   tiles: TilesFile;
   mapIndex: MapIndexFile;
-  assetManifest: AssetManifest;
+  assetManifest?: AssetManifest;
   unitsById: Record<string, UnitDef>;
   signaturesById: Record<string, SignatureDef>;
   tokensById: Record<string, SpawnTokenDef>;
@@ -1015,6 +1015,8 @@ export interface UndoSnapshot {
   prevHasActivatedThisTurn: boolean;
   prevFlankCp: [number, number, number];
   prevExchangePointOwners: Record<string, PlayerId | null>;
+  prevExchangePointCapturedAtTurn?: Record<string, number | null>;
+  prevMonopolyTurnsHeld?: Record<PlayerId, number>;
   prevRevealedEnemyIds: string[];
   prevPlayerHasActedThisTurn: boolean;
   locked: boolean;

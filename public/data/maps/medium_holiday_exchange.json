@@ -104,11 +104,13 @@
     "day_palette": {
       "plain_a": "#eef5fc",
       "plain_b": "#dde9f5",
+      "ambient": "#f8fafc",
       "accent": "#f59e0b"
     },
     "night_palette": {
       "plain_a": "#2a4163",
       "plain_b": "#1f3454",
+      "ambient": "#0f172a",
       "accent": "#fde047"
     },
     "perimeter_props": [

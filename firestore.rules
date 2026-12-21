@@ -132,12 +132,12 @@ service cloud.firestore {
 
     function isValidQueueStatus(status) {
       return status is string
-        && status in ['waiting', 'matched', 'pending_outcome', 'cancelled', 'completed'];
+        && status in ['waiting', 'matched', 'pending_outcome', 'cancelled', 'completed', 'disputed'];
     }
 
     function isValidEndReason(reason) {
       return reason is string
-        && reason in ['', 'forfeit', 'confirmed'];
+        && reason in ['', 'forfeit', 'confirmed', 'disputed'];
     }
 
     function isValidRoomCode(code) {
@@ -294,8 +294,8 @@ service cloud.firestore {
     }
 
     function isNewYears2xWindow() {
-      return request.time >= timestamp.date(2026, 12, 31)
-        && request.time < timestamp.date(2027, 1, 3);
+      return (request.time.month() == 12 && request.time.day() >= 30)
+        || (request.time.month() == 1 && request.time.day() <= 2);
     }
 
     function isValidPaperSyncDelta(prev, next) {
@@ -311,7 +311,7 @@ service cloud.firestore {
             && next.paperShares == prev.paperShares
             && next.paperStreak == prev.paperStreak)
           || (next.paperGames > prev.paperGames
-            && next.paperShares - prev.paperShares <= (next.paperGames - prev.paperGames) * maxGainPerGame
+            && next.paperShares - prev.paperShares <= (next.paperWins - prev.paperWins) * maxGainPerGame
             && prev.paperShares - next.paperShares <= (next.paperGames - prev.paperGames) * 32));
     }
 
@@ -634,7 +634,7 @@ service cloud.firestore {
           'updatedAt'
         ]);
 
-      // Reject outcome by the other participant
+      // Reject outcome by the other participant -> terminal disputed state
       allow update: if isAuthenticated()
         && request.resource.data.updatedAt == request.time
         && isValidQueueTicket(request.resource.data)
@@ -642,11 +642,13 @@ service cloud.firestore {
         && (resource.data.hostUid == request.auth.uid
           || resource.data.guestUid == request.auth.uid)
         && resource.data.pendingClaimBy != request.auth.uid
-        && request.resource.data.status == 'matched'
+        && request.resource.data.status == 'disputed'
+        && request.resource.data.endReason == 'disputed'
         && request.resource.data.pendingClaimBy == ''
         && request.resource.data.pendingWinnerUid == ''
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status',
+          'endReason',
           'pendingClaimBy',
           'pendingWinnerUid',
           'updatedAt'
@@ -705,8 +707,6 @@ service cloud.firestore {
         'paperTradingBestStreak',
         'tradingShares',
         'tradingTier',
-        'tradingWins',
-        'tradingLosses',
         'tradingStreak',
         'tradingBestStreak',
         'tradingPlaylists',
@@ -786,12 +786,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(allowedCosmeticUserFields())
         && !request.resource.data.keys().hasAny(protectedRankedUserFields())
         && hasValidCosmeticUserValues(request.resource.data)
+        && (!('handle' in request.resource.data) || matchesLockedTraderHandle(uid, request.resource.data.handle))
         && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time);
 
       allow update: if isOwner(uid)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedRankedUserFields())
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedCosmeticUserFields())
         && hasValidCosmeticUserValues(request.resource.data)
+        && (!('handle' in request.resource.data) || matchesLockedTraderHandle(uid, request.resource.data.handle))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
           || request.resource.data.updatedAt == request.time);
     }

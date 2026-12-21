@@ -93,7 +93,7 @@ function hasCastSkillThisTurn(state: GameState, player: PlayerId, skillId: strin
   for (let i = state.events.length - 1; i >= 0; i--) {
     const ev = state.events[i];
     if (ev.turn < state.turnNumber) break;
-    if (ev.turn === state.turnNumber && ev.player === player && ev.type === 'SKILL_CAST' && ev.skillId === skillId) {
+    if (ev.turn === state.turnNumber && ev.player === player && ev.skillId === skillId) {
       return true;
     }
   }
@@ -262,12 +262,33 @@ function getForecastFromTile(
   tilesMoved: number,
   enemies: readonly UnitInstance[]
 ): { best: CombatForecast | null; bestScore: number; totalLethalGoddess: boolean } {
-  const vState = makeVirtualUnitState(viewState, unit, toX, toY, tilesMoved);
-  const vUnit = vState.units[unit.instanceId];
   const isLongOrSiege = unit.unitClass === 'Long Distance' || unit.unitClass === 'Siege';
-  const vFlank = getUnitPrimaryFlank(vUnit, viewState.flankColumns);
+  const vFlank = getFlankForX(toX, viewState.flankColumns);
   const hasCraigy =
     isLongOrSiege && hasFriendlyDefInFlank(viewState, unit.owner, 'APP-EXC-2', vFlank);
+
+  // Fast Manhattan bounding-box pre-filter before shallow-cloning viewState.units
+  if (!hasCraigy) {
+    const uPad = unit.footprint === '2x2' ? 1 : 0;
+    let anyInRange = false;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      const ePad = e.footprint === '2x2' ? 1 : 0;
+      const dx = Math.max(0, Math.max(e.x - (toX + uPad), toX - (e.x + ePad)));
+      const dy = Math.max(0, Math.max(e.y - (toY + uPad), toY - (e.y + ePad)));
+      const d = dx + dy;
+      if (d >= unit.rangeMin && d <= unit.rangeMax) {
+        anyInRange = true;
+        break;
+      }
+    }
+    if (!anyInRange) {
+      return { best: null, bestScore: Number.NEGATIVE_INFINITY, totalLethalGoddess: false };
+    }
+  }
+
+  const vState = makeVirtualUnitState(viewState, unit, toX, toY, tilesMoved);
+  const vUnit = vState.units[unit.instanceId];
 
   let best: CombatForecast | null = null;
   let bestScore = Number.NEGATIVE_INFINITY;
@@ -803,11 +824,10 @@ function chooseSkillOrTransformAction(
       getLiveUnitCount(state, player) < getLiveUnitCount(state, getOpponent(player));
     const shouldTransform =
       difficulty === 'standard' ||
-      ps.hype >= 12 ||
+      ps.hype >= 11 ||
       state.closingBellActive ||
       isNiviBustSoon ||
-      (goddess.hp / Math.max(1, goddess.maxHp) < 0.7) ||
-      ps.hype >= 10;
+      goddess.hp / Math.max(1, goddess.maxHp) < 0.7;
     if (shouldTransform) {
       return { type: 'ACTIVATE_HYPERSCALE', player };
     }
@@ -1084,7 +1104,7 @@ function chooseSkillOrTransformAction(
               const goddessKill = picked.some((u) => u.roleCategory === 'goddess' && u.hp <= 20);
               const urgent = goddessKill || kills >= 1 || picked.length >= 2 || state.closingBellActive;
               if (
-                picked.length >= (isEliteDifficulty(difficulty) ? 2 : 2) ||
+                picked.length >= 2 ||
                 goddessKill ||
                 kills >= 1
               ) {
@@ -1157,7 +1177,7 @@ function chooseSkillOrTransformAction(
             const haveCp = ps.flankCp[best.flank] >= 1;
             if (
               haveCp &&
-              best.count >= (isEliteDifficulty(difficulty) ? 2 : 2) &&
+              best.count >= 2 &&
               canSpendHypeSafely(state, player, cost, true)
             ) {
               return {
@@ -1436,8 +1456,12 @@ function chooseSkillOrTransformAction(
       .sort((a, b) => (a.hasActivatedThisTurn ? -1 : 1) - (b.hasActivatedThisTurn ? -1 : 1) || a.hp - b.hp);
 
     for (const c of sunsetCandidates) {
-      // Squeeze out its final attack/move first before sunsetting!
-      if (!c.hasActivatedThisTurn && ps.flankCp[state.monetizedFlank] >= 1) {
+      // Squeeze out its final attack/move first before sunsetting, unless it already moved with 0 attack targets!
+      const canStillActInFlank =
+        !c.hasActivatedThisTurn &&
+        ps.flankCp[state.monetizedFlank] >= 1 &&
+        (!c.hasMovedThisTurn || getAttackableTargets(viewState, c.instanceId).length > 0);
+      if (canStillActInFlank) {
         continue;
       }
       // Don't sacrifice the lone occupier of an uncontested Exchange Point on a non-threatened flank
@@ -1551,7 +1575,7 @@ function pickBestActionUnsafe(
       let sc = scoreAttackForecast(viewState, player, unit, target, fc, difficulty);
       // Slight bonus for units already sitting on good cover/high ground holding the line
       if (isEliteDifficulty(difficulty)) {
-        const cover = getTilePositionBonus(realState, player, unit, unit.x, unit.y, enemies, difficulty);
+        const cover = getTilePositionBonus(viewState, player, unit, unit.x, unit.y, enemies, difficulty);
         sc += Math.min(6, Math.max(-4, cover * 0.35));
       }
       attackCandidates.push({
@@ -1568,6 +1592,7 @@ function pickBestActionUnsafe(
   const myFunding = getRemainingFundingCents(realState, player);
   const enemyFunding = getRemainingFundingCents(viewState, getOpponent(player));
   const behindInClosingBell = realState.closingBellActive && myFunding < enemyFunding;
+  const antitrustActive = isActiveEffectPresent(realState, 'ANTITRUST_LAWSUIT');
 
   for (const unit of myUnits) {
     if (unit.hasActivatedThisTurn || unit.hasMovedThisTurn || isUnitLockedFromMoving(unit)) continue;
@@ -1638,7 +1663,17 @@ function pickBestActionUnsafe(
 
     const curDist = bestGoal ? manhattanDistance({ x: unit.x, y: unit.y }, bestGoal) : 0;
     const moves = getLegalMoves(viewState, unit.instanceId);
-    const currentPosBonus = getTilePositionBonus(realState, player, unit, unit.x, unit.y, enemies, difficulty);
+    const currentPosBonus = getTilePositionBonus(viewState, player, unit, unit.x, unit.y, enemies, difficulty);
+    const canUnitAttackNow = enemyIdList.length > 0 && canUnitAttackCheck(viewState, unit) === null;
+
+    // Pass 1: score cheap positional & objective heuristics for all legal moves
+    const scoredMoves: Array<{
+      x: number;
+      y: number;
+      tilesMoved: number;
+      score: number;
+      destFlank: FlankIndex;
+    }> = [];
 
     for (const m of moves) {
       if (m.x === unit.x && m.y === unit.y) continue;
@@ -1649,7 +1684,7 @@ function pickBestActionUnsafe(
 
       const tilesMoved = Math.max(0, m.path.length - 1);
       const nextDist = bestGoal ? manhattanDistance({ x: m.x, y: m.y }, bestGoal) : 0;
-      const posBonus = getTilePositionBonus(realState, player, unit, m.x, m.y, enemies, difficulty);
+      const posBonus = getTilePositionBonus(viewState, player, unit, m.x, m.y, enemies, difficulty);
       const deltaPosBonus = posBonus - currentPosBonus;
 
       if (difficulty === 'easy') {
@@ -1730,9 +1765,10 @@ function pickBestActionUnsafe(
         }
       }
 
+      const destFlank = getFlankForX(m.x, realState.flankColumns);
+
       // Keep Goddess near active frontline attackers for Bravery aura bonus!
       if (isEliteDifficulty(difficulty) && unit.roleCategory === 'goddess' && goddess) {
-        const destFlank = getFlankForX(m.x, realState.flankColumns);
         const alliesInDest = myUnits.filter(
           (a) =>
             a.instanceId !== unit.instanceId &&
@@ -1741,18 +1777,30 @@ function pickBestActionUnsafe(
         if (alliesInDest >= 2) score += 2.5;
       }
 
-      // Joint Move -> Attack Lookahead (Standard & Quant-Pro)!
+      scoredMoves.push({ x: m.x, y: m.y, tilesMoved, score, destFlank });
+    }
+
+    // Pass 2: Joint Move -> Attack Lookahead (capped to top 32 heuristic moves on large boards!)
+    if (scoredMoves.length > 32) {
+      scoredMoves.sort((a, b) => b.score - a.score);
+    }
+    const lookaheadLimit = Math.min(scoredMoves.length, 32);
+
+    for (let idx = 0; idx < scoredMoves.length; idx++) {
+      const sm = scoredMoves[idx];
+      let score = sm.score;
+
       if (
-        enemyIdList.length > 0 &&
-        canUnitAttackCheck(viewState, unit) === null &&
-        (!isActiveEffectPresent(realState, 'ANTITRUST_LAWSUIT') || ps.hype >= 2)
+        idx < lookaheadLimit &&
+        canUnitAttackNow &&
+        (!antitrustActive || ps.flankCp[sm.destFlank] >= 1)
       ) {
         const attackEval = getForecastFromTile(
           viewState,
           unit,
-          m.x,
-          m.y,
-          tilesMoved,
+          sm.x,
+          sm.y,
+          sm.tilesMoved,
           enemies
         );
         if (attackEval.best) {
@@ -1788,7 +1836,7 @@ function pickBestActionUnsafe(
       // Keep positive meaningful moves (avoid useless shuffling in place)
       if (score > 0.8) {
         moveCandidates.push({
-          action: { type: 'MOVE', player, unitId: unit.instanceId, toX: m.x, toY: m.y },
+          action: { type: 'MOVE', player, unitId: unit.instanceId, toX: sm.x, toY: sm.y },
           score,
         });
       }

@@ -79,6 +79,7 @@ export class CameraController {
   private lastPinchDist = 0;
   private lastPinchCenter: ScreenPoint | null = null;
   private userGestureCancelledTap = false;
+  private wasHoveringDomElement = false;
 
   private readonly boundPointerDown: (e: PointerEvent) => void;
   private readonly boundPointerMove: (e: PointerEvent) => void;
@@ -466,8 +467,16 @@ export class CameraController {
   private handlePointerMove(e: PointerEvent): void {
     const entry = this.activePointers.get(e.pointerId);
     if (!entry) {
-      // Hover update when no drag active
+      // Hover update when no drag active; ignore events over HUD/modals
       if (this.activePointers.size === 0) {
+        if (e.target !== this.domElement) {
+          if (this.wasHoveringDomElement) {
+            this.wasHoveringDomElement = false;
+            this.callbacks.onPointerLeave();
+          }
+          return;
+        }
+        this.wasHoveringDomElement = true;
         this.callbacks.onPointerMove(e.clientX, e.clientY, false);
       }
       return;
@@ -553,10 +562,19 @@ export class CameraController {
       this.primaryPointerId = null;
       this.lastPinchCenter = null;
       this.lastPinchDist = 0;
+      this.hasMovedPastSlop = false;
+      this.userGestureCancelledTap = false;
+    } else if (this.activePointers.size === 1) {
+      const remaining = Array.from(this.activePointers.entries())[0];
+      this.primaryPointerId = remaining[0];
+      this.dragMode = 'pan';
+      this.lastPinchCenter = null;
+      this.lastPinchDist = 0;
     }
   }
 
   private handlePointerLeave(): void {
+    this.wasHoveringDomElement = false;
     if (this.activePointers.size === 0) {
       this.callbacks.onPointerLeave();
     }

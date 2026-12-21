@@ -404,16 +404,107 @@ export function computeVisibilityView(
     };
   }
 
+  const allUnits = Object.values(state.units);
+  const zeroPrivacyFlanks: [boolean, boolean, boolean] = [false, false, false];
+  const viewerInfos: Array<{ tiles: GridPos[]; radius: number; isCraigy: boolean }> = [];
+  const activeFriendlyIds: string[] = [];
+
+  for (let i = 0; i < allUnits.length; i++) {
+    const u = allUnits[i];
+    if (!isUnitActiveOnBoard(u)) continue;
+    if (u.defId === 'ALP-EXC-2') {
+      zeroPrivacyFlanks[getUnitPrimaryFlank(u, state.flankColumns)] = true;
+    }
+    if (u.owner === viewer) {
+      activeFriendlyIds.push(u.instanceId);
+      viewerInfos.push({
+        tiles: getUnitTiles(u),
+        radius: getUnitVisionRadius(state, u),
+        isCraigy: u.defId === 'APP-EXC-2',
+      });
+    }
+  }
+
+  // Precompute viewer-owned Exchange Point reveal zones once outside the y/x loop
+  const epCenterBoxes: Array<{ minX: number; maxX: number; minY: number; maxY: number }> = [];
+  const epOuterTiles: GridPos[] = [];
+  for (let i = 0; i < state.exchangePoints.length; i++) {
+    const ep = state.exchangePoints[i];
+    if (ep.owner !== viewer || ep.tiles.length === 0) continue;
+    if (ep.tiles.length === 4 || ep.id === 'XP_CENTER') {
+      let minX = Number.POSITIVE_INFINITY;
+      let maxX = Number.NEGATIVE_INFINITY;
+      let minY = Number.POSITIVE_INFINITY;
+      let maxY = Number.NEGATIVE_INFINITY;
+      for (let ti = 0; ti < ep.tiles.length; ti++) {
+        const t = ep.tiles[ti];
+        if (t.x < minX) minX = t.x;
+        if (t.x > maxX) maxX = t.x;
+        if (t.y < minY) minY = t.y;
+        if (t.y > maxY) maxY = t.y;
+      }
+      epCenterBoxes.push({ minX: minX - 1, maxX: maxX + 1, minY: minY - 4, maxY: maxY + 4 });
+    } else {
+      for (let ti = 0; ti < ep.tiles.length; ti++) {
+        epOuterTiles.push(ep.tiles[ti]);
+      }
+    }
+  }
+
+  const f0Max = state.flankColumns[0][1];
+  const f1Max = state.flankColumns[1][1];
+
   for (let y = 0; y < state.rows; y++) {
-    const row: boolean[] = [];
+    const row: boolean[] = new Array<boolean>(state.cols);
     for (let x = 0; x < state.cols; x++) {
-      row.push(isTileVisibleToPlayer(state, viewer, { x, y }));
+      const flank: FlankIndex = x <= f0Max ? 0 : x <= f1Max ? 1 : 2;
+      if (zeroPrivacyFlanks[flank]) {
+        row[x] = true;
+        continue;
+      }
+
+      let visible = false;
+      for (let i = 0; i < epCenterBoxes.length; i++) {
+        const b = epCenterBoxes[i];
+        if (x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY) {
+          visible = true;
+          break;
+        }
+      }
+      if (!visible) {
+        for (let i = 0; i < epOuterTiles.length; i++) {
+          const t = epOuterTiles[i];
+          if (Math.abs(x - t.x) + Math.abs(y - t.y) <= 3) {
+            visible = true;
+            break;
+          }
+        }
+      }
+      if (!visible) {
+        const pos: GridPos = { x, y };
+        for (let vi = 0; vi < viewerInfos.length && !visible; vi++) {
+          const info = viewerInfos[vi];
+          for (let vt = 0; vt < info.tiles.length; vt++) {
+            const ut = info.tiles[vt];
+            const dist = Math.abs(ut.x - x) + Math.abs(ut.y - y);
+            if (info.isCraigy && dist <= 2) {
+              visible = true;
+              break;
+            }
+            if (dist <= info.radius && hasLineOfSight(state, ut, pos)) {
+              visible = true;
+              break;
+            }
+          }
+        }
+      }
+      row[x] = visible;
     }
     visibleTiles.push(row);
   }
 
   for (const flank of [0, 1, 2] as FlankIndex[]) {
-    if (isFlankRevealedByZeroPrivacy(state, flank)) {
+    if (zeroPrivacyFlanks[flank]) {
       revealedByEffects.push(`ZERO_PRIVACY_FLANK_${flank}`);
     }
   }
@@ -423,19 +514,16 @@ export function computeVisibilityView(
     }
   }
 
-  const visibleUnitIds: string[] = [];
-  let concealedEnemyCount = 0;
-
-  for (const u of Object.values(state.units)) {
-    if (!isUnitActiveOnBoard(u)) continue;
-    if (isUnitVisibleToPlayer(state, viewer, u)) {
-      visibleUnitIds.push(u.instanceId);
-    } else if (u.owner !== viewer) {
-      concealedEnemyCount += 1;
+  const visibleEnemyIds = getVisibleEnemyIds(state, viewer);
+  let activeEnemyCount = 0;
+  for (let i = 0; i < allUnits.length; i++) {
+    const u = allUnits[i];
+    if (isUnitActiveOnBoard(u) && u.owner !== viewer) {
+      activeEnemyCount += 1;
     }
   }
-
-  visibleUnitIds.sort();
+  const concealedEnemyCount = Math.max(0, activeEnemyCount - visibleEnemyIds.length);
+  const visibleUnitIds = [...activeFriendlyIds, ...visibleEnemyIds].sort();
 
   return {
     viewer,
@@ -474,10 +562,25 @@ export function getVisibleState(state: GameState, viewer: PlayerId): GameState {
       effects: u.effects.map((e) => ({ ...e })),
     };
 
-    // TwoDrive hides unit name, card/defId, and model metadata on opponent's screen
+    // TwoDrive hides unit name, card/defId, and identifying stats/metadata on opponent's screen
     if (cloned.hiddenByTwoDrive && !cloned.revealedByPaidHype) {
       cloned.name = 'TwoDrive Syncing...';
       cloned.defId = 'HIDDEN_TWODRIVE';
+      cloned.unitClass = 'Soldier';
+      cloned.roleCategory = 'base';
+      cloned.tier = 'Basic';
+      cloned.hp = 1;
+      cloned.maxHp = 1;
+      cloned.atk = 0;
+      cloned.def = 0;
+      cloned.mov = 0;
+      cloned.baseModels = 1;
+      cloned.cost = 0;
+      cloned.rangeMin = 1;
+      cloned.rangeMax = 1;
+      cloned.isElite = false;
+      cloned.isLarge = false;
+      cloned.isUnstealable = false;
       cloned.traits = [];
       cloned.hitBonusPct = 0;
     }
@@ -492,6 +595,12 @@ export function getVisibleState(state: GameState, viewer: PlayerId): GameState {
           ...state.pendingUndo,
           prevFlankCp: [...state.pendingUndo.prevFlankCp] as [number, number, number],
           prevExchangePointOwners: { ...state.pendingUndo.prevExchangePointOwners },
+          prevExchangePointCapturedAtTurn: state.pendingUndo.prevExchangePointCapturedAtTurn
+            ? { ...state.pendingUndo.prevExchangePointCapturedAtTurn }
+            : undefined,
+          prevMonopolyTurnsHeld: state.pendingUndo.prevMonopolyTurnsHeld
+            ? { ...state.pendingUndo.prevMonopolyTurnsHeld }
+            : undefined,
           prevRevealedEnemyIds: [...state.pendingUndo.prevRevealedEnemyIds],
         }
       : null;
@@ -554,7 +663,19 @@ export function getVisibleState(state: GameState, viewer: PlayerId): GameState {
     pendingUndo: sanitizedUndo,
     events: state.events.filter((ev) => {
       if (!state.rules.fogOfWarActive) return true;
-      if (ev.type === 'MOVE' || ev.type === 'UNIT_DEPLOYED') {
+      if (
+        ev.type === 'MOVE' ||
+        ev.type === 'UNIT_DEPLOYED' ||
+        ev.type === 'FLANK_CROSS' ||
+        ev.type === 'HAZARD_TRIGGER' ||
+        ev.type === 'TOKEN_SPAWNED'
+      ) {
+        if (ev.player && ev.player !== viewer) {
+          if (ev.actorId && !sanitizedUnits[ev.actorId]) return false;
+          if (ev.targetId && !sanitizedUnits[ev.targetId]) return false;
+        }
+      }
+      if (ev.type === 'SKILL_CAST') {
         if (ev.player && ev.player !== viewer && ev.actorId && !sanitizedUnits[ev.actorId]) {
           return false;
         }

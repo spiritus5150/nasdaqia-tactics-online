@@ -14,6 +14,7 @@
  */
 
 import { computeTrueDamage, getLiveUnitCount } from './combat';
+import { isUnitVisibleToPlayer } from './fow';
 import {
   findNearestOpenPassableTile,
   getFlankForX,
@@ -217,6 +218,12 @@ export function cloneGameState(state: GameState): GameState {
           ...state.pendingUndo,
           prevFlankCp: [...state.pendingUndo.prevFlankCp] as [number, number, number],
           prevExchangePointOwners: { ...state.pendingUndo.prevExchangePointOwners },
+          prevExchangePointCapturedAtTurn: state.pendingUndo.prevExchangePointCapturedAtTurn
+            ? { ...state.pendingUndo.prevExchangePointCapturedAtTurn }
+            : undefined,
+          prevMonopolyTurnsHeld: state.pendingUndo.prevMonopolyTurnsHeld
+            ? { ...state.pendingUndo.prevMonopolyTurnsHeld }
+            : undefined,
           prevRevealedEnemyIds: [...state.pendingUndo.prevRevealedEnemyIds],
         }
       : null,
@@ -1003,8 +1010,8 @@ export function executeSkill(
       );
       let targets: UnitInstance[];
       if (ctx.targetUnitIds && ctx.targetUnitIds.length > 0) {
-        targets = ctx.targetUnitIds
-          .slice(0, 3)
+        const uniqueIds = Array.from(new Set(ctx.targetUnitIds)).slice(0, 3);
+        const resolved = uniqueIds
           .map((id) => draft.units[id])
           .filter(
             (u): u is UnitInstance =>
@@ -1013,9 +1020,16 @@ export function executeSkill(
               u.owner !== actor.owner &&
               getUnitPrimaryFlank(u, draft.flankColumns) === flank
           );
-        if (targets.length === 0) {
+        if (resolved.length === 0) {
           return fail('INVALID_TARGET', 'No valid enemy targets in selected flank.');
         }
+        if (draft.rules.fogOfWarActive) {
+          const concealed = resolved.find((u) => !isUnitVisibleToPlayer(draft, actor.owner, u));
+          if (concealed) {
+            return fail('TARGET_CONCEALED', 'Target is concealed in Forecast of War.');
+          }
+        }
+        targets = resolved;
       } else {
         targets = flankEnemies.slice(0, 3);
       }
@@ -1084,6 +1098,9 @@ export function executeSkill(
       const target = ctx.targetUnitId ? draft.units[ctx.targetUnitId] : undefined;
       if (!target || !isUnitActiveOnBoard(target) || target.owner === actor.owner) {
         return fail('INVALID_TARGET', 'Acquisition Binge requires a valid enemy target.');
+      }
+      if (draft.rules.fogOfWarActive && !isUnitVisibleToPlayer(draft, actor.owner, target)) {
+        return fail('TARGET_CONCEALED', 'Target is concealed in Forecast of War.');
       }
       if (
         target.isUnstealable ||
@@ -1216,6 +1233,9 @@ export function executeSkill(
       const target = ctx.targetUnitId ? draft.units[ctx.targetUnitId] : undefined;
       if (!target || !isUnitActiveOnBoard(target) || target.owner === actor.owner) {
         return fail('INVALID_TARGET', 'Page Two Banishment requires a valid enemy squad.');
+      }
+      if (draft.rules.fogOfWarActive && !isUnitVisibleToPlayer(draft, actor.owner, target)) {
+        return fail('TARGET_CONCEALED', 'Target is concealed in Forecast of War.');
       }
       if (
         target.isUnstealable ||
@@ -1359,6 +1379,9 @@ export function executeSkill(
       const target = ctx.targetUnitId ? draft.units[ctx.targetUnitId] : undefined;
       if (!target || !isUnitActiveOnBoard(target) || target.owner === actor.owner) {
         return fail('INVALID_TARGET', 'CUDA Lock requires a valid enemy unit.');
+      }
+      if (draft.rules.fogOfWarActive && !isUnitVisibleToPlayer(draft, actor.owner, target)) {
+        return fail('TARGET_CONCEALED', 'Target is concealed in Forecast of War.');
       }
       const targetCheck = checkCudaLockTarget(target);
       if (!targetCheck.ok) {
@@ -1848,6 +1871,9 @@ export function executeSkill(
       if (!target || !isUnitActiveOnBoard(target) || target.owner === actor.owner) {
         return fail('INVALID_TARGET', 'Shadowban requires an enemy target.');
       }
+      if (draft.rules.fogOfWarActive && !isUnitVisibleToPlayer(draft, actor.owner, target)) {
+        return fail('TARGET_CONCEALED', 'Target is concealed in Forecast of War.');
+      }
       if (!isNonEliteTargetable(target)) {
         return fail(
           'INVALID_TARGET_NON_ELITE_ONLY',
@@ -1906,6 +1932,13 @@ export function executeSkill(
       const unitB = ctx.secondaryUnitId ? draft.units[ctx.secondaryUnitId] : undefined;
       if (!unitA || !unitB || !isUnitActiveOnBoard(unitA) || !isUnitActiveOnBoard(unitB)) {
         return fail('INVALID_TARGET', 'Parallel Compute requires two active units to swap.');
+      }
+      if (
+        draft.rules.fogOfWarActive &&
+        (!isUnitVisibleToPlayer(draft, actor.owner, unitA) ||
+          !isUnitVisibleToPlayer(draft, actor.owner, unitB))
+      ) {
+        return fail('TARGET_CONCEALED', 'Target is concealed in Forecast of War.');
       }
       if (unitA.instanceId === unitB.instanceId) {
         return fail('INVALID_TARGET', 'Cannot swap a unit with itself.');
@@ -2108,6 +2141,9 @@ export function triggerTurnStartSystems(
     addHype(draft, batch, playerId, 2, 'Passive Income');
   }
 
+  // Check Hyperscale revert safety AFTER passive Hype income so 10H transforms do not revert on next turn
+  checkHyperscaleRevert(draft, batch, playerId);
+
   // Appla — Premium Margins Phase 2 start-of-turn announcement
   if (player.faction === 'Appla') {
     const diff = getLiveUnitCount(draft, oppId) - getLiveUnitCount(draft, playerId);
@@ -2276,6 +2312,9 @@ export function triggerTurnStartSystems(
           killerId: b300.instanceId,
           isActiveCombatOrSkill: false,
         });
+        if (draft.phase === 'FINISHED') {
+          return rng;
+        }
       }
     }
   }

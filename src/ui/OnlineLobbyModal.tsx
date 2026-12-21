@@ -12,6 +12,7 @@ import {
 } from '../state/transportBridge';
 import type { NetTransport, TransportStatus } from '../state/transportBridge';
 import { useGameStore } from '../state/gameStore';
+import { useDialogA11y } from './useDialogA11y';
 
 export const OnlineLobbyModal: React.FC = () => {
   const {
@@ -26,6 +27,7 @@ export const OnlineLobbyModal: React.FC = () => {
   } = useGameStore();
 
   const transportRef = useRef<NetTransport | null>(null);
+  const modalCardRef = useRef<HTMLDivElement | null>(null);
   const [joinInput, setJoinInput] = useState(onlineRoomCode ?? '');
   const [status, setStatus] = useState<TransportStatus>('idle');
   const [statusDetail, setStatusDetail] = useState(
@@ -35,6 +37,12 @@ export const OnlineLobbyModal: React.FC = () => {
   );
 
   const [copiedLink, setCopiedLink] = useState(false);
+
+  useDialogA11y({
+    open: onlineModalOpen,
+    onClose: () => setOnlineModalOpen(false),
+    containerRef: modalCardRef,
+  });
 
   // Lifecycle tied strictly to modal visibility so setting onlineRoomCode never drops the host peer
   useEffect(() => {
@@ -120,7 +128,7 @@ export const OnlineLobbyModal: React.FC = () => {
         if (e.target === e.currentTarget) setOnlineModalOpen(false);
       }}
     >
-      <div className="modal-card" style={{ maxWidth: 540 }}>
+      <div ref={modalCardRef} className="modal-card" style={{ maxWidth: 540 }}>
         <div className="modal-header">
           <div>
             <h2 id="online-lobby-title" className="font-display" style={{ margin: 0, fontSize: '1.18rem' }}>

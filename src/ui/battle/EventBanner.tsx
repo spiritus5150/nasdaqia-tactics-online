@@ -225,7 +225,10 @@ export function EventBanner({
 }: EventBannerProps) {
   const bannerKey = useMemo(() => {
     if (!data) return null;
-    return data.id ?? `${data.kind}:${data.round ?? ''}:${data.turnNumber ?? ''}:${data.monopolyStep ?? ''}:${data.title ?? ''}`;
+    return (
+      data.id ??
+      `${data.kind}:${data.round ?? ''}:${data.turnNumber ?? ''}:${data.owner ?? ''}:${data.monopolyStep ?? ''}:${data.title ?? ''}:${data.subtitle ?? ''}:${data.flankLabel ?? ''}`
+    );
   }, [data]);
 
   const dataRef = useRef(data);
@@ -240,6 +243,20 @@ export function EventBanner({
     (typeof window !== 'undefined' &&
       (document.documentElement.dataset.reducedMotion === 'true' ||
         (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)));
+
+  useEffect(() => {
+    if (!bannerKey || isEndgame || !isBlocking) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        onDismissRef.current?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [bannerKey, isEndgame, isBlocking]);
 
   useEffect(() => {
     const current = dataRef.current;
@@ -441,11 +458,13 @@ export function EventBanner({
       className="bt-scope bt-banner-layer"
       data-faction={factionKey}
       data-placement={isCompactTop ? 'top' : 'center'}
-      data-blocking="false"
+      data-blocking={isBlocking ? 'true' : 'false'}
       data-reduced={isReduced ? 'true' : 'false'}
-      role="status"
+      role={isBlocking ? 'dialog' : 'status'}
+      aria-modal={isBlocking ? 'true' : undefined}
       aria-live={assertive ? 'assertive' : 'polite'}
       aria-atomic="true"
+      onClick={isBlocking ? () => onDismiss?.() : undefined}
     >
       {data.kind === 'OPENING_BELL' && !isReduced && (
         <div className="bt-shockwave-ring" aria-hidden="true" />

@@ -728,11 +728,23 @@ describe('Canon-vs-Prototype regressions, v1.1+ terrain, marketFeed, FoW, packet
       expect(wg.state.players.p1.hype).toBe(0);
       expect(wg.state.units.p1_goddess.isHyperscale).toBe(true);
 
-      // Advance to P1's next turn: still 0H from activation turn -> reverts before +2 passive Hype
+      // Advance to P1's next turn: receives +2 passive Hype BEFORE Hyperscale revert check (CA-06)
       state = (applyAction(wg.state, { type: 'END_TURN' }, data) as { ok: true; state: GameState }).state;
       state = (applyAction(state, { type: 'END_TURN' }, data) as { ok: true; state: GameState }).state;
-      expect(state.units.p1_goddess.isHyperscale).toBe(false);
+      expect(state.units.p1_goddess.isHyperscale).toBe(true);
       expect(state.players.p1.hype).toBe(2);
+
+      // Spending down to 0H on a subsequent turn triggers immediate revert to Human Form
+      const wgTurn2 = applyAction(
+        state,
+        { type: 'USE_SKILL', actorId: 'p1_goddess', skillId: SKILL_IDS.WALLED_GARDEN },
+        data
+      );
+      expect(wgTurn2.ok).toBe(true);
+      if (!wgTurn2.ok) return;
+      state = wgTurn2.state;
+      expect(state.players.p1.hype).toBe(0);
+      expect(state.units.p1_goddess.isHyperscale).toBe(false);
 
       // Re-transform on Turn 2 with 12H, end Turn 2 at 2H, then spend down to 0H on Turn 3 -> immediate revert!
       state.players.p1.hype = 12;
@@ -744,6 +756,14 @@ describe('Canon-vs-Prototype regressions, v1.1+ terrain, marketFeed, FoW, packet
       expect(state.players.p1.hype).toBe(2);
       state = (applyAction(state, { type: 'END_TURN' }, data) as { ok: true; state: GameState }).state;
       state = (applyAction(state, { type: 'END_TURN' }, data) as { ok: true; state: GameState }).state;
+      if (state.players.p1.proPilotPromptPending) {
+        state = (
+          applyAction(state, { type: 'RESOLVE_PROPILOT', payUnitIds: [] }, data) as {
+            ok: true;
+            state: GameState;
+          }
+        ).state;
+      }
       expect(state.players.p1.hype).toBe(4);
       const wgTurn3a = applyAction(
         state,

@@ -152,7 +152,7 @@
   flex-direction: column;
   background: var(--bg-canvas);
   overflow: hidden;
-  z-index: var(--z-modal);
+  z-index: var(--z-screen);
 }
 
 .screen-scroll {
@@ -223,6 +223,12 @@
 }
 
 .enter-exchange-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
   opacity: 0.48;
   filter: saturate(0.95) contrast(1.04);
 }
@@ -1112,6 +1118,8 @@
     justify-content: flex-start;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
     padding: 4px 8px 12px;
   }
   .goddess-card {
@@ -1119,6 +1127,13 @@
     max-width: 300px;
     scroll-snap-align: center;
   }
+}
+
+.goddess-passive-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .goddess-card {
@@ -1423,6 +1438,9 @@
   .draft-shell > :last-child {
     min-height: 240px;
   }
+  .draft-shell .scroll-y {
+    overflow-y: visible;
+  }
   .budget-bar {
     padding: 6px 10px;
     gap: 6px;
@@ -1507,8 +1525,8 @@
 }
 
 .draft-unit-card.is-inspected {
-  border-color: var(--fac-primary, var(--accent-hype));
-  box-shadow: 0 0 0 1px var(--fac-primary, var(--accent-hype)), 0 6px 18px rgba(15, 23, 42, 0.35);
+  border-color: var(--fac-primary, var(--hype-primary));
+  box-shadow: 0 0 0 1px var(--fac-primary, var(--hype-primary)), 0 6px 18px rgba(15, 23, 42, 0.35);
   background: var(--surface-elevated);
 }
 
@@ -1831,7 +1849,12 @@
   min-width: 0;
 }
 
-.is-mobile .codex-layout {
+.codex-layout.is-modal-inspector {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+.is-mobile .codex-layout,
+.is-mobile .codex-layout.is-modal-inspector {
   grid-template-columns: 1fr;
   grid-auto-rows: max-content;
   overflow-y: auto;
@@ -1990,6 +2013,17 @@
   border-left: 3px solid var(--bull-primary);
   background: linear-gradient(90deg, rgba(0, 229, 160, 0.14) 0%, rgba(19, 28, 46, 0.96) 100%);
   box-shadow: 0 4px 14px rgba(0, 229, 160, 0.12);
+}
+
+.jukebox-row.is-playing .jukebox-play-btn {
+  background: #0b1220;
+  border-color: var(--bull-primary);
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 229, 160, 0.35);
+}
+
+.jukebox-row.is-playing .jukebox-play-btn .eq-bar {
+  background: #ffffff;
 }
 
 .eq-bars {
@@ -2319,7 +2353,7 @@
 }
 
 .title-rank-tag {
-  font-size: 0.64rem;
+  font-size: var(--type-micro);
   font-weight: 700;
   letter-spacing: 0.08em;
   padding: 1px 5px;
@@ -2530,7 +2564,7 @@
 
 .rank-current-pill {
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: var(--type-micro);
   font-weight: 700;
   letter-spacing: 0.08em;
   padding: 1px 6px;
@@ -2647,7 +2681,7 @@
 }
 
 .rank-ai-opt-sub {
-  font-size: 0.65rem;
+  font-size: var(--type-micro);
   opacity: 0.78;
 }
 
@@ -2745,7 +2779,7 @@
 
 .btn-soon-chip {
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: var(--type-micro);
   font-weight: 700;
   letter-spacing: 0.06em;
   padding: 1px 5px;
@@ -2845,7 +2879,7 @@
 }
 
 .ranked-playlist-map-chip {
-  font-size: 0.66rem;
+  font-size: var(--type-micro);
   padding: 2px 6px;
   border-radius: 3px;
   background: rgba(9, 14, 26, 0.72);
@@ -3226,7 +3260,7 @@
 
 .account-stat-label {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: var(--type-micro);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -3276,7 +3310,7 @@
 }
 
 .account-goddess-matches {
-  font-size: 0.64rem;
+  font-size: var(--type-micro);
 }
 
 /* Global Leaderboard Panel inside RankingsModal */
@@ -3368,7 +3402,7 @@
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  font-size: 0.66rem;
+  font-size: var(--type-micro);
   padding: 6px 10px;
 }
 
@@ -3398,7 +3432,7 @@
 }
 
 .leaderboard-you-badge {
-  font-size: 0.6rem;
+  font-size: var(--type-micro);
   font-weight: 700;
   letter-spacing: 0.06em;
   padding: 1px 5px;

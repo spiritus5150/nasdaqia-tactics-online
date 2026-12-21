@@ -38,10 +38,11 @@ import {
 } from './types';
 
 let cachedSpriteIndexPromise: Promise<SpriteIndex | null> | null = null;
+const EMPTY_GRID_POS: GridPos[] = Object.freeze([]) as unknown as GridPos[];
 
 function loadDefaultSpriteIndex(): Promise<SpriteIndex | null> {
   if (!cachedSpriteIndexPromise) {
-    cachedSpriteIndexPromise = fetch(assetUrl('data/sprite_index.json?v=1.15.0'))
+    cachedSpriteIndexPromise = fetch(assetUrl('data/sprite_index.json'))
       .then((res) => (res.ok ? (res.json() as Promise<SpriteIndex>) : null))
       .catch(() => null);
   }
@@ -87,11 +88,11 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     enableV11Terrain,
     selectedUnitId = null,
     hoveredTile = null,
-    reachableTiles = [],
-    attackableTiles = [],
-    deployZones = [],
+    reachableTiles = EMPTY_GRID_POS,
+    attackableTiles = EMPTY_GRID_POS,
+    deployZones = EMPTY_GRID_POS,
     pendingDeployUnit = null,
-    previewPath = [],
+    previewPath = EMPTY_GRID_POS,
     visibilityView = null,
     spriteIndex: propSpriteIndex = null,
     showCoords = false,
@@ -1060,6 +1061,22 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     publishStandeeStats,
   ]);
 
+  const drawFallback2DRef = useRef(drawFallback2D);
+  drawFallback2DRef.current = drawFallback2D;
+  const fallbackPopupRafRef = useRef<number | null>(null);
+
+  const scheduleFallbackPopupFrame = useCallback(() => {
+    if (fallbackPopupRafRef.current !== null) return;
+    const step = () => {
+      fallbackPopupRafRef.current = null;
+      drawFallback2DRef.current();
+      if (fallbackPopupsRef.current.length > 0) {
+        fallbackPopupRafRef.current = requestAnimationFrame(step);
+      }
+    };
+    fallbackPopupRafRef.current = requestAnimationFrame(step);
+  }, []);
+
   useEffect(() => {
     if (!useFallback2D) return;
     drawFallback2D();
@@ -1067,19 +1084,26 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       fallbackReadyFiredRef.current = true;
       callbacksRef.current.onReady?.();
     }
+  }, [useFallback2D, drawFallback2D]);
 
+  useEffect(() => {
+    if (!useFallback2D) return;
     const canvas = fallbackCanvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
-    const onAssetReady = () => drawFallback2D();
+    const onAssetReady = () => drawFallback2DRef.current();
     canvas.addEventListener('assetready', onAssetReady);
-    const ro = new ResizeObserver(() => drawFallback2D());
+    const ro = new ResizeObserver(() => drawFallback2DRef.current());
     ro.observe(container);
     return () => {
       canvas.removeEventListener('assetready', onAssetReady);
       ro.disconnect();
+      if (fallbackPopupRafRef.current !== null) {
+        cancelAnimationFrame(fallbackPopupRafRef.current);
+        fallbackPopupRafRef.current = null;
+      }
     };
-  }, [useFallback2D, drawFallback2D]);
+  }, [useFallback2D]);
 
   // Imperative BoardCanvasHandle API
   useImperativeHandle(
@@ -1099,7 +1123,8 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
             color: color ?? '#f3f6fb',
             startedAt: performance.now(),
           });
-          drawFallback2D();
+          drawFallback2DRef.current();
+          scheduleFallbackPopupFrame();
         } else {
           sceneRef.current?.triggerHitPopup(x, y, text, color);
         }

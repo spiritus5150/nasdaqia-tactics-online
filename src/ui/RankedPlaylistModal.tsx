@@ -8,7 +8,7 @@
  *   across Small-Cap, Mid-Cap, and Large-Cap playlists via Firestore + PeerJS.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   RANKED_PLAYLISTS,
   getScaledAiPoolForShares,
@@ -16,6 +16,7 @@ import {
   type MatchTierId,
 } from '../core';
 import { useGameStore } from '../state/gameStore';
+import { useDialogA11y } from './useDialogA11y';
 
 function formatElapsed(sec: number): string {
   const safe = Math.max(0, Math.floor(sec));
@@ -49,18 +50,13 @@ export const RankedPlaylistModal: React.FC = () => {
   } = useGameStore();
 
   const [selectedTier, setSelectedTier] = useState<MatchTierId>('medium_ranked');
+  const modalCardRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!rankedPlaylistModalTrack) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeRankedPlaylist();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [rankedPlaylistModalTrack, closeRankedPlaylist]);
+  useDialogA11y({
+    open: Boolean(rankedPlaylistModalTrack),
+    onClose: closeRankedPlaylist,
+    containerRef: modalCardRef,
+  });
 
   const mapsByTier = useMemo(() => {
     const grouped: Record<MatchTierId, string[]> = {
@@ -111,7 +107,7 @@ export const RankedPlaylistModal: React.FC = () => {
         if (e.target === e.currentTarget) closeRankedPlaylist();
       }}
     >
-      <div className="modal-card ranked-playlist-card" style={{ maxWidth: 660 }}>
+      <div ref={modalCardRef} className="modal-card ranked-playlist-card" style={{ maxWidth: 660 }}>
         <div className="modal-header">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -305,9 +301,19 @@ export const RankedPlaylistModal: React.FC = () => {
             <div className="rail-section-title" style={{ marginBottom: 8 }}>
               <span>Select Cap Playlist</span>
               <span className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-                {mapsByTier.medium_ranked.length > 3
-                  ? 'HOLIDAY EVENT · 4 MAPS IN MID-CAP'
-                  : '3-MAP ROTATION PER CAP'}
+                {(() => {
+                  const midCapMaps = mapsByTier.medium_ranked;
+                  if (midCapMaps.length <= 3) return '3-MAP ROTATION PER CAP';
+                  const hasWinter = midCapMaps.includes('Winter Bell Plaza');
+                  const hasNewYears = midCapMaps.includes('Midnight Countdown Plaza');
+                  const prefix =
+                    hasNewYears && hasWinter
+                      ? 'SEASONAL EVENT'
+                      : hasNewYears
+                        ? "NEW YEAR'S EVENT"
+                        : 'HOLIDAY EVENT';
+                  return `${prefix} · ${midCapMaps.length} MAPS IN MID-CAP`;
+                })()}
               </span>
             </div>
             <div className="ranked-playlist-grid">
@@ -339,13 +345,21 @@ export const RankedPlaylistModal: React.FC = () => {
                     <div className="ranked-playlist-maps font-mono">
                       {mapNames.map((name) => {
                         const isHolidayChip = name === 'Winter Bell Plaza';
+                        const isNewYearsChip = name === 'Midnight Countdown Plaza';
+                        const isSeasonalChip = isHolidayChip || isNewYearsChip;
                         return (
                           <span
                             key={name}
-                            data-testid={isHolidayChip ? 'ranked-holiday-map-chip' : undefined}
-                            className={`ranked-playlist-map-chip ${isHolidayChip ? 'is-holiday' : ''}`}
-                            style={
+                            data-testid={
                               isHolidayChip
+                                ? 'ranked-holiday-map-chip'
+                                : isNewYearsChip
+                                  ? 'ranked-new-years-map-chip'
+                                  : undefined
+                            }
+                            className={`ranked-playlist-map-chip ${isSeasonalChip ? 'is-holiday' : ''}`}
+                            style={
+                              isSeasonalChip
                                 ? {
                                     borderColor: 'rgba(250, 204, 21, 0.55)',
                                     color: '#fde047',

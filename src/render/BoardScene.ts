@@ -457,17 +457,27 @@ export class BoardScene {
 
     this.contextLostHandler = (e: Event) => {
       e.preventDefault();
+      this.disposed = true;
+      cancelAnimationFrame(this.rafId);
       this.callbacks.onWebGLError?.('WebGL context lost — switching to 2D fallback.');
     };
     this.canvas.addEventListener('webglcontextlost', this.contextLostHandler, false);
 
     // Initialize WebGLRenderer (caller wraps constructor in try/catch for graceful headless fallback)
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+      });
+    } catch (err) {
+      this.canvas.removeEventListener('webglcontextlost', this.contextLostHandler);
+      if (this.canvas.parentElement === this.container) {
+        this.container.removeChild(this.canvas);
+      }
+      throw err;
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

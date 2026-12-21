@@ -2,9 +2,10 @@
  * Nasdaqia Tactics Online v1 — Help & Keyboard Shortcuts Modal
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { APP_VERSION_LABEL } from '../core';
 import { useGameStore } from '../state/gameStore';
+import { useDialogA11y } from './useDialogA11y';
 
 const SHORTCUTS: ReadonlyArray<{ keys: string[]; desc: string }> = [
   { keys: ['1', '2', '3'], desc: 'Switch camera: Top-Down / 2.5D Orbit / Eye-Level' },
@@ -20,6 +21,14 @@ const SHORTCUTS: ReadonlyArray<{ keys: string[]; desc: string }> = [
 
 export const HelpModal: React.FC = () => {
   const { helpOpen, setHelpOpen } = useGameStore();
+  const modalCardRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogA11y({
+    open: helpOpen,
+    onClose: () => setHelpOpen(false),
+    containerRef: modalCardRef,
+  });
+
   if (!helpOpen) return null;
 
   return (
@@ -32,7 +41,7 @@ export const HelpModal: React.FC = () => {
         if (e.target === e.currentTarget) setHelpOpen(false);
       }}
     >
-      <div className="modal-card" style={{ maxWidth: 660 }}>
+      <div ref={modalCardRef} className="modal-card" style={{ maxWidth: 660 }}>
         <div className="modal-header">
           <div>
             <h2 id="help-modal-title" className="font-display" style={{ margin: 0, fontSize: '1.15rem' }}>

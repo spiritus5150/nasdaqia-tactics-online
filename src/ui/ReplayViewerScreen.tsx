@@ -25,7 +25,6 @@ export const ReplayViewerScreen: React.FC = () => {
     spriteIndex,
     marketFeed,
     activeReplayToView,
-    currentReplayLog,
     setScreen,
     pushToast,
     prefs,
@@ -33,7 +32,7 @@ export const ReplayViewerScreen: React.FC = () => {
 
   const [history, setHistory] = useState<ReplayLog[]>(() => loadSavedReplays());
   const [selectedReplay, setSelectedReplay] = useState<ReplayLog | null>(
-    activeReplayToView ?? currentReplayLog ?? history[0] ?? null
+    activeReplayToView ?? history[0] ?? null
   );
   const [mapDef, setMapDef] = useState<MapDef | null>(null);
   const [stepIdx, setStepIdx] = useState<number>(0);
@@ -247,7 +246,15 @@ export const ReplayViewerScreen: React.FC = () => {
                   type="button"
                   className="btn btn-sm btn-ghost text-danger"
                   style={{ alignSelf: 'flex-end', minHeight: 24 }}
-                  onClick={() => setHistory(deleteSavedReplay(r.matchId))}
+                  onClick={() => {
+                    const nextHistory = deleteSavedReplay(r.matchId);
+                    setHistory(nextHistory);
+                    if (selectedReplay?.matchId === r.matchId) {
+                      setPlaying(false);
+                      setStepIdx(0);
+                      setSelectedReplay(nextHistory[0] ?? null);
+                    }
+                  }}
                 >
                   Remove
                 </button>
@@ -286,7 +293,7 @@ export const ReplayViewerScreen: React.FC = () => {
             <button
               type="button"
               className="btn btn-sm btn-touch"
-              disabled={!selectedReplay || stepIdx <= 0}
+              disabled={!selectedReplay || totalActions === 0 || stepIdx <= 0}
               onClick={() => {
                 setPlaying(false);
                 setStepIdx((p) => Math.max(0, p - 1));
@@ -310,7 +317,7 @@ export const ReplayViewerScreen: React.FC = () => {
             <button
               type="button"
               className="btn btn-sm btn-touch"
-              disabled={!selectedReplay || stepIdx >= totalActions}
+              disabled={!selectedReplay || totalActions === 0 || stepIdx >= totalActions}
               onClick={() => {
                 setPlaying(false);
                 setStepIdx((p) => Math.min(totalActions, p + 1));
@@ -323,7 +330,8 @@ export const ReplayViewerScreen: React.FC = () => {
               type="range"
               min={0}
               max={totalActions}
-              value={stepIdx}
+              value={selectedReplay ? stepIdx : 0}
+              disabled={!selectedReplay || totalActions === 0}
               onChange={(e) => {
                 setPlaying(false);
                 setStepIdx(Number(e.target.value));
@@ -333,13 +341,14 @@ export const ReplayViewerScreen: React.FC = () => {
               aria-label="Replay step scrubber"
             />
             <span className="pill pill-flat font-mono replay-scrubber-time">
-              {stepIdx} / {totalActions}
+              {selectedReplay ? stepIdx : 0} / {selectedReplay ? totalActions : 0}
             </span>
             <div style={{ display: 'inline-flex', gap: 3 }} aria-label="Playback speed">
               {[0.5, 1, 2, 4].map((sp) => (
                 <button
                   key={sp}
                   type="button"
+                  disabled={!selectedReplay || totalActions === 0}
                   className={`btn btn-sm ${speed === sp ? 'btn-active' : ''}`}
                   style={{ padding: '0 6px', minHeight: 28 }}
                   onClick={() => setSpeed(sp)}

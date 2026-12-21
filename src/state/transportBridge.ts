@@ -99,6 +99,7 @@ function buildStubTransport(): NetTransport {
 }
 
 let customFactory: TransportFactory | null = null;
+let transportLoadPromise: Promise<void> | null = null;
 
 export function registerTransportFactory(factory: TransportFactory): void {
   customFactory = factory;
@@ -108,6 +109,29 @@ export function hasRegisteredTransport(): boolean {
   return customFactory !== null;
 }
 
+export function ensureTransportLoaded(): Promise<void> {
+  if (customFactory !== null) {
+    return Promise.resolve();
+  }
+  if (!transportLoadPromise) {
+    transportLoadPromise = import('../net')
+      .then((mod) => {
+        if (customFactory === null && typeof mod.registerNasdaqiaNetplay === 'function') {
+          mod.registerNasdaqiaNetplay();
+        }
+      })
+      .catch(() => {
+        // Fallback to stub transport if netplay bundle fails to load
+      });
+  }
+  return transportLoadPromise;
+}
+
 export function createTransport(): NetTransport {
   return customFactory ? customFactory() : buildStubTransport();
+}
+
+export async function createTransportAsync(): Promise<NetTransport> {
+  await ensureTransportLoaded();
+  return createTransport();
 }

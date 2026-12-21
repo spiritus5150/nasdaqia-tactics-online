@@ -783,4 +783,147 @@ describe('PeerJSTransport — WebRTC Adapter Contract & Registration', () => {
       vi.useRealTimers();
     }
   });
+
+  it('SN-08: does not trigger spurious reconnects after receiving clean BYE', async () => {
+    const registry = new Map<string, MockPeer>();
+    const peerFactory = async (id: string | undefined, opts: PeerConfigOptions) =>
+      new MockPeer(id, opts, registry);
+
+    const host = new PeerJSTransport({ peerFactory, pingIntervalMs: 60_000, reconnectBaseDelayMs: 50 });
+    const guest = new PeerJSTransport({ peerFactory, pingIntervalMs: 60_000, reconnectBaseDelayMs: 50 });
+
+    const guestStatuses: TransportStatus[] = [];
+    guest.onStatus((s) => guestStatuses.push(s));
+
+    await host.createRoom('BYE2');
+    await guest.joinRoom('BYE2');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(guestStatuses).toContain('connected');
+
+    // Host disconnects cleanly -> sends BYE and closes DataChannel
+    host.disconnect();
+    await new Promise((r) => setTimeout(r, 80));
+
+    expect(guestStatuses[guestStatuses.length - 1]).toBe('disconnected');
+    expect(guestStatuses).not.toContain('reconnecting');
+    guest.disconnect();
+  });
+
+  it('SN-08: disconnect() during pending peerFactory keeps disconnected status (not error) and open timeout rejects', async () => {
+    let resolveFactory!: (p: MockPeer) => void;
+    const pendingFactory = () =>
+      new Promise<MockPeer>((resolve) => {
+        resolveFactory = resolve;
+      });
+
+    const t = new PeerJSTransport({ peerFactory: pendingFactory, pingIntervalMs: 60_000 });
+    const statuses: TransportStatus[] = [];
+    t.onStatus((s) => statuses.push(s));
+
+    const createPromise = t.createRoom('PND2');
+    t.disconnect();
+    resolveFactory(new MockPeer(`${PEER_ID_PREFIX}PND2`, { config: { iceServers: [] } }, new Map()));
+    const code = await createPromise;
+    expect(code).toBe('');
+    expect(statuses).not.toContain('error');
+
+    // Signaling open timeout test
+    const stalledFactory = async () => ({
+      id: 'stalled',
+      open: false,
+      destroyed: false,
+      on: () => {},
+      connect: () => new MockDataConnection('x'),
+      destroy: () => {},
+    });
+    const stalled = new PeerJSTransport({
+      peerFactory: stalledFactory,
+      connectTimeoutMs: 40,
+      pingIntervalMs: 60_000,
+    });
+    await expect(stalled.createRoom('TMX2')).rejects.toThrow(/timed out/i);
+    stalled.disconnect();
+  });
+
+  it('SN-09: setLocalPlayer updates player identity on rematch seat alternation for PeerJS and Hotseat', async () => {
+    const pair = await createLocalHotseatPair({ roomCode: 'RMT2', deliveryMode: 'sync' });
+    pair.host.setLocalPlayer('p2');
+    pair.guest.setLocalPlayer('p1');
+    expect(pair.host.getLocalPlayer()).toBe('p2');
+    expect(pair.guest.getLocalPlayer()).toBe('p1');
+
+    const receivedAtGuest: WireEnvelope[] = [];
+    pair.guest.onEnvelope((env) => receivedAtGuest.push(env));
+    pair.host.requestResync('Rematch resync check', 3);
+
+    const req = receivedAtGuest.find((e) => e.type === 'STATE_RESYNC_REQUEST');
+    expect(req).toBeDefined();
+    expect((req!.payload as { player: string }).player).toBe('p2');
+
+    pair.host.disconnect();
+    pair.guest.disconnect();
+  });
+
+  it('SN-15: validates optional USE_SKILL targeting fields and STATE_RESYNC_SNAPSHOT structure', () => {
+    const baseAction = {
+      type: 'USE_SKILL' as const,
+      player: 'p1' as const,
+      actorId: 'u_actor',
+      skillId: 'SK_TEST',
+    };
+    const packetHex = packetToHex(encodeActionPacket(baseAction, { player: 'p1', seed: 7 }));
+
+    const validEnv = createWireEnvelope(
+      { roomCode: 'VKD2', sender: 'host', seq: 1 },
+      'ACTION_PACKET',
+      {
+        packetHex,
+        action: {
+          ...baseAction,
+          targetUnitId: 'u_target',
+          targetFlank: 1,
+          targetPos: { x: 2, y: 3 },
+        },
+      }
+    );
+    expect(parseWireEnvelope(serializeWireEnvelope(validEnv)).ok).toBe(true);
+
+    const badFlankEnv = createWireEnvelope(
+      { roomCode: 'VKD2', sender: 'host', seq: 2 },
+      'ACTION_PACKET',
+      {
+        packetHex,
+        action: {
+          ...baseAction,
+          targetFlank: 9 as unknown as 0,
+        },
+      }
+    );
+    expect(parseWireEnvelope(JSON.stringify(badFlankEnv)).ok).toBe(false);
+
+    const badPosEnv = createWireEnvelope(
+      { roomCode: 'VKD2', sender: 'host', seq: 3 },
+      'ACTION_PACKET',
+      {
+        packetHex,
+        action: {
+          ...baseAction,
+          targetPos: { x: -1, y: 2 },
+        },
+      }
+    );
+    expect(parseWireEnvelope(JSON.stringify(badPosEnv)).ok).toBe(false);
+
+    const badResyncEnv = createWireEnvelope(
+      { roomCode: 'VKD2', sender: 'host', seq: 4 },
+      'STATE_RESYNC_SNAPSHOT',
+      {
+        matchId: 'm1',
+        stateHash: 'deadbeef',
+        actionSeq: 1,
+        state: { bogus: true } as unknown as GameState,
+      }
+    );
+    expect(parseWireEnvelope(JSON.stringify(badResyncEnv)).ok).toBe(false);
+  });
 });

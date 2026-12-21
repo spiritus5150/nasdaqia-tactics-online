@@ -52,8 +52,10 @@ export function isSnowSeason(date: Date | string | number = new Date()): boolean
 }
 
 /**
- * Returns true on New Year's Eve (Dec 31) and New Year's Day (Jan 1).
- * Uses the player's local calendar date by default.
+ * Returns true on New Year's Eve (Dec 31) and New Year's Day (Jan 1) in any year.
+ * Uses the player's local calendar date by default. Every timezone on Earth
+ * (UTC-12 through UTC+14) falls strictly within the annual UTC-offset-safe
+ * window in `firestore.rules` (UTC Dec 30 - Jan 2).
  */
 export function isNewYearsSeason(date: Date | string | number = new Date()): boolean {
   const d = date instanceof Date ? date : new Date(date);
@@ -61,6 +63,18 @@ export function isNewYearsSeason(date: Date | string | number = new Date()): boo
   const month = d.getMonth();
   const day = d.getDate();
   return (month === 11 && day === 31) || (month === 0 && day === 1);
+}
+
+/**
+ * Matches the annual UTC-offset-safe window enforced in `firestore.rules`:
+ * UTC Dec 30 through Jan 2 (inclusive) in any year.
+ */
+export function isNewYearsUtcSafeWindow(date: Date | string | number = new Date()): boolean {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return false;
+  const utcMonth = d.getUTCMonth();
+  const utcDay = d.getUTCDate();
+  return (utcMonth === 11 && utcDay >= 30) || (utcMonth === 0 && utcDay <= 2);
 }
 
 /**

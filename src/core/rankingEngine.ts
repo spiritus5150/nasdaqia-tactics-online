@@ -721,7 +721,7 @@ export function ensureCurrentQuarterSeason(
   config: RankingConfig = DEFAULT_RANKING_CONFIG
 ): { state: PlayerRankState; rolledOver: boolean } {
   const currentSeasonId = getCurrentQuarterSeasonId(now);
-  if (state.seasonId === currentSeasonId) {
+  if (!state.seasonId || currentSeasonId.localeCompare(state.seasonId) <= 0) {
     return { state, rolledOver: false };
   }
   return {

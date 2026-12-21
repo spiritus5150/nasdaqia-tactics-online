@@ -2970,7 +2970,17 @@ export class TerrainBuilder {
         const gy = is2x2 ? hoveredTile.y + 0.5 : hoveredTile.y;
         const { wx: gwx, wz: gwz } = tileToWorld(gx, gy, this.cols, this.rows);
         if (is2x2) {
-          this.deployGhost2x2Mesh.position.set(gwx, tileElev + 0.07, gwz);
+          let maxElev = tileElev;
+          for (let dy = 0; dy <= 1; dy++) {
+            for (let dx = 0; dx <= 1; dx++) {
+              const tx = hoveredTile.x + dx;
+              const ty = hoveredTile.y + dy;
+              if (tx >= 0 && tx < this.cols && ty >= 0 && ty < this.rows) {
+                maxElev = Math.max(maxElev, this.getTileElevation(tx, ty));
+              }
+            }
+          }
+          this.deployGhost2x2Mesh.position.set(gwx, maxElev + 0.07, gwz);
           this.deployGhost2x2Mesh.visible = true;
           this.deployGhost1x1Mesh.visible = false;
         } else {
@@ -3140,6 +3150,11 @@ export class TerrainBuilder {
   private clearTerrain(): void {
     this.clearOverlays();
     const clearGrp = (g: THREE.Group) => {
+      g.traverse((obj) => {
+        if (obj instanceof THREE.InstancedMesh) {
+          obj.dispose();
+        }
+      });
       while (g.children.length > 0) {
         g.remove(g.children[0]);
       }

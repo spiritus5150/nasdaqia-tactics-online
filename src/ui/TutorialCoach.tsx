@@ -16,13 +16,23 @@ export const TutorialCoach: React.FC = () => {
     helpOpen,
     activeDrawer,
     privacyCurtainOpen,
+    accountModalOpen,
+    rankingsModalOpen,
+    setupModalOpen,
+    onlineModalOpen,
+    rankedPlaylistModalTrack,
   } = useGameStore();
   if (
     screen !== 'match' ||
     tutorialStep === null ||
     helpOpen ||
     activeDrawer !== null ||
-    privacyCurtainOpen
+    privacyCurtainOpen ||
+    accountModalOpen ||
+    rankingsModalOpen ||
+    setupModalOpen ||
+    onlineModalOpen ||
+    rankedPlaylistModalTrack !== null
   ) {
     return null;
   }

@@ -89,6 +89,7 @@ export class LocalHotseatTransport implements RichNetTransport {
 
   private roomCode: string | null = null;
   private role: PeerRole | null = null;
+  private localPlayer: PlayerId | null = null;
   private status: TransportStatus = 'idle';
   private statusDetail = 'Local hotseat transport ready.';
   private seqCounter = 0;
@@ -201,6 +202,10 @@ export class LocalHotseatTransport implements RichNetTransport {
     }
   }
 
+  private resolveLocalPlayer(): PlayerId {
+    return this.localPlayer ?? (this.role === 'host' ? 'p1' : 'p2');
+  }
+
   async createRoom(preferredCode?: string): Promise<string> {
     this.disconnect();
     const candidate = preferredCode ? preferredCode.trim().toUpperCase() : generateRoomCode();
@@ -209,6 +214,7 @@ export class LocalHotseatTransport implements RichNetTransport {
     }
     this.roomCode = candidate;
     this.role = 'host';
+    this.localPlayer = 'p1';
     this.lastKnownPlayer = 'p1';
     this.broker.registerHost(candidate, this);
     this.setStatus('waiting_peer', `Hotseat room ${candidate} ready for Player 2.`);
@@ -225,14 +231,15 @@ export class LocalHotseatTransport implements RichNetTransport {
     this.disconnect();
     this.roomCode = normalized;
     this.role = 'guest';
+    this.localPlayer = 'p2';
     this.lastKnownPlayer = 'p1';
     const host = this.broker.registerGuest(normalized, this);
 
     this.setStatus('connected', `Hotseat paired in room ${normalized}.`);
     host.setStatus('connected', `Hotseat paired in room ${normalized}.`);
 
-    this.sendEnvelope('HELLO', { player: 'p2', version: this.protocolVersion });
-    host.sendEnvelope('HELLO', { player: 'p1', version: host.protocolVersion });
+    this.sendEnvelope('HELLO', { player: this.resolveLocalPlayer(), version: this.protocolVersion });
+    host.sendEnvelope('HELLO', { player: host.resolveLocalPlayer(), version: host.protocolVersion });
   }
 
   send(msg: NetMessage): void {
@@ -244,7 +251,7 @@ export class LocalHotseatTransport implements RichNetTransport {
         sender: this.role,
         seq: ++this.seqCounter,
       },
-      this.role === 'host' ? 'p1' : 'p2'
+      this.resolveLocalPlayer()
     );
     const json = serializeWireEnvelope(env);
     this.deliverJson(json);
@@ -340,7 +347,7 @@ export class LocalHotseatTransport implements RichNetTransport {
   }
 
   requestResync(reason: string, lastKnownSeq: number, localStateHash?: string): void {
-    const player: PlayerId = this.role === 'host' ? 'p1' : 'p2';
+    const player: PlayerId = this.resolveLocalPlayer();
     this.sendEnvelope('STATE_RESYNC_REQUEST', {
       player,
       reason: reason.slice(0, 128),
@@ -363,6 +370,7 @@ export class LocalHotseatTransport implements RichNetTransport {
     if (!this.roomCode && !this.role) return;
     const roomCode = this.roomCode;
     const role = this.role;
+    const byePlayer = this.resolveLocalPlayer();
 
     if (roomCode && role) {
       const peer = this.broker.getPeer(roomCode, role);
@@ -375,7 +383,7 @@ export class LocalHotseatTransport implements RichNetTransport {
           },
           'BYE',
           {
-            player: role === 'host' ? 'p1' : 'p2',
+            player: byePlayer,
             reason: 'Local hotseat session closed.',
           }
         );
@@ -390,6 +398,7 @@ export class LocalHotseatTransport implements RichNetTransport {
 
     this.roomCode = null;
     this.role = null;
+    this.localPlayer = null;
     this.remotePeerInfo = null;
     this.setStatus('disconnected', 'Disconnected from local hotseat room.');
   }
@@ -400,6 +409,14 @@ export class LocalHotseatTransport implements RichNetTransport {
 
   getRole(): PeerRole | null {
     return this.role;
+  }
+
+  getLocalPlayer(): PlayerId | null {
+    return this.localPlayer;
+  }
+
+  setLocalPlayer(player: PlayerId): void {
+    this.localPlayer = player;
   }
 
   getLatencyMs(): number | null {

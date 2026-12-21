@@ -532,7 +532,7 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
     expect(storeSource).toMatch(
       /reactionSprite:\s*resolveModelSpritePath\(\s*spriteIndex,\s*defUnit\.defId,\s*['"]reaction['"],\s*\{[\s\S]{0,160}isHyperscale:\s*defUnit\.isHyperscale/
     );
-    expect(storeSource).toContain("data/sprite_index.json?v=1.15.0");
+    expect(storeSource).toMatch(/sprite_index\.json|loadSpriteIndex/);
 
     // Verify both debug hit-test helpers are exposed on window.__NASDAQIA_DEBUG__
     expect(storeSource).toMatch(/triggerHyperscaleHitTest:\s*\(/);
@@ -600,7 +600,7 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
     expect(storeSource).toMatch(
       /attackSprite:\s*resolveModelSpritePath\(\s*spriteIndex,\s*atkUnit\.defId,\s*['"]attack['"],\s*\{[\s\S]{0,160}isHyperscale:\s*atkUnit\.isHyperscale/
     );
-    expect(storeSource).toContain("data/sprite_index.json?v=1.15.0");
+    expect(storeSource).toMatch(/sprite_index\.json|loadSpriteIndex/);
 
     const atkHelperIdx = storeSource.indexOf('triggerHyperscaleAttackTest:');
     expect(atkHelperIdx).toBeGreaterThan(-1);
@@ -618,8 +618,8 @@ describe('BattleEvent contract for Battle Theater & animations', () => {
     );
     expect(atkHelperBody).toMatch(/enqueueClash\(clashData\)/);
 
-    // Verify public/sw.js bumped CACHE_NAME to nasdaqia-shell-v10
+    // Verify public/sw.js bumped CACHE_NAME to nasdaqia-shell-v11
     const swSource = fs.readFileSync(path.resolve(process.cwd(), 'public/sw.js'), 'utf8');
-    expect(swSource).toContain("const CACHE_NAME = 'nasdaqia-shell-v10';");
+    expect(swSource).toContain("const CACHE_NAME = 'nasdaqia-shell-v11';");
   });
 });

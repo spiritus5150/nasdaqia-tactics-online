@@ -17,9 +17,10 @@
       ]
     }
   },
-  "asset_count": 15,
+  "asset_count": 21,
   "standard_count": 10,
   "christmas_count": 5,
+  "new_years_count": 6,
   "assets": {
     "prop_hq_tower_a": {
       "asset_id": "prop_hq_tower_a",
@@ -329,6 +330,132 @@
       "anchor_point_iso_25d": [
         0.5,
         0.68
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "nye_prop_countdown_tower": {
+      "asset_id": "nye_prop_countdown_tower",
+      "display_name": "Countdown Ball Tower",
+      "category": "perimeter_prop",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_countdown_tower.webp",
+      "topdown": "topdown/nye_prop_countdown_tower.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.74
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": "prop_ticker_pylon"
+    },
+    "nye_prop_light_arch": {
+      "asset_id": "nye_prop_light_arch",
+      "display_name": "String-Light Arch",
+      "category": "perimeter_prop",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_light_arch.webp",
+      "topdown": "topdown/nye_prop_light_arch.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.68
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "nye_prop_champagne_table": {
+      "asset_id": "nye_prop_champagne_table",
+      "display_name": "Champagne Table",
+      "category": "perimeter_prop",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_champagne_table.webp",
+      "topdown": "topdown/nye_prop_champagne_table.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.72
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": "prop_hedge_bench"
+    },
+    "nye_prop_firework_burst": {
+      "asset_id": "nye_prop_firework_burst",
+      "display_name": "Firework Starburst",
+      "category": "perimeter_prop",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_firework_burst.webp",
+      "topdown": "topdown/nye_prop_firework_burst.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.7
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": null
+    },
+    "nye_prop_confetti_trim": {
+      "asset_id": "nye_prop_confetti_trim",
+      "display_name": "Confetti Rim Trim",
+      "category": "frame_edge",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_confetti_trim.webp",
+      "topdown": "topdown/nye_prop_confetti_trim.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.54
+      ],
+      "anchor_point_topdown": [
+        0.5,
+        0.5
+      ],
+      "replaces_prop_id": "frame_edge_flank"
+    },
+    "nye_prop_marquee_2027": {
+      "asset_id": "nye_prop_marquee_2027",
+      "display_name": "2027 Marquee Sign",
+      "category": "perimeter_prop",
+      "theme": "new_years_2027",
+      "iso_25d": "iso_25d/nye_prop_marquee_2027.webp",
+      "topdown": "topdown/nye_prop_marquee_2027.webp",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "anchor_point_iso_25d": [
+        0.5,
+        0.66
       ],
       "anchor_point_topdown": [
         0.5,

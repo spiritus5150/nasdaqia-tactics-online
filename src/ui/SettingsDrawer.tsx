@@ -3,13 +3,26 @@
  * Mutually exclusive slide-over (desktop) / sheet (mobile) with `×` dismiss.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
 import { APP_VERSION_LABEL, type VixRegime } from '../core';
 import type { DayNightMode } from '../render/types';
 import type { VignetteSpeed } from './battle/types';
 import { useGameStore } from '../state/gameStore';
 import type { UiModeOverride } from '../state/gameStore';
+import { useDialogA11y } from './useDialogA11y';
+
+const RESET_UI_PREFS = {
+  uiModeOverride: 'auto' as UiModeOverride,
+  dayNightMode: 'auto' as DayNightMode,
+  vixRegimeOverride: null as VixRegime | null,
+  vignetteSpeed: 'normal' as VignetteSpeed,
+  reducedMotion: false,
+  lowFx: false,
+  colorblindAssist: false,
+  showCoords: false,
+  showFlankDividers: true,
+};
 
 export const SettingsDrawer: React.FC = () => {
   const {
@@ -31,10 +44,18 @@ export const SettingsDrawer: React.FC = () => {
   } = useGameStore();
 
   const [audioSnap, setAudioSnap] = useState(() => audioEngine.getStateSnapshot());
+  const [confirmClearData, setConfirmClearData] = useState(false);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+  const isOpen = activeDrawer === 'settings';
 
   useEffect(() => audioEngine.subscribe(setAudioSnap), []);
+  useEffect(() => {
+    if (!isOpen) setConfirmClearData(false);
+  }, [isOpen]);
 
-  if (activeDrawer !== 'settings') return null;
+  useDialogA11y({ open: isOpen, onClose: closeAllDrawers, containerRef: drawerRef });
+
+  if (!isOpen) return null;
 
   const isOverflowZero =
     typeof document !== 'undefined'
@@ -187,13 +208,20 @@ export const SettingsDrawer: React.FC = () => {
           type="button"
           className="btn btn-sm"
           style={{ width: '100%' }}
+          disabled={screen === 'match'}
           onClick={() => {
+            if (screen === 'match') return;
             closeAllDrawers();
             setScreen('jukebox');
           }}
         >
           Open Sound Test Jukebox
         </button>
+        {screen === 'match' && (
+          <div className="text-muted" style={{ fontSize: 'var(--type-micro)', marginTop: 4 }}>
+            Jukebox is disabled mid-match to keep your active game intact.
+          </div>
+        )}
       </section>
 
       {/* Visual & Accessibility */}
@@ -342,23 +370,45 @@ export const SettingsDrawer: React.FC = () => {
           Market Feed
         </div>
         <div>{marketFeed?.statusLabel ?? 'Offline'}</div>
-        <button
-          type="button"
-          className="btn btn-sm btn-danger"
-          style={{ marginTop: 8, width: '100%' }}
-          onClick={() => {
-            try {
-              localStorage.removeItem('nasdaqia_ui_prefs_v1');
-              localStorage.removeItem('nasdaqia_saved_armies_v1');
-              localStorage.removeItem('nasdaqia_recent_replays_v1');
-            } catch {
-              // ignore
-            }
-            pushToast('Cleared local saved data (armies, replays, UI prefs).', 'warn');
-          }}
-        >
-          Clear Saved Local Data
-        </button>
+        {!confirmClearData ? (
+          <button
+            type="button"
+            className="btn btn-sm btn-danger"
+            style={{ marginTop: 8, width: '100%' }}
+            onClick={() => setConfirmClearData(true)}
+          >
+            Clear Saved Local Data
+          </button>
+        ) : (
+          <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              style={{ flex: 1 }}
+              onClick={() => {
+                updatePrefs(RESET_UI_PREFS);
+                try {
+                  localStorage.removeItem('nasdaqia_ui_prefs_v1');
+                  localStorage.removeItem('nasdaqia_saved_armies_v1');
+                  localStorage.removeItem('nasdaqia_recent_replays_v1');
+                } catch {
+                  // ignore
+                }
+                setConfirmClearData(false);
+                pushToast('Cleared local saved data (armies, replays, UI prefs) and reset defaults.', 'warn');
+              }}
+            >
+              Confirm Clear?
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setConfirmClearData(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );
@@ -374,7 +424,7 @@ export const SettingsDrawer: React.FC = () => {
           if (e.target === e.currentTarget) closeAllDrawers();
         }}
       >
-        <div className="mobile-drawer-panel">
+        <div ref={drawerRef} className="mobile-drawer-panel">
           <div className="drawer-header">
             <span className="drawer-title">Settings &amp; QA · {APP_VERSION_LABEL}</span>
             <button type="button" className="drawer-close-btn" onClick={closeAllDrawers} aria-label="Close settings">
@@ -397,7 +447,7 @@ export const SettingsDrawer: React.FC = () => {
         if (e.target === e.currentTarget) closeAllDrawers();
       }}
     >
-      <div className="desktop-drawer-panel">
+      <div ref={drawerRef} className="desktop-drawer-panel">
         <div className="drawer-header">
           <span className="drawer-title">Settings &amp; QA · {APP_VERSION_LABEL}</span>
           <button type="button" className="drawer-close-btn" style={{ minWidth: 34, minHeight: 34 }} onClick={closeAllDrawers} aria-label="Close settings">

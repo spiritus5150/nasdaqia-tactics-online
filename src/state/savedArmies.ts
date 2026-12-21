@@ -3,11 +3,44 @@
  * Stores up to 20 custom rosters under `nasdaqia_saved_armies_v1`.
  */
 
-import { mergeSavedArmies } from '../core';
+import { FACTION_LIST, mergeSavedArmies } from '../core';
 import type { CanonicalGameData, Faction, MatchTierId, UnitClass } from '../core';
 
 export const SAVED_ARMIES_STORAGE_KEY = 'nasdaqia_saved_armies_v1';
 export const MAX_SAVED_ARMIES = 20;
+export const MAX_ARMY_NAME_LEN = 48;
+export const MAX_ARMY_UNITS = 32;
+export const MAX_UNIT_ID_LEN = 32;
+
+const VALID_FACTIONS = new Set<string>(FACTION_LIST);
+const VALID_TIERS = new Set<string>(['small', 'medium_ranked', 'large']);
+
+function isValidFaction(value: unknown): value is Faction {
+  return typeof value === 'string' && VALID_FACTIONS.has(value);
+}
+
+function isValidTier(value: unknown): value is MatchTierId {
+  return typeof value === 'string' && VALID_TIERS.has(value);
+}
+
+function sanitizeArmyName(raw: unknown, fallbackFaction: Faction): string {
+  if (typeof raw !== 'string') return `${fallbackFaction} Roster`;
+  const trimmed = raw.trim().slice(0, MAX_ARMY_NAME_LEN);
+  return trimmed || `${fallbackFaction} Roster`;
+}
+
+function sanitizeUnitIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || trimmed.length > MAX_UNIT_ID_LEN) continue;
+    out.push(trimmed);
+    if (out.length >= MAX_ARMY_UNITS) break;
+  }
+  return out;
+}
 
 export interface SavedArmy {
   id: string;
@@ -28,21 +61,21 @@ function normalizeSavedArmiesArray(raw: unknown): SavedArmy[] {
       typeof candidate.id !== 'string' ||
       !candidate.id.trim() ||
       typeof candidate.name !== 'string' ||
-      !candidate.faction ||
-      !candidate.tier ||
+      !isValidFaction(candidate.faction) ||
+      !isValidTier(candidate.tier) ||
       !Array.isArray(candidate.unitIds)
     ) {
       continue;
     }
     out.push({
-      id: candidate.id.trim(),
-      name: candidate.name.trim() || `${candidate.faction} Roster`,
+      id: candidate.id.trim().slice(0, 64),
+      name: sanitizeArmyName(candidate.name, candidate.faction),
       faction: candidate.faction,
       tier: candidate.tier,
-      unitIds: candidate.unitIds.filter((u): u is string => typeof u === 'string'),
+      unitIds: sanitizeUnitIds(candidate.unitIds),
       updatedAtIso:
         typeof candidate.updatedAtIso === 'string' && candidate.updatedAtIso.trim()
-          ? candidate.updatedAtIso
+          ? candidate.updatedAtIso.slice(0, 40)
           : new Date(0).toISOString(),
     });
   }
@@ -89,14 +122,17 @@ export function mergeAndPersistSavedArmies(cloudArmies: readonly SavedArmy[]): S
 }
 
 export function upsertSavedArmy(army: Omit<SavedArmy, 'id' | 'updatedAtIso'> & { id?: string }): SavedArmy[] {
+  if (!isValidFaction(army.faction) || !isValidTier(army.tier)) {
+    return loadSavedArmies();
+  }
   const existing = loadSavedArmies();
-  const id = army.id ?? `army_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const id = (army.id ?? `army_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`).slice(0, 64);
   const entry: SavedArmy = {
     id,
-    name: army.name.trim() || `${army.faction} Roster`,
+    name: sanitizeArmyName(army.name, army.faction),
     faction: army.faction,
     tier: army.tier,
-    unitIds: [...army.unitIds],
+    unitIds: sanitizeUnitIds(army.unitIds),
     updatedAtIso: new Date().toISOString(),
   };
   const next = [entry, ...existing.filter((a) => a.id !== id)].slice(0, MAX_SAVED_ARMIES);
@@ -113,10 +149,10 @@ export function deleteSavedArmy(id: string): SavedArmy[] {
 export function encodeArmyCode(army: Pick<SavedArmy, 'name' | 'faction' | 'tier' | 'unitIds'>): string {
   const json = JSON.stringify({
     v: 1,
-    n: army.name,
+    n: army.name.slice(0, MAX_ARMY_NAME_LEN),
     f: army.faction,
     t: army.tier,
-    u: army.unitIds,
+    u: sanitizeUnitIds(army.unitIds),
   });
   const bytes = new TextEncoder().encode(json);
   let bin = '';
@@ -126,17 +162,17 @@ export function encodeArmyCode(army: Pick<SavedArmy, 'name' | 'faction' | 'tier'
 
 export function decodeArmyCode(code: string): Omit<SavedArmy, 'id' | 'updatedAtIso'> | null {
   const clean = code.trim();
-  if (!clean) return null;
+  if (!clean || clean.length > 8192) return null;
   try {
     // Allow raw JSON paste as well
     if (clean.startsWith('{')) {
       const obj = JSON.parse(clean) as Partial<SavedArmy>;
-      if (obj.faction && obj.tier && Array.isArray(obj.unitIds)) {
+      if (isValidFaction(obj.faction) && isValidTier(obj.tier) && Array.isArray(obj.unitIds)) {
         return {
-          name: obj.name ?? `${obj.faction} Imported`,
+          name: sanitizeArmyName(obj.name ?? `${obj.faction} Imported`, obj.faction),
           faction: obj.faction,
           tier: obj.tier,
-          unitIds: obj.unitIds.filter((x): x is string => typeof x === 'string'),
+          unitIds: sanitizeUnitIds(obj.unitIds),
         };
       }
       return null;
@@ -147,17 +183,19 @@ export function decodeArmyCode(code: string): Omit<SavedArmy, 'id' | 'updatedAtI
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as {
-      n?: string;
-      f?: Faction;
-      t?: MatchTierId;
-      u?: string[];
+      n?: unknown;
+      f?: unknown;
+      t?: unknown;
+      u?: unknown;
     };
-    if (!parsed.f || !parsed.t || !Array.isArray(parsed.u)) return null;
+    if (!isValidFaction(parsed.f) || !isValidTier(parsed.t) || !Array.isArray(parsed.u)) {
+      return null;
+    }
     return {
-      name: parsed.n ?? `${parsed.f} Imported`,
+      name: sanitizeArmyName(parsed.n ?? `${parsed.f} Imported`, parsed.f),
       faction: parsed.f,
       tier: parsed.t,
-      unitIds: parsed.u.filter((x): x is string => typeof x === 'string'),
+      unitIds: sanitizeUnitIds(parsed.u),
     };
   } catch {
     return null;
@@ -219,9 +257,8 @@ export function analyzeArmyRoster(
       if (sig.id === 'ALP-SIG-1') hasWebCrawl = true;
     }
 
-    const traitsJoined = def.traits.join(' ').toLowerCase();
-    if (traitsJoined.includes('armor-piercing') || traitsJoined.includes('ap')) hasArmorPierce = true;
-    if (traitsJoined.includes('anti-large')) hasAntiLarge = true;
+    if (def.traits.some((t) => /\bap\b|armor[- ]?pierc/i.test(t))) hasArmorPierce = true;
+    if (def.traits.some((t) => /anti[- ]?large/i.test(t))) hasAntiLarge = true;
   }
 
   const synergies: ArmyAnalytics['synergies'] = [

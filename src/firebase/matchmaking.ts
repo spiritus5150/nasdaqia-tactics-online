@@ -9,20 +9,20 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
   runTransaction,
   serverTimestamp,
   setDoc,
-  updateDoc,
   where,
   type Timestamp,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { sanitizeTraderHandle, type RankedPlaylistId } from '../core';
-import { generateRoomCode } from '../net/RoomLobby';
 import {
   db,
   handleFirestoreError,
@@ -37,9 +37,10 @@ export type RankedQueueStatus =
   | 'matched'
   | 'pending_outcome'
   | 'cancelled'
-  | 'completed';
+  | 'completed'
+  | 'disputed';
 
-export type RankedQueueEndReason = '' | 'forfeit' | 'confirmed';
+export type RankedQueueEndReason = '' | 'forfeit' | 'confirmed' | 'disputed';
 
 export interface RankedQueueTicket {
   ticketId: string;
@@ -87,14 +88,41 @@ export interface ReportRankedOutcomeParams {
 export interface RankedQueueHandle {
   cancel: () => Promise<void>;
   markCompleted: (opts?: { winnerUid?: string; isForfeit?: boolean }) => Promise<void>;
+  /** Re-scans waiting tickets with a widened `maxSharesDiff` while hosting; claims a match if found. */
+  expandSearch?: (newMaxSharesDiff: number) => Promise<boolean>;
 }
 
 const DEFAULT_MAX_SHARES_DIFF = 400;
 const STALE_TICKET_MS = 15 * 60 * 1000;
+const QUEUE_ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+function generateQueueRoomCode(): string {
+  let code = '';
+  for (let i = 0; i < 4; i++) {
+    code += QUEUE_ROOM_CODE_ALPHABET[Math.floor(Math.random() * QUEUE_ROOM_CODE_ALPHABET.length)];
+  }
+  return code;
+}
 
 function clampShares(shares: number): number {
   if (!Number.isFinite(shares)) return 1000;
   return Math.max(0, Math.min(10000, Math.round(shares)));
+}
+
+function getFirestoreErrorCode(err: unknown): string {
+  if (!err || typeof err !== 'object') return '';
+  const code = (err as { code?: unknown }).code;
+  return typeof code === 'string' ? code : '';
+}
+
+function isExpectedClaimContention(err: unknown): boolean {
+  const code = getFirestoreErrorCode(err);
+  return (
+    code === 'failed-precondition' ||
+    code === 'aborted' ||
+    code === 'not-found' ||
+    code === 'permission-denied'
+  );
 }
 
 export function getTicketCreatedAtMs(ticket: Pick<RankedQueueTicket, 'createdAt' | 'createdAtMs'>): number {
@@ -170,8 +198,139 @@ function generateMatchSeed(): number {
 }
 
 /**
+ * Fetch a single ranked queue ticket by ID (used for pending-claim reconciliation).
+ */
+export async function fetchRankedTicket(ticketId: string): Promise<RankedQueueTicket | null> {
+  const ticketPath = `${RANKED_QUEUE_COLLECTION}/${ticketId}`;
+  try {
+    const snap = await getDoc(doc(db, RANKED_QUEUE_COLLECTION, ticketId));
+    if (!snap.exists()) return null;
+    return parseTicket(snap.id, snap.data() as Record<string, unknown>);
+  } catch (err) {
+    if (isFirestorePermissionError(err)) {
+      handleFirestoreError(err, OperationType.GET, ticketPath);
+    }
+    throw err;
+  }
+}
+
+/**
+ * Subscribe to live updates on a matched ranked queue ticket (e.g., to detect
+ * opponent outcome confirmation so the first reporter can atomically claim Shares).
+ */
+export function subscribeToRankedTicket(
+  ticketId: string,
+  onUpdate: (ticket: RankedQueueTicket) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
+  const ticketPath = `${RANKED_QUEUE_COLLECTION}/${ticketId}`;
+  const docRef = doc(db, RANKED_QUEUE_COLLECTION, ticketId);
+  return onSnapshot(
+    docRef,
+    (snap) => {
+      if (!snap.exists()) return;
+      onUpdate(parseTicket(snap.id, snap.data() as Record<string, unknown>));
+    },
+    (err) => {
+      if (isFirestorePermissionError(err)) {
+        try {
+          handleFirestoreError(err, OperationType.GET, ticketPath);
+        } catch (wrapped) {
+          onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+          return;
+        }
+      }
+      onError?.(err instanceof Error ? err : new Error(String(err)));
+    }
+  );
+}
+
+async function queryWaitingTickets(playlistId: RankedPlaylistId): Promise<RankedQueueTicket[]> {
+  const nowMs = Date.now();
+  const orderedQ = query(
+    collection(db, RANKED_QUEUE_COLLECTION),
+    where('status', '==', 'waiting'),
+    where('playlistId', '==', playlistId),
+    orderBy('createdAt', 'desc'),
+    limit(25)
+  );
+
+  let snap;
+  try {
+    snap = await getDocs(orderedQ);
+  } catch (err) {
+    // Fallback to unordered query if composite index is not yet deployed
+    if (getFirestoreErrorCode(err) === 'failed-precondition') {
+      const fallbackQ = query(
+        collection(db, RANKED_QUEUE_COLLECTION),
+        where('status', '==', 'waiting'),
+        where('playlistId', '==', playlistId),
+        limit(25)
+      );
+      snap = await getDocs(fallbackQ);
+    } else {
+      throw err;
+    }
+  }
+
+  return snap.docs
+    .map((d) => parseTicket(d.id, d.data() as Record<string, unknown>))
+    .filter((t) => {
+      const createdMs = getTicketCreatedAtMs(t);
+      return createdMs === 0 || nowMs - createdMs <= STALE_TICKET_MS;
+    });
+}
+
+async function attemptClaimFromCandidates(
+  candidates: readonly RankedQueueTicket[],
+  uid: string,
+  safeHandle: string,
+  safeShares: number
+): Promise<RankedQueueTicket | null> {
+  for (const candidate of candidates) {
+    const ticketRef = doc(db, RANKED_QUEUE_COLLECTION, candidate.ticketId);
+    try {
+      const claimed = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ticketRef);
+        if (!snap.exists()) return null;
+        const current = parseTicket(snap.id, snap.data() as Record<string, unknown>);
+        if (
+          current.status !== 'waiting' ||
+          current.guestUid !== '' ||
+          current.hostUid === uid
+        ) {
+          return null;
+        }
+        tx.update(ticketRef, {
+          status: 'matched',
+          guestUid: uid,
+          guestHandle: safeHandle,
+          guestShares: safeShares,
+          updatedAt: serverTimestamp(),
+        });
+        return {
+          ...current,
+          status: 'matched' as const,
+          guestUid: uid,
+          guestHandle: safeHandle,
+          guestShares: safeShares,
+        };
+      });
+      if (claimed) return claimed;
+    } catch (err) {
+      // Only continue on expected contention; rethrow auth/network/quota failures
+      if (isExpectedClaimContention(err)) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  return null;
+}
+
+/**
  * Idempotent two-party outcome reporting transaction for a matched ranked ticket.
- * Supports self-forfeit, outcome proposal, opponent confirmation, and mismatch rejection.
+ * Supports self-forfeit, outcome proposal, opponent confirmation, and terminal dispute on conflict.
  */
 export async function reportRankedMatchOutcome(
   ticketId: string,
@@ -187,7 +346,7 @@ export async function reportRankedMatchOutcome(
       if (!snap.exists()) return null;
       const current = parseTicket(snap.id, snap.data() as Record<string, unknown>);
 
-      if (current.status === 'completed') {
+      if (current.status === 'completed' || current.status === 'disputed') {
         return current;
       }
 
@@ -252,15 +411,18 @@ export async function reportRankedMatchOutcome(
             pendingWinnerUid: '',
           };
         }
+        // Conflicting outcome report: transition to terminal 'disputed' state instead of infinite ping-pong
         tx.update(ticketRef, {
-          status: 'matched',
+          status: 'disputed',
+          endReason: 'disputed',
           pendingClaimBy: '',
           pendingWinnerUid: '',
           updatedAt: serverTimestamp(),
         });
         return {
           ...current,
-          status: 'matched' as const,
+          status: 'disputed' as const,
+          endReason: 'disputed' as const,
           pendingClaimBy: '',
           pendingWinnerUid: '',
         };
@@ -294,23 +456,10 @@ export async function joinOrCreateRankedQueue(
   const safeHandle = sanitizeTraderHandle(traderHandle);
   const safeShares = clampShares(tradingShares);
 
-  // 1. Query currently waiting tickets for the requested playlist
+  // 1. Query currently waiting tickets for the requested playlist (newest first)
   let waitingTickets: RankedQueueTicket[] = [];
   try {
-    const q = query(
-      collection(db, RANKED_QUEUE_COLLECTION),
-      where('status', '==', 'waiting'),
-      where('playlistId', '==', playlistId),
-      limit(25)
-    );
-    const snap = await getDocs(q);
-    const nowMs = Date.now();
-    waitingTickets = snap.docs
-      .map((d) => parseTicket(d.id, d.data() as Record<string, unknown>))
-      .filter((t) => {
-        const createdMs = getTicketCreatedAtMs(t);
-        return createdMs === 0 || nowMs - createdMs <= STALE_TICKET_MS;
-      });
+    waitingTickets = await queryWaitingTickets(playlistId);
   } catch (err) {
     if (isFirestorePermissionError(err)) {
       handleFirestoreError(err, OperationType.LIST, RANKED_QUEUE_COLLECTION);
@@ -320,59 +469,25 @@ export async function joinOrCreateRankedQueue(
 
   // 2. Attempt atomic transaction claim on the closest compatible waiting ticket
   const candidates = findMatchingTickets(waitingTickets, uid, safeShares, maxSharesDiff);
-  for (const candidate of candidates) {
-    const ticketRef = doc(db, RANKED_QUEUE_COLLECTION, candidate.ticketId);
-    try {
-      const claimed = await runTransaction(db, async (tx) => {
-        const snap = await tx.get(ticketRef);
-        if (!snap.exists()) return null;
-        const current = parseTicket(snap.id, snap.data() as Record<string, unknown>);
-        if (
-          current.status !== 'waiting' ||
-          current.guestUid !== '' ||
-          current.hostUid === uid
-        ) {
-          return null;
+  const initialClaim = await attemptClaimFromCandidates(candidates, uid, safeHandle, safeShares);
+  if (initialClaim) {
+    onUpdate?.(initialClaim);
+    onMatched(initialClaim, 'guest');
+
+    return {
+      cancel: async () => {
+        // Ticket is already matched; guest does not cancel waiting tickets.
+      },
+      markCompleted: async (opts) => {
+        if (opts?.winnerUid || opts?.isForfeit) {
+          await reportRankedMatchOutcome(initialClaim.ticketId, {
+            myUid: uid,
+            winnerUid: opts.winnerUid ?? '',
+            isForfeit: opts.isForfeit,
+          });
         }
-        tx.update(ticketRef, {
-          status: 'matched',
-          guestUid: uid,
-          guestHandle: safeHandle,
-          guestShares: safeShares,
-          updatedAt: serverTimestamp(),
-        });
-        return {
-          ...current,
-          status: 'matched' as const,
-          guestUid: uid,
-          guestHandle: safeHandle,
-          guestShares: safeShares,
-        };
-      });
-
-      if (claimed) {
-        onUpdate?.(claimed);
-        onMatched(claimed, 'guest');
-
-        return {
-          cancel: async () => {
-            // Ticket is already matched; guest does not cancel waiting tickets.
-          },
-          markCompleted: async (opts) => {
-            if (opts?.winnerUid || opts?.isForfeit) {
-              await reportRankedMatchOutcome(claimed.ticketId, {
-                myUid: uid,
-                winnerUid: opts.winnerUid ?? '',
-                isForfeit: opts.isForfeit,
-              });
-            }
-          },
-        };
-      }
-    } catch {
-      // Contention or permission-denied (e.g. claimed concurrently by another guest); continue to next ticket
-      continue;
-    }
+      },
+    };
   }
 
   // 3. No compatible waiting ticket found — create a new waiting ticket as host
@@ -390,7 +505,7 @@ export async function joinOrCreateRankedQueue(
     guestUid: '',
     guestHandle: '',
     guestShares: 0,
-    roomCode: generateRoomCode(),
+    roomCode: generateQueueRoomCode(),
     mapId: pickRandomMapId(mapIdsForTier),
     matchSeed: generateMatchSeed(),
     pendingClaimBy: '',
@@ -423,12 +538,39 @@ export async function joinOrCreateRankedQueue(
 
   let latestTicket: RankedQueueTicket = newTicket;
   let matchedEmitted = false;
+  let cancelledLocally = false;
   let unsub: Unsubscribe | null = null;
 
   const stopListening = (): void => {
     if (unsub) {
       unsub();
       unsub = null;
+    }
+  };
+
+  const cancelHostTicketTransactionally = async (): Promise<boolean> => {
+    try {
+      return await runTransaction(db, async (tx) => {
+        const snap = await tx.get(docRef);
+        if (!snap.exists()) return false;
+        const current = parseTicket(snap.id, snap.data() as Record<string, unknown>);
+        latestTicket = current;
+        if (current.status !== 'waiting') return false;
+        tx.update(docRef, {
+          status: 'cancelled',
+          updatedAt: serverTimestamp(),
+        });
+        latestTicket = { ...current, status: 'cancelled' };
+        return true;
+      });
+    } catch (err) {
+      if (isExpectedClaimContention(err)) {
+        return false;
+      }
+      if (isFirestorePermissionError(err)) {
+        handleFirestoreError(err, OperationType.UPDATE, ticketPath);
+      }
+      throw err;
     }
   };
 
@@ -444,7 +586,11 @@ export async function joinOrCreateRankedQueue(
         matchedEmitted = true;
         stopListening();
         onMatched(updated, 'host');
-      } else if (updated.status === 'cancelled' || updated.status === 'completed') {
+      } else if (
+        updated.status === 'cancelled' ||
+        updated.status === 'completed' ||
+        updated.status === 'disputed'
+      ) {
         stopListening();
       }
     },
@@ -464,19 +610,10 @@ export async function joinOrCreateRankedQueue(
 
   return {
     cancel: async () => {
+      cancelledLocally = true;
       stopListening();
       if (latestTicket.status !== 'waiting') return;
-      try {
-        await updateDoc(docRef, {
-          status: 'cancelled',
-          updatedAt: serverTimestamp(),
-        });
-      } catch (err) {
-        if (isFirestorePermissionError(err)) {
-          handleFirestoreError(err, OperationType.UPDATE, ticketPath);
-        }
-        throw err;
-      }
+      await cancelHostTicketTransactionally();
     },
     markCompleted: async (opts) => {
       stopListening();
@@ -486,6 +623,42 @@ export async function joinOrCreateRankedQueue(
           winnerUid: opts.winnerUid ?? '',
           isForfeit: opts.isForfeit,
         });
+      }
+    },
+    expandSearch: async (newMaxSharesDiff: number) => {
+      if (matchedEmitted || cancelledLocally || latestTicket.status !== 'waiting') {
+        return false;
+      }
+      try {
+        const freshWaiting = await queryWaitingTickets(playlistId);
+        const widerCandidates = findMatchingTickets(
+          freshWaiting.filter((t) => t.ticketId !== ticketId),
+          uid,
+          safeShares,
+          newMaxSharesDiff
+        );
+        if (widerCandidates.length === 0) return false;
+
+        // First cancel our own waiting ticket atomically so we cannot double-match
+        const cancelled = await cancelHostTicketTransactionally();
+        if (!cancelled || matchedEmitted || cancelledLocally) return false;
+
+        const claimed = await attemptClaimFromCandidates(
+          widerCandidates,
+          uid,
+          safeHandle,
+          safeShares
+        );
+        if (claimed) {
+          matchedEmitted = true;
+          stopListening();
+          onUpdate?.(claimed);
+          onMatched(claimed, 'guest');
+          return true;
+        }
+        return false;
+      } catch {
+        return false;
       }
     },
   };

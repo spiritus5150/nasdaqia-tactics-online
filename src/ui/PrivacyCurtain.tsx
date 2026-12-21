@@ -3,18 +3,27 @@
  * Conceals the tactical board between players when handing off a device.
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { useGameStore } from '../state/gameStore';
+import { useDialogA11y } from './useDialogA11y';
 
 export const PrivacyCurtain: React.FC = () => {
   const { privacyCurtainOpen, dismissPrivacyCurtain, viewerPlayer } = useGameStore();
+  const curtainCardRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogA11y({
+    open: privacyCurtainOpen,
+    containerRef: curtainCardRef,
+    disableEscape: true,
+  });
+
   if (!privacyCurtainOpen) return null;
 
   const isP1 = viewerPlayer === 'p1';
 
   return (
     <div className="privacy-curtain" role="dialog" aria-modal="true" aria-label="Pass the device">
-      <div className={`privacy-curtain-card ${isP1 ? 'is-p1' : 'is-p2'}`}>
+      <div ref={curtainCardRef} className={`privacy-curtain-card ${isP1 ? 'is-p1' : 'is-p2'}`}>
         <span className={`pill ${isP1 ? 'pill-p1' : 'pill-p2'}`} style={{ fontSize: '0.85rem', padding: '4px 12px' }}>
           <span className="pulse-dot" aria-hidden="true" />
           <span>{isP1 ? '▲ PLAYER 1' : '▼ PLAYER 2'} TURN READY</span>

@@ -80,7 +80,7 @@ describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 10-board wi
     expect(fs.statSync(manifestPath).size).toBeGreaterThan(1_000);
 
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as PerimeterManifest;
-    expect(manifest.asset_count).toBe(15);
+    expect(manifest.asset_count).toBe(21);
     expect(manifest.standard_count).toBe(10);
     expect(manifest.christmas_count).toBe(5);
 

@@ -394,15 +394,16 @@ export function isUnitLockedFromMoving(unit: UnitInstance): boolean {
   if (!unit.canMoveThisTurn) return true;
   return unit.effects.some(
     (e) =>
-      e.kind === 'FROZEN' ||
-      e.kind === 'NO_MOVE_THIS_TURN' ||
-      e.kind === 'PROPILOT_LOCK' ||
-      e.kind === 'PROPILOT_365_LOCK'
+      e.remainingTurns > 0 &&
+      (e.kind === 'FROZEN' ||
+        e.kind === 'NO_MOVE_THIS_TURN' ||
+        e.kind === 'PROPILOT_LOCK' ||
+        e.kind === 'PROPILOT_365_LOCK')
   );
 }
 
 export function isUnitFrozen(unit: UnitInstance): boolean {
-  return unit.effects.some((e) => e.kind === 'FROZEN');
+  return unit.effects.some((e) => e.remainingTurns > 0 && e.kind === 'FROZEN');
 }
 
 export function hasUnitOnTile(
@@ -495,6 +496,24 @@ export function getAlphaBotInFlank(state: GameState, flank: FlankIndex): UnitIns
   return null;
 }
 
+export function hasAlphaBotInFlank(
+  state: GameState,
+  flank: FlankIndex,
+  owner: PlayerId
+): boolean {
+  for (const u of Object.values(state.units)) {
+    if (!isUnitActiveOnBoard(u)) continue;
+    if (
+      u.defId === 'ALP-SIG-1' &&
+      u.owner === owner &&
+      getUnitPrimaryFlank(u, state.flankColumns) === flank
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function getMetaversePivotInFlank(
   state: GameState,
   player: PlayerId,
@@ -527,9 +546,8 @@ export function checkFlankExitLock(
     return 'BLOCKED_BY_CUDA_LOCK_IN';
   }
 
-  // 2. Alpha Bot — Web Crawling (enemy-only sticky lock)
-  const alphaBot = getAlphaBotInFlank(state, fromFlank);
-  if (alphaBot && alphaBot.owner !== unit.owner) {
+  // 2. Alpha Bot — Web Crawling (enemy-only sticky lock; mirror-safe per-owner check)
+  if (hasAlphaBotInFlank(state, fromFlank, getOpponent(unit.owner))) {
     return 'BLOCKED_BY_WEB_CRAWLING';
   }
 
@@ -541,8 +559,7 @@ export function hasFlankTollWaiver(
   unit: UnitInstance,
   startFlank: FlankIndex
 ): boolean {
-  const alphaBot = getAlphaBotInFlank(state, startFlank);
-  if (alphaBot && alphaBot.owner === unit.owner) {
+  if (hasAlphaBotInFlank(state, startFlank, unit.owner)) {
     return true;
   }
   if (getMetaversePivotInFlank(state, unit.owner, startFlank)) {
@@ -577,7 +594,7 @@ export function getEffectiveMov(state: GameState, unit: UnitInstance): number {
 
   // Active unit effects (Ultra Margins +3, Guidance Beat +2, Guidance Miss -1, Slow -1, Litigation -1)
   for (const eff of unit.effects) {
-    if (typeof eff.movDelta === 'number') {
+    if (eff.remainingTurns > 0 && typeof eff.movDelta === 'number') {
       mov += eff.movDelta;
     }
   }
@@ -1020,14 +1037,14 @@ export function getLegalMoves(
   // Precompute occupancy grid once: 0 = empty, 1 = friendly, 2 = enemy
   const occ = new Uint8Array(cols * rows);
   const buckyInFlank: [boolean, boolean, boolean] = [false, false, false];
-  const alphaBotOwnerInFlank: [PlayerId | null, PlayerId | null, PlayerId | null] = [null, null, null];
+  const enemyAlphaBotInFlank: [boolean, boolean, boolean] = [false, false, false];
   const unitList = Object.values(state.units);
   for (let i = 0; i < unitList.length; i++) {
     const u = unitList[i];
     if (!isUnitActiveOnBoard(u)) continue;
     const f = getFlankForX(u.x, state.flankColumns);
     if (u.defId === 'NIV-EXC-2') buckyInFlank[f] = true;
-    if (u.defId === 'ALP-SIG-1') alphaBotOwnerInFlank[f] = u.owner;
+    if (u.defId === 'ALP-SIG-1' && u.owner !== unit.owner) enemyAlphaBotInFlank[f] = true;
     if (u.instanceId === unit.instanceId) continue;
     const code = u.owner === unit.owner ? 1 : 2;
     occ[u.y * cols + u.x] = code;
@@ -1127,8 +1144,7 @@ export function getLegalMoves(
 
         // Hard exit locks strictly override toll waivers
         if (buckyInFlank[fromFlank]) continue;
-        const abOwner = alphaBotOwnerInFlank[fromFlank];
-        if (abOwner !== null && abOwner !== unit.owner) continue;
+        if (enemyAlphaBotInFlank[fromFlank]) continue;
 
         const midIdx = cy * cols + nx;
         const commitIdx = cy * cols + commitX;
@@ -1204,8 +1220,7 @@ export function getLegalMoves(
       // Hard exit locks strictly override toll waivers
       if (crossesFlank) {
         if (buckyInFlank[fromFlank]) continue;
-        const abOwner = alphaBotOwnerInFlank[fromFlank];
-        if (abOwner !== null && abOwner !== unit.owner) continue;
+        if (enemyAlphaBotInFlank[fromFlank]) continue;
       }
 
       const nIdx = ny * cols + nx;
@@ -1415,6 +1430,7 @@ export function validateMoveAction(
     }
     let totalCost = 0;
     const flanksEntered: FlankIndex[] = [];
+    const normalizedPath: GridPos[] = [explicitPath[0]];
     let i = 1;
     while (i < explicitPath.length) {
       const prev = explicitPath[i - 1];
@@ -1476,6 +1492,7 @@ export function validateMoveAction(
         }
         totalCost += commitStep.cost;
         if (commitStep.crossesFlank) flanksEntered.push(commitStep.toFlank);
+        normalizedPath.push(next, landing);
         i += 2;
         continue;
       }
@@ -1511,6 +1528,7 @@ export function validateMoveAction(
         }
         totalCost += commitStep.cost;
         if (commitStep.crossesFlank) flanksEntered.push(commitStep.toFlank);
+        normalizedPath.push({ x: (prev.x + next.x) / 2, y: prev.y }, next);
         i += 1;
         continue;
       }
@@ -1530,6 +1548,7 @@ export function validateMoveAction(
       }
       totalCost += step.cost;
       if (step.crossesFlank) flanksEntered.push(step.toFlank);
+      normalizedPath.push(next);
       i += 1;
     }
     if (totalCost > budget) {
@@ -1546,7 +1565,7 @@ export function validateMoveAction(
     return {
       ok: true,
       cost: totalCost,
-      path: explicitPath,
+      path: normalizedPath,
       flanksEntered,
       crossesFlank: flanksEntered.length > 0,
     };

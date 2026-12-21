@@ -63,7 +63,9 @@ function getCutInPreloadList(current: HyperscaleCutInData): Array<string | null 
   } else {
     const miniRel =
       current.attackSprite ??
-      (current.actorDefId ? `assets/sprites/atk_${current.actorDefId}.webp` : null);
+      (current.actorDefId
+        ? `assets/sprites/atk_${current.actorDefId}.webp`
+        : (current.hyperSprite ?? `assets/sprites/goddess_${fk}_hyper.webp`));
     preloadList.push(miniRel);
     if (current.actorDefId) {
       preloadList.push(`assets/sprites/${current.actorDefId}.webp`);
@@ -180,6 +182,8 @@ function HyperscaleCutInInner({
       if (current.mode === 'hyperscale') {
         setPhase('enter');
         safePlaySfx('sfx_hyperscale_transform');
+        const exitAt = t(2150);
+        const endAt = Math.max(exitAt + 60, isReduced ? 500 : t(2350));
         schedule(t(280), () => setPhase('compile'));
         schedule(t(700), () => setPhase('flash'));
         schedule(t(860), () => setPhase('reveal'));
@@ -187,29 +191,35 @@ function HyperscaleCutInInner({
           setPhase('chips');
           safePlaySfx('sfx_fow_reveal', 0.45);
         });
-        schedule(t(2150), () => setPhase('exit'));
-        schedule(isReduced ? 500 : t(2350), () => finish(false));
+        schedule(exitAt, () => setPhase('exit'));
+        schedule(endAt, () => finish(false));
       } else if (current.mode === 'revert') {
         setPhase('enter');
         safePlaySfx('sfx_hyperscale_revert');
+        const exitAt = t(820);
+        const endAt = Math.max(exitAt + 60, isReduced ? 320 : t(980));
         schedule(t(220), () => setPhase('compile'));
         schedule(t(520), () => setPhase('reveal'));
-        schedule(t(820), () => setPhase('exit'));
-        schedule(isReduced ? 320 : t(980), () => finish(false));
+        schedule(exitAt, () => setPhase('exit'));
+        schedule(endAt, () => finish(false));
       } else if (current.mode === 'ultimate') {
         setPhase('enter');
         safePlaySfx('sfx_cutin_ultimate');
+        const exitAt = t(960);
+        const endAt = Math.max(exitAt + 60, isReduced ? 340 : t(1150));
         schedule(t(140), () => setPhase('hold'));
-        schedule(t(960), () => setPhase('exit'));
-        schedule(isReduced ? 340 : t(1150), () => finish(false));
+        schedule(exitAt, () => setPhase('exit'));
+        schedule(endAt, () => finish(false));
       } else {
         // executive / signature mini cut-in
         setPhase('enter');
         const sfx = resolveMiniSkillSfx(current);
         safePlaySfx(sfx.cue, sfx.volume);
+        const exitAt = t(760);
+        const endAt = Math.max(exitAt + 60, isReduced ? 320 : t(940));
         schedule(t(130), () => setPhase('hold'));
-        schedule(t(760), () => setPhase('exit'));
-        schedule(isReduced ? 320 : t(940), () => finish(false));
+        schedule(exitAt, () => setPhase('exit'));
+        schedule(endAt, () => finish(false));
       }
     };
 

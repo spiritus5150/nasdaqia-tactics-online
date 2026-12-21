@@ -17,6 +17,7 @@ export class FogOverlay {
   private material: THREE.ShaderMaterial | null = null;
   private visTexture: THREE.DataTexture | null = null;
   private visData: Uint8Array | null = null;
+  private currentData: Float32Array | null = null;
   private targetData: Float32Array | null = null;
   private cols = 0;
   private rows = 0;
@@ -36,8 +37,10 @@ export class FogOverlay {
 
     const size = this.cols * this.rows;
     this.visData = new Uint8Array(size * 4);
+    this.currentData = new Float32Array(size);
     this.targetData = new Float32Array(size);
     for (let i = 0; i < size; i++) {
+      this.currentData[i] = 1.0;
       this.targetData[i] = 1.0;
       this.visData[i * 4] = 255;
       this.visData[i * 4 + 1] = 0;
@@ -128,7 +131,9 @@ export class FogOverlay {
   }
 
   public updateVisibility(view: VisibilityView | null): void {
-    if (!this.mesh || !this.targetData || !this.visData || !this.visTexture) return;
+    if (!this.mesh || !this.targetData || !this.currentData || !this.visData || !this.visTexture) {
+      return;
+    }
     if (view === this.lastVisibilityRef && this.reducedMotion === this.lastReducedMotion) {
       return;
     }
@@ -151,8 +156,10 @@ export class FogOverlay {
       for (let x = 0; x < this.cols; x++) {
         const visible = row ? Boolean(row[x]) : true;
         const idx = y * this.cols + x;
-        this.targetData[idx] = visible ? 1.0 : 0.0;
+        const target = visible ? 1.0 : 0.0;
+        this.targetData[idx] = target;
         if (this.reducedMotion) {
+          this.currentData[idx] = target;
           this.visData[idx * 4] = visible ? 255 : 0;
         }
       }
@@ -163,7 +170,14 @@ export class FogOverlay {
   }
 
   public update(dt: number, elapsed: number): void {
-    if (!this.mesh || !this.material || !this.visData || !this.targetData || !this.visTexture) {
+    if (
+      !this.mesh ||
+      !this.material ||
+      !this.visData ||
+      !this.currentData ||
+      !this.targetData ||
+      !this.visTexture
+    ) {
       return;
     }
 
@@ -182,10 +196,22 @@ export class FogOverlay {
     let dirty = false;
     const lerpRate = this.reducedMotion ? 1 : 1 - Math.exp(-10 * Math.min(dt, 0.1));
     for (let i = 0; i < this.targetData.length; i++) {
-      const cur = this.visData[i * 4] / 255;
+      const cur = this.currentData[i];
       const tgt = this.targetData[i];
-      if (Math.abs(cur - tgt) > 0.006) {
-        const val = Math.round(THREE.MathUtils.clamp(cur + (tgt - cur) * lerpRate, 0, 1) * 255);
+      const diff = tgt - cur;
+      if (Math.abs(diff) <= 0.004) {
+        if (cur !== tgt) {
+          this.currentData[i] = tgt;
+          const val = tgt >= 0.5 ? 255 : 0;
+          if (val !== this.visData[i * 4]) {
+            this.visData[i * 4] = val;
+            dirty = true;
+          }
+        }
+      } else {
+        const next = THREE.MathUtils.clamp(cur + diff * lerpRate, 0, 1);
+        this.currentData[i] = next;
+        const val = Math.round(next * 255);
         if (val !== this.visData[i * 4]) {
           this.visData[i * 4] = val;
           dirty = true;
@@ -212,6 +238,7 @@ export class FogOverlay {
       this.visTexture = null;
     }
     this.visData = null;
+    this.currentData = null;
     this.targetData = null;
   }
 

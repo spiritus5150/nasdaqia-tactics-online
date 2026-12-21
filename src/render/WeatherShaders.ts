@@ -293,14 +293,13 @@ export class WeatherShaders {
       const count = this.rainSeeds.length / 4;
       for (let i = 0; i < count; i++) {
         const fall = this.rainSeeds[i * 4 + 3] * clampedDt;
-        let x = this.rainSeeds[i * 4] - fall * 0.28;
+        const baseX = this.rainSeeds[i * 4];
         let y = this.rainSeeds[i * 4 + 1] - fall;
         const z = this.rainSeeds[i * 4 + 2];
         if (y < -0.8) {
           y = 9.5;
-          x += 2.8;
         }
-        this.rainSeeds[i * 4] = x;
+        const x = baseX - (9.5 - y) * 0.28;
         this.rainSeeds[i * 4 + 1] = y;
         arr[i * 6] = x;
         arr[i * 6 + 1] = y;

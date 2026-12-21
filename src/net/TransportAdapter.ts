@@ -166,6 +166,8 @@ export interface RichNetTransport extends NetTransport {
   requestResync(reason: string, lastKnownSeq: number, localStateHash?: string): void;
   sendResyncSnapshot(state: GameState, targetPlayer?: PlayerId): void;
   getRole(): PeerRole | null;
+  getLocalPlayer(): PlayerId | null;
+  setLocalPlayer(player: PlayerId): void;
   getLatencyMs(): number | null;
   getRemotePeerInfo(): RemotePeerInfo | null;
 }
@@ -332,7 +334,21 @@ function validateActionShape(value: unknown): value is Action {
       return (
         (value.player === undefined || isPlayerId(value.player)) &&
         isNonEmptyString(value.actorId, 64) &&
-        isNonEmptyString(value.skillId, 64)
+        isNonEmptyString(value.skillId, 64) &&
+        (value.targetUnitId === undefined || isNonEmptyString(value.targetUnitId, 64)) &&
+        (value.secondaryUnitId === undefined || isNonEmptyString(value.secondaryUnitId, 64)) &&
+        (value.targetUnitIds === undefined ||
+          (Array.isArray(value.targetUnitIds) &&
+            value.targetUnitIds.length <= 16 &&
+            value.targetUnitIds.every((id) => isNonEmptyString(id, 64)))) &&
+        (value.targetFlank === undefined ||
+          value.targetFlank === 0 ||
+          value.targetFlank === 1 ||
+          value.targetFlank === 2) &&
+        (value.targetPos === undefined ||
+          (isPlainRecord(value.targetPos) &&
+            isFiniteNonNegInt(value.targetPos.x) &&
+            isFiniteNonNegInt(value.targetPos.y)))
       );
     case 'ACTIVATE_HYPERSCALE':
     case 'UNDO_MOVE':
@@ -482,7 +498,7 @@ function validatePayload(type: WireMessageType, payload: unknown): string | null
       }
       return null;
 
-    case 'STATE_RESYNC_SNAPSHOT':
+    case 'STATE_RESYNC_SNAPSHOT': {
       if (
         !isNonEmptyString(payload.matchId, 128) ||
         typeof payload.stateHash !== 'string' ||
@@ -492,7 +508,18 @@ function validatePayload(type: WireMessageType, payload: unknown): string | null
       ) {
         return 'Invalid STATE_RESYNC_SNAPSHOT payload';
       }
+      const s = payload.state;
+      if (
+        !isNonEmptyString(s.matchId, 128) ||
+        !isNonEmptyString(s.phase, 32) ||
+        !isPlainRecord(s.units) ||
+        !isPlainRecord(s.players) ||
+        !Array.isArray(s.tiles)
+      ) {
+        return 'Invalid STATE_RESYNC_SNAPSHOT state structure';
+      }
       return null;
+    }
 
     case 'REMATCH_OFFER':
       if (

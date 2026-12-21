@@ -60,7 +60,7 @@ export const JukeboxScreen: React.FC = () => {
     return audioEngine.subscribe(setAudioSnap);
   }, []);
 
-  // Real-time AnalyserNode spectrum visualizer
+  // Real-time AnalyserNode spectrum visualizer (UX-15: cached gradient + idle/visibility rAF pause)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -68,10 +68,15 @@ export const JukeboxScreen: React.FC = () => {
     if (!ctx) return;
 
     let rafId = 0;
+    let disposed = false;
     const freqBuf = new Uint8Array(128);
     const peaks = new Float32Array(32);
+    let cachedGrad: CanvasGradient | null = null;
+    let cachedGradHeight = 0;
 
-    const draw = () => {
+    const shouldAnimate = audioSnap.playing && !audioSnap.muted && !prefs.reducedMotion;
+
+    const renderFrame = (animate: boolean) => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = canvas.clientWidth || 640;
       const h = canvas.clientHeight || 110;
@@ -79,6 +84,14 @@ export const JukeboxScreen: React.FC = () => {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
       }
+      if (!cachedGrad || cachedGradHeight !== h) {
+        cachedGrad = ctx.createLinearGradient(0, h, 0, 0);
+        cachedGrad.addColorStop(0, '#00e5a0');
+        cachedGrad.addColorStop(0.65, '#f59e0b');
+        cachedGrad.addColorStop(1, '#ff5277');
+        cachedGradHeight = h;
+      }
+
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
@@ -92,13 +105,13 @@ export const JukeboxScreen: React.FC = () => {
         ctx.stroke();
       }
 
-      const data = audioEngine.getFrequencyData(freqBuf);
+      const data = animate ? audioEngine.getFrequencyData(freqBuf) : null;
       const bars = 32;
       const gap = 4;
       const barW = Math.max(4, (w - gap * (bars - 1)) / bars);
 
       for (let i = 0; i < bars; i++) {
-        const rawVal = prefs.reducedMotion || audioSnap.muted ? 0 : data[i * 2] ?? 0;
+        const rawVal = animate && data ? data[i * 2] ?? 0 : 0;
         const norm = rawVal / 255;
         const bh = Math.max(3, norm * (h - 14));
         if (norm > peaks[i]) peaks[i] = norm;
@@ -106,24 +119,48 @@ export const JukeboxScreen: React.FC = () => {
 
         const x = i * (barW + gap);
         const y = h - bh;
-        const grad = ctx.createLinearGradient(0, h, 0, 0);
-        grad.addColorStop(0, '#00e5a0');
-        grad.addColorStop(0.65, '#f59e0b');
-        grad.addColorStop(1, '#ff5277');
-        ctx.fillStyle = grad;
+        ctx.fillStyle = cachedGrad;
         ctx.fillRect(x, y, barW, bh);
 
         const peakY = h - Math.max(4, peaks[i] * (h - 14)) - 2;
         ctx.fillStyle = '#f3f6fb';
         ctx.fillRect(x, peakY, barW, 2);
       }
-
-      rafId = requestAnimationFrame(draw);
     };
 
-    rafId = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(rafId);
-  }, [audioSnap.muted, prefs.reducedMotion]);
+    const tick = () => {
+      if (disposed || document.hidden || !shouldAnimate) {
+        rafId = 0;
+        return;
+      }
+      renderFrame(true);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (shouldAnimate && !rafId && !disposed) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    if (shouldAnimate && !document.hidden) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      renderFrame(false);
+    }
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [audioSnap.playing, audioSnap.muted, prefs.reducedMotion]);
 
   const currentTrack = tracks.find((t) => t.id === audioSnap.currentTrackId) ?? null;
   const choirTracks = tracks.filter((t) => t.hasChoir);
@@ -303,7 +340,7 @@ export const JukeboxScreen: React.FC = () => {
                     <div key={tr.id} className={`jukebox-row ${isPlaying ? 'is-playing' : ''}`}>
                       <button
                         type="button"
-                        className={`btn btn-sm btn-touch ${isPlaying ? 'btn-primary' : ''}`}
+                        className="btn btn-sm btn-touch jukebox-play-btn"
                         style={{ minWidth: 38, minHeight: 38 }}
                         onClick={() => {
                           void audioEngine.unlock().then(() =>

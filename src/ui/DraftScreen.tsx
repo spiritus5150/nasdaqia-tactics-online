@@ -354,9 +354,13 @@ export const DraftScreen: React.FC = () => {
                         <div className="stat-mini-cell"><span className="text-muted">BRV</span><strong>{stats.bravery}</strong></div>
                       </div>
 
-                      <div style={{ fontSize: 'var(--type-micro)', color: 'var(--text-secondary)', lineHeight: 1.3 }}>
+                      <div
+                        className="goddess-passive-clamp"
+                        title={g.passive.description}
+                        style={{ fontSize: 'var(--type-micro)', color: 'var(--text-secondary)', lineHeight: 1.3 }}
+                      >
                         <strong className="text-hype">{g.passive.name}:</strong>{' '}
-                        {g.passive.description.slice(0, 92)}…
+                        {g.passive.description}
                       </div>
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 'auto' }}>
@@ -753,6 +757,16 @@ export const DraftScreen: React.FC = () => {
             {isHolidayBoard && (
               <span className="pill pill-hype" data-testid="draft-holiday-badge">
                 HOLIDAY BOARD
+              </span>
+            )}
+            {isNewYearsBoard && (
+              <span className="pill pill-hype" data-testid="draft-new-years-badge">
+                NEW YEAR&apos;S · 2× SHARES
+              </span>
+            )}
+            {matchMode === 'ranked_skirmish' && activeRankedMatchMeta && (
+              <span className="pill pill-indigo tnum" data-testid="draft-ranked-skirmish-badge">
+                RANKED SKIRMISH · {activeRankedMatchMeta.playlistName.toUpperCase()} · VS {activeRankedMatchMeta.opponentLabel.toUpperCase()} ({activeRankedMatchMeta.opponentShares.toLocaleString('en-US')})
               </span>
             )}
           </div>

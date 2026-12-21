@@ -8,6 +8,24 @@ import type { ReplayLog } from '../core';
 export const REPLAY_STORAGE_KEY = 'nasdaqia_recent_replays_v1';
 export const MAX_SAVED_REPLAYS = 12;
 
+function isValidSavedReplay(r: unknown): r is ReplayLog {
+  if (!r || typeof r !== 'object') return false;
+  const candidate = r as Partial<ReplayLog>;
+  return (
+    typeof candidate.matchId === 'string' &&
+    candidate.matchId.length > 0 &&
+    typeof candidate.matchSeed === 'number' &&
+    Number.isFinite(candidate.matchSeed) &&
+    Boolean(candidate.rules) &&
+    typeof candidate.rules === 'object' &&
+    typeof candidate.rules.mapId === 'string' &&
+    typeof candidate.rules.tier === 'string' &&
+    Boolean(candidate.lockedMarketState) &&
+    typeof candidate.lockedMarketState === 'object' &&
+    Array.isArray(candidate.actions)
+  );
+}
+
 export function loadSavedReplays(): ReplayLog[] {
   if (typeof window === 'undefined' || !window.localStorage) return [];
   try {
@@ -15,13 +33,7 @@ export function loadSavedReplays(): ReplayLog[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (r): r is ReplayLog =>
-        Boolean(r) &&
-        typeof r === 'object' &&
-        typeof (r as ReplayLog).matchId === 'string' &&
-        Array.isArray((r as ReplayLog).actions)
-    );
+    return parsed.filter(isValidSavedReplay);
   } catch {
     return [];
   }
@@ -31,10 +43,14 @@ export function saveReplayToHistory(replay: ReplayLog): ReplayLog[] {
   const existing = loadSavedReplays().filter((r) => r.matchId !== replay.matchId);
   const next = [replay, ...existing].slice(0, MAX_SAVED_REPLAYS);
   if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.setItem(REPLAY_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore quota errors (e.g. very large replay)
+    while (next.length > 0) {
+      try {
+        window.localStorage.setItem(REPLAY_STORAGE_KEY, JSON.stringify(next));
+        break;
+      } catch {
+        // Evict oldest replay and retry on QuotaExceededError
+        next.pop();
+      }
     }
   }
   return next;

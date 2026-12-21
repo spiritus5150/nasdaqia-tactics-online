@@ -7,7 +7,7 @@
  * - Lifetime Career Stats dashboard + 5-Goddess breakdown (available for both Guest & Signed-In)
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   APP_VERSION_LABEL,
   FACTION_LIST,
@@ -18,6 +18,7 @@ import {
 } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { FACTION_META } from './uiIcons';
+import { useDialogA11y } from './useDialogA11y';
 
 export const AccountModal: React.FC = () => {
   const {
@@ -44,6 +45,7 @@ export const AccountModal: React.FC = () => {
     text: string;
   } | null>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const modalCardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setHandleInput(traderHandle);
@@ -63,17 +65,20 @@ export const AccountModal: React.FC = () => {
     if (!accountModalOpen) {
       setHandleFeedback(null);
       setPendingConfirmHandle(null);
-      return;
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
+  }, [accountModalOpen]);
+
+  useDialogA11y({
+    open: accountModalOpen,
+    onClose: () => {
+      if (pendingConfirmHandle && !handleSaving) {
+        setPendingConfirmHandle(null);
+      } else {
         setAccountModalOpen(false);
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [accountModalOpen, setAccountModalOpen]);
+    },
+    containerRef: modalCardRef,
+  });
 
   if (!accountModalOpen) return null;
 
@@ -125,7 +130,7 @@ export const AccountModal: React.FC = () => {
         if (e.target === e.currentTarget) setAccountModalOpen(false);
       }}
     >
-      <div className="modal-card account-modal-card" style={{ maxWidth: 620 }}>
+      <div ref={modalCardRef} className="modal-card account-modal-card" style={{ maxWidth: 620 }}>
         <div className="modal-header">
           <div>
             <h2

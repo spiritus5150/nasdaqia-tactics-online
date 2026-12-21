@@ -377,7 +377,7 @@ export class AudioEngine {
     this.manifestsPromise = (async () => {
       if (typeof fetch !== 'function') return;
       const [musicRes, sfxRes] = await Promise.allSettled([
-        fetch(assetUrl('data/music_manifest.json?v=1.14.0'), { cache: 'no-cache' }).then(async (res) => {
+        fetch(assetUrl('data/music_manifest.json')).then(async (res) => {
           if (!res.ok) throw new Error(`music_manifest HTTP ${res.status}`);
           return res.json() as Promise<unknown>;
         }),
@@ -411,6 +411,9 @@ export class AudioEngine {
 
       this.manifestsLoaded =
         musicRes.status === 'fulfilled' || sfxRes.status === 'fulfilled';
+      if (!this.manifestsLoaded) {
+        this.manifestsPromise = null;
+      }
       this.emit();
 
       // If caller queued music before manifests finished loading, kick it off now.
@@ -620,6 +623,8 @@ export class AudioEngine {
   // -------------------------------------------------------------------------
 
   async playMusic(trackId: string, opts: PlayMusicOptions = {}): Promise<void> {
+    const seq = ++this.transitionSeq;
+
     if (!this.manifestsPromise) {
       void this.loadManifests();
     }
@@ -644,6 +649,9 @@ export class AudioEngine {
         await ctx.resume();
       } catch {
         // Blocked until user gesture; queue for automatic resume on unlock.
+      }
+      if (seq !== this.transitionSeq || !this.decks || this.ctx !== ctx) {
+        return;
       }
     }
 
@@ -676,7 +684,6 @@ export class AudioEngine {
 
     const nextIndex: 0 | 1 = this.activeDeckIndex === 0 ? 1 : 0;
     const nextDeck = this.decks[nextIndex];
-    const seq = ++this.transitionSeq;
 
     this.clearDeckTimer(currentDeck);
     this.clearDeckTimer(nextDeck);
@@ -726,26 +733,59 @@ export class AudioEngine {
     this.playing = true;
     this.emit();
 
+    const silenceSupersededDeck = (deck: MusicDeck): void => {
+      this.clearDeckTimer(deck);
+      try {
+        if (this.ctx) {
+          const t = this.ctx.currentTime;
+          deck.gain.gain.cancelScheduledValues(t);
+          deck.gain.gain.setValueAtTime(0, t);
+        }
+        deck.audio.pause();
+        deck.audio.currentTime = 0;
+      } catch {
+        // Ignore cleanup errors on superseded deck.
+      }
+    };
+
     try {
       await nextDeck.audio.play();
-    } catch {
-      if (seq === this.transitionSeq) {
-        // Fallback to mp3 once if playback failed on ogg.
-        if (!nextDeck.fallbackAttempted && track.mp3) {
-          nextDeck.fallbackAttempted = true;
-          nextDeck.audio.src = assetUrl(track.mp3);
-          nextDeck.audio.load();
-          try {
-            await nextDeck.audio.play();
-            return;
-          } catch {
-            // Queue for unlock retry below.
-          }
-        }
-        this.playing = false;
-        this.pendingMusic = { id: trackId, opts };
-        this.emit();
+      if (seq !== this.transitionSeq) {
+        silenceSupersededDeck(nextDeck);
+        return;
       }
+    } catch (err) {
+      if (seq !== this.transitionSeq) {
+        silenceSupersededDeck(nextDeck);
+        return;
+      }
+      const errName =
+        err && typeof err === 'object' && 'name' in err
+          ? String((err as { name?: unknown }).name)
+          : '';
+      const isNonCodecError = errName === 'NotAllowedError' || errName === 'AbortError';
+      // Fallback to mp3 once if playback failed due to a codec/media error on ogg.
+      if (!isNonCodecError && !nextDeck.fallbackAttempted && track.mp3) {
+        nextDeck.fallbackAttempted = true;
+        nextDeck.audio.src = assetUrl(track.mp3);
+        nextDeck.audio.load();
+        try {
+          await nextDeck.audio.play();
+          if (seq !== this.transitionSeq) {
+            silenceSupersededDeck(nextDeck);
+          }
+          return;
+        } catch {
+          if (seq !== this.transitionSeq) {
+            silenceSupersededDeck(nextDeck);
+            return;
+          }
+          // Queue for unlock retry below.
+        }
+      }
+      this.playing = false;
+      this.pendingMusic = { id: trackId, opts };
+      this.emit();
     }
   }
 
@@ -889,14 +929,20 @@ export class AudioEngine {
     const ctx = this.ensureGraph();
     if (!ctx || !this.sfxGain) return;
 
-    if (ctx.state === 'suspended') {
-      void ctx.resume().then(() => {
-        if (ctx.state === 'running') {
-          this.unlocked = true;
-          this.unbindUnlockListeners();
-          this.emit();
-        }
-      });
+    if (ctx.state !== 'running') {
+      if (ctx.state === 'suspended') {
+        void ctx
+          .resume()
+          .then(() => {
+            if (this.ctx === ctx && ctx.state === 'running') {
+              this.unlocked = true;
+              this.unbindUnlockListeners();
+              this.emit();
+            }
+          })
+          .catch(() => {});
+      }
+      return;
     }
 
     const cached = this.sfxBuffers.get(cueId);
@@ -905,23 +951,25 @@ export class AudioEngine {
       return;
     }
 
-    // Lazily load and trigger immediately once decoded.
-    if (!this.manifestsPromise) {
-      void this.loadManifests().then(() => {
-        void this.loadSfxBuffer(cueId).then((buf) => {
-          if (buf && this.ctx && this.sfxGain && !this.prefs.muted) {
-            this.spawnSfxVoice(cueId, buf, this.ctx, this.sfxGain, opts);
-          }
-        });
-      });
+    const MAX_LAZY_SFX_LATENCY_MS = 350;
+    const finishLazyPlay = (buf: AudioBuffer | null): void => {
+      if (!buf || !this.ctx || !this.sfxGain || this.prefs.muted) return;
+      if (this.ctx.state !== 'running') return;
+      const elapsedMs =
+        (typeof performance !== 'undefined' ? performance.now() : Date.now()) - nowMs;
+      if (elapsedMs > MAX_LAZY_SFX_LATENCY_MS) return;
+      this.spawnSfxVoice(cueId, buf, this.ctx, this.sfxGain, opts);
+    };
+
+    // Lazily load and trigger once decoded, awaiting in-flight manifests if needed.
+    if (!this.manifestsLoaded) {
+      void this.loadManifests()
+        .then(() => this.loadSfxBuffer(cueId))
+        .then(finishLazyPlay);
       return;
     }
 
-    void this.loadSfxBuffer(cueId).then((buf) => {
-      if (buf && this.ctx && this.sfxGain && !this.prefs.muted) {
-        this.spawnSfxVoice(cueId, buf, this.ctx, this.sfxGain, opts);
-      }
-    });
+    void this.loadSfxBuffer(cueId).then(finishLazyPlay);
   }
 
   private spawnSfxVoice(
@@ -986,10 +1034,29 @@ export class AudioEngine {
     }
   }
 
-  private stopVoice(voice: ActiveSfxVoice): void {
+  private stopVoice(voice: ActiveSfxVoice, immediate = false): void {
     const idx = this.activeVoices.indexOf(voice);
     if (idx !== -1) this.activeVoices.splice(idx, 1);
+    voice.source.onended = null;
     try {
+      const ctx = this.ctx;
+      if (!immediate && ctx && ctx.state === 'running') {
+        const now = ctx.currentTime;
+        const rampSec = 0.008;
+        voice.gain.gain.cancelScheduledValues(now);
+        voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
+        voice.gain.gain.linearRampToValueAtTime(0, now + rampSec);
+        voice.source.onended = () => {
+          try {
+            voice.source.disconnect();
+            voice.gain.disconnect();
+          } catch {
+            // Already disconnected.
+          }
+        };
+        voice.source.stop(now + rampSec + 0.002);
+        return;
+      }
       voice.source.stop();
       voice.source.disconnect();
       voice.gain.disconnect();
@@ -1093,13 +1160,23 @@ export class AudioEngine {
     this.stopMusic(0);
     this.unbindUnlockListeners();
     for (const voice of [...this.activeVoices]) {
-      this.stopVoice(voice);
+      this.stopVoice(voice, true);
     }
+    this.sfxBuffers.clear();
+    this.sfxLoading.clear();
+    this.lastCuePlayMs.clear();
     if (this.decks) {
       for (const deck of this.decks) {
         this.clearDeckTimer(deck);
         deck.audio.removeEventListener('ended', deck.onEnded);
         deck.audio.removeEventListener('error', deck.onError);
+        try {
+          deck.audio.pause();
+          deck.audio.removeAttribute('src');
+          deck.audio.load();
+        } catch {
+          // Ignore.
+        }
         try {
           deck.source.disconnect();
           deck.gain.disconnect();
@@ -1109,10 +1186,23 @@ export class AudioEngine {
       }
       this.decks = null;
     }
+    try {
+      this.masterGain?.disconnect();
+      this.musicGain?.disconnect();
+      this.sfxGain?.disconnect();
+      this.analyser?.disconnect();
+    } catch {
+      // Ignore.
+    }
+    this.masterGain = null;
+    this.musicGain = null;
+    this.sfxGain = null;
+    this.analyser = null;
     if (this.ctx) {
       void this.ctx.close().catch(() => {});
       this.ctx = null;
     }
+    this.unlocked = false;
     this.listeners.clear();
   }
 }
