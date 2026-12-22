@@ -1,17 +1,100 @@
 /**
- * Nasdaqia Tactics Online — Shared Seasonal Availability & Event Rules
+ * Nasdaqia Tactics Online — Shared Seasonal Availability, Plug-and-Play Limited-Time Boards & Event Rules
  *
- * - December Holiday Snow Menu & `medium_holiday_exchange`:
- *     December 1 – December 31 (local calendar month index 11).
- * - New Year's Eve & Day (`medium_new_years_2027` — Midnight Countdown Plaza)
- *   + New Year's 2× Shares on Wins Event:
- *     December 31 – January 1 (Dec 31 00:00 through Jan 1 23:59).
+ * To plug in a new future limited-time board:
+ * 1. Add its map JSON (`public/data/maps/<map_id>.json`) and entry in `public/data/maps/index.json`
+ *    with matching `"seasonal": "<seasonalKey>"`.
+ * 2. Append one `LimitedTimeBoardDef` entry to `LIMITED_TIME_BOARDS` below.
+ *
+ * Main menu announcements (Ranked Skirmish + Ranked Online buttons, zero Customize button),
+ * overlap switcher, DraftScreen/MatchSetupModal badges, RankedPlaylistModal rotation labels
+ * & chips, background preloading, and Ranked matchmaking queues all read from this registry.
  */
 
-export type SeasonalWindow = 'december' | 'new_years';
+import type { MatchTierId } from './types';
+
+export type SeasonalWindow = 'december' | 'new_years' | (string & {});
+export type LimitedTimeBoardTheme = 'holiday' | 'new_years' | 'event';
+
+export interface LimitedTimeBoardDateRange {
+  /** Local calendar month 1–12 (inclusive). */
+  startMonth: number;
+  /** Local calendar day 1–31 (inclusive). */
+  startDay: number;
+  /** Local calendar month 1–12 (inclusive); supports year wrap-around (e.g. 12/31–1/1). */
+  endMonth: number;
+  /** Local calendar day 1–31 (inclusive). */
+  endDay: number;
+}
+
+export interface LimitedTimeBoardDef {
+  id: string;
+  seasonalKey: SeasonalWindow;
+  mapId: string;
+  tier: MatchTierId;
+  title: string;
+  description: string;
+  eyebrowBadge: string;
+  bonusBadge?: string;
+  sizeBadge: string;
+  shortBadge: string;
+  playlistEventLabel: string;
+  bannerTheme: LimitedTimeBoardTheme;
+  icon?: 'snowflake' | 'none';
+  /** Higher priority wins the default featured slot when two limited-time boards overlap (e.g. Dec 31). */
+  priority: number;
+  schedule: LimitedTimeBoardDateRange;
+  bannerTestId?: string;
+  draftBadgeTestId?: string;
+  playlistChipTestId?: string;
+}
 
 export const HOLIDAY_MAP_ID = 'medium_holiday_exchange';
 export const NEW_YEARS_MAP_ID = 'medium_new_years_2027';
+
+export const LIMITED_TIME_BOARDS: readonly LimitedTimeBoardDef[] = [
+  {
+    id: 'winter_bell_2026',
+    seasonalKey: 'december',
+    mapId: HOLIDAY_MAP_ID,
+    tier: 'medium_ranked',
+    title: 'Winter Bell Plaza',
+    description:
+      'Festive Blender snow arena available through December alongside the holiday snow menu.',
+    eyebrowBadge: 'LIMITED-TIME HOLIDAY BOARD · DEC 1–31',
+    sizeBadge: 'MEDIUM 18×20',
+    shortBadge: 'HOLIDAY BOARD',
+    playlistEventLabel: 'HOLIDAY EVENT',
+    bannerTheme: 'holiday',
+    icon: 'snowflake',
+    priority: 10,
+    schedule: { startMonth: 12, startDay: 1, endMonth: 12, endDay: 31 },
+    bannerTestId: 'holiday-board-announcement',
+    draftBadgeTestId: 'draft-holiday-badge',
+    playlistChipTestId: 'ranked-holiday-map-chip',
+  },
+  {
+    id: 'new_years_2027',
+    seasonalKey: 'new_years',
+    mapId: NEW_YEARS_MAP_ID,
+    tier: 'medium_ranked',
+    title: 'Midnight Countdown Plaza',
+    description:
+      "Limited-time obsidian-and-gold New Year's arena. Win Ranked matches on this board for 2× Shares.",
+    eyebrowBadge: "NEW YEAR'S 2027 · DEC 31 – JAN 1",
+    bonusBadge: '2× SHARES ON WINS',
+    sizeBadge: 'MEDIUM 18×20',
+    shortBadge: "NEW YEAR'S · 2× SHARES",
+    playlistEventLabel: "NEW YEAR'S EVENT",
+    bannerTheme: 'new_years',
+    icon: 'none',
+    priority: 20,
+    schedule: { startMonth: 12, startDay: 31, endMonth: 1, endDay: 1 },
+    bannerTestId: 'new-years-board-announcement',
+    draftBadgeTestId: 'draft-new-years-badge',
+    playlistChipTestId: 'ranked-new-years-map-chip',
+  },
+];
 
 export interface SeasonalEventConfig {
   id: string;
@@ -41,6 +124,62 @@ export const DEFAULT_NEW_YEARS_2027_EVENT: SeasonalEventConfig = {
   winsOnly: true,
   appliesTo: ['paper_trading', 'trading_rank'],
 };
+
+/**
+ * Checks whether a local calendar date falls within a recurring month/day range.
+ * Supports year wrap-around ranges (e.g. Dec 31 -> Jan 1).
+ */
+export function isDateInRecurringRange(
+  schedule: LimitedTimeBoardDateRange,
+  date: Date | string | number = new Date()
+): boolean {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return false;
+  const mmdd = (d.getMonth() + 1) * 100 + d.getDate();
+  const start = schedule.startMonth * 100 + schedule.startDay;
+  const end = schedule.endMonth * 100 + schedule.endDay;
+  if (start <= end) {
+    return mmdd >= start && mmdd <= end;
+  }
+  return mmdd >= start || mmdd <= end;
+}
+
+export function isLimitedTimeBoardActive(
+  board: LimitedTimeBoardDef,
+  date: Date | string | number = new Date()
+): boolean {
+  return isDateInRecurringRange(board.schedule, date);
+}
+
+export function getActiveLimitedTimeBoards(
+  date: Date | string | number = new Date(),
+  registry: readonly LimitedTimeBoardDef[] = LIMITED_TIME_BOARDS
+): LimitedTimeBoardDef[] {
+  return registry
+    .filter((b) => isLimitedTimeBoardActive(b, date))
+    .sort((a, b) => b.priority - a.priority);
+}
+
+export function getFeaturedLimitedTimeBoard(
+  date: Date | string | number = new Date(),
+  registry: readonly LimitedTimeBoardDef[] = LIMITED_TIME_BOARDS
+): LimitedTimeBoardDef | null {
+  return getActiveLimitedTimeBoards(date, registry)[0] ?? null;
+}
+
+export function getLimitedTimeBoardByMapId(
+  mapId: string,
+  registry: readonly LimitedTimeBoardDef[] = LIMITED_TIME_BOARDS
+): LimitedTimeBoardDef | undefined {
+  return registry.find((b) => b.mapId === mapId);
+}
+
+export function getLimitedTimeBoardBySeasonalKey(
+  seasonalKey: string,
+  registry: readonly LimitedTimeBoardDef[] = LIMITED_TIME_BOARDS
+): LimitedTimeBoardDef | undefined {
+  return registry.find((b) => b.seasonalKey === seasonalKey);
+}
 
 /**
  * Returns true during December (month index 11), false starting January 1 (0) through November (10).
@@ -79,14 +218,18 @@ export function isNewYearsUtcSafeWindow(date: Date | string | number = new Date(
 
 /**
  * Returns true if a map entry is currently available to play/select.
- * Non-seasonal maps are always available; `'december'` maps are active during `isSnowSeason`;
- * `'new_years'` maps are active during `isNewYearsSeason` (Dec 31 – Jan 1).
+ * Non-seasonal maps are always available; seasonal maps resolve via `LIMITED_TIME_BOARDS`
+ * (falling back to `isSnowSeason` / `isNewYearsSeason`).
  */
 export function isMapAvailableNow(
-  entry: { seasonal?: SeasonalWindow | string },
+  entry: { map_id?: string; seasonal?: SeasonalWindow | string },
   date: Date | string | number = new Date()
 ): boolean {
   if (!entry.seasonal) return true;
+  const matched =
+    getLimitedTimeBoardBySeasonalKey(entry.seasonal) ??
+    (entry.map_id ? getLimitedTimeBoardByMapId(entry.map_id) : undefined);
+  if (matched) return isLimitedTimeBoardActive(matched, date);
   if (entry.seasonal === 'december') return isSnowSeason(date);
   if (entry.seasonal === 'new_years') return isNewYearsSeason(date);
   return true;
@@ -95,7 +238,7 @@ export function isMapAvailableNow(
 /**
  * Filters a map list down to maps available on `date` (defaults to now).
  */
-export function getAvailableMaps<T extends { seasonal?: SeasonalWindow | string }>(
+export function getAvailableMaps<T extends { map_id?: string; seasonal?: SeasonalWindow | string }>(
   maps: readonly T[],
   date: Date | string | number = new Date()
 ): T[] {

@@ -202,7 +202,7 @@ def main() -> int:
                     page.keyboard.press("Escape")
                 ctx.close()
 
-            # 2. Launch Midnight Countdown Plaza via PLAY NEW YEAR'S BOARD & capture Day/Night/TopDown
+            # 2. Check Dec 31 switcher, no Customize button, Ranked Online locked modal, and launch Midnight Countdown Plaza via banner RANKED SKIRMISH
             ctx = browser.new_context(viewport={"width": 1440, "height": 900})
             install_fixed_date(ctx, "2026-12-31T20:00:00Z")
             page = ctx.new_page()
@@ -210,8 +210,27 @@ def main() -> int:
             attach_listeners(page, asset_hits)
             page.goto(url, wait_until="networkidle", timeout=30000)
             enter_exchange_if_gated(page)
-            page.locator('[data-testid="btn-play-new-years-board"]').click()
+            if page.locator('[data-testid="btn-setup-new-years-board"], [data-testid="new-years-board-announcement"] button:has-text("CUSTOMIZE")').count() > 0:
+                failures.append("Dec 31: CUSTOMIZE button should be removed from New Year's banner")
+            if not page.locator('[data-testid="limited-board-switcher"]').is_visible():
+                failures.append("Dec 31: limited-board-switcher should be visible when NYE and Holiday overlap")
+            page.locator('[data-testid="limited-board-tab-winter_bell_2026"]').click()
+            time.sleep(0.1)
+            if page.locator('[data-testid="holiday-board-announcement"]').count() == 0:
+                failures.append("Dec 31: switching tab should show Winter Bell Plaza banner")
+            page.locator('[data-testid="limited-board-tab-new_years_2027"]').click()
+            time.sleep(0.1)
+            page.locator('[data-testid="btn-limited-board-ranked-online"]').click()
+            page.locator('[data-testid="ranked-featured-board-callout"]').wait_for(state="visible", timeout=8000)
+            if "Midnight Countdown Plaza" not in page.locator('[data-testid="ranked-featured-board-callout"]').inner_text():
+                failures.append("Dec 31: Ranked Online modal did not lock to Midnight Countdown Plaza")
+            page.keyboard.press("Escape")
+            time.sleep(0.15)
+
+            page.locator('[data-testid="btn-limited-board-ranked-skirmish"]').click()
             page.locator('[data-testid="draft-new-years-badge"]').wait_for(state="visible", timeout=10000)
+            if not page.locator('[data-testid="draft-ranked-skirmish-badge"]').is_visible():
+                failures.append("Dec 31: DraftScreen missing draft-ranked-skirmish-badge after banner RANKED SKIRMISH")
             draft_and_deploy(page)
 
             set_lighting(page, "Day")
@@ -250,7 +269,7 @@ def main() -> int:
                 failures.append(f"Missing New Year's assets in network hits: {missing}")
             ctx.close()
 
-            # 3. Emulate New Year's Day (2027-01-01): NYE active, Holiday hidden
+            # 3. Emulate New Year's Day (2027-01-01): NYE active alone (no switcher), Holiday hidden
             ctx = browser.new_context(viewport={"width": 1440, "height": 900})
             install_fixed_date(ctx, "2027-01-01T18:00:00Z")
             page = ctx.new_page()
@@ -259,11 +278,14 @@ def main() -> int:
             enter_exchange_if_gated(page)
             nye_vis = page.locator('[data-testid="new-years-board-announcement"]').count() > 0
             xmas_vis = page.locator('[data-testid="holiday-board-announcement"]').count() > 0
-            results["nyd_jan1"] = {"nye_visible": nye_vis, "holiday_visible": xmas_vis}
+            switcher_vis = page.locator('[data-testid="limited-board-switcher"]').count() > 0
+            results["nyd_jan1"] = {"nye_visible": nye_vis, "holiday_visible": xmas_vis, "switcher_visible": switcher_vis}
             if not nye_vis:
                 failures.append("Jan 1: new-years-board-announcement should be visible")
             if xmas_vis:
                 failures.append("Jan 1: holiday-board-announcement should be hidden")
+            if switcher_vis:
+                failures.append("Jan 1: limited-board-switcher should be hidden when only 1 board is active")
             ctx.close()
 
             # 4. Emulate Off-Season (2027-01-02): both banners & seasonal maps hidden

@@ -17,8 +17,6 @@ import {
   DEFAULT_NEW_YEARS_2027_EVENT,
   DEFAULT_RANKING_CONFIG,
   FACTION_LIST,
-  HOLIDAY_MAP_ID,
-  NEW_YEARS_MAP_ID,
   RANKED_PLAYLISTS,
   aiDifficultyToRankOpponent,
   applyAction,
@@ -33,6 +31,7 @@ import {
   ensureCurrentQuarterSeason,
   findPlayerGoddess,
   forecastCombat,
+  getActiveLimitedTimeBoards,
   getAttackableTargets,
   getCurrentQuarterSeasonId,
   getFavoriteGoddess,
@@ -46,7 +45,6 @@ import {
   isMapAvailableNow,
   isNewYearsSeason,
   isNonEliteCheck,
-  isSnowSeason,
   isUnitActiveOnBoard,
   isUnitVisibleToPlayer,
   loadCanonicalData,
@@ -472,7 +470,12 @@ export interface GameStoreValue {
   rankingsModalOpen: boolean;
   setRankingsModalOpen: (open: boolean) => void;
   rankedPlaylistModalTrack: RankingTrackId | null;
-  openRankedPlaylist: (track: RankingTrackId) => void;
+  rankedPlaylistFeaturedMapId: string | null;
+  openRankedPlaylist: (
+    track: RankingTrackId,
+    opts?: { featuredMapId?: string | null }
+  ) => void;
+  clearRankedPlaylistFeaturedMap: () => void;
   closeRankedPlaylist: () => void;
   accountModalOpen: boolean;
   setAccountModalOpen: (open: boolean) => void;
@@ -510,7 +513,7 @@ export interface GameStoreValue {
   refreshLeaderboards: () => Promise<void>;
   syncSavedArmiesNow: () => Promise<void>;
   rankedQueueState: RankedQueueState;
-  startRankedOnlineQueue: (tier: MatchTierId) => Promise<void>;
+  startRankedOnlineQueue: (tier: MatchTierId, forcedMapId?: string) => Promise<void>;
   cancelRankedOnlineQueue: () => Promise<void>;
 
   // Responsive & QA prefs
@@ -537,7 +540,7 @@ export interface GameStoreValue {
     }
   ) => Promise<void>;
   startQuickSkirmish: () => Promise<void>;
-  startRankedSkirmish: (tier: MatchTierId) => Promise<void>;
+  startRankedSkirmish: (tier: MatchTierId, forcedMapId?: string) => Promise<void>;
   startTutorialMatch: () => Promise<void>;
   startDailyChallenge: () => Promise<void>;
   leaveMatchToTitle: () => void;
@@ -785,20 +788,30 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [onlineModalOpen, setOnlineModalOpen] = useState(false);
   const [rankingsModalOpen, setRankingsModalOpen] = useState(false);
   const [rankedPlaylistModalTrack, setRankedPlaylistModalTrack] = useState<RankingTrackId | null>(null);
+  const [rankedPlaylistFeaturedMapId, setRankedPlaylistFeaturedMapId] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
 
-  const openRankedPlaylist = useCallback((track: RankingTrackId) => {
-    setSetupModalOpen(false);
-    setOnlineModalOpen(false);
-    setRankingsModalOpen(false);
-    setAccountModalOpen(false);
-    setRankedPlaylistModalTrack(track);
+  const openRankedPlaylist = useCallback(
+    (track: RankingTrackId, opts?: { featuredMapId?: string | null }) => {
+      setSetupModalOpen(false);
+      setOnlineModalOpen(false);
+      setRankingsModalOpen(false);
+      setAccountModalOpen(false);
+      setRankedPlaylistFeaturedMapId(opts?.featuredMapId ?? null);
+      setRankedPlaylistModalTrack(track);
+    },
+    []
+  );
+
+  const clearRankedPlaylistFeaturedMap = useCallback(() => {
+    setRankedPlaylistFeaturedMapId(null);
   }, []);
 
   const closeRankedPlaylist = useCallback(() => {
     setRankedPlaylistModalTrack(null);
+    setRankedPlaylistFeaturedMapId(null);
   }, []);
 
   const [rankingConfig, setRankingConfig] = useState<RankingConfig>(DEFAULT_RANKING_CONFIG);
@@ -2171,19 +2184,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         // Mark ready immediately after Wave 1 so startup is never blocked on map JSONs (PF-06)
         setReady(true);
 
-        // Background Wave 2 preload of default + active seasonal boards
+        // Background Wave 2 preload of default + active limited-time boards
+        const activeLimitedBoards = getActiveLimitedTimeBoards();
         void Promise.all([
           loadMap('medium_ipo_trading_floor').catch(() => null),
-          isSnowSeason() ? loadMap(HOLIDAY_MAP_ID).catch(() => null) : Promise.resolve(null),
-          isNewYearsSeason() ? loadMap(NEW_YEARS_MAP_ID).catch(() => null) : Promise.resolve(null),
-        ]).then(([defaultMap, holidayMap, newYearsMap]) => {
-          if (alive && (defaultMap || holidayMap || newYearsMap)) {
-            setMapsById((prev) => ({
-              ...prev,
-              ...(defaultMap ? { [defaultMap.map_id]: defaultMap } : {}),
-              ...(holidayMap ? { [holidayMap.map_id]: holidayMap } : {}),
-              ...(newYearsMap ? { [newYearsMap.map_id]: newYearsMap } : {}),
-            }));
+          ...activeLimitedBoards.map((b) => loadMap(b.mapId).catch(() => null)),
+        ]).then((loadedMaps) => {
+          if (!alive) return;
+          const patch: Record<string, (typeof loadedMaps)[number] & object> = {};
+          for (const m of loadedMaps) {
+            if (m) patch[m.map_id] = m;
+          }
+          if (Object.keys(patch).length > 0) {
+            setMapsById((prev) => ({ ...prev, ...patch }));
           }
         });
       } catch (err) {
@@ -3716,22 +3729,25 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const rankCfg = rankingConfigRef.current;
           const currentRank = ensureCurrentQuarterSeason(rankStateRef.current, new Date(), rankCfg).state;
           const rolled = selectScaledRankedAi(currentRank.paper.shares, rankCfg);
+          const activeLimited = getActiveLimitedTimeBoards();
           const tierMapIds = new Set(
             data.mapIndex.maps
               .filter((m) => m.tier === merged.tier && isMapAvailableNow(m))
               .map((m) => m.map_id)
           );
-          if (merged.tier === 'medium_ranked' && isSnowSeason()) {
-            tierMapIds.add(HOLIDAY_MAP_ID);
-          }
-          if (merged.tier === 'medium_ranked' && isNewYearsSeason()) {
-            tierMapIds.add(NEW_YEARS_MAP_ID);
+          for (const b of activeLimited) {
+            if (b.tier === merged.tier) {
+              tierMapIds.add(b.mapId);
+            }
           }
           const tierPool = Array.from(tierMapIds);
+          const requestedMapId = override?.mapId;
           const pickedMapId =
-            tierPool.length > 0
-              ? tierPool[Math.floor(Math.random() * tierPool.length)]
-              : data.mapIndex.maps.find((m) => isMapAvailableNow(m))?.map_id ?? data.mapIndex.maps[0]?.map_id;
+            requestedMapId && tierMapIds.has(requestedMapId)
+              ? requestedMapId
+              : tierPool.length > 0
+                ? tierPool[Math.floor(Math.random() * tierPool.length)]
+                : data.mapIndex.maps.find((m) => isMapAvailableNow(m))?.map_id ?? data.mapIndex.maps[0]?.map_id;
           const playlistDef = RANKED_PLAYLISTS.find((p) => p.id === merged.tier);
           rankedMeta = {
             track: 'paper',
@@ -3755,14 +3771,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
 
         // Guarantee mapId belongs to the selected tier and is currently in season
-        const isRequestedHolidayInSeason =
-          cfg.mapId === HOLIDAY_MAP_ID && cfg.tier === 'medium_ranked' && isSnowSeason();
-        const isRequestedNewYearsInSeason =
-          cfg.mapId === NEW_YEARS_MAP_ID && cfg.tier === 'medium_ranked' && isNewYearsSeason();
+        const isRequestedLimitedBoardActive = getActiveLimitedTimeBoards().some(
+          (b) => b.mapId === cfg.mapId && b.tier === cfg.tier
+        );
         const mapEntry = data.mapIndex.maps.find((m) => m.map_id === cfg.mapId);
         if (
-          !isRequestedHolidayInSeason &&
-          !isRequestedNewYearsInSeason &&
+          !isRequestedLimitedBoardActive &&
           (!mapEntry || mapEntry.tier !== cfg.tier || !isMapAvailableNow(mapEntry))
         ) {
           const fallbackForTier = data.mapIndex.maps.find(
@@ -3873,6 +3887,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setRankingsModalOpen(false);
         setAccountModalOpen(false);
         setRankedPlaylistModalTrack(null);
+        setRankedPlaylistFeaturedMapId(null);
         setLastMatchRankSummary(null);
         setAiThinking(false);
         clearTheaterQueues();
@@ -3913,14 +3928,18 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const startRankedSkirmish = useCallback(
-    async (tier: MatchTierId) => {
-      await startMatch({ mode: 'ranked_skirmish', tier });
+    async (tier: MatchTierId, forcedMapId?: string) => {
+      await startMatch({
+        mode: 'ranked_skirmish',
+        tier,
+        ...(forcedMapId ? { mapId: forcedMapId } : {}),
+      });
     },
     [startMatch]
   );
 
   const startRankedOnlineQueue = useCallback(
-    async (tier: MatchTierId): Promise<void> => {
+    async (tier: MatchTierId, forcedMapId?: string): Promise<void> => {
       if (!data) return;
 
       let user = authUserRef.current;
@@ -3941,13 +3960,13 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           .filter((m) => m.tier === tier && isMapAvailableNow(m))
           .map((m) => m.map_id)
       );
-      if (tier === 'medium_ranked' && isSnowSeason()) {
-        tierMapSet.add(HOLIDAY_MAP_ID);
+      for (const b of getActiveLimitedTimeBoards()) {
+        if (b.tier === tier) {
+          tierMapSet.add(b.mapId);
+        }
       }
-      if (tier === 'medium_ranked' && isNewYearsSeason()) {
-        tierMapSet.add(NEW_YEARS_MAP_ID);
-      }
-      const mapIdsForTier = Array.from(tierMapSet);
+      const lockedMapId = forcedMapId && tierMapSet.has(forcedMapId) ? forcedMapId : undefined;
+      const mapIdsForTier = lockedMapId ? [lockedMapId] : Array.from(tierMapSet);
 
       rankedQueueSearchWindowRef.current = computeRankedSearchWindow(0);
       setRankedQueueState({
@@ -3999,6 +4018,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           tradingShares: rankStateRef.current.trading.shares,
           playlistId: tier,
           mapIdsForTier,
+          requiredMapId: lockedMapId,
           maxSharesDiff: rankedQueueSearchWindowRef.current,
           onMatched: (ticket: RankedQueueTicket, role: 'host' | 'guest') => {
             if (typeof window !== 'undefined') {
@@ -4048,6 +4068,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
                 setOnlineRoomCode(ticket.roomCode);
                 setRankedPlaylistModalTrack(null);
+                setRankedPlaylistFeaturedMapId(null);
                 await startMatch({
                   mode: 'ranked_online',
                   tier: ticket.playlistId,
@@ -5203,6 +5224,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         if (s.rankedPlaylistModalTrack !== null) {
           setRankedPlaylistModalTrack(null);
+          setRankedPlaylistFeaturedMapId(null);
           return;
         }
         if (s.setupModalOpen) {
@@ -5337,7 +5359,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       rankingsModalOpen,
       setRankingsModalOpen,
       rankedPlaylistModalTrack,
+      rankedPlaylistFeaturedMapId,
       openRankedPlaylist,
+      clearRankedPlaylistFeaturedMap,
       closeRankedPlaylist,
       accountModalOpen,
       setAccountModalOpen,
@@ -5477,7 +5501,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       onlineModalOpen,
       rankingsModalOpen,
       rankedPlaylistModalTrack,
+      rankedPlaylistFeaturedMapId,
       openRankedPlaylist,
+      clearRankedPlaylistFeaturedMap,
       closeRankedPlaylist,
       accountModalOpen,
       rankingConfig,

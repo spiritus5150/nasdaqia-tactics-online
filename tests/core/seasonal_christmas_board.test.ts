@@ -3,9 +3,17 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   HOLIDAY_MAP_ID,
+  LIMITED_TIME_BOARDS,
+  NEW_YEARS_MAP_ID,
+  getActiveLimitedTimeBoards,
   getAvailableMaps,
+  getFeaturedLimitedTimeBoard,
+  getLimitedTimeBoardByMapId,
+  getLimitedTimeBoardBySeasonalKey,
+  isLimitedTimeBoardActive,
   isMapAvailableNow,
   isSnowSeason,
+  type LimitedTimeBoardDef,
 } from '../../src/core/seasonal';
 
 const publicDir = path.resolve(process.cwd(), 'public');
@@ -92,5 +100,71 @@ describe('Seasonal December Christmas board & Blender tile assets', () => {
       expect(fs.existsSync(p), `Missing holiday backdrop: ${p}`).toBe(true);
       expect(fs.statSync(p).size).toBeGreaterThan(20_000);
     }
+  });
+
+  it('supports plug-and-play LIMITED_TIME_BOARDS ordering, lookups, and custom recurring date ranges', () => {
+    expect(LIMITED_TIME_BOARDS.length).toBeGreaterThanOrEqual(2);
+    expect(getLimitedTimeBoardByMapId(HOLIDAY_MAP_ID)?.title).toBe('Winter Bell Plaza');
+    expect(getLimitedTimeBoardBySeasonalKey('new_years')?.mapId).toBe(NEW_YEARS_MAP_ID);
+
+    // Dec 21: Winter Bell Plaza only
+    const dec21 = getActiveLimitedTimeBoards(new Date(2026, 11, 21, 12, 0));
+    expect(dec21.map((b) => b.mapId)).toEqual([HOLIDAY_MAP_ID]);
+    expect(getFeaturedLimitedTimeBoard(new Date(2026, 11, 21, 12, 0))?.mapId).toBe(HOLIDAY_MAP_ID);
+
+    // Dec 31: overlap — Midnight Countdown Plaza (priority 20) precedes Winter Bell Plaza (priority 10)
+    const dec31 = getActiveLimitedTimeBoards(new Date(2026, 11, 31, 18, 0));
+    expect(dec31.map((b) => b.mapId)).toEqual([NEW_YEARS_MAP_ID, HOLIDAY_MAP_ID]);
+    expect(getFeaturedLimitedTimeBoard(new Date(2026, 11, 31, 18, 0))?.mapId).toBe(NEW_YEARS_MAP_ID);
+
+    // Jan 1: New Year's board only
+    const jan1 = getActiveLimitedTimeBoards(new Date(2027, 0, 1, 12, 0));
+    expect(jan1.map((b) => b.mapId)).toEqual([NEW_YEARS_MAP_ID]);
+
+    // Mid-year: no active limited-time boards
+    expect(getActiveLimitedTimeBoards(new Date(2027, 6, 15, 12, 0))).toEqual([]);
+    expect(getFeaturedLimitedTimeBoard(new Date(2027, 6, 15, 12, 0))).toBeNull();
+
+    // Plug-and-play custom future board (normal range + year-wrap range)
+    const customRegistry: LimitedTimeBoardDef[] = [
+      {
+        id: 'summer_bell_2027',
+        seasonalKey: 'summer_bell',
+        mapId: 'medium_summer_bell',
+        tier: 'medium_ranked',
+        title: 'Summer Bell Board',
+        description: 'Custom summer test board.',
+        eyebrowBadge: 'LIMITED-TIME · JUL 1–7',
+        sizeBadge: 'MEDIUM 18×20',
+        shortBadge: 'SUMMER BELL',
+        playlistEventLabel: 'SUMMER EVENT',
+        bannerTheme: 'event',
+        priority: 15,
+        schedule: { startMonth: 7, startDay: 1, endMonth: 7, endDay: 7 },
+      },
+      {
+        id: 'winter_wrap_test',
+        seasonalKey: 'winter_wrap',
+        mapId: 'large_winter_wrap',
+        tier: 'large',
+        title: 'Winter Wrap Board',
+        description: 'Custom year-wrap test board.',
+        eyebrowBadge: 'LIMITED-TIME · NOV 25 – JAN 5',
+        sizeBadge: 'LARGE 24×24',
+        shortBadge: 'WINTER WRAP',
+        playlistEventLabel: 'WINTER EVENT',
+        bannerTheme: 'event',
+        priority: 30,
+        schedule: { startMonth: 11, startDay: 25, endMonth: 1, endDay: 5 },
+      },
+    ];
+    expect(isLimitedTimeBoardActive(customRegistry[0], new Date(2027, 6, 4))).toBe(true);
+    expect(isLimitedTimeBoardActive(customRegistry[0], new Date(2027, 6, 8))).toBe(false);
+    expect(isLimitedTimeBoardActive(customRegistry[1], new Date(2027, 11, 1))).toBe(true);
+    expect(isLimitedTimeBoardActive(customRegistry[1], new Date(2028, 0, 3))).toBe(true);
+    expect(isLimitedTimeBoardActive(customRegistry[1], new Date(2027, 5, 1))).toBe(false);
+    expect(getFeaturedLimitedTimeBoard(new Date(2027, 11, 28), customRegistry)?.id).toBe(
+      'winter_wrap_test'
+    );
   });
 });

@@ -212,26 +212,37 @@ def main() -> int:
             page.keyboard.press("Escape")
             time.sleep(0.15)
 
-            # 2e. CUSTOMIZE button on announcement
-            page.locator('[data-testid="btn-setup-holiday-board"]').click()
-            page.locator(".modal-card").first.wait_for(state="visible", timeout=8000)
-            time.sleep(0.25)
-            setup_text = page.locator(".modal-card").first.inner_text()
-            has_badge = page.locator('[data-testid="map-seasonal-badge"]').is_visible()
+            # 2e. Announcement banner: NO Customize button; verify Ranked Skirmish + Ranked Online buttons and locked modal
+            has_customize_btn = page.locator('[data-testid="btn-setup-holiday-board"], [data-testid="holiday-board-announcement"] button:has-text("CUSTOMIZE")').count() > 0
+            rs_banner_btn = page.locator('[data-testid="btn-limited-board-ranked-skirmish"]')
+            ro_banner_btn = page.locator('[data-testid="btn-limited-board-ranked-online"]')
+            rs_classes = rs_banner_btn.get_attribute("class") or ""
+            ro_classes = ro_banner_btn.get_attribute("class") or ""
+            ro_banner_btn.click()
+            page.locator('[data-testid="ranked-featured-board-callout"]').wait_for(state="visible", timeout=8000)
+            locked_text = page.locator('[data-testid="ranked-featured-board-callout"]').inner_text()
+            page.locator('[data-testid="ranked-featured-clear-btn"]').click()
+            time.sleep(0.15)
+            lock_cleared = page.locator('[data-testid="ranked-featured-board-callout"]').count() == 0
+            page.keyboard.press("Escape")
+            time.sleep(0.15)
             results["holiday_setup"] = {
                 "quick_skirmish_medium": qs_med_has_holiday,
                 "custom_draft_medium": custom_med_has_holiday,
                 "ranked_skirmish_midcap": rs_mid_has_holiday,
                 "ranked_online_midcap": ro_mid_has_holiday,
-                "has_winter_bell_plaza": "Winter Bell Plaza" in setup_text,
-                "has_seasonal_badge": has_badge,
+                "no_customize_button": not has_customize_btn,
+                "has_ranked_skirmish_style": "btn-ranked-paper" in rs_classes,
+                "has_ranked_online_style": "btn-ranked-online" in ro_classes,
+                "ranked_online_locked_holiday": "Winter Bell Plaza" in locked_text,
+                "ranked_online_lock_clearable": lock_cleared,
             }
             for k, ok in results["holiday_setup"].items():
                 if not ok:
                     failures.append(f"Holiday Medium playlist check failed: {k}")
             ctx.close()
 
-            # 3. Direct click on PLAY HOLIDAY BOARD announcement CTA -> must launch Winter Bell Plaza!
+            # 3. Direct click on banner RANKED SKIRMISH CTA -> must launch Winter Bell Plaza in Ranked Skirmish!
             xmas_hits: list[str] = []
             ctx = browser.new_context(viewport={"width": 1440, "height": 900})
             page = ctx.new_page()
@@ -239,19 +250,20 @@ def main() -> int:
             page.goto(url, wait_until="networkidle", timeout=30000)
             enter_exchange_if_gated(page)
 
-            page.locator('[data-testid="btn-play-holiday-board"]').click()
+            page.locator('[data-testid="btn-limited-board-ranked-skirmish"]').click()
             page.locator(".goddess-card").first.wait_for(state="visible", timeout=12000)
             draft_header_text = page.locator(".screen-header-bar").first.inner_text()
             has_draft_holiday_badge = page.locator('[data-testid="draft-holiday-badge"]').is_visible()
-            if "Winter Bell Plaza" not in draft_header_text or not has_draft_holiday_badge:
+            has_draft_ranked_badge = page.locator('[data-testid="draft-ranked-skirmish-badge"]').is_visible()
+            if "Winter Bell Plaza" not in draft_header_text or not has_draft_holiday_badge or not has_draft_ranked_badge:
                 failures.append(
-                    f"Direct PLAY HOLIDAY BOARD did not open Winter Bell Plaza in DraftScreen: {draft_header_text!r}"
+                    f"Direct banner RANKED SKIRMISH did not open Winter Bell Plaza in Ranked Skirmish DraftScreen: {draft_header_text!r}"
                 )
 
             draft_and_deploy(page)
             battle_log_text = page.locator("body").inner_text()
             if "Winter Bell Plaza" not in battle_log_text:
-                failures.append("Winter Bell Plaza not shown in match battle log after PLAY HOLIDAY BOARD launch")
+                failures.append("Winter Bell Plaza not shown in match battle log after banner RANKED SKIRMISH launch")
             set_lighting(page, "Day")
             time.sleep(0.5)
             page.screenshot(path=str(OUT_DIR / "christmas_board_day.png"))

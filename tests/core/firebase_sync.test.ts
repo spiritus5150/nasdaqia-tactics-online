@@ -416,4 +416,39 @@ describe('Ranked Online Matchmaking Ticket Matching', () => {
       'far_old',
     ]);
   });
+
+  it('filters waiting tickets by requiredMapId when matchmaking for a limited-time board', () => {
+    const tickets: RankedQueueTicket[] = [
+      makeTicket({
+        ticketId: 'regular',
+        hostUid: 'u1',
+        hostShares: 1000,
+        mapId: 'medium_ipo_trading_floor',
+      }),
+      makeTicket({
+        ticketId: 'holiday',
+        hostUid: 'u2',
+        hostShares: 1020,
+        mapId: 'medium_holiday_exchange',
+      }),
+      makeTicket({
+        ticketId: 'nye',
+        hostUid: 'u3',
+        hostShares: 1010,
+        mapId: 'medium_new_years_2027',
+      }),
+    ];
+
+    expect(
+      findMatchingTickets(tickets, 'me', 1000, 300, 'medium_holiday_exchange').map((t) => t.ticketId)
+    ).toEqual(['holiday']);
+    expect(
+      findMatchingTickets(tickets, 'me', 1000, 300, 'medium_new_years_2027').map((t) => t.ticketId)
+    ).toEqual(['nye']);
+    expect(findMatchingTickets(tickets, 'me', 1000, 300).map((t) => t.ticketId)).toEqual([
+      'regular',
+      'nye',
+      'holiday',
+    ]);
+  });
 });

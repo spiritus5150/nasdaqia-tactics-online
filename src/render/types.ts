@@ -99,7 +99,7 @@ export interface MapThemeEntry {
   weatherAccent: string;
   accentColor?: string;
   tileSet?: 'production' | 'christmas' | 'newyears';
-  seasonal?: 'december' | 'new_years';
+  seasonal?: string;
 }
 
 /** Matches `public/data/map_themes.json` root structure */

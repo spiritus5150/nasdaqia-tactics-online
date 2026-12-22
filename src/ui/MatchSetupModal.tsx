@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
 import type { MusicTrackEntry } from '../audio/AudioEngine';
-import { assetUrl, isMapAvailableNow } from '../core';
+import { assetUrl, getLimitedTimeBoardBySeasonalKey, isMapAvailableNow } from '../core';
 import type { MatchTierId } from '../core';
 import type { AIDifficulty } from '../state/aiBridge';
 import { useGameStore } from '../state/gameStore';
@@ -199,24 +199,20 @@ export const MatchSetupModal: React.FC = () => {
                         >
                           {thumbMode === 'day' ? 'DAY' : 'NIGHT'}
                         </span>
-                        {m.seasonal === 'december' && (
-                          <span
-                            className="pill pill-hype"
-                            data-testid="map-seasonal-badge"
-                            style={{ background: 'rgba(9, 14, 26, 0.9)' }}
-                          >
-                            LIMITED TIME · DEC
-                          </span>
-                        )}
-                        {m.seasonal === 'new_years' && (
-                          <span
-                            className="pill pill-hype"
-                            data-testid="map-seasonal-badge"
-                            style={{ background: 'rgba(9, 14, 26, 0.9)' }}
-                          >
-                            NEW YEAR&apos;S · 2× SHARES
-                          </span>
-                        )}
+                        {(() => {
+                          if (!m.seasonal) return null;
+                          const limitedBoard = getLimitedTimeBoardBySeasonalKey(m.seasonal);
+                          if (!limitedBoard) return null;
+                          return (
+                            <span
+                              className="pill pill-hype"
+                              data-testid="map-seasonal-badge"
+                              style={{ background: 'rgba(9, 14, 26, 0.9)' }}
+                            >
+                              {limitedBoard.shortBadge}
+                            </span>
+                          );
+                        })()}
                         {isSelected && (
                           <span className="pill pill-bull" style={{ background: 'rgba(9, 14, 26, 0.9)' }}>
                             SELECTED

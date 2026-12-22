@@ -703,7 +703,7 @@ export interface MapDef {
   symmetry: MapSymmetry;
   symmetry_note?: string;
   sig_2x2_verified: boolean;
-  seasonal?: 'december' | 'new_years';
+  seasonal?: string;
   tactical_identity: string;
   exchange_points: MapExchangePointDef[];
   art_theme: MapArtTheme;
@@ -723,7 +723,7 @@ export interface MapIndexEntry {
   exchange_point_count: number;
   symmetry: MapSymmetry;
   sig_2x2_verified: boolean;
-  seasonal?: 'december' | 'new_years';
+  seasonal?: string;
   file: string;
 }
 

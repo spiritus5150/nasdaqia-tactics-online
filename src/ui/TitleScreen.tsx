@@ -6,11 +6,12 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
-import { APP_VERSION_LABEL, HOLIDAY_MAP_ID, NEW_YEARS_MAP_ID, assetUrl, getAvailableMaps, isNewYearsSeason, isSnowSeason } from '../core';
+import { APP_VERSION_LABEL, assetUrl, getActiveLimitedTimeBoards, getAvailableMaps } from '../core';
 import { useGameStore } from '../state/gameStore';
+import { LimitedTimeBoardBanner } from './LimitedTimeBoardBanner';
 import { mountMenuSnow } from './menuSnow';
 import { TickerRibbon } from './TickerRibbon';
-import { IconGear, IconSnowflake } from './uiIcons';
+import { IconGear } from './uiIcons';
 
 export const TitleScreen: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -41,11 +42,9 @@ export const TitleScreen: React.FC = () => {
 
   const heroBackdrop = assetUrl(mapThemes?.titleBackdrop ?? 'assets/maps/title_exchange_hero.webp');
   const activeRankBadge = rankState.trading.gamesPlayed > 0 ? tradingRankBadge : paperRankBadge;
-  const holidaySeasonActive = isSnowSeason();
-  const newYearsSeasonActive = isNewYearsSeason();
   const availableMapCount = data
     ? getAvailableMaps(data.mapIndex.maps).length
-    : 9 + (holidaySeasonActive ? 1 : 0) + (newYearsSeasonActive ? 1 : 0);
+    : 9 + getActiveLimitedTimeBoards().length;
   const goddessCount = data?.goddesses.goddesses.length ?? 5;
   const entityCount = data
     ? data.goddesses.goddesses.length +
@@ -175,125 +174,7 @@ export const TitleScreen: React.FC = () => {
             </div>
           </div>
 
-          {newYearsSeasonActive && (
-            <section
-              className="new-years-banner"
-              data-testid="new-years-board-announcement"
-              aria-label="New Year's 2027 Board and 2x Shares Event Announcement"
-            >
-              <div className="holiday-banner-copy">
-                <div className="holiday-banner-pills">
-                  <span className="pill pill-hype">NEW YEAR&apos;S 2027 · DEC 31 – JAN 1</span>
-                  <span className="pill pill-bull">2× SHARES ON WINS</span>
-                  <span className="pill pill-flat">MEDIUM 18×20</span>
-                </div>
-                <div className="holiday-banner-title">Midnight Countdown Plaza</div>
-                <div className="holiday-banner-desc">
-                  Limited-time obsidian-and-gold New Year&apos;s arena. Win Ranked matches on this board for 2× Shares.
-                </div>
-              </div>
-              <div className="holiday-banner-actions">
-                <button
-                  type="button"
-                  className="btn btn-cta btn-sm btn-touch"
-                  data-testid="btn-play-new-years-board"
-                  onClick={() =>
-                    void startMatch({
-                      mode: 'skirmish',
-                      tier: 'medium_ranked',
-                      mapId: NEW_YEARS_MAP_ID,
-                    })
-                  }
-                >
-                  PLAY NEW YEAR&apos;S BOARD
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-touch"
-                  data-testid="btn-setup-new-years-board"
-                  onClick={() => {
-                    setSetupConfig({
-                      mode: 'skirmish',
-                      tier: 'medium_ranked',
-                      mapId: NEW_YEARS_MAP_ID,
-                    });
-                    setSetupModalOpen(true);
-                  }}
-                >
-                  CUSTOMIZE
-                </button>
-                {holidaySeasonActive && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-touch"
-                    data-testid="btn-play-holiday-board"
-                    onClick={() =>
-                      void startMatch({
-                        mode: 'skirmish',
-                        tier: 'medium_ranked',
-                        mapId: HOLIDAY_MAP_ID,
-                      })
-                    }
-                  >
-                    WINTER BELL PLAZA
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
-
-          {!newYearsSeasonActive && holidaySeasonActive && (
-            <section
-              className="holiday-banner"
-              data-testid="holiday-board-announcement"
-              aria-label="Limited-Time Holiday Board Announcement"
-            >
-              <div className="holiday-banner-copy">
-                <div className="holiday-banner-pills">
-                  <span className="holiday-banner-icon" aria-hidden="true">
-                    <IconSnowflake size={15} />
-                  </span>
-                  <span className="pill pill-hype">LIMITED-TIME HOLIDAY BOARD · DEC 1–31</span>
-                  <span className="pill pill-flat">MEDIUM 18×20</span>
-                </div>
-                <div className="holiday-banner-title">Winter Bell Plaza</div>
-                <div className="holiday-banner-desc">
-                  Festive Blender snow arena available through December alongside the holiday snow menu.
-                </div>
-              </div>
-              <div className="holiday-banner-actions">
-                <button
-                  type="button"
-                  className="btn btn-cta btn-sm btn-touch"
-                  data-testid="btn-play-holiday-board"
-                  onClick={() =>
-                    void startMatch({
-                      mode: 'skirmish',
-                      tier: 'medium_ranked',
-                      mapId: HOLIDAY_MAP_ID,
-                    })
-                  }
-                >
-                  PLAY HOLIDAY BOARD
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-touch"
-                  data-testid="btn-setup-holiday-board"
-                  onClick={() => {
-                    setSetupConfig({
-                      mode: 'skirmish',
-                      tier: 'medium_ranked',
-                      mapId: HOLIDAY_MAP_ID,
-                    });
-                    setSetupModalOpen(true);
-                  }}
-                >
-                  CUSTOMIZE
-                </button>
-              </div>
-            </section>
-          )}
+          <LimitedTimeBoardBanner />
 
           {/* Primary Play Modes (2x2 Desktop / 1-col Mobile) */}
           <div className="title-mode-grid">

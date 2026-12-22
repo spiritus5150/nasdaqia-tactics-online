@@ -73,6 +73,7 @@ export interface JoinRankedQueueParams {
   tradingShares: number;
   playlistId: RankedPlaylistId;
   mapIdsForTier: readonly string[];
+  requiredMapId?: string;
   maxSharesDiff?: number;
   onUpdate?: (ticket: RankedQueueTicket) => void;
   onMatched: (ticket: RankedQueueTicket, role: 'host' | 'guest') => void;
@@ -168,7 +169,8 @@ export function findMatchingTickets(
   tickets: readonly RankedQueueTicket[],
   myUid: string,
   myShares: number,
-  maxSharesDiff = DEFAULT_MAX_SHARES_DIFF
+  maxSharesDiff = DEFAULT_MAX_SHARES_DIFF,
+  requiredMapId?: string
 ): RankedQueueTicket[] {
   return tickets
     .filter(
@@ -177,6 +179,7 @@ export function findMatchingTickets(
         t.hostUid !== '' &&
         t.hostUid !== myUid &&
         t.guestUid === '' &&
+        (!requiredMapId || t.mapId === requiredMapId) &&
         Math.abs(t.hostShares - myShares) <= maxSharesDiff
     )
     .sort((a, b) => {
@@ -447,6 +450,7 @@ export async function joinOrCreateRankedQueue(
     tradingShares,
     playlistId,
     mapIdsForTier,
+    requiredMapId,
     maxSharesDiff = DEFAULT_MAX_SHARES_DIFF,
     onUpdate,
     onMatched,
@@ -468,7 +472,13 @@ export async function joinOrCreateRankedQueue(
   }
 
   // 2. Attempt atomic transaction claim on the closest compatible waiting ticket
-  const candidates = findMatchingTickets(waitingTickets, uid, safeShares, maxSharesDiff);
+  const candidates = findMatchingTickets(
+    waitingTickets,
+    uid,
+    safeShares,
+    maxSharesDiff,
+    requiredMapId
+  );
   const initialClaim = await attemptClaimFromCandidates(candidates, uid, safeHandle, safeShares);
   if (initialClaim) {
     onUpdate?.(initialClaim);
@@ -506,7 +516,7 @@ export async function joinOrCreateRankedQueue(
     guestHandle: '',
     guestShares: 0,
     roomCode: generateQueueRoomCode(),
-    mapId: pickRandomMapId(mapIdsForTier),
+    mapId: requiredMapId || pickRandomMapId(mapIdsForTier),
     matchSeed: generateMatchSeed(),
     pendingClaimBy: '',
     pendingWinnerUid: '',
@@ -635,7 +645,8 @@ export async function joinOrCreateRankedQueue(
           freshWaiting.filter((t) => t.ticketId !== ticketId),
           uid,
           safeShares,
-          newMaxSharesDiff
+          newMaxSharesDiff,
+          requiredMapId
         );
         if (widerCandidates.length === 0) return false;
 

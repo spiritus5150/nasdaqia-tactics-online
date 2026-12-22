@@ -3,12 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APP_VERSION, APP_VERSION_LABEL } from '../../src/core';
 
-describe('v1.16.5 Version Unification & Permanent Trader Handle Lock', () => {
+describe('v1.16.6 Version Unification & Permanent Trader Handle Lock', () => {
   const rootDir = process.cwd();
 
   it('keeps APP_VERSION aligned with package.json, game_config.json, and all UI version labels', () => {
-    expect(APP_VERSION).toBe('1.16.5');
-    expect(APP_VERSION_LABEL).toBe('v1.16.5');
+    expect(APP_VERSION).toBe('1.16.6');
+    expect(APP_VERSION_LABEL).toBe('v1.16.6');
 
     const pkg = JSON.parse(fs.readFileSync(path.resolve(rootDir, 'package.json'), 'utf8')) as {
       version: string;
@@ -94,8 +94,20 @@ describe('v1.16.5 Version Unification & Permanent Trader Handle Lock', () => {
     expect(settingsSrc).toContain('data-testid="settings-help-btn"');
     expect(settingsSrc).toContain('aria-label="Help and keybindings"');
 
-    // Zero Unicode emojis/pictographs in TitleScreen or SettingsDrawer
+    // Zero Unicode emojis/pictographs in TitleScreen, SettingsDrawer, LimitedTimeBoardBanner, or RankedPlaylistModal
     expect(titleSrc).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     expect(settingsSrc).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+
+    const bannerSrc = fs.readFileSync(path.resolve(rootDir, 'src/ui/LimitedTimeBoardBanner.tsx'), 'utf8');
+    expect(bannerSrc).toContain('data-testid="btn-limited-board-ranked-skirmish"');
+    expect(bannerSrc).toContain('data-testid="btn-limited-board-ranked-online"');
+    expect(bannerSrc).toContain('btn-ranked-paper');
+    expect(bannerSrc).toContain('btn-ranked-online');
+    expect(bannerSrc).not.toContain('CUSTOMIZE');
+    expect(bannerSrc).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+
+    const playlistSrc = fs.readFileSync(path.resolve(rootDir, 'src/ui/RankedPlaylistModal.tsx'), 'utf8');
+    expect(playlistSrc).toContain('data-testid="ranked-featured-board-callout"');
+    expect(playlistSrc).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
   });
 });
