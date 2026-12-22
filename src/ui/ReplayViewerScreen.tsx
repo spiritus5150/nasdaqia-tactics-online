@@ -5,7 +5,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { audioEngine } from '../audio/AudioEngine';
+import { audioEngine, resolveTitleLobbyMusicTrackId } from '../audio/AudioEngine';
 import { applyAction, createInitialState, loadMap, parseMapGrid } from '../core';
 import type { GameState, MapDef, ReplayLog } from '../core';
 import { BoardCanvas } from '../render';
@@ -163,7 +163,7 @@ export const ReplayViewerScreen: React.FC = () => {
           type="button"
           className="btn btn-sm btn-touch"
           onClick={() => {
-            void audioEngine.playMusic('mus_title_lobby', { fadeMs: 500 });
+            void audioEngine.playMusic(resolveTitleLobbyMusicTrackId(marketFeed?.state), { fadeMs: 500 });
             setScreen('title');
           }}
         >

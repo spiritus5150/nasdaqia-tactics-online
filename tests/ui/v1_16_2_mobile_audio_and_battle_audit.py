@@ -258,7 +258,7 @@ def run_webkit_mobile_audit(url: str, port: int, p) -> None:
     enter_btn = page.locator('[data-testid="enter-exchange-btn"]')
     enter_btn.wait_for(state="visible", timeout=10000)
     subtag = page.locator(".enter-exchange-subtag").inner_text()
-    assert "v1.16.6" in subtag.lower(), f"Expected v1.16.6 on EnterExchangeScreen, got {subtag!r}"
+    assert "v1.16.7" in subtag.lower(), f"Expected v1.16.7 on EnterExchangeScreen, got {subtag!r}"
     assert_no_emojis(page, "WebKit EnterExchangeScreen")
 
     # Tap immediately!
@@ -279,7 +279,7 @@ def run_webkit_mobile_audit(url: str, port: int, p) -> None:
     )
     assert s1["state"]["directMusic"] is True, f"Expected directMusic=true on WebKit, got {s1['state']}"
     assert s1["state"]["playing"] is True and not s1["paused"], f"WebKit lobby music not playing: {s1}"
-    assert "mus_title_lobby.mp3" in s1["src"], f"Expected mus_title_lobby.mp3, got {s1['src']}"
+    assert ("mus_title_lobby.mp3" in s1["src"] or "mus_battle_forecast_war.mp3" in s1["src"]), f"Unexpected bootstrap lobby src: {s1['src']}"
     assert s1["deckCount"] == 1, f"Expected single unlocked deck on WebKit, got {s1['deckCount']}"
     assert not any("NotSupportedError" in pl["status"] for pl in s1["plays"]), f"Saw NotSupportedError: {s1['plays']}"
     assert not ogg_reqs, f"Expected zero .ogg requests on WebKit (.mp3-first!), got {ogg_reqs}"
@@ -287,7 +287,7 @@ def run_webkit_mobile_audit(url: str, port: int, p) -> None:
     page.wait_for_timeout(900)
     ct2 = page.evaluate("() => window.__p.audioEls[0].currentTime")
     assert ct2 > s1["ct"] + 0.3, f"WebKit lobby audio currentTime did not advance ({s1['ct']} -> {ct2})"
-    print(f"[PASS] WebKit 1A: Bootstrap mus_title_lobby.mp3 played on attempt #1, ct {s1['ct']:.2f}s -> {ct2:.2f}s")
+    print(f"[PASS] WebKit 1A: Bootstrap lobby MP3 ({s1['src'].split('/')[-1]}) played on attempt #1, ct {s1['ct']:.2f}s -> {ct2:.2f}s")
 
     # Launch Tutorial match -> verify single-deck switch to map music
     page.locator('button:has-text("TUTORIAL"), button:has-text("Tutorial")').first.click()

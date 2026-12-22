@@ -12,7 +12,13 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { audioEngine, resolveMapMusicTrackId } from '../audio/AudioEngine';
+import {
+  TITLE_AFTER_HOURS_TRACK_ID,
+  TITLE_OPEN_MARKET_TRACK_ID,
+  audioEngine,
+  resolveMapMusicTrackId,
+  resolveTitleLobbyMusicTrackId,
+} from '../audio/AudioEngine';
 import {
   DEFAULT_NEW_YEARS_2027_EVENT,
   DEFAULT_RANKING_CONFIG,
@@ -746,6 +752,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [mapThemes, setMapThemes] = useState<MapThemesFile | null>(null);
   const [spriteIndex, setSpriteIndex] = useState<SpriteIndex | null>(null);
   const [marketFeed, setMarketFeed] = useState<MarketFeedResult | null>(null);
+  const marketFeedRef = useRef<MarketFeedResult | null>(marketFeed);
+  marketFeedRef.current = marketFeed;
   const lastMarketFetchAtRef = useRef<number>(0);
   const [mapsById, setMapsById] = useState<Record<string, MapDef>>({});
 
@@ -773,13 +781,15 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } else if (opts?.muted === false) {
       audioEngine.setMuted(false);
     }
-    // Trigger opening bell and lobby music synchronously inside the user gesture;
+    // Trigger opening bell and market-aware lobby music synchronously inside the user gesture;
     // playMusic runs directly on mobile/iOS/WebKit without waiting on AudioContext.resume().
     void audioEngine.unlock();
     if (!opts?.muted && !audioEngine.muted) {
       audioEngine.playSfx('sfx_opening_bell_ring', { volume: 0.45 });
     }
-    void audioEngine.playMusic('mus_title_lobby', { fadeMs: 450 });
+    void audioEngine.playMusic(resolveTitleLobbyMusicTrackId(marketFeedRef.current?.state), {
+      fadeMs: 450,
+    });
     setHasEnteredExchange(true);
   }, []);
 
@@ -2214,6 +2224,21 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubAudio();
     };
   }, []);
+
+  // Crossfade Main Menu lobby music when market state resolves or transitions Open <-> After-Hours.
+  // Only swaps between the two lobby tracks so manual Jukebox picks are never interrupted.
+  useEffect(() => {
+    if (!hasEnteredExchange || screen !== 'title' || !marketFeed) return;
+    const desiredTrack = resolveTitleLobbyMusicTrackId(marketFeed.state);
+    const activeTrack = audioEngine.getStateSnapshot().currentTrackId;
+    if (
+      (activeTrack === TITLE_OPEN_MARKET_TRACK_ID ||
+        activeTrack === TITLE_AFTER_HOURS_TRACK_ID) &&
+      activeTrack !== desiredTrack
+    ) {
+      void audioEngine.playMusic(desiredTrack, { fadeMs: 650 });
+    }
+  }, [hasEnteredExchange, screen, marketFeed]);
 
   // Background market feed auto-refresh (never mutates active match's frozen lockedMarketState)
   // Mounts once via screenRef (SN-21)
@@ -4288,7 +4313,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setActiveRankedMatchMeta(null);
     activeRankedMatchMetaRef.current = null;
     dailyChallengeRef.current = null;
-    void audioEngine.playMusic('mus_title_lobby', { fadeMs: 500 });
+    void audioEngine.playMusic(resolveTitleLobbyMusicTrackId(marketFeedRef.current?.state), {
+      fadeMs: 500,
+    });
   }, [clearTheaterQueues, clearToasts, detachNetTransportListeners, setHoveredTile]);
 
   // --- Draft & Deploy Flow Wrappers ---

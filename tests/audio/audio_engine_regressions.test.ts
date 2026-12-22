@@ -534,6 +534,19 @@ describe('AudioEngine v1.16.0 regressions (RB-17, RB-18, RB-19)', () => {
     engine.dispose();
   });
 
+  it('v1.16.7: bootstrap mus_battle_forecast_war (After-Hours Fog) plays immediately before loadManifests resolves', async () => {
+    const { createdElements } = installWebAudioMocks('running');
+    (globalThis as unknown as { fetch: unknown }).fetch = makeManifestFetch({ delayMs: 80 });
+
+    const engine = new AudioEngine({ forceDirectMusic: true });
+    await engine.playMusic('mus_battle_forecast_war', { fadeMs: 0 });
+
+    expect(engine.isPlaying()).toBe(true);
+    expect(createdElements[0].src).toContain('mus_battle_forecast_war.mp3');
+    expect(createdElements[0].play).toHaveBeenCalledTimes(1);
+    engine.dispose();
+  });
+
   it('v1.16.2: resumes iOS "interrupted" AudioContext state in unlock() and playSfx()', async () => {
     const { mockCtx, createdSources } = installWebAudioMocks('suspended');
     (mockCtx as { state: string }).state = 'interrupted';

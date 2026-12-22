@@ -221,9 +221,9 @@ def run_audit() -> None:
             enter_btn = page1.locator('[data-testid="enter-exchange-btn"]')
             enter_btn.wait_for(state="visible", timeout=10000)
 
-            # Verify v1.16.6 version label
+            # Verify v1.16.7 version label
             subtag = page1.locator(".enter-exchange-subtag").inner_text()
-            assert "v1.16.6" in subtag.lower(), f"Expected v1.16.6 on EnterExchangeScreen, got {subtag!r}"
+            assert "v1.16.7" in subtag.lower(), f"Expected v1.16.7 on EnterExchangeScreen, got {subtag!r}"
             assert_no_emojis(page1, "EnterExchangeScreen")
 
             # Click Enter Stock Exchange immediately (even while manifests are delayed!)

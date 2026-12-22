@@ -3,7 +3,10 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AudioEngine,
+  TITLE_AFTER_HOURS_TRACK_ID,
+  TITLE_OPEN_MARKET_TRACK_ID,
   resolveMapMusicTrackId,
+  resolveTitleLobbyMusicTrackId,
   type MusicTrackEntry,
 } from '../../src/audio/AudioEngine';
 
@@ -99,5 +102,63 @@ describe('Per-board music routing & audio manifest integrity', () => {
       expect(sting.durationSec).toBeGreaterThan(2);
       expect(sting.durationSec).toBeLessThan(15);
     }
+  });
+
+  it('selects Opening Bell Lounge during open market hours and After-Hours Fog otherwise', () => {
+    expect(TITLE_OPEN_MARKET_TRACK_ID).toBe('mus_title_lobby');
+    expect(TITLE_AFTER_HOURS_TRACK_ID).toBe('mus_battle_forecast_war');
+
+    expect(
+      resolveTitleLobbyMusicTrackId({
+        market_session: 'open',
+        is_market_holiday: false,
+        fog_of_war_active: false,
+      })
+    ).toBe('mus_title_lobby');
+
+    expect(
+      resolveTitleLobbyMusicTrackId({
+        market_session: 'closed',
+        is_market_holiday: false,
+        fog_of_war_active: true,
+      })
+    ).toBe('mus_battle_forecast_war');
+
+    expect(
+      resolveTitleLobbyMusicTrackId({
+        market_session: 'weekend_closed',
+        is_market_holiday: false,
+        fog_of_war_active: true,
+      })
+    ).toBe('mus_battle_forecast_war');
+
+    expect(
+      resolveTitleLobbyMusicTrackId({
+        market_session: 'holiday_closed',
+        is_market_holiday: true,
+        fog_of_war_active: true,
+      })
+    ).toBe('mus_battle_forecast_war');
+
+    expect(
+      resolveTitleLobbyMusicTrackId({
+        market_session: 'open',
+        is_market_holiday: true,
+        fog_of_war_active: false,
+      })
+    ).toBe('mus_battle_forecast_war');
+
+    expect(
+      resolveTitleLobbyMusicTrackId({
+        market_session: 'open',
+        is_market_holiday: false,
+        fog_of_war_active: true,
+      })
+    ).toBe('mus_battle_forecast_war');
+
+    // Fallback to ET market clock when marketState is not yet loaded
+    expect(resolveTitleLobbyMusicTrackId(null, new Date('2026-12-21T15:00:00Z'))).toBe('mus_title_lobby'); // Mon 10:00 ET
+    expect(resolveTitleLobbyMusicTrackId(null, new Date('2026-12-21T23:00:00Z'))).toBe('mus_battle_forecast_war'); // Mon 18:00 ET
+    expect(resolveTitleLobbyMusicTrackId(null, new Date('2026-12-19T17:00:00Z'))).toBe('mus_battle_forecast_war'); // Sat 12:00 ET
   });
 });

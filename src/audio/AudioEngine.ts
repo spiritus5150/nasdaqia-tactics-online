@@ -21,6 +21,8 @@
  */
 
 import { assetUrl } from '../core/dataLoader';
+import { isMarketOpenNow } from '../core/marketFeed';
+import type { MarketState } from '../core/types';
 
 export const AUDIO_PREFS_STORAGE_KEY = 'nasdaqia_audio_prefs_v1';
 const DEFAULT_CROSSFADE_MS = 1200;
@@ -123,9 +125,35 @@ const DEFAULT_PREFS: AudioPrefs = {
   muted: false,
 };
 
+export const TITLE_OPEN_MARKET_TRACK_ID = 'mus_title_lobby';
+export const TITLE_AFTER_HOURS_TRACK_ID = 'mus_battle_forecast_war';
+
+/**
+ * Resolves the main menu soundtrack from the active market session:
+ * - Open market hours (`market_session === 'open'`, non-holiday, no Fog of War): `Opening Bell Lounge`
+ * - After-hours / weekend / holiday / Fog of War: `After-Hours Fog`
+ * Falls back to `isMarketOpenNow(now)` when `marketState` has not finished loading yet.
+ */
+export function resolveTitleLobbyMusicTrackId(
+  marketState?: Pick<
+    MarketState,
+    'market_session' | 'fog_of_war_active' | 'is_market_holiday'
+  > | null,
+  now?: Date
+): typeof TITLE_OPEN_MARKET_TRACK_ID | typeof TITLE_AFTER_HOURS_TRACK_ID {
+  if (marketState) {
+    const isOpenSession =
+      marketState.market_session === 'open' &&
+      !marketState.is_market_holiday &&
+      !marketState.fog_of_war_active;
+    return isOpenSession ? TITLE_OPEN_MARKET_TRACK_ID : TITLE_AFTER_HOURS_TRACK_ID;
+  }
+  return isMarketOpenNow(now) ? TITLE_OPEN_MARKET_TRACK_ID : TITLE_AFTER_HOURS_TRACK_ID;
+}
+
 const BOOTSTRAP_MUSIC_TRACKS: readonly MusicTrackEntry[] = [
   {
-    id: 'mus_title_lobby',
+    id: TITLE_OPEN_MARKET_TRACK_ID,
     title: 'Opening Bell Lounge',
     genre: 'Synth-Jazz Trading Floor Groove',
     bpm: 112,
@@ -135,6 +163,19 @@ const BOOTSTRAP_MUSIC_TRACKS: readonly MusicTrackEntry[] = [
     mood: 'Upbeat',
     ogg: 'assets/audio/music/mus_title_lobby.ogg',
     mp3: 'assets/audio/music/mus_title_lobby.mp3',
+    description: '',
+  },
+  {
+    id: TITLE_AFTER_HOURS_TRACK_ID,
+    title: 'After-Hours Fog',
+    genre: 'Moody Neon-Pastel Night Synthwave',
+    bpm: 108,
+    durationSec: 142.23,
+    loop: true,
+    hasChoir: true,
+    mood: 'Nocturnal',
+    ogg: 'assets/audio/music/mus_battle_forecast_war.ogg',
+    mp3: 'assets/audio/music/mus_battle_forecast_war.mp3',
     description: '',
   },
 ];

@@ -78,7 +78,14 @@ export const TitleScreen: React.FC = () => {
     return audioEngine.subscribe((snap) => {
       refreshAudioCounts();
       const tr = audioEngine.getCurrentTrack();
-      setNowPlayingTitle(tr?.title ?? (snap.currentTrackId === 'mus_title_lobby' ? 'Opening Bell Lounge' : null));
+      setNowPlayingTitle(
+        tr?.title ??
+          (snap.currentTrackId === 'mus_title_lobby'
+            ? 'Opening Bell Lounge'
+            : snap.currentTrackId === 'mus_battle_forecast_war'
+              ? 'After-Hours Fog'
+              : null)
+      );
     });
   }, []);
 
