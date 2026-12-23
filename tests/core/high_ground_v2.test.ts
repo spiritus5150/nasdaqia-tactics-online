@@ -276,6 +276,20 @@ describe('High-Ground v2.1 Installation & Mechanics', () => {
     expect(forecastCombat(stateM, p2God.instanceId, meleeOnHg.instanceId).reason).toBe('HIGH_GROUND_TARGET_BLOCKED');
     expect(forecastCombat(stateM, lowRng.instanceId, meleeOnHg.instanceId).canAttack).toBe(true);
     expect(forecastCombat(stateM, lowSig.instanceId, meleeOnHg.instanceId).canAttack).toBe(true);
+
+    // Ranged Executives (baseRange >= 2) can directly target active HG; melee Executive (baseRange 1) stays blocked
+    const rangedTimmy = spawnUnit(stateM, 'p2', 'APP-EXC-1', 'exc_timmy', 8, 12); // range 1-2
+    const rangedDemmy = spawnUnit(stateM, 'p2', 'ALP-EXC-2', 'exc_demmy', 8, 7); // range 1-3
+    const meleeAsha = spawnUnit(stateM, 'p2', 'MIC-EXC-2', 'exc_asha', 7, 9); // range 1-1
+    // Place meleeAsha adjacent orthogonally to (8,10) so range is not the blocking factor
+    meleeAsha.x = 7;
+    meleeAsha.y = 10;
+    lowTank.x = 6;
+    lowTank.y = 10;
+
+    expect(forecastCombat(stateM, rangedTimmy.instanceId, meleeOnHg.instanceId).canAttack).toBe(true);
+    expect(forecastCombat(stateM, rangedDemmy.instanceId, meleeOnHg.instanceId).canAttack).toBe(true);
+    expect(forecastCombat(stateM, meleeAsha.instanceId, meleeOnHg.instanceId).reason).toBe('HIGH_GROUND_TARGET_BLOCKED');
   });
 
   it('executes 2-hit demolition (intact -> cracked -> collapsed rubble), 35% fall damage, 1T STUN, expiry, KO, packet & replay parity', () => {

@@ -30,6 +30,7 @@
       "siege",
       "signature"
     ],
+    "min_base_range_qualifies": 2,
     "standard_melee_can_target_directly": false
   },
   "demolition": {

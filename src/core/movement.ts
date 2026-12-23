@@ -296,13 +296,18 @@ export function getFlankForX(
 export function isFootprintStraddlingFlankBorder(
   flankColumns: [[number, number], [number, number], [number, number]],
   x: number,
-  footprint: Footprint
+  footprint: Footprint | '3x3'
 ): boolean {
-  if (footprint !== '2x2') return false;
-  return getFlankForX(x, flankColumns) !== getFlankForX(x + 1, flankColumns);
+  if (footprint === '2x2') {
+    return getFlankForX(x, flankColumns) !== getFlankForX(x + 1, flankColumns);
+  }
+  if (footprint === '3x3') {
+    return getFlankForX(x, flankColumns) !== getFlankForX(x + 2, flankColumns);
+  }
+  return false;
 }
 
-export function getFootprintTiles(x: number, y: number, footprint: Footprint): GridPos[] {
+export function getFootprintTiles(x: number, y: number, footprint: Footprint | '3x3'): GridPos[] {
   if (footprint === '2x2') {
     return [
       { x, y },
@@ -310,6 +315,15 @@ export function getFootprintTiles(x: number, y: number, footprint: Footprint): G
       { x, y: y + 1 },
       { x: x + 1, y: y + 1 },
     ];
+  }
+  if (footprint === '3x3') {
+    const tiles: GridPos[] = [];
+    for (let dy = 0; dy < 3; dy++) {
+      for (let dx = 0; dx < 3; dx++) {
+        tiles.push({ x: x + dx, y: y + dy });
+      }
+    }
+    return tiles;
   }
   return [{ x, y }];
 }

@@ -1522,7 +1522,8 @@ export class StandeeManager {
     const upper = text.toUpperCase();
     const isCrit = upper.includes('CRIT');
     const isMiss = upper.includes('MISS');
-    const isHeal = text.trim().startsWith('+');
+    const isHype = upper.includes('HYPE');
+    const isHeal = !isHype && text.trim().startsWith('+');
 
     const c = document.createElement('canvas');
     c.width = 320;
@@ -1545,6 +1546,8 @@ export class StandeeManager {
       const pillY = (96 - pillH) * 0.5;
       ctx.fillStyle = isCrit
         ? 'rgba(30, 18, 5, 0.82)'
+        : isHype
+        ? 'rgba(30, 20, 6, 0.86)'
         : isHeal
         ? 'rgba(5, 28, 22, 0.78)'
         : isMiss
@@ -1553,8 +1556,12 @@ export class StandeeManager {
       ctx.beginPath();
       ctx.roundRect(pillX, pillY, pillW, pillH, 14);
       ctx.fill();
-      if (isCrit || isHeal) {
-        ctx.strokeStyle = isCrit ? 'rgba(254, 240, 138, 0.85)' : 'rgba(42, 245, 184, 0.72)';
+      if (isCrit || isHeal || isHype) {
+        ctx.strokeStyle = isCrit
+          ? 'rgba(254, 240, 138, 0.85)'
+          : isHype
+          ? 'rgba(245, 158, 11, 0.9)'
+          : 'rgba(42, 245, 184, 0.72)';
         ctx.lineWidth = 3;
         ctx.stroke();
       }

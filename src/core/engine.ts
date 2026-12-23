@@ -42,6 +42,7 @@ import { createRngCursor, nextInt, normalizeSeed } from './rng';
 import type { RngCursor } from './rng';
 import {
   HYPERSCALE_COST,
+  MAX_HYPE,
   addEarningsCallPing,
   addHype,
   applyHeal,
@@ -53,6 +54,7 @@ import {
   findPlayerGoddess,
   isActiveEffectPresent,
   isLockdownImmune,
+  isPlayerHypeFrozen,
   processSimultaneousDeaths,
   spendHype,
   triggerTurnStartSystems,
@@ -486,6 +488,7 @@ export function createInitialState(options: CreateMatchOptions): GameState {
       tiles: ep.tiles.map(([x, y]) => ({ x, y })),
       owner: null,
       capturedAtTurn: null,
+      lastHypeRoundByPlayer: { p1: null, p2: null },
     })),
     globalEffects: [],
     pendingUndo: null,
@@ -811,27 +814,80 @@ function clearDeployReadyMarker(draft: GameState): void {
 function checkExchangePointCaptures(
   draft: GameState,
   batch: BattleEvent[],
-  unit: UnitInstance
-): boolean {
+  unit: UnitInstance,
+  data?: CanonicalGameData
+): { anyChanged: boolean; totalHypeGranted: number } {
+  if (!unit.alive) {
+    return { anyChanged: false, totalHypeGranted: 0 };
+  }
+  const epCfg = data?.config?.terrain?.exchange_point;
+  const captureHypeBonus = epCfg?.capture_hype_bonus ?? 1;
+  const oncePerPlayerPerRound = epCfg?.capture_hype_once_per_player_per_round ?? true;
+  const respectsHypeCap = epCfg?.respects_hype_cap ?? true;
+  const respectsHypeFreeze = epCfg?.respects_hype_freeze ?? true;
+  const maxHype = data?.config?.economy_and_turn_rules?.max_hype ?? MAX_HYPE;
+
   const occupied = getUnitTiles(unit);
   let anyChanged = false;
+  let totalHypeGranted = 0;
   const opp = getOpponent(unit.owner);
 
   for (const ep of draft.exchangePoints) {
-    const landed = occupied.some((ot) =>
-      ep.tiles.some((et) => et.x === ot.x && et.y === ot.y)
+    const overlappingTiles = ep.tiles.filter((et) =>
+      occupied.some((ot) => ot.x === et.x && ot.y === et.y)
     );
-    if (landed && ep.owner !== unit.owner) {
+    if (overlappingTiles.length > 0 && ep.owner !== unit.owner) {
       ep.owner = unit.owner;
       ep.capturedAtTurn = draft.turnNumber;
       anyChanged = true;
+
+      if (!ep.lastHypeRoundByPlayer) {
+        ep.lastHypeRoundByPlayer = { p1: null, p2: null };
+      }
+
+      const alreadyEarnedThisRound =
+        oncePerPlayerPerRound && ep.lastHypeRoundByPlayer[unit.owner] === draft.round;
+      const hypeFrozen = respectsHypeFreeze && isPlayerHypeFrozen(draft, unit.owner);
+      let hypeGranted = 0;
+
+      if (captureHypeBonus > 0 && !alreadyEarnedThisRound && !hypeFrozen) {
+        hypeGranted = addHype(
+          draft,
+          batch,
+          unit.owner,
+          captureHypeBonus,
+          `Exchange Point Capture (${ep.name})`,
+          {
+            maxHype: respectsHypeCap ? maxHype : Number.POSITIVE_INFINITY,
+            respectFreeze: respectsHypeFreeze,
+          }
+        );
+        ep.lastHypeRoundByPlayer[unit.owner] = draft.round;
+      }
+
+      totalHypeGranted += hypeGranted;
+      const suppressedByCap =
+        !alreadyEarnedThisRound && !hypeFrozen && captureHypeBonus > 0 && hypeGranted === 0;
+      const anchorTile = overlappingTiles[0];
+
       emitEvent(draft, batch, {
         type: 'EXCHANGE_CAPTURE',
         player: unit.owner,
         actorId: unit.instanceId,
         flank: ep.flank,
-        pos: { x: unit.x, y: unit.y },
-        message: `${unit.name} captured ${ep.name}!`,
+        pos: { x: anchorTile.x, y: anchorTile.y },
+        value: hypeGranted,
+        message:
+          hypeGranted > 0
+            ? `${unit.name} captured ${ep.name} (+${hypeGranted} Hype)`
+            : `${unit.name} captured ${ep.name}`,
+        payload: {
+          exchangePointId: ep.id,
+          hypeGranted,
+          suppressedByGuardrail: alreadyEarnedThisRound,
+          suppressedByFreeze: hypeFrozen,
+          suppressedByCap,
+        },
       });
 
       if (draft.players[opp].monopolyTurnsHeld > 0) {
@@ -844,7 +900,7 @@ function checkExchangePointCaptures(
       }
     }
   }
-  return anyChanged;
+  return { anyChanged, totalHypeGranted };
 }
 
 // ---------------------------------------------------------------------------
@@ -1245,9 +1301,14 @@ export function applyAction(
         : [];
       const prevEpOwners: Record<string, PlayerId | null> = {};
       const prevEpCapturedAtTurn: Record<string, number | null> = {};
+      const prevEpLastHypeRoundByPlayer: Record<string, Record<PlayerId, number | null>> = {};
       for (const ep of prevState.exchangePoints) {
         prevEpOwners[ep.id] = ep.owner;
         prevEpCapturedAtTurn[ep.id] = ep.capturedAtTurn;
+        prevEpLastHypeRoundByPlayer[ep.id] = {
+          p1: ep.lastHypeRoundByPlayer?.p1 ?? null,
+          p2: ep.lastHypeRoundByPlayer?.p2 ?? null,
+        };
       }
       const prevMonopolyTurnsHeld: Record<PlayerId, number> = {
         p1: prevState.players.p1.monopolyTurnsHeld,
@@ -1269,6 +1330,8 @@ export function applyAction(
         prevFlankCp: [...pState.flankCp] as [number, number, number],
         prevExchangePointOwners: prevEpOwners,
         prevExchangePointCapturedAtTurn: prevEpCapturedAtTurn,
+        prevExchangePointLastHypeRoundByPlayer: prevEpLastHypeRoundByPlayer,
+        exchangeCaptureHypeGranted: 0,
         prevMonopolyTurnsHeld,
         prevRevealedEnemyIds,
         prevPlayerHasActedThisTurn: pState.hasActedThisTurn,
@@ -1337,15 +1400,16 @@ export function applyAction(
         }
       }
 
-      // Exchange Point sticky capture check (TC-2X2-04)
-      const epChanged = checkExchangePointCaptures(draft, batch, draftUnit);
+      // Exchange Point sticky capture check (TC-2X2-04, TC-EP-HYPE-01..06)
+      const epCapture = checkExchangePointCaptures(draft, batch, draftUnit, data);
+      undoSnap.exchangeCaptureHypeGranted = epCapture.totalHypeGranted;
 
       // Forecast of War reveal lock check (TC-UNDO-02)
       if (draft.rules.fogOfWarActive) {
         const newRevealedEnemyIds = getVisibleEnemyIds(draft, actorPlayer);
         const prevSet = new Set(prevRevealedEnemyIds);
         const spottedNewEnemy = newRevealedEnemyIds.some((id) => !prevSet.has(id));
-        if (spottedNewEnemy || epChanged) {
+        if (spottedNewEnemy || epCapture.anyChanged) {
           undoSnap.locked = true;
           undoSnap.lockReason = 'UNDO_LOCKED_REVEAL_OCCURRED';
         }
@@ -1390,12 +1454,29 @@ export function applyAction(
       u.hasActivatedThisTurn = undo.prevHasActivatedThisTurn;
       draft.players[actorPlayer].flankCp = [...undo.prevFlankCp] as [number, number, number];
       draft.players[actorPlayer].hasActedThisTurn = undo.prevPlayerHasActedThisTurn;
+      const hypeToRevert = undo.exchangeCaptureHypeGranted ?? 0;
+      if (hypeToRevert > 0) {
+        draft.players[actorPlayer].hype = Math.max(
+          0,
+          draft.players[actorPlayer].hype - hypeToRevert
+        );
+      }
       for (const ep of draft.exchangePoints) {
         if (ep.id in undo.prevExchangePointOwners) {
           ep.owner = undo.prevExchangePointOwners[ep.id];
         }
         if (undo.prevExchangePointCapturedAtTurn && ep.id in undo.prevExchangePointCapturedAtTurn) {
           ep.capturedAtTurn = undo.prevExchangePointCapturedAtTurn[ep.id];
+        }
+        if (
+          undo.prevExchangePointLastHypeRoundByPlayer &&
+          ep.id in undo.prevExchangePointLastHypeRoundByPlayer
+        ) {
+          const prevRounds = undo.prevExchangePointLastHypeRoundByPlayer[ep.id];
+          ep.lastHypeRoundByPlayer = {
+            p1: prevRounds?.p1 ?? null,
+            p2: prevRounds?.p2 ?? null,
+          };
         }
       }
       if (undo.prevMonopolyTurnsHeld) {

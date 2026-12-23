@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "game_version": "v1.16.8",
+  "game_version": "v1.16.9",
   "match_tiers": {
     "small": {
       "funding_cap_usd": 24,
@@ -210,7 +210,11 @@
       "def_bonus": 0,
       "ranged_hit_penalty_pct": 0,
       "sticky_capture": true,
-      "passable": true
+      "passable": true,
+      "capture_hype_bonus": 1,
+      "capture_hype_once_per_player_per_round": true,
+      "respects_hype_cap": true,
+      "respects_hype_freeze": true
     }
   },
   "combat_formulas": {

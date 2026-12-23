@@ -15,6 +15,7 @@ export interface HighGroundRules {
   };
   targeting_high_ground_units: {
     allowed_attacker_types: readonly string[];
+    min_base_range_qualifies?: number;
     standard_melee_can_target_directly: boolean;
   };
   demolition: {

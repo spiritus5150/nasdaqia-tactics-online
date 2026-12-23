@@ -215,6 +215,9 @@ export function cloneGameState(state: GameState): GameState {
     exchangePoints: state.exchangePoints.map((ep) => ({
       ...ep,
       tiles: ep.tiles.map((t) => ({ ...t })),
+      lastHypeRoundByPlayer: ep.lastHypeRoundByPlayer
+        ? { p1: ep.lastHypeRoundByPlayer.p1 ?? null, p2: ep.lastHypeRoundByPlayer.p2 ?? null }
+        : { p1: null, p2: null },
     })),
     globalEffects: state.globalEffects.map((e) => ({
       ...e,
@@ -227,6 +230,14 @@ export function cloneGameState(state: GameState): GameState {
           prevExchangePointOwners: { ...state.pendingUndo.prevExchangePointOwners },
           prevExchangePointCapturedAtTurn: state.pendingUndo.prevExchangePointCapturedAtTurn
             ? { ...state.pendingUndo.prevExchangePointCapturedAtTurn }
+            : undefined,
+          prevExchangePointLastHypeRoundByPlayer: state.pendingUndo
+            .prevExchangePointLastHypeRoundByPlayer
+            ? Object.fromEntries(
+                Object.entries(state.pendingUndo.prevExchangePointLastHypeRoundByPlayer).map(
+                  ([k, v]) => [k, { p1: v?.p1 ?? null, p2: v?.p2 ?? null }]
+                )
+              )
             : undefined,
           prevMonopolyTurnsHeld: state.pendingUndo.prevMonopolyTurnsHeld
             ? { ...state.pendingUndo.prevMonopolyTurnsHeld }
@@ -373,17 +384,41 @@ export function checkHyperscaleRevert(
   return true;
 }
 
+export function isPlayerHypeFrozen(state: GameState, playerId: PlayerId): boolean {
+  for (const eff of state.globalEffects) {
+    if (eff.remainingTurns <= 0) continue;
+    const isFreeze = eff.kind === 'HYPE_FREEZE' || eff.metadata?.hypeFreeze === true;
+    if (!isFreeze) continue;
+    if (eff.targetScope === 'global') return true;
+    if (eff.targetScope === 'player' && eff.targetPlayer === playerId) return true;
+  }
+  const goddess = findPlayerGoddess(state, playerId);
+  if (goddess && goddess.alive) {
+    for (const eff of goddess.effects) {
+      if (eff.remainingTurns <= 0) continue;
+      if (eff.kind === 'HYPE_FREEZE' || eff.metadata?.hypeFreeze === true) return true;
+    }
+  }
+  return false;
+}
+
 export function addHype(
   draft: GameState,
   batch: BattleEvent[],
   playerId: PlayerId,
   amount: number,
-  reason: string
+  reason: string,
+  options?: { maxHype?: number; respectFreeze?: boolean }
 ): number {
   if (amount <= 0) return 0;
+  const respectFreeze = options?.respectFreeze ?? true;
+  if (respectFreeze && isPlayerHypeFrozen(draft, playerId)) {
+    return 0;
+  }
   const player = draft.players[playerId];
   const before = player.hype;
-  const after = Math.min(MAX_HYPE, before + amount);
+  const cap = options?.maxHype ?? MAX_HYPE;
+  const after = before >= cap ? before : Math.min(cap, before + amount);
   const gained = after - before;
   player.hype = after;
   if (gained > 0) {
@@ -2336,23 +2371,24 @@ export function triggerTurnStartSystems(
     player.nextTurnSiphonedCp[flank] = 0;
   }
 
-  // Market Monopoly check (holding all 5 Exchange Points for 3 consecutive turns)
-  const ownsAll5 =
-    draft.exchangePoints.length === 5 &&
+  // Market Monopoly check (holding all Exchange Points for 3 consecutive turns)
+  const totalEps = draft.exchangePoints.length;
+  const ownsAll =
+    totalEps > 0 &&
     draft.exchangePoints.every((ep) => ep.owner === playerId);
-  if (ownsAll5) {
+  if (ownsAll) {
     player.monopolyTurnsHeld += 1;
     emitEvent(draft, batch, {
       type: 'MONOPOLY_TICK',
       player: playerId,
       value: player.monopolyTurnsHeld,
-      message: `${playerId.toUpperCase()} controls all 5 Exchange Points (${player.monopolyTurnsHeld}/3)!`,
+      message: `${playerId.toUpperCase()} controls all ${totalEps} Exchange Points (${player.monopolyTurnsHeld}/3)!`,
     });
     if (player.monopolyTurnsHeld >= 3 && draft.phase !== 'FINISHED') {
       draft.winner = {
         winner: playerId,
         reason: 'MARKET_MONOPOLY',
-        detail: `${playerId.toUpperCase()} held all 5 Exchange Points for 3 consecutive turns!`,
+        detail: `${playerId.toUpperCase()} held all ${totalEps} Exchange Points for 3 consecutive turns!`,
       };
       draft.phase = 'FINISHED';
       emitEvent(draft, batch, {

@@ -61,12 +61,47 @@ test('Offense: melee units get no range/hit bonus but keep +1 vision & overlook'
   assert.equal(mods.clearOverlooksAdjacentCover, true);
 });
 
-test('Targeting: only Long-Range, Special Forces, Siege, or Signatures can directly hit units on HG', () => {
+test('Targeting: only Long-Range, Special Forces, Siege, Signatures, or baseRange >= 2 can directly hit units on HG', () => {
+  assert.equal(rules.targeting_high_ground_units.min_base_range_qualifies, 2);
   assert.equal(canTargetUnitOnHighGround({ attacker: { type: 'Long-Range' }, defenderTile: hgIntact, rules }).allowed, true);
   assert.equal(canTargetUnitOnHighGround({ attacker: { type: 'Special Forces' }, defenderTile: hgIntact, rules }).allowed, true);
   assert.equal(canTargetUnitOnHighGround({ attacker: { type: 'Siege' }, defenderTile: hgIntact, rules }).allowed, true);
   assert.equal(canTargetUnitOnHighGround({ attacker: { type: 'Goddess', isSignature: true }, defenderTile: hgIntact, rules }).allowed, true);
   assert.equal(canTargetUnitOnHighGround({ attacker: { type: 'Signature' }, defenderTile: hgIntact, rules }).allowed, true);
+
+  // TC-HG-TARGET-RANGED: ranged Goddess & ranged Executives qualify via baseRange >= 2
+  const robin = canTargetUnitOnHighGround({ attacker: { type: 'Goddess', baseRange: 3, range: 3 }, defenderTile: hgIntact, rules });
+  assert.equal(robin.allowed, true);
+  assert.equal(robin.reason, 'eligible_high_ground_attacker');
+
+  const rangedExec2 = canTargetUnitOnHighGround({ attacker: { type: 'Executive', baseRange: 2, range: 2 }, defenderTile: hgIntact, rules });
+  assert.equal(rangedExec2.allowed, true);
+  assert.equal(rangedExec2.reason, 'eligible_high_ground_attacker');
+
+  const rangedExec3 = canTargetUnitOnHighGround({ attacker: { type: 'Executive', baseRange: 3, range: 3 }, defenderTile: hgIntact, rules });
+  assert.equal(rangedExec3.allowed, true);
+  assert.equal(rangedExec3.reason, 'eligible_high_ground_attacker');
+
+  // Melee Goddess/Executive/Soldier remain blocked even when given a temporary range: 2 buff
+  const meleeGod = canTargetUnitOnHighGround({ attacker: { type: 'Goddess', baseRange: 1, range: 1 }, defenderTile: hgIntact, rules });
+  assert.equal(meleeGod.allowed, false);
+  assert.equal(meleeGod.reason, 'melee_must_demolish_structure');
+
+  const buffedMeleeGod = canTargetUnitOnHighGround({ attacker: { type: 'Goddess', baseRange: 1, range: 2 }, defenderTile: hgIntact, rules });
+  assert.equal(buffedMeleeGod.allowed, false);
+  assert.equal(buffedMeleeGod.reason, 'melee_must_demolish_structure');
+
+  const meleeExec = canTargetUnitOnHighGround({ attacker: { type: 'Executive', baseRange: 1, range: 1 }, defenderTile: hgIntact, rules });
+  assert.equal(meleeExec.allowed, false);
+  assert.equal(meleeExec.reason, 'melee_must_demolish_structure');
+
+  const buffedMeleeExec = canTargetUnitOnHighGround({ attacker: { type: 'Executive', baseRange: 1, range: 2 }, defenderTile: hgIntact, rules });
+  assert.equal(buffedMeleeExec.allowed, false);
+  assert.equal(buffedMeleeExec.reason, 'melee_must_demolish_structure');
+
+  const buffedSoldier = canTargetUnitOnHighGround({ attacker: { type: 'Soldier', baseRange: 1, range: 2 }, defenderTile: hgIntact, rules });
+  assert.equal(buffedSoldier.allowed, false);
+  assert.equal(buffedSoldier.reason, 'melee_must_demolish_structure');
 
   assert.equal(canTargetUnitOnHighGround({ attacker: { type: 'Soldier' }, defenderTile: hgIntact, rules }).allowed, false);
   assert.equal(canTargetUnitOnHighGround({ attacker: { type: 'Tank' }, defenderTile: hgIntact, rules }).allowed, false);

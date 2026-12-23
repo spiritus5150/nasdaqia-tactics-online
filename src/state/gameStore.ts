@@ -2702,6 +2702,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           audioEngine.playSfx('sfx_flank_cross_toll');
         } else if (evt.type === 'EXCHANGE_CAPTURE') {
           audioEngine.playSfx('sfx_exchange_capture');
+          if ((evt.value ?? 0) > 0) {
+            const fallbackActor = evt.actorId ? nextState.units[evt.actorId] : null;
+            const popupPos =
+              evt.pos ?? (fallbackActor ? { x: fallbackActor.x, y: fallbackActor.y } : null);
+            if (popupPos) {
+              emitBoardEvent({
+                kind: 'popup',
+                to: popupPos,
+                text: `+${evt.value} Hype`,
+                color: '#f59e0b',
+              });
+            }
+          }
         } else if (evt.type === 'FOW_REVEAL') {
           audioEngine.playSfx('sfx_fow_reveal');
         } else if (evt.type === 'MONOPOLY_TICK') {

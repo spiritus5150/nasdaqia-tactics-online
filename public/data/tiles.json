@@ -117,7 +117,7 @@
       "cover_def_bonus": 0,
       "ranged_hit_mod_pct": 0,
       "melee_hit_mod_pct": 0,
-      "hp_or_hype_effect": "Sticky capture toward 5-point Market Monopoly (3 consecutive turns).",
+      "hp_or_hype_effect": "Sticky Capture: +1 Hype when taken (max once per Exchange Point per player per round, respects Hype cap and Hype freeze). Hold all Exchange Points on the board for 3 consecutive turns for Market Monopoly.",
       "line_of_sight": "clear",
       "fog_interaction": "When controlled: reveals 3-tile radius (outer) or 4x3 corridor (Center).",
       "surface_palette": "Dark bronze-slate octagonal floor inlay (#3b2f14) with crisp #f59e0b border trim and centered $ emblem that shifts to owner faction color on capture."

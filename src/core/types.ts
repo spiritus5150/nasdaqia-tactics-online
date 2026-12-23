@@ -426,6 +426,10 @@ export interface GameConfigTerrainEntry {
   passable: boolean;
   clear_sightline?: boolean;
   sticky_capture?: boolean;
+  capture_hype_bonus?: number;
+  capture_hype_once_per_player_per_round?: boolean;
+  respects_hype_cap?: boolean;
+  respects_hype_freeze?: boolean;
 }
 
 export interface SquadModelThreshold {
@@ -881,6 +885,7 @@ export type ActiveEffectKind =
   | 'HAZARD_LITIGATION_SLOW'
   | 'MARKET_META'
   | 'PREMIUM_MARGINS_P1'
+  | 'HYPE_FREEZE'
   | 'CUSTOM';
 
 export type EffectExpiryTiming =
@@ -974,6 +979,7 @@ export interface ExchangePointState {
   tiles: GridPos[];
   owner: PlayerId | null;
   capturedAtTurn: number | null;
+  lastHypeRoundByPlayer?: Record<PlayerId, number | null>;
 }
 
 export interface ProPilotPendingPrompt {
@@ -1017,6 +1023,8 @@ export interface UndoSnapshot {
   prevFlankCp: [number, number, number];
   prevExchangePointOwners: Record<string, PlayerId | null>;
   prevExchangePointCapturedAtTurn?: Record<string, number | null>;
+  prevExchangePointLastHypeRoundByPlayer?: Record<string, Record<PlayerId, number | null>>;
+  exchangeCaptureHypeGranted?: number;
   prevMonopolyTurnsHeld?: Record<PlayerId, number>;
   prevRevealedEnemyIds: string[];
   prevPlayerHasActedThisTurn: boolean;

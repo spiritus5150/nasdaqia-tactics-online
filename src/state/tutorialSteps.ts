@@ -37,7 +37,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     id: 'exchange_points',
     stepNumber: 4,
     title: 'Capture Exchange Points ($)',
-    body: 'End a move on an octagonal $ pad to flip it sticky-style. Hold all 5 for 3 consecutive turns for Market Monopoly!',
+    body: 'Sticky Capture: +1 Hype when taken (max once per Exchange Point per player per round). Hold all Exchange Points on the board for 3 consecutive turns for Market Monopoly!',
     hint: 'Exchange Points grant +0 DEF — guard them carefully.',
   },
   {

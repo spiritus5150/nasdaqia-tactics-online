@@ -21,6 +21,7 @@ export const DEFAULT_HIGH_GROUND_RULES = Object.freeze({
   }),
   targeting_high_ground_units: Object.freeze({
     allowed_attacker_types: ['long_range', 'special_forces', 'siege', 'signature'],
+    min_base_range_qualifies: 2,
     standard_melee_can_target_directly: false,
   }),
   demolition: Object.freeze({
@@ -168,9 +169,12 @@ export function canTargetUnitOnHighGround({
     return { allowed: true, reason: 'target_not_on_high_ground' };
   }
   const role = normalizeUnitType(attacker);
+  const minBaseRange = rules.targeting_high_ground_units.min_base_range_qualifies ?? 2;
+  const baseRange = Number(attacker?.baseRange ?? attacker?.range ?? 1);
   const allowed =
     rules.targeting_high_ground_units.allowed_attacker_types.includes(role) ||
-    Boolean(attacker?.isSignature);
+    Boolean(attacker?.isSignature) ||
+    baseRange >= minBaseRange;
   return {
     allowed,
     reason: allowed ? 'eligible_high_ground_attacker' : 'melee_must_demolish_structure',

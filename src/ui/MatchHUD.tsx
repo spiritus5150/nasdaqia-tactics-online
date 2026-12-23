@@ -345,6 +345,8 @@ export const MatchHUD: React.FC = () => {
 
   const p1Ex = gameState.exchangePoints.filter((e) => e.owner === 'p1').length;
   const p2Ex = gameState.exchangePoints.filter((e) => e.owner === 'p2').length;
+  const totalExchangePoints = gameState.exchangePoints.length;
+  const exchangePointTooltip = `Sticky Capture: +1 Hype when taken (max once per Exchange Point per player per round). Hold all ${totalExchangePoints} for 3 consecutive turns for Market Monopoly.`;
 
   const myUnitsForDeploy = Object.values(gameState.units).filter(
     (u) => u.owner === (matchMode === 'hotseat' ? viewerPlayer : 'p1')
@@ -898,7 +900,7 @@ export const MatchHUD: React.FC = () => {
         <div><strong className="text-secondary">Grove:</strong> +1 DEF / -10% Rng</div>
         <div><strong className="text-secondary">Rubble:</strong> +2 DEF / -15% Rng</div>
         <div><strong className="text-secondary">Road:</strong> 1 MOV / +1 start</div>
-        <div><strong className="text-secondary">Exchange $:</strong> +0 DEF</div>
+        <div title={exchangePointTooltip}><strong className="text-secondary">Exchange $:</strong> +0 DEF · {exchangePointTooltip}</div>
         <div><strong className="text-secondary">Flank Border:</strong> +3 MOV toll</div>
       </div>
     </div>
@@ -1344,7 +1346,11 @@ export const MatchHUD: React.FC = () => {
                   <span>DEF {renderStatValue(selectedUnit.def, selectedEffStats?.def ?? selectedUnit.def)}</span>
                   <span>MOV {renderStatValue(selectedUnit.mov, selectedEffMov ?? selectedUnit.mov)}</span>
                 </div>
-                <div className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)' }}>
+                <div
+                  className="text-muted font-mono"
+                  style={{ fontSize: 'var(--type-micro)' }}
+                  title={selectedTileType === 'exchange_point' ? exchangePointTooltip : undefined}
+                >
                   {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)} · {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
                 </div>
                 {selectedUnit.baseModels > 1 && selectedModelInfo && (
@@ -1623,7 +1629,10 @@ export const MatchHUD: React.FC = () => {
                       <span className="pill pill-indigo">
                         {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)}
                       </span>
-                      <span className="pill pill-flat">
+                      <span
+                        className="pill pill-flat"
+                        title={selectedTileType === 'exchange_point' ? exchangePointTooltip : undefined}
+                      >
                         {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
                       </span>
                       {selectedUnit.algorithmAtkStacks > 0 && (
@@ -1800,7 +1809,7 @@ export const MatchHUD: React.FC = () => {
               E:{activePs.flankCp[2]}
             </span>
           </div>
-          <div className="hud-exchange-pill tnum" title="Exchange Points held">
+          <div className="hud-exchange-pill tnum" title={exchangePointTooltip}>
             <span>$ {p1Ex}-{p2Ex}</span>
           </div>
           <button
@@ -2005,7 +2014,10 @@ export const MatchHUD: React.FC = () => {
                       {selectedGoddessMarket.label}
                     </span>
                   )}
-                  <span className="pill pill-flat">
+                  <span
+                    className="pill pill-flat"
+                    title={selectedTileType === 'exchange_point' ? exchangePointTooltip : undefined}
+                  >
                     {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
                   </span>
                   {selectedUnitPassive && (

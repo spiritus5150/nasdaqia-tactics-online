@@ -20,7 +20,8 @@ const SHORTCUTS: ReadonlyArray<{ keys: string[]; desc: string }> = [
 ];
 
 export const HelpModal: React.FC = () => {
-  const { helpOpen, setHelpOpen } = useGameStore();
+  const { helpOpen, setHelpOpen, gameState } = useGameStore();
+  const totalExchangePoints = gameState?.exchangePoints.length || 5;
   const modalCardRef = useRef<HTMLDivElement | null>(null);
 
   useDialogA11y({
@@ -104,7 +105,8 @@ export const HelpModal: React.FC = () => {
               <li><strong>Three Flanks &amp; CP:</strong> Units spend 1 CP in their primary flank. Crossing a flank divider incurs a <strong>+3 MOV toll</strong> (waived by Alpha Bot / Metaverse Pivot).</li>
               <li><strong>Zero Counterattacks:</strong> Attacks deal one-way damage only. Check the Zero-Click Forecast before clicking!</li>
               <li><strong>Terrain Cover:</strong> <code>Grove</code> = +1 DEF / -10% Hit vs Ranged &amp; Siege. <code>Rubble</code> = +2 DEF / -15% Hit vs Ranged &amp; Siege. Melee ignores cover Hit penalty. <code>Road</code> = 1 MOV + <strong>+1 bonus MOV</strong> when starting on Road.</li>
-              <li><strong>Victory:</strong> KO the enemy Goddess (Hostile Takeover), hold all 5 Exchange Points for 3 consecutive turns (Market Monopoly), or win the 4-level Market Close tiebreaker.</li>
+              <li><strong>Exchange Points ($):</strong> {`Sticky Capture: +1 Hype when taken (max once per Exchange Point per player per round). Hold all ${totalExchangePoints} for 3 consecutive turns for Market Monopoly.`}</li>
+              <li><strong>Victory:</strong> KO the enemy Goddess (Hostile Takeover), hold all {totalExchangePoints} Exchange Points for 3 consecutive turns (Market Monopoly), or win the 4-level Market Close tiebreaker.</li>
               <li><strong>Closing Bell (Final 4 Rounds):</strong> All units gain <strong>+1 ATK</strong>, <strong>+4% Crit</strong>, and <strong>all healing is disabled</strong>.</li>
               <li><strong>Hyperscale Form (10H, 0 CP):</strong> Max 12 Hype, grants +2 ATK, +2 DEF, +1 MOV, and -1H Goddess skill costs (min 1H). Reverts at 0H on turns after activation grace.</li>
             </ul>

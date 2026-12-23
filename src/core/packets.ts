@@ -260,7 +260,9 @@ export function computeStateHash(state: GameState): string {
   h.updateStr(`XP:${state.exchangePoints.length};`);
   for (let i = 0; i < state.exchangePoints.length; i++) {
     const ep = state.exchangePoints[i];
-    h.updateStr(`${ep.id}:${ep.owner ?? ''}:${ep.capturedAtTurn ?? ''};`);
+    h.updateStr(
+      `${ep.id}:${ep.owner ?? ''}:${ep.capturedAtTurn ?? ''}:${ep.lastHypeRoundByPlayer?.p1 ?? ''},${ep.lastHypeRoundByPlayer?.p2 ?? ''};`
+    );
   }
 
   h.updateStr(`GE:${state.globalEffects.length};`);
@@ -271,7 +273,7 @@ export function computeStateHash(state: GameState): string {
   if (state.pendingUndo) {
     const u = state.pendingUndo;
     h.updateStr(
-      `UN:${u.unitInstanceId}:${u.prevX},${u.prevY}:${u.locked ? 1 : 0}:${u.lockReason ?? ''}:${u.prevFlankCp[0]},${u.prevFlankCp[1]},${u.prevFlankCp[2]};`
+      `UN:${u.unitInstanceId}:${u.prevX},${u.prevY}:${u.locked ? 1 : 0}:${u.lockReason ?? ''}:${u.prevFlankCp[0]},${u.prevFlankCp[1]},${u.prevFlankCp[2]}:${u.exchangeCaptureHypeGranted ?? 0};`
     );
   }
 

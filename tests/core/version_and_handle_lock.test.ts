@@ -3,12 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APP_VERSION, APP_VERSION_LABEL } from '../../src/core';
 
-describe('v1.16.8 Version Unification & Permanent Trader Handle Lock', () => {
+describe('v1.16.9 Version Unification & Permanent Trader Handle Lock', () => {
   const rootDir = process.cwd();
 
   it('keeps APP_VERSION aligned with package.json, game_config.json, and all UI version labels', () => {
-    expect(APP_VERSION).toBe('1.16.8');
-    expect(APP_VERSION_LABEL).toBe('v1.16.8');
+    expect(APP_VERSION).toBe('1.16.9');
+    expect(APP_VERSION_LABEL).toBe('v1.16.9');
 
     const pkg = JSON.parse(fs.readFileSync(path.resolve(rootDir, 'package.json'), 'utf8')) as {
       version: string;
