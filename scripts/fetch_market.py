@@ -397,12 +397,18 @@ def fetch_series_via_yfinance(symbol: str, retries: int = 2) -> Tuple[List[float
     raise RuntimeError(f"yfinance failed for {symbol}: {last_exc}") from last_exc
 
 
-def fetch_series_via_yahoo_chart_api(symbol: str, timeout_sec: float = 12.0) -> Tuple[List[float], str]:
-    """Fallback direct fetch against Yahoo Finance's public v8 chart endpoint (stdlib only)."""
+def _first_positive_finite(*values: Any) -> Optional[float]:
+    for val in values:
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val) and val > 0:
+            return float(val)
+    return None
+
+
+def _fetch_yahoo_chart_result(symbol: str, range_str: str, timeout_sec: float = 12.0) -> Dict[str, Any]:
     encoded = urllib.parse.quote(symbol, safe="")
     url = (
         f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}"
-        "?range=15d&interval=1d&includePrePost=false"
+        f"?range={range_str}&interval=1d&includePrePost=false"
     )
     req = urllib.request.Request(
         url,
@@ -419,16 +425,125 @@ def fetch_series_via_yahoo_chart_api(symbol: str, timeout_sec: float = 12.0) -> 
     result = (payload.get("chart", {}).get("result") or [None])[0]
     if not result:
         raise RuntimeError(f"Yahoo chart API missing chart.result[0] for {symbol}")
+    return result
 
+
+def _fetch_one_day_previous_close(symbol: str, timeout_sec: float = 12.0) -> Optional[float]:
+    try:
+        result = _fetch_yahoo_chart_result(symbol, "1d", timeout_sec=timeout_sec)
+        meta = result.get("meta") if isinstance(result.get("meta"), dict) else {}
+        direct_prev = _first_positive_finite(
+            meta.get("regularMarketPreviousClose"),
+            meta.get("previousClose"),
+        )
+        if direct_prev is not None:
+            return direct_prev
+        if not meta.get("range") or meta.get("range") == "1d":
+            return _first_positive_finite(meta.get("chartPreviousClose"))
+        return None
+    except Exception:
+        return None
+
+
+def fetch_series_via_yahoo_chart_api(symbol: str, timeout_sec: float = 12.0) -> Tuple[List[float], str]:
+    """Fallback direct fetch against Yahoo Finance's public v8 chart endpoint (stdlib only)."""
+    result = _fetch_yahoo_chart_result(symbol, "15d", timeout_sec=timeout_sec)
+    meta = result.get("meta") if isinstance(result.get("meta"), dict) else {}
     timestamps = result.get("timestamp") or []
-    closes = ((result.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
-    pairs: List[Tuple[str, float]] = []
-    for ts, close_val in zip(timestamps, closes):
-        if close_val is None or not isinstance(close_val, (int, float)):
+    raw_closes = ((result.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
+
+    deduped_bars: List[List[Any]] = []
+    for ts, close_val in zip(timestamps, raw_closes):
+        if ts is None or not isinstance(ts, (int, float)) or not math.isfinite(ts):
             continue
         et_date = dt.datetime.fromtimestamp(int(ts), tz=NY_TZ).strftime("%Y-%m-%d")
-        pairs.append((et_date, float(close_val)))
-    return _dedupe_et_pairs(pairs)
+        valid_close = _first_positive_finite(close_val)
+        if deduped_bars and deduped_bars[-1][0] == et_date:
+            if valid_close is not None:
+                deduped_bars[-1][1] = valid_close
+        else:
+            deduped_bars.append([et_date, valid_close])
+
+    meta_price = _first_positive_finite(meta.get("regularMarketPrice"))
+    meta_time = meta.get("regularMarketTime")
+    if (
+        meta_price is not None
+        and isinstance(meta_time, (int, float))
+        and not isinstance(meta_time, bool)
+        and math.isfinite(meta_time)
+        and deduped_bars
+    ):
+        meta_market_date = dt.datetime.fromtimestamp(int(meta_time), tz=NY_TZ).strftime("%Y-%m-%d")
+        last_bar = deduped_bars[-1]
+        if meta_market_date > last_bar[0]:
+            deduped_bars.append([meta_market_date, meta_price])
+        elif meta_market_date == last_bar[0]:
+            last_bar[1] = meta_price
+
+    last_valid_idx = -1
+    prev_valid_idx = -1
+    for i in range(len(deduped_bars) - 1, -1, -1):
+        if deduped_bars[i][1] is not None:
+            if last_valid_idx == -1:
+                last_valid_idx = i
+            else:
+                prev_valid_idx = i
+                break
+
+    valid_bars = [b for b in deduped_bars if b[1] is not None]
+    has_gap_before_latest = (
+        last_valid_idx >= 0 and prev_valid_idx >= 0 and (last_valid_idx - prev_valid_idx > 1)
+    )
+
+    direct_meta_prev = _first_positive_finite(
+        meta.get("regularMarketPreviousClose"),
+        meta.get("previousClose"),
+    )
+    meta_chg_pct = meta.get("regularMarketChangePercent")
+    implied_prev_from_meta: Optional[float] = None
+    if (
+        meta_price is not None
+        and isinstance(meta_chg_pct, (int, float))
+        and not isinstance(meta_chg_pct, bool)
+        and math.isfinite(meta_chg_pct)
+        and (1.0 + float(meta_chg_pct) / 100.0) > 0
+    ):
+        implied_prev_from_meta = round(meta_price / (1.0 + float(meta_chg_pct) / 100.0), 2)
+
+    bar_prev_close: Optional[float] = valid_bars[-2][1] if len(valid_bars) >= 2 else None
+    prev_bar_disagrees = bar_prev_close is None or (
+        implied_prev_from_meta is not None
+        and implied_prev_from_meta > 0
+        and abs(bar_prev_close - implied_prev_from_meta) / implied_prev_from_meta > 0.002
+    )
+    needs_prev_recovery = direct_meta_prev is None and (has_gap_before_latest or prev_bar_disagrees)
+
+    if direct_meta_prev is not None:
+        resolved_prev_close: Optional[float] = direct_meta_prev
+    elif needs_prev_recovery:
+        one_day_prev = _fetch_one_day_previous_close(symbol, timeout_sec=timeout_sec)
+        resolved_prev_close = (
+            one_day_prev
+            if one_day_prev is not None
+            else (implied_prev_from_meta if implied_prev_from_meta is not None else bar_prev_close)
+        )
+    else:
+        resolved_prev_close = bar_prev_close
+
+    closes = [float(b[1]) for b in valid_bars]
+    latest_date = str(valid_bars[-1][0]) if valid_bars else ""
+
+    if len(valid_bars) == 1 and resolved_prev_close is not None and resolved_prev_close > 0:
+        closes.insert(0, float(resolved_prev_close))
+    elif len(valid_bars) >= 2 and resolved_prev_close is not None and resolved_prev_close > 0:
+        if has_gap_before_latest:
+            closes.insert(len(closes) - 1, float(resolved_prev_close))
+        elif abs(closes[-2] - resolved_prev_close) > 0.005:
+            closes[-2] = float(resolved_prev_close)
+
+    if len(closes) < 2 or not latest_date:
+        raise RuntimeError(f"Insufficient valid daily closes for {symbol} ({len(closes)} rows).")
+    return closes, latest_date
 
 
 def fetch_symbol_with_fallback(symbol: str) -> Tuple[List[float], str]:

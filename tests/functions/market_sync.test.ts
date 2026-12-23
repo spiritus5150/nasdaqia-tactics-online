@@ -8,6 +8,7 @@ import {
   computeBuffTier,
   computeVixRegime,
   determineSession,
+  fetchSymbolChartSeries,
   getNyseHolidays,
   isNyseHoliday,
   runMarketSync,
@@ -272,5 +273,219 @@ describe('Firebase Cloud Functions v2 marketSync', () => {
     expect(jsonSpy).toHaveBeenCalledWith(
       expect.objectContaining({ ok: false })
     );
+  });
+
+  it('recovers Tuesday prev_close via range=1d when Yahoo 15d chart has a null yesterday bar (Dec 23 NVDA bug)', async () => {
+    const timestamps = [
+      '2026-12-16T14:30:00Z',
+      '2026-12-17T14:30:00Z',
+      '2026-12-18T14:30:00Z',
+      '2026-12-21T14:30:00Z',
+      '2026-12-22T14:30:00Z',
+      '2026-12-23T14:30:00Z',
+    ].map((iso) => Math.floor(Date.parse(iso) / 1000));
+
+    const calledUrls: string[] = [];
+    const mockFetch = vi.fn(async (url: string) => {
+      calledUrls.push(url);
+      if (url.includes('range=15d')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            chart: {
+              result: [
+                {
+                  meta: {
+                    range: '15d',
+                    chartPreviousClose: 151.72,
+                    regularMarketPrice: 135.47,
+                    regularMarketChangePercent: 0.4,
+                    regularMarketTime: timestamps[5],
+                  },
+                  timestamp: timestamps,
+                  indicators: {
+                    quote: [{ close: [123.28, 137.77, 141.22, 141.44, null, 135.47] }],
+                  },
+                },
+              ],
+            },
+          }),
+        };
+      }
+      if (url.includes('range=1d')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            chart: {
+              result: [
+                {
+                  meta: {
+                    range: '1d',
+                    chartPreviousClose: 134.93,
+                  },
+                  timestamp: [timestamps[5]],
+                  indicators: { quote: [{ close: [135.47] }] },
+                },
+              ],
+            },
+          }),
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+
+    const series = await fetchSymbolChartSeries('NVDA', mockFetch);
+    expect(series.latestDate).toBe('2026-12-23');
+    expect(series.closes).toEqual([123.28, 137.77, 141.22, 141.44, 134.93, 135.47]);
+    expect(calledUrls.some((u) => u.includes('range=15d'))).toBe(true);
+    expect(calledUrls.some((u) => u.includes('range=1d'))).toBe(true);
+
+    const fsMock = makeMockFirestore();
+    const res = await runMarketSync({
+      mode: 'midday',
+      source: 'firebase_manual_sync',
+      now: new Date('2026-12-23T15:30:00Z'),
+      fetchFn: mockFetch,
+      firestoreDb: fsMock.db,
+    });
+    expect(res.snapshot.tickers.nivi.close).toBe(135.47);
+    expect(res.snapshot.tickers.nivi.prev_close).toBe(134.93);
+    expect(res.snapshot.tickers.nivi.daily_change_pct).toBe(0.4);
+    expect(res.snapshot.tickers.nivi.buff_tier).toBe('neutral_day');
+  });
+
+  it('uses meta.regularMarketPreviousClose or meta.previousClose directly without a range=1d call', async () => {
+    const timestamps = [
+      '2026-12-21T14:30:00Z',
+      '2026-12-22T14:30:00Z',
+      '2026-12-23T14:30:00Z',
+    ].map((iso) => Math.floor(Date.parse(iso) / 1000));
+
+    const mockFetch1 = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        chart: {
+          result: [
+            {
+              meta: {
+                range: '15d',
+                chartPreviousClose: 151.72,
+                regularMarketPreviousClose: 134.93,
+                regularMarketPrice: 135.47,
+                regularMarketTime: timestamps[2],
+              },
+              timestamp: timestamps,
+              indicators: { quote: [{ close: [141.44, null, 135.47] }] },
+            },
+          ],
+        },
+      }),
+    })) as unknown as typeof fetch;
+
+    const series1 = await fetchSymbolChartSeries('NVDA', mockFetch1);
+    expect(series1.closes).toEqual([141.44, 134.93, 135.47]);
+    expect(mockFetch1).toHaveBeenCalledTimes(1);
+
+    const mockFetch2 = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        chart: {
+          result: [
+            {
+              meta: {
+                range: '15d',
+                chartPreviousClose: 151.72,
+                previousClose: 134.93,
+                regularMarketPrice: 135.47,
+                regularMarketTime: timestamps[2],
+              },
+              timestamp: timestamps,
+              indicators: { quote: [{ close: [141.44, null, 135.47] }] },
+            },
+          ],
+        },
+      }),
+    })) as unknown as typeof fetch;
+
+    const series2 = await fetchSymbolChartSeries('NVDA', mockFetch2);
+    expect(series2.closes).toEqual([141.44, 134.93, 135.47]);
+    expect(mockFetch2).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to implied regularMarketPrice/(1+pct/100) when range=1d fails, never using 15d chartPreviousClose', async () => {
+    const timestamps = [
+      '2026-12-21T14:30:00Z',
+      '2026-12-22T14:30:00Z',
+      '2026-12-23T14:30:00Z',
+    ].map((iso) => Math.floor(Date.parse(iso) / 1000));
+
+    const mockFetch = vi.fn(async (url: string) => {
+      if (url.includes('range=15d')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            chart: {
+              result: [
+                {
+                  meta: {
+                    range: '15d',
+                    chartPreviousClose: 151.72,
+                    regularMarketPrice: 135.47,
+                    regularMarketChangePercent: 0.4,
+                    regularMarketTime: timestamps[2],
+                  },
+                  timestamp: timestamps,
+                  indicators: { quote: [{ close: [141.44, null, 135.47] }] },
+                },
+              ],
+            },
+          }),
+        };
+      }
+      return { ok: false, status: 503, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+
+    const series = await fetchSymbolChartSeries('NVDA', mockFetch);
+    expect(series.closes).toEqual([141.44, 134.93, 135.47]);
+  });
+
+  it('uses the second-to-last completed daily bar directly on contiguous 15d series and ignores chartPreviousClose', async () => {
+    const timestamps = [
+      '2026-12-18T14:30:00Z',
+      '2026-12-21T14:30:00Z',
+      '2026-12-22T14:30:00Z',
+      '2026-12-23T14:30:00Z',
+    ].map((iso) => Math.floor(Date.parse(iso) / 1000));
+
+    const mockFetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        chart: {
+          result: [
+            {
+              meta: {
+                range: '15d',
+                chartPreviousClose: 151.72,
+                regularMarketPrice: 135.47,
+                regularMarketChangePercent: 0.4,
+                regularMarketTime: timestamps[3],
+              },
+              timestamp: timestamps,
+              indicators: { quote: [{ close: [141.22, 141.44, 134.93, 135.47] }] },
+            },
+          ],
+        },
+      }),
+    })) as unknown as typeof fetch;
+
+    const series = await fetchSymbolChartSeries('NVDA', mockFetch);
+    expect(series.closes).toEqual([141.22, 141.44, 134.93, 135.47]);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });

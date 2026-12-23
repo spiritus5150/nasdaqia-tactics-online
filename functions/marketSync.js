@@ -326,48 +326,173 @@ function computeStats(closes, symbol) {
   return { latest, prev, dailyPct, trend5d };
 }
 
-export async function fetchSymbolChartSeries(symbol, fetchFn = globalThis.fetch) {
+function firstPositiveFinite(...values) {
+  for (const val of values) {
+    if (isFiniteNumber(val) && val > 0) {
+      return Number(val);
+    }
+  }
+  return null;
+}
+
+async function fetchYahooChartResult(host, symbol, range, fetchFn) {
   const encoded = encodeURIComponent(symbol);
+  const url = `${host}/v8/finance/chart/${encoded}?range=${range}&interval=1d&includePrePost=false`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const resp = await fetchFn(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; NasdaqiaTacticsBot/1.0)',
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const payload = await resp.json();
+    const result = payload?.chart?.result?.[0];
+    if (!result) {
+      throw new Error('Missing chart.result[0]');
+    }
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchOneDayPreviousClose(host, symbol, fetchFn) {
+  try {
+    const result = await fetchYahooChartResult(host, symbol, '1d', fetchFn);
+    const meta = result.meta && typeof result.meta === 'object' ? result.meta : {};
+    const directPrev = firstPositiveFinite(meta.regularMarketPreviousClose, meta.previousClose);
+    if (directPrev !== null) return directPrev;
+    // Only read chartPreviousClose when the response itself is a 1d query.
+    if (!meta.range || meta.range === '1d') {
+      return firstPositiveFinite(meta.chartPreviousClose);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchSymbolChartSeries(symbol, fetchFn = globalThis.fetch) {
   const errors = [];
 
   for (const host of YAHOO_HOSTS) {
-    const url = `${host}/v8/finance/chart/${encoded}?range=15d&interval=1d&includePrePost=false`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
-      const resp = await fetchFn(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; NasdaqiaTacticsBot/1.0)',
-          Accept: 'application/json',
-        },
-        signal: controller.signal,
-      });
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
-      }
-      const payload = await resp.json();
-      const result = payload?.chart?.result?.[0];
-      if (!result) {
-        throw new Error('Missing chart.result[0]');
-      }
+      const result = await fetchYahooChartResult(host, symbol, '15d', fetchFn);
+      const meta = result.meta && typeof result.meta === 'object' ? result.meta : {};
       const timestamps = Array.isArray(result.timestamp) ? result.timestamp : [];
-      const closes = Array.isArray(result.indicators?.quote?.[0]?.close)
+      const rawCloses = Array.isArray(result.indicators?.quote?.[0]?.close)
         ? result.indicators.quote[0].close
         : [];
-      const pairs = [];
-      const len = Math.min(timestamps.length, closes.length);
+
+      // Preserve null daily bars per ET date so we can detect gaps like a missing yesterday bar.
+      const dedupedBars = [];
+      const len = Math.min(timestamps.length, rawCloses.length);
       for (let i = 0; i < len; i++) {
         const ts = timestamps[i];
-        const closeVal = closes[i];
-        if (!isFiniteNumber(ts) || !isFiniteNumber(closeVal)) continue;
+        if (!isFiniteNumber(ts)) continue;
         const etDate = getEasternParts(new Date(ts * 1000)).dateStr;
-        pairs.push([etDate, Number(closeVal)]);
+        const rawVal = rawCloses[i];
+        const validClose = isFiniteNumber(rawVal) && rawVal > 0 ? Number(rawVal) : null;
+
+        if (dedupedBars.length > 0 && dedupedBars[dedupedBars.length - 1].etDate === etDate) {
+          if (validClose !== null) {
+            dedupedBars[dedupedBars.length - 1].close = validClose;
+          }
+        } else {
+          dedupedBars.push({ etDate, close: validClose });
+        }
       }
-      return dedupeEtPairs(pairs);
+
+      // Reconcile latest regular-market quote when meta carries a newer/fresher price.
+      const metaPrice = firstPositiveFinite(meta.regularMarketPrice);
+      const metaMarketDate = isFiniteNumber(meta.regularMarketTime)
+        ? getEasternParts(new Date(meta.regularMarketTime * 1000)).dateStr
+        : null;
+      if (metaPrice !== null && metaMarketDate !== null && dedupedBars.length > 0) {
+        const lastBar = dedupedBars[dedupedBars.length - 1];
+        if (metaMarketDate > lastBar.etDate) {
+          dedupedBars.push({ etDate: metaMarketDate, close: metaPrice });
+        } else if (metaMarketDate === lastBar.etDate) {
+          lastBar.close = metaPrice;
+        }
+      }
+
+      let lastValidIdx = -1;
+      let prevValidIdx = -1;
+      for (let i = dedupedBars.length - 1; i >= 0; i--) {
+        if (dedupedBars[i].close !== null) {
+          if (lastValidIdx === -1) {
+            lastValidIdx = i;
+          } else {
+            prevValidIdx = i;
+            break;
+          }
+        }
+      }
+
+      const validBars = dedupedBars.filter((b) => b.close !== null);
+      const hasGapBeforeLatest =
+        lastValidIdx >= 0 && prevValidIdx >= 0 && lastValidIdx - prevValidIdx > 1;
+
+      // Resolve prev_close without ever using meta.chartPreviousClose from the 15d range.
+      const directMetaPrev = firstPositiveFinite(
+        meta.regularMarketPreviousClose,
+        meta.previousClose
+      );
+      const impliedPrevFromMeta =
+        metaPrice !== null &&
+        isFiniteNumber(meta.regularMarketChangePercent) &&
+        1 + meta.regularMarketChangePercent / 100 > 0
+          ? round2(metaPrice / (1 + meta.regularMarketChangePercent / 100))
+          : null;
+      const barPrevClose = validBars.length >= 2 ? validBars[validBars.length - 2].close : null;
+      const prevBarDisagrees =
+        barPrevClose === null ||
+        (impliedPrevFromMeta !== null &&
+          impliedPrevFromMeta > 0 &&
+          Math.abs(barPrevClose - impliedPrevFromMeta) / impliedPrevFromMeta > 0.002);
+      const needsPrevRecovery = directMetaPrev === null && (hasGapBeforeLatest || prevBarDisagrees);
+
+      let resolvedPrevClose;
+      if (directMetaPrev !== null) {
+        resolvedPrevClose = directMetaPrev;
+      } else if (needsPrevRecovery) {
+        const oneDayPrev = await fetchOneDayPreviousClose(host, symbol, fetchFn);
+        resolvedPrevClose = oneDayPrev ?? impliedPrevFromMeta ?? barPrevClose;
+      } else {
+        resolvedPrevClose = barPrevClose;
+      }
+
+      const closes = validBars.map((b) => b.close);
+      const latestDate = validBars.length > 0 ? validBars[validBars.length - 1].etDate : null;
+
+      if (validBars.length === 1 && isFiniteNumber(resolvedPrevClose) && resolvedPrevClose > 0) {
+        closes.unshift(Number(resolvedPrevClose));
+      } else if (
+        validBars.length >= 2 &&
+        isFiniteNumber(resolvedPrevClose) &&
+        resolvedPrevClose > 0
+      ) {
+        if (hasGapBeforeLatest) {
+          closes.splice(closes.length - 1, 0, Number(resolvedPrevClose));
+        } else if (Math.abs(closes[closes.length - 2] - resolvedPrevClose) > 0.005) {
+          closes[closes.length - 2] = Number(resolvedPrevClose);
+        }
+      }
+
+      if (closes.length < 2 || !latestDate) {
+        throw new Error(`Insufficient valid daily closes (${closes.length} rows).`);
+      }
+
+      return { closes, latestDate };
     } catch (err) {
       errors.push(`${host}: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      clearTimeout(timer);
     }
   }
 
