@@ -1,11 +1,11 @@
 /**
  * Nasdaqia Tactics Online — Firebase Cloud Functions v2 Scheduled Market Feed
  *
- * Replaces the GitHub Actions cron with 3 weekday `onSchedule` jobs in
- * `America/Los_Angeles` (stays strictly within Google Cloud Scheduler's
- * 3 free jobs/month per billing account):
+ * Replaces the GitHub Actions cron with 4 evenly spaced weekday runs across
+ * 3 `onSchedule` jobs in `America/Los_Angeles` (stays strictly within Google
+ * Cloud Scheduler's 3 free jobs/month per billing account):
  *   - syncMarketOpen   : Mon–Fri 6:55 AM PT (55 6 * * 1-5)
- *   - syncMarketMidday : Mon–Fri 9:45 AM PT (45 9 * * 1-5)
+ *   - syncMarketMidday : Mon–Fri 9:15 AM & 11:15 AM PT Intraday (15 9,11 * * 1-5)
  *   - syncMarketClose  : Mon–Fri 1:15 PM PT (15 13 * * 1-5)
  *
  * Plus an IAM-authenticated manual HTTP trigger (`syncMarketNow`) for live checks.
@@ -710,7 +710,7 @@ export const syncMarketOpen = onSchedule(
 );
 
 export const syncMarketMidday = onSchedule(
-  { ...SCHEDULE_OPTS, schedule: '45 9 * * 1-5' },
+  { ...SCHEDULE_OPTS, schedule: '15 9,11 * * 1-5' },
   async () => {
     const res = await runMarketSync({ mode: 'midday', source: 'firebase_scheduled_midday' });
     console.log(

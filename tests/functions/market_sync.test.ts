@@ -72,7 +72,7 @@ describe('Firebase Cloud Functions v2 marketSync', () => {
     expect(openEp.scheduleTrigger.timeZone).toBe('America/Los_Angeles');
     expect(openEp.region).toContain('us-east1');
 
-    expect(middayEp.scheduleTrigger.schedule).toBe('45 9 * * 1-5');
+    expect(middayEp.scheduleTrigger.schedule).toBe('15 9,11 * * 1-5');
     expect(middayEp.scheduleTrigger.timeZone).toBe('America/Los_Angeles');
     expect(middayEp.region).toContain('us-east1');
 
