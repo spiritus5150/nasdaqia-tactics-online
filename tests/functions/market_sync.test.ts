@@ -68,7 +68,7 @@ describe('Firebase Cloud Functions v2 marketSync', () => {
     const closeEp = (syncMarketClose as unknown as { __endpoint: Record<string, any> }).__endpoint;
     const nowEp = (syncMarketNow as unknown as { __endpoint: Record<string, any> }).__endpoint;
 
-    expect(openEp.scheduleTrigger.schedule).toBe('35 6 * * 1-5');
+    expect(openEp.scheduleTrigger.schedule).toBe('55 6 * * 1-5');
     expect(openEp.scheduleTrigger.timeZone).toBe('America/Los_Angeles');
     expect(openEp.region).toContain('us-east1');
 

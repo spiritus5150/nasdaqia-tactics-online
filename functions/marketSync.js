@@ -4,7 +4,7 @@
  * Replaces the GitHub Actions cron with 3 weekday `onSchedule` jobs in
  * `America/Los_Angeles` (stays strictly within Google Cloud Scheduler's
  * 3 free jobs/month per billing account):
- *   - syncMarketOpen   : Mon–Fri 6:35 AM PT (35 6 * * 1-5)
+ *   - syncMarketOpen   : Mon–Fri 6:55 AM PT (55 6 * * 1-5)
  *   - syncMarketMidday : Mon–Fri 9:45 AM PT (45 9 * * 1-5)
  *   - syncMarketClose  : Mon–Fri 1:15 PM PT (15 13 * * 1-5)
  *
@@ -697,7 +697,7 @@ const SCHEDULE_OPTS = {
 };
 
 export const syncMarketOpen = onSchedule(
-  { ...SCHEDULE_OPTS, schedule: '35 6 * * 1-5' },
+  { ...SCHEDULE_OPTS, schedule: '55 6 * * 1-5' },
   async () => {
     const res = await runMarketSync({ mode: 'open', source: 'firebase_scheduled_open' });
     console.log(
