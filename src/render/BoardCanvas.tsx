@@ -90,6 +90,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     hoveredTile = null,
     reachableTiles = EMPTY_GRID_POS,
     attackableTiles = EMPTY_GRID_POS,
+    demolishableTiles = EMPTY_GRID_POS,
     deployZones = EMPTY_GRID_POS,
     pendingDeployUnit = null,
     previewPath = EMPTY_GRID_POS,
@@ -194,6 +195,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       hoveredTile,
       reachableTiles,
       attackableTiles,
+      demolishableTiles,
       deployZones,
       pendingDeployUnit,
       previewPath,
@@ -217,6 +219,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       hoveredTile,
       reachableTiles,
       attackableTiles,
+      demolishableTiles,
       deployZones,
       pendingDeployUnit,
       previewPath,
@@ -792,6 +795,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     fillInterior(deployZones, viewerPlayer === 'p2' ? 'rgba(251,113,133,0.22)' : 'rgba(56,189,248,0.22)');
     fillInterior(reachableTiles, 'rgba(56,189,248,0.28)');
     fillInterior(attackableTiles, 'rgba(255,77,106,0.34)');
+    fillInterior(demolishableTiles, 'rgba(245,158,11,0.36)');
 
     if (previewPath.length >= 2) {
       ctx.strokeStyle = '#fde047';
@@ -1052,6 +1056,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     hoveredTile,
     reachableTiles,
     attackableTiles,
+    demolishableTiles,
     deployZones,
     previewPath,
     visibilityView,

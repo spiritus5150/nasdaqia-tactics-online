@@ -16,10 +16,12 @@ import {
   findPlayerGoddess,
   formatSquadAtkPct,
   getAlgorithmFlankStacks,
+  getEffectiveAttackRange,
   getEffectiveGoddessSkillCost,
   getEffectiveMov,
   getFlankForUnitPos,
   getGoddessMarketModifier,
+  getHighGroundStructureAt,
   getLiveUnitCount,
   getSquadModelInfo,
   getUnitSignatureOrExecSkillId,
@@ -27,6 +29,8 @@ import {
   hasAlphaInMatch,
   isUnitActiveOnBoard,
   isUnitFrozen,
+  isUnitStunned,
+  shouldShowUnitHighGroundBadge,
 } from '../core';
 import type { FlankIndex, UnitClass, UnitInstance, VisibilityView } from '../core';
 import { BoardCanvas } from '../render';
@@ -100,15 +104,20 @@ export const MatchHUD: React.FC = () => {
     setPendingDeployUnitId,
     targetingSkill,
     setTargetingSkill,
+    demolishMode,
+    toggleDemolishMode,
     unitSheetState,
     setUnitSheetState,
     unitDockCollapsed,
     setUnitDockCollapsed,
     reachableMoves,
     attackableTiles,
+    demolishableTargets,
+    demolishableTiles,
     skillTargetTiles,
     deployZones,
     activeForecast,
+    hoveredDemolishForecast,
     boardEvents,
     handleTileClick,
     handleUnitClick,
@@ -290,6 +299,9 @@ export const MatchHUD: React.FC = () => {
 
   const selectedEffStats = selectedUnit ? computeEffectiveStats(gameState, selectedUnit) : null;
   const selectedEffMov = selectedUnit ? getEffectiveMov(gameState, selectedUnit) : null;
+  const selectedEffRange = selectedUnit ? getEffectiveAttackRange(gameState, selectedUnit) : null;
+  const selectedOnActiveHg = selectedUnit ? shouldShowUnitHighGroundBadge(gameState, selectedUnit) : false;
+  const selectedHgStruct = selectedUnit ? getHighGroundStructureAt(gameState, selectedUnit.x, selectedUnit.y) : null;
   const selectedModelInfo = selectedUnit ? getSquadModelInfo(selectedUnit) : null;
   const selectedGoddessMarket = (() => {
     if (!selectedUnit || selectedUnit.unitClass !== 'Goddess') return null;
@@ -396,6 +408,7 @@ export const MatchHUD: React.FC = () => {
       hoveredTile={hoveredTile}
       reachableTiles={boardReachableTiles}
       attackableTiles={boardAttackableTiles}
+      demolishableTiles={demolishableTiles}
       deployZones={deployZones}
       pendingDeployUnit={boardPendingDeployUnit}
       visibilityView={visibilityView}
@@ -409,6 +422,86 @@ export const MatchHUD: React.FC = () => {
       onCameraPresetChange={setCameraPreset}
     />
   );
+
+  const selectedHgChip =
+    selectedUnit && selectedOnActiveHg ? (
+      <span className="passive-chip is-active" data-testid="unit-high-ground-badge">
+        {selectedHgStruct?.damageState === 'cracked'
+          ? `HIGH GROUND · CRACKED ${selectedHgStruct.structureHp}/${selectedHgStruct.maxStructureHp} HP`
+          : 'HIGH GROUND'}
+      </span>
+    ) : null;
+
+  const demolishBtnEl =
+    selectedUnit && isMyTurn && gameState.phase === 'PLAYING' && demolishableTargets.length > 0 ? (
+      <button
+        type="button"
+        className={`btn btn-sm ${demolishMode ? 'btn-gold' : 'btn-ghost'}`}
+        onClick={toggleDemolishMode}
+        data-testid="demolish-building-btn"
+        style={
+          demolishMode
+            ? { borderColor: '#f59e0b', color: '#0b1220' }
+            : { borderColor: 'rgba(245, 158, 11, 0.55)', color: '#fbbf24' }
+        }
+      >
+        {demolishMode ? 'Cancel Demolish' : 'Demolish Building'}
+      </button>
+    ) : null;
+
+  const demolishForecastCardEl =
+    hoveredDemolishForecast &&
+    hoveredDemolishForecast.structure &&
+    (!showForecastCard || demolishMode) ? (
+      <aside
+        className="combat-forecast-card glass-panel"
+        data-testid="demolish-forecast-card"
+        style={{
+          position: 'fixed',
+          left: hoveredScreenPos ? Math.min(Math.max(12, hoveredScreenPos.x + 18), window.innerWidth - 290) : 20,
+          top: hoveredScreenPos ? Math.min(Math.max(58, hoveredScreenPos.y - 20), window.innerHeight - 210) : 96,
+          width: 268,
+          zIndex: 80,
+          padding: 10,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 6,
+          borderColor: 'rgba(245, 158, 11, 0.55)',
+          pointerEvents: 'none',
+        }}
+      >
+        <div className="font-display" style={{ fontSize: 'var(--type-ui)', color: '#fbbf24', letterSpacing: '0.04em' }}>
+          DEMOLISH BUILDING
+        </div>
+        <div className="font-mono tnum text-primary" style={{ fontSize: 'var(--type-micro)' }}>
+          {hoveredDemolishForecast.willCollapse
+            ? `Structure ${hoveredDemolishForecast.structure.structureHp}/${hoveredDemolishForecast.structure.maxStructureHp} -> COLLAPSE TO RUBBLE`
+            : `Structure ${hoveredDemolishForecast.structure.structureHp}/${hoveredDemolishForecast.structure.maxStructureHp} -> ${hoveredDemolishForecast.structure.structureHp - 1}/${hoveredDemolishForecast.structure.maxStructureHp} CRACKED`}
+        </div>
+        {hoveredDemolishForecast.unitsOnTile.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {hoveredDemolishForecast.unitsOnTile.map((u) => {
+              const pen = hoveredDemolishForecast.fallPreview.find((p) => p.unitId === u.instanceId);
+              return (
+                <div key={u.instanceId} className="font-mono tnum text-secondary" style={{ fontSize: 10 }}>
+                  {u.name}:{' '}
+                  {hoveredDemolishForecast.willCollapse && pen
+                    ? pen.ko
+                      ? `-${pen.damage} FALL DMG (KO)`
+                      : `-${pen.damage} FALL DMG (35% Max HP) + 1T STUN`
+                    : 'Next hit collapses (35% Max HP + 1T STUN)'}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="pill pill-warn" style={{ whiteSpace: 'normal', alignSelf: 'flex-start' }}>
+          {hoveredDemolishForecast.willCollapse
+            ? 'Collapses to low-cover rubble'
+            : 'Leaves active high ground cracked'}
+        </div>
+      </aside>
+    ) : null;
 
   // --- Shared Goddess Command Content (Left Rail on Desktop, Drawer on Mobile) ---
   const renderGoddessContent = () => {
@@ -1276,7 +1369,12 @@ export const MatchHUD: React.FC = () => {
                     ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
                   </span>
                 )}
+                {selectedHgChip}
+                {isUnitStunned(selectedUnit) && (
+                  <span className="passive-chip is-warn" data-testid="unit-stunned-badge">STUNNED</span>
+                )}
                 {renderSelectedUnitSkillBtn(selectedUnit)}
+                {demolishBtnEl}
                 {revealEnemyBtn}
               </div>
             ) : (
@@ -1395,6 +1493,7 @@ export const MatchHUD: React.FC = () => {
             anchorPos={hoveredScreenPos}
           />
         )}
+        {demolishForecastCardEl}
       </div>
     );
   }
@@ -1468,7 +1567,10 @@ export const MatchHUD: React.FC = () => {
                       <TeamBadge owner={selectedUnit.owner} compact />
                     </div>
                     <div className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
-                      HP {selectedUnit.hp}/{selectedUnit.maxHp} · ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)} · D{Math.round(selectedEffStats?.def ?? selectedUnit.def)} M{selectedEffMov ?? selectedUnit.mov} R{selectedUnit.rangeMin}-{selectedUnit.rangeMax}
+                      HP {selectedUnit.hp}/{selectedUnit.maxHp} · ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)} · D{Math.round(selectedEffStats?.def ?? selectedUnit.def)} M{selectedEffMov ?? selectedUnit.mov} R{selectedEffRange?.min ?? selectedUnit.rangeMin}-{selectedEffRange?.max ?? selectedUnit.rangeMax}
+                      {(selectedEffRange?.highGroundBonusRange ?? 0) > 0 && (
+                        <span className="stat-delta-up"> (+{selectedEffRange!.highGroundBonusRange})</span>
+                      )}
                     </div>
                     {selectedUnit.baseModels > 1 && selectedModelInfo && (
                       <div style={{ marginTop: 2 }}>
@@ -1529,11 +1631,15 @@ export const MatchHUD: React.FC = () => {
                           ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
                         </span>
                       )}
+                      {selectedHgChip}
                       {selectedEffStats?.rageBaited && (
                         <span className="passive-chip is-warn">RAGE BAIT</span>
                       )}
                       {isUnitFrozen(selectedUnit) && (
                         <span className="passive-chip is-warn">FROZEN</span>
+                      )}
+                      {isUnitStunned(selectedUnit) && (
+                        <span className="passive-chip is-warn" data-testid="unit-stunned-badge">STUNNED</span>
                       )}
                       {selectedUnit.traits.map((t, i) => (
                         <span key={i} className="pill pill-hype">{t}</span>
@@ -1552,6 +1658,7 @@ export const MatchHUD: React.FC = () => {
                     )}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {renderSelectedUnitSkillBtn(selectedUnit)}
+                      {demolishBtnEl}
                       {revealEnemyBtn}
                     </div>
                   </div>
@@ -1654,6 +1761,7 @@ export const MatchHUD: React.FC = () => {
             anchorPos={hoveredScreenPos}
           />
         )}
+        {demolishForecastCardEl}
       </div>
     );
   }
@@ -1926,18 +2034,25 @@ export const MatchHUD: React.FC = () => {
                     MOV {renderStatValue(selectedUnit.mov, selectedEffMov ?? selectedUnit.mov)}
                   </span>
                   <span className="dock-stat-chip">
-                    RNG <strong>{selectedUnit.rangeMin}-{selectedUnit.rangeMax}</strong>
+                    RNG <strong>{selectedEffRange?.min ?? selectedUnit.rangeMin}-{selectedEffRange?.max ?? selectedUnit.rangeMax}</strong>
+                    {(selectedEffRange?.highGroundBonusRange ?? 0) > 0 && (
+                      <span className="stat-delta-up"> (+{selectedEffRange!.highGroundBonusRange})</span>
+                    )}
                   </span>
                   {selectedUnit.algorithmAtkStacks > 0 && (
                     <span className="passive-chip is-active" data-testid="unit-algorithm-badge">
                       ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
                     </span>
                   )}
+                  {selectedHgChip}
                   {selectedEffStats?.rageBaited && (
                     <span className="passive-chip is-warn">RAGE BAIT</span>
                   )}
                   {isUnitFrozen(selectedUnit) && (
                     <span className="passive-chip is-warn">FROZEN</span>
+                  )}
+                  {isUnitStunned(selectedUnit) && (
+                    <span className="passive-chip is-warn" data-testid="unit-stunned-badge">STUNNED</span>
                   )}
                   {selectedUnit.traits.slice(0, 2).map((tr, i) => (
                     <span key={i} className="pill pill-hype">
@@ -1948,6 +2063,7 @@ export const MatchHUD: React.FC = () => {
               </div>
               <div className="dock-actions">
                 {renderSelectedUnitSkillBtn(selectedUnit)}
+                {demolishBtnEl}
                 {revealEnemyBtn}
                 <button
                   type="button"
@@ -2048,6 +2164,7 @@ export const MatchHUD: React.FC = () => {
           anchorPos={hoveredScreenPos}
         />
       )}
+      {demolishForecastCardEl}
     </div>
   );
 };

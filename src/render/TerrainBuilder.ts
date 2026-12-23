@@ -10,11 +10,14 @@
 
 import * as THREE from 'three';
 import { assetUrl } from '../core/dataLoader';
+import { getHighGroundThemeForMap, highGroundKey } from '../core/highGround';
 import { getUnitPrimaryFlank, hasAlphaInMatch, isUnitActiveOnBoard } from '../core/movement';
 import type {
   FlankIndex,
   GameState,
   GridPos,
+  HighGroundDamageState,
+  HighGroundThemeId,
   ParsedMap,
   PlayerId,
   TileType,
@@ -500,6 +503,20 @@ export class TerrainBuilder {
   private riftRings: THREE.Mesh[] = [];
   private swayTrees: SwayTreeVisual[] = [];
   private rubbleLeds: BlinkLedVisual[] = [];
+  private highGroundVisuals: Array<{
+    key: string;
+    isoPivot: THREE.Group;
+    topMesh: THREE.Mesh;
+    pedestal?: THREE.Mesh;
+    crackBar?: THREE.Mesh;
+    isoMat: THREE.MeshBasicMaterial;
+    topMat: THREE.MeshBasicMaterial;
+    theme: HighGroundThemeId;
+    damageState: HighGroundDamageState;
+    topTexBound: boolean;
+  }> = [];
+  private lastCameraYaw = -0.22;
+  private lastCameraPitch = 0.56;
   private pickPlane: THREE.Mesh | null = null;
   private reducedMotion = false;
   private lowFx = false;
@@ -534,6 +551,12 @@ export class TerrainBuilder {
   });
   private readonly overlayAttackMat = new THREE.MeshBasicMaterial({
     color: '#ff4d6a',
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  private readonly overlayDemolishMat = new THREE.MeshBasicMaterial({
+    color: '#f59e0b',
     transparent: true,
     opacity: 0.34,
     depthWrite: false,
@@ -646,6 +669,16 @@ export class TerrainBuilder {
     const vixHazards = Boolean(gameState?.rules.enableVixHazards);
     const activeRiftKey =
       vixHazards && (vixRegime === 'elevated' || vixRegime === 'panic') ? 'rift1' : 'rift0';
+    let hgSig = 'hg0';
+    if (enableV11Terrain && gameState?.highGroundStructures) {
+      const hgKeys = Object.keys(gameState.highGroundStructures).sort();
+      hgSig = hgKeys
+        .map((k) => {
+          const s = gameState.highGroundStructures![k];
+          return `${k}:${s.structureHp}:${s.damageState}`;
+        })
+        .join(',');
+    }
     const key = [
       mapId,
       cols,
@@ -656,6 +689,7 @@ export class TerrainBuilder {
       vixRegime === 'elevated' || vixRegime === 'panic' ? 'H' : 'L',
       mapTheme?.surfaceTexture ?? '',
       showCoords ? 'CD1' : 'CD0',
+      hgSig,
     ].join('|');
 
     this.flankGroup.visible = showFlankDividers;
@@ -1114,13 +1148,30 @@ export class TerrainBuilder {
     const rivers: GridPos[] = [];
     const bridges: GridPos[] = [];
     const walls: GridPos[] = [];
-    const highGrounds: GridPos[] = [];
     const cablePits: GridPos[] = [];
     const serverVents: GridPos[] = [];
     const litigations: GridPos[] = [];
     const constructions: GridPos[] = [];
     const rifts: GridPos[] = [];
     const dormantSockets: GridPos[] = [];
+
+    const hgEntryMap = new Map<
+      string,
+      { x: number; y: number; theme: HighGroundThemeId; damageState: HighGroundDamageState }
+    >();
+    const defaultHgTheme: HighGroundThemeId =
+      mapTheme?.highGroundTheme ??
+      getHighGroundThemeForMap(map?.def.map_id ?? gameState?.mapId ?? 'default');
+    if (enableV11 && gameState?.highGroundStructures) {
+      for (const s of Object.values(gameState.highGroundStructures)) {
+        hgEntryMap.set(highGroundKey(s.x, s.y), {
+          x: s.x,
+          y: s.y,
+          theme: s.theme,
+          damageState: s.damageState,
+        });
+      }
+    }
 
     for (let y = 0; y < this.rows; y++) {
       for (let x = 0; x < this.cols; x++) {
@@ -1138,7 +1189,9 @@ export class TerrainBuilder {
         } else if (t === 'grove') {
           groves.push(pos);
         } else if (t === 'rubble') {
-          rubbles.push(pos);
+          if (!hgEntryMap.has(highGroundKey(x, y))) {
+            rubbles.push(pos);
+          }
         } else if (t === 'river') {
           rivers.push(pos);
         } else if (t === 'bridge') {
@@ -1146,7 +1199,10 @@ export class TerrainBuilder {
         } else if (t === 'wall') {
           walls.push(pos);
         } else if (t === 'high_ground') {
-          highGrounds.push(pos);
+          const hk = highGroundKey(x, y);
+          if (enableV11 && !hgEntryMap.has(hk)) {
+            hgEntryMap.set(hk, { x, y, theme: defaultHgTheme, damageState: 'intact' });
+          }
         } else if (t === 'hazard_cable_pit') {
           cablePits.push(pos);
         } else if (t === 'hazard_server_vent') {
@@ -1254,9 +1310,9 @@ export class TerrainBuilder {
       this.buildWallTiles(walls, isNight, enableV11, biome, tileSet);
     }
 
-    // 9. High Ground (+0.32 mezzanine + Blender deck texture + balustrade & stairs)
-    if (highGrounds.length > 0 && enableV11) {
-      this.buildHighGroundTiles(highGrounds, isNight, biome, tileSet);
+    // 9. High Ground v2.1 dual-view Blender buildings (intact, cracked, collapsed rubble)
+    if (hgEntryMap.size > 0 && enableV11) {
+      this.buildHighGroundStructures(Array.from(hgEntryMap.values()), isNight, biome, tileSet);
     }
 
     // 10. Hazards (Blender Cycles hazard tile art + 3D animated sparks/steam/tape/cones/candles)
@@ -2253,150 +2309,187 @@ export class TerrainBuilder {
     }
   }
 
-  private buildHighGroundTiles(
-    tiles: GridPos[],
+  private buildHighGroundStructures(
+    entries: Array<{
+      x: number;
+      y: number;
+      theme: HighGroundThemeId;
+      damageState: HighGroundDamageState;
+    }>,
     isNight: boolean,
     biome: MapBiomeStyle,
     tileSet: 'production' | 'christmas' | 'newyears'
   ): void {
-    const hgTex = this.resolveTileTexture('high_ground', tileSet);
-    const deckGeo = new THREE.BoxGeometry(TILE_SIZE - 0.012, HIGH_GROUND_HEIGHT + 0.16, TILE_SIZE - 0.012);
-    const deckMat = new THREE.MeshStandardMaterial({
-      color: biome.highGroundDeck,
-      roughness: 0.54,
-      metalness: 0.28,
+    const plainBaseTex = this.resolveTileTexture('plain', tileSet);
+    const foundationGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
+    const foundationMat = new THREE.MeshStandardMaterial({
+      color: this.tintBlend(
+        isNight ? '#b8c7df' : '#eef2f7',
+        isNight ? biome.highGroundDeck : '#cbd5e1',
+        0.22
+      ),
+      map: plainBaseTex,
+      roughness: biome.plainRoughness,
+      metalness: biome.plainMetalness,
     });
-    const topLipGeo = new THREE.BoxGeometry(TILE_SIZE - 0.02, 0.032, TILE_SIZE - 0.02);
-    const topLipMat = new THREE.MeshStandardMaterial({
-      color: this.tintBlend(isNight ? '#c8d6eb' : '#ffffff', biome.highGroundDeck, 0.18),
-      map: hgTex,
-      roughness: 0.44,
-      metalness: 0.35,
+    const pedestalGeo = new THREE.BoxGeometry(
+      TILE_SIZE - 0.04,
+      HIGH_GROUND_HEIGHT + 0.12,
+      TILE_SIZE - 0.04
+    );
+    const pedestalMat = new THREE.MeshStandardMaterial({
+      color: this.tintBlend(isNight ? '#1b2638' : '#334155', biome.highGroundDeck, 0.25),
+      roughness: 0.62,
+      metalness: 0.26,
     });
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: biome.ledAccent,
-      transparent: true,
-      opacity: 0.26,
-      roughness: 0.15,
-      metalness: 0.22,
+    const collapsedBaseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
+    const collapsedBaseMat = new THREE.MeshStandardMaterial({
+      color: this.tintBlend(
+        isNight ? '#b8c7df' : '#eef2f7',
+        isNight ? '#334155' : '#94a3b8',
+        0.25
+      ),
+      map: plainBaseTex,
+      roughness: 0.88,
+      metalness: 0.1,
     });
-    const railMetalMat = new THREE.MeshStandardMaterial({
-      color: biome.highGroundRail,
-      roughness: 0.28,
-      metalness: 0.74,
-    });
-    const edgeLedMat = new THREE.MeshBasicMaterial({
-      color: biome.ledAccent,
-      transparent: true,
-      opacity: isNight ? 0.85 : 0.55,
+    const crackBarGeo = new THREE.BoxGeometry(TILE_SIZE - 0.14, 0.04, 0.05);
+    const crackBarMat = new THREE.MeshBasicMaterial({
+      color: '#f59e0b',
       toneMapped: false,
     });
-    const railX = new THREE.BoxGeometry(TILE_SIZE - 0.1, 0.11, 0.032);
-    const railZ = new THREE.BoxGeometry(0.032, 0.11, TILE_SIZE - 0.1);
-    const capX = new THREE.BoxGeometry(TILE_SIZE - 0.08, 0.02, 0.05);
-    const capZ = new THREE.BoxGeometry(0.05, 0.02, TILE_SIZE - 0.08);
-    const edgeX = new THREE.BoxGeometry(TILE_SIZE - 0.06, 0.014, 0.018);
-    const edgeZ = new THREE.BoxGeometry(0.018, 0.014, TILE_SIZE - 0.06);
+    const HG_ISO_BOTTOM_Y = 0.814;
+    const activeEffSize = 1.66;
+    const activeIsoGeo = new THREE.PlaneGeometry(activeEffSize, activeEffSize);
+    // Match PropsBuilder.ts: shift plane up so bottommost opaque pixel (y=0.814) sits at y_local=0
+    activeIsoGeo.translate(0, (HG_ISO_BOTTOM_Y - 0.5) * activeEffSize, 0);
+    const activeTopGeo = new THREE.PlaneGeometry(1.04, 1.04);
+    activeTopGeo.rotateX(-Math.PI / 2);
 
-    const stepGeo = new THREE.BoxGeometry(0.46, 0.075, 0.11);
-    const stepLedGeo = new THREE.BoxGeometry(0.42, 0.014, 0.018);
-    const stepMat = new THREE.MeshStandardMaterial({
-      color: biome.highGroundDeck,
-      roughness: 0.6,
-      metalness: 0.28,
-    });
-    const bollardGeo = new THREE.CylinderGeometry(0.034, 0.04, 0.16, 8);
-    const bollardCapGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.026, 8);
-    const bollardCapMat = new THREE.MeshBasicMaterial({
-      color: biome.ledAccent,
-      toneMapped: false,
-    });
+    const collapsedEffSize = 1.46;
+    const collapsedIsoGeo = new THREE.PlaneGeometry(collapsedEffSize, collapsedEffSize);
+    collapsedIsoGeo.translate(0, (HG_ISO_BOTTOM_Y - 0.5) * collapsedEffSize, 0);
+    const collapsedTopGeo = new THREE.PlaneGeometry(1.02, 1.02);
+    collapsedTopGeo.rotateX(-Math.PI / 2);
 
     this.sharedResources.push(
-      deckGeo,
-      deckMat,
-      topLipGeo,
-      topLipMat,
-      glassMat,
-      railMetalMat,
-      edgeLedMat,
-      railX,
-      railZ,
-      capX,
-      capZ,
-      edgeX,
-      edgeZ,
-      stepGeo,
-      stepLedGeo,
-      stepMat,
-      bollardGeo,
-      bollardCapGeo,
-      bollardCapMat
+      foundationGeo,
+      foundationMat,
+      pedestalGeo,
+      pedestalMat,
+      collapsedBaseGeo,
+      collapsedBaseMat,
+      crackBarGeo,
+      crackBarMat,
+      activeIsoGeo,
+      activeTopGeo,
+      collapsedIsoGeo,
+      collapsedTopGeo
     );
 
-    for (const p of tiles) {
-      const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
-      const deck = new THREE.Mesh(deckGeo, deckMat);
-      deck.position.set(wx, HIGH_GROUND_HEIGHT * 0.5 - 0.08, wz);
-      deck.receiveShadow = true;
-      this.terrainGroup.add(deck);
+    const tint = isNight ? '#d4e0f2' : '#ffffff';
 
-      const lip = new THREE.Mesh(topLipGeo, topLipMat);
-      lip.position.set(wx, HIGH_GROUND_HEIGHT - 0.014, wz);
-      this.terrainGroup.add(lip);
+    for (const entry of entries) {
+      const { wx, wz } = tileToWorld(entry.x, entry.y, this.cols, this.rows);
+      const isCollapsed = entry.damageState === 'collapsed';
+      const spriteBase = `${entry.theme}_${entry.damageState}`;
+      const isoTex = this.loadBlenderTileTexture(`assets/tiles/production/iso_25d/${spriteBase}.webp`);
+      let pedestal: THREE.Mesh | undefined;
+      let crackBar: THREE.Mesh | undefined;
 
-      // Balustrade + handrail + edge LED on lower edges; stepped edge-lit stairs on one passable side
-      let placedRamp = false;
-      const dirs: Array<[number, number, THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry, number, number, number]> = [
-        [0, 1, railX, capX, edgeX, 0, 0.47, 0],
-        [0, -1, railX, capX, edgeX, 0, -0.47, Math.PI],
-        [-1, 0, railZ, capZ, edgeZ, -0.47, 0, Math.PI / 2],
-        [1, 0, railZ, capZ, edgeZ, 0.47, 0, -Math.PI / 2],
-      ];
-      let hasLowerEdge = false;
-      for (const [dx, dy, rGeo, cGeo, eGeo, ox, oz, rotY] of dirs) {
-        const nt = this.effectiveTypes[p.y + dy]?.[p.x + dx];
-        if (nt && nt !== 'high_ground') {
-          hasLowerEdge = true;
-          const led = new THREE.Mesh(eGeo, edgeLedMat);
-          led.position.set(wx + ox, HIGH_GROUND_HEIGHT - 0.002, wz + oz);
-          this.terrainGroup.add(led);
+      if (!isCollapsed) {
+        const foundation = new THREE.Mesh(foundationGeo, foundationMat);
+        foundation.position.set(wx, -0.08, wz);
+        foundation.receiveShadow = true;
+        this.terrainGroup.add(foundation);
 
-          if (!placedRamp && nt !== 'river' && nt !== 'wall') {
-            placedRamp = true;
-            // 3 edge-lit stepped stair treads
-            const stairGrp = new THREE.Group();
-            stairGrp.position.set(wx + dx * 0.48, 0, wz + dy * 0.48);
-            stairGrp.rotation.y = rotY;
-            for (let s = 0; s < 3; s++) {
-              const tread = new THREE.Mesh(stepGeo, stepMat);
-              const sy = HIGH_GROUND_HEIGHT * (0.28 + s * 0.3);
-              const sz = 0.22 - s * 0.095;
-              tread.position.set(0, sy - 0.036, sz);
-              const sLed = new THREE.Mesh(stepLedGeo, edgeLedMat);
-              sLed.position.set(0, sy + 0.002, sz + 0.052);
-              stairGrp.add(tread, sLed);
-            }
-            this.terrainGroup.add(stairGrp);
-          } else {
-            const glass = new THREE.Mesh(rGeo, glassMat);
-            glass.position.set(wx + ox, HIGH_GROUND_HEIGHT + 0.055, wz + oz);
-            const cap = new THREE.Mesh(cGeo, railMetalMat);
-            cap.position.set(wx + ox, HIGH_GROUND_HEIGHT + 0.115, wz + oz);
-            this.terrainGroup.add(glass, cap);
-          }
+        pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
+        pedestal.position.set(wx, HIGH_GROUND_HEIGHT * 0.5 - 0.06, wz);
+        pedestal.receiveShadow = true;
+        this.terrainGroup.add(pedestal);
+
+        if (entry.damageState === 'cracked') {
+          crackBar = new THREE.Mesh(crackBarGeo, crackBarMat);
+          crackBar.position.set(wx, 0.04, wz + 0.45);
+          crackBar.renderOrder = 7;
+          this.terrainGroup.add(crackBar);
         }
+      } else {
+        const base = new THREE.Mesh(collapsedBaseGeo, collapsedBaseMat);
+        base.position.set(wx, -0.08, wz);
+        base.receiveShadow = true;
+        this.terrainGroup.add(base);
       }
 
-      // Corner bollards on mezzanine perimeter tiles
-      if (hasLowerEdge) {
-        for (const [bx, bz] of [[-0.44, -0.44], [0.44, -0.44], [-0.44, 0.44], [0.44, 0.44]]) {
-          const bol = new THREE.Mesh(bollardGeo, railMetalMat);
-          bol.position.set(wx + bx, HIGH_GROUND_HEIGHT + 0.08, wz + bz);
-          const cap = new THREE.Mesh(bollardCapGeo, bollardCapMat);
-          cap.position.set(wx + bx, HIGH_GROUND_HEIGHT + 0.165, wz + bz);
-          this.terrainGroup.add(bol, cap);
-        }
+      const isoPivot = new THREE.Group();
+      const zFrontShift = isCollapsed ? 0.34 : 0.42;
+      isoPivot.position.set(wx, 0.014, wz + zFrontShift);
+      const isoMat = new THREE.MeshBasicMaterial({
+        map: isoTex,
+        color: tint,
+        transparent: true,
+        alphaTest: 0.06,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const isoMesh = new THREE.Mesh(isCollapsed ? collapsedIsoGeo : activeIsoGeo, isoMat);
+      isoMesh.renderOrder = 6;
+      isoPivot.add(isoMesh);
+      this.terrainGroup.add(isoPivot);
+
+      const topMat = new THREE.MeshBasicMaterial({
+        color: tint,
+        transparent: true,
+        alphaTest: 0.06,
+        depthWrite: false,
+      });
+      const topMesh = new THREE.Mesh(isCollapsed ? collapsedTopGeo : activeTopGeo, topMat);
+      topMesh.position.set(wx, isCollapsed ? 0.014 : HIGH_GROUND_HEIGHT + 0.015, wz);
+      topMesh.renderOrder = 4;
+      this.terrainGroup.add(topMesh);
+
+      this.sharedResources.push(isoMat, topMat);
+
+      this.highGroundVisuals.push({
+        key: highGroundKey(entry.x, entry.y),
+        isoPivot,
+        topMesh,
+        pedestal,
+        crackBar,
+        isoMat,
+        topMat,
+        theme: entry.theme,
+        damageState: entry.damageState,
+        topTexBound: false,
+      });
+    }
+
+    this.syncHighGroundCamera(this.lastCameraYaw, this.lastCameraPitch);
+  }
+
+  private syncHighGroundCamera(cameraYaw: number, cameraPitch: number): void {
+    const useTopDown = cameraPitch < 0.22;
+    const tiltX = -Math.max(0, Math.PI / 2 - cameraPitch);
+
+    for (const hg of this.highGroundVisuals) {
+      hg.isoPivot.visible = !useTopDown;
+      hg.topMesh.visible = useTopDown;
+      if (hg.pedestal) {
+        hg.pedestal.visible = useTopDown;
+      }
+      if (hg.crackBar) {
+        hg.crackBar.position.y = useTopDown ? HIGH_GROUND_HEIGHT + 0.025 : 0.04;
+      }
+      if (!useTopDown) {
+        hg.isoPivot.rotation.order = 'YXZ';
+        hg.isoPivot.rotation.y = cameraYaw;
+        hg.isoPivot.rotation.x = tiltX;
+      } else if (!hg.topTexBound) {
+        hg.topTexBound = true;
+        hg.topMat.map = this.loadBlenderTileTexture(
+          `assets/tiles/production/topdown/${hg.theme}_${hg.damageState}.webp`
+        );
+        hg.topMat.needsUpdate = true;
       }
     }
   }
@@ -2842,6 +2935,7 @@ export class TerrainBuilder {
   public updateOverlays(params: {
     reachableTiles: readonly (GridPos | ReachableTileRef)[];
     attackableTiles: readonly GridPos[];
+    demolishableTiles?: readonly GridPos[];
     deployZones: readonly GridPos[];
     hoveredTile: GridPos | null;
     previewPath: readonly GridPos[];
@@ -2851,6 +2945,7 @@ export class TerrainBuilder {
     const {
       reachableTiles,
       attackableTiles,
+      demolishableTiles = [],
       deployZones,
       hoveredTile,
       previewPath,
@@ -2858,7 +2953,7 @@ export class TerrainBuilder {
       viewerPlayer,
     } = params;
 
-    // 1. Tile highlight pads (deploy / reachable / attackable) — only rebuild when these change!
+    // 1. Tile highlight pads (deploy / reachable / attackable / demolish) — only rebuild when these change!
     let tileSig = `${this.builtKey}|${viewerPlayer}|D:${deployZones.length}`;
     for (let i = 0; i < deployZones.length; i++) {
       tileSig += `;${deployZones[i].x},${deployZones[i].y}`;
@@ -2871,6 +2966,10 @@ export class TerrainBuilder {
     tileSig += `|A:${attackableTiles.length}`;
     for (let i = 0; i < attackableTiles.length; i++) {
       tileSig += `;${attackableTiles[i].x},${attackableTiles[i].y}`;
+    }
+    tileSig += `|DM:${demolishableTiles.length}`;
+    for (let i = 0; i < demolishableTiles.length; i++) {
+      tileSig += `;${demolishableTiles[i].x},${demolishableTiles[i].y}`;
     }
 
     if (tileSig !== this.lastTileOverlaysSig) {
@@ -2911,6 +3010,10 @@ export class TerrainBuilder {
 
       for (const at of attackableTiles) {
         addInteriorPad(at.x, at.y, this.overlayAttackMat, 0.8, 0.032);
+      }
+
+      for (const dm of demolishableTiles) {
+        addInteriorPad(dm.x, dm.y, this.overlayDemolishMat, 0.82, 0.036);
       }
     }
 
@@ -3039,7 +3142,12 @@ export class TerrainBuilder {
     return mesh;
   }
 
-  public update(elapsed: number): void {
+  public update(elapsed: number, cameraYaw?: number, cameraPitch?: number): void {
+    if (cameraYaw !== undefined && cameraPitch !== undefined) {
+      this.lastCameraYaw = cameraYaw;
+      this.lastCameraPitch = cameraPitch;
+      this.syncHighGroundCamera(cameraYaw, cameraPitch);
+    }
     const t = this.reducedMotion ? 0 : elapsed;
 
     for (const mat of this.riverShaderMats) {
@@ -3174,6 +3282,7 @@ export class TerrainBuilder {
     this.riftRings = [];
     this.swayTrees = [];
     this.rubbleLeds = [];
+    this.highGroundVisuals = [];
 
     for (const res of this.sharedResources) {
       res.dispose();
@@ -3190,6 +3299,7 @@ export class TerrainBuilder {
     this.overlayReachMat.dispose();
     this.overlayReachFlankMat.dispose();
     this.overlayAttackMat.dispose();
+    this.overlayDemolishMat.dispose();
     this.pathTubeMat.dispose();
     this.pathArrowGeo.dispose();
     this.pathArrowMat.dispose();

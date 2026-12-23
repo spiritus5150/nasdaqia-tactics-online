@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { getSquadModelInfo } from '../core/combat';
 import { assetUrl } from '../core/dataLoader';
+import { shouldShowUnitHighGroundBadge } from '../core/highGround';
 import { isUnitActiveOnBoard } from '../core/movement';
 import type {
   GameState,
@@ -86,6 +87,7 @@ interface UnitVisual {
   modelMeshes: THREE.Mesh[];
   hitCollider: THREE.Mesh;
   badgeSprite: THREE.Sprite;
+  hgBadgeSprite: THREE.Sprite;
   badgeMat: THREE.SpriteMaterial;
   badgeTex: THREE.CanvasTexture;
   bloomMesh: THREE.Mesh | null;
@@ -236,6 +238,7 @@ export class StandeeManager {
   private readonly twoDriveTex: THREE.CanvasTexture;
   private readonly hiddenCutoutTex: THREE.CanvasTexture;
   private readonly starburstTex: THREE.CanvasTexture;
+  private readonly hgBadgeTex: THREE.Texture | null;
   private readonly discShadowGeo = new THREE.PlaneGeometry(0.98, 0.98);
   private readonly sigShadowGeo = new THREE.PlaneGeometry(2.1, 2.1);
   private readonly bloomGeo = new THREE.PlaneGeometry(1.38, 1.38);
@@ -290,6 +293,25 @@ export class StandeeManager {
     this.twoDriveTex = this.makeTwoDriveTex();
     this.hiddenCutoutTex = this.makeHiddenSilhouetteTex();
     this.starburstTex = this.makeStarburstTex();
+    if (typeof document !== 'undefined' && typeof document.createElementNS === 'function') {
+      const tex = this.texLoader.load(
+        assetUrl('assets/tiles/production/icons/high_ground_badge.webp'),
+        (loaded) => {
+          if (this.disposed) {
+            loaded.dispose();
+            return;
+          }
+          loaded.needsUpdate = true;
+          this.onTextureReady?.(loaded);
+        }
+      );
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      this.hgBadgeTex = tex;
+    } else {
+      this.hgBadgeTex = null;
+    }
 
     this.group.add(this.fxGroup);
   }
@@ -409,6 +431,7 @@ export class StandeeManager {
     baseModels: number;
     liveModels: number;
     meshCount: number;
+    highGroundBadgeVisible: boolean;
   }> {
     const out: Array<{
       instanceId: string;
@@ -416,6 +439,7 @@ export class StandeeManager {
       baseModels: number;
       liveModels: number;
       meshCount: number;
+      highGroundBadgeVisible: boolean;
     }> = [];
     for (const v of this.visuals.values()) {
       out.push({
@@ -424,6 +448,7 @@ export class StandeeManager {
         baseModels: v.baseModels,
         liveModels: v.liveModels,
         meshCount: v.modelMeshes.length,
+        highGroundBadgeVisible: v.hgBadgeSprite.visible,
       });
     }
     return out;
@@ -563,6 +588,9 @@ export class StandeeManager {
       vis.lockSprite.visible = isProPilot;
       vis.twoDriveSprite.visible = isHiddenEnemy;
       vis.hyperAuraGroup.visible = unit.isHyperscale && !isHiddenEnemy;
+      vis.hgBadgeSprite.visible = Boolean(
+        shouldShowUnitHighGroundBadge(gameState, unit) && !isHiddenEnemy
+      );
     }
 
     // Remove defeated / shadowbanned / fogged units (with KO pop if alive list lost them)
@@ -733,10 +761,27 @@ export class StandeeManager {
     });
     const badgeSprite = new THREE.Sprite(badgeMat);
     const badgeW = is2x2 ? 1.55 : isGoddess ? 1.15 : 0.96;
-    badgeSprite.scale.set(badgeW, badgeW * (80 / 256), 1);
+    const badgeH = badgeW * (80 / 256);
+    badgeSprite.scale.set(badgeW, badgeH, 1);
     badgeSprite.position.set(0, plinthTopY + (is2x2 ? 0.11 : 0.08), is2x2 ? 0.92 : 0.46);
     badgeSprite.renderOrder = 35;
     root.add(badgeSprite);
+
+    const hgBadgeMat = new THREE.SpriteMaterial({
+      map: this.hgBadgeTex ?? undefined,
+      transparent: true,
+      depthTest: false,
+    });
+    const hgBadgeSprite = new THREE.Sprite(hgBadgeMat);
+    hgBadgeSprite.scale.set(0.30, 0.30, 1);
+    hgBadgeSprite.position.set(
+      0,
+      badgeSprite.position.y + badgeH * 0.5 + 0.15 + 0.055,
+      badgeSprite.position.z
+    );
+    hgBadgeSprite.renderOrder = 38;
+    hgBadgeSprite.visible = false;
+    root.add(hgBadgeSprite);
 
     // Status: Frozen cyan icicles
     const frozenGroup = new THREE.Group();
@@ -823,6 +868,7 @@ export class StandeeManager {
       modelMeshes: [],
       hitCollider,
       badgeSprite,
+      hgBadgeSprite,
       badgeMat,
       badgeTex,
       bloomMesh,
@@ -1652,6 +1698,8 @@ export class StandeeManager {
       const badgeOffset = vis.footprint === '2x2' ? 0.92 : 0.46;
       vis.badgeSprite.position.x = sinYaw * badgeOffset;
       vis.badgeSprite.position.z = cosYaw * badgeOffset;
+      vis.hgBadgeSprite.position.x = sinYaw * badgeOffset;
+      vis.hgBadgeSprite.position.z = cosYaw * badgeOffset;
       if (vis.bloomMesh && vis.bloomMesh.visible && !this.reducedMotion) {
         const s = 0.96 + 0.08 * Math.sin(elapsed * 4.2);
         vis.bloomMesh.scale.set(s, s, 1);
@@ -2091,6 +2139,7 @@ export class StandeeManager {
     this.twoDriveTex.dispose();
     this.hiddenCutoutTex.dispose();
     this.starburstTex.dispose();
+    this.hgBadgeTex?.dispose();
     this.discShadowGeo.dispose();
     this.sigShadowGeo.dispose();
     this.bloomGeo.dispose();

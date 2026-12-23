@@ -14,6 +14,7 @@
  *    cleanly degrade when `rules.enableV11Terrain === false`.
  */
 
+import { HIGH_GROUND_RULES, getHighGroundMoveCost } from './highGround';
 import type {
   ActionErrorCode,
   FlankIndex,
@@ -396,6 +397,7 @@ export function isUnitLockedFromMoving(unit: UnitInstance): boolean {
     (e) =>
       e.remainingTurns > 0 &&
       (e.kind === 'FROZEN' ||
+        e.kind === 'STUNNED' ||
         e.kind === 'NO_MOVE_THIS_TURN' ||
         e.kind === 'PROPILOT_LOCK' ||
         e.kind === 'PROPILOT_365_LOCK')
@@ -404,6 +406,10 @@ export function isUnitLockedFromMoving(unit: UnitInstance): boolean {
 
 export function isUnitFrozen(unit: UnitInstance): boolean {
   return unit.effects.some((e) => e.remainingTurns > 0 && e.kind === 'FROZEN');
+}
+
+export function isUnitStunned(unit: UnitInstance): boolean {
+  return unit.effects.some((e) => e.remainingTurns > 0 && e.kind === 'STUNNED');
 }
 
 export function hasUnitOnTile(
@@ -777,6 +783,20 @@ export function evaluateMoveStep(
     const startOnHighGround = prevTiles.some(
       (pt) => getEffectiveTileType(state, pt.x, pt.y) === 'high_ground'
     );
+    const destOnHighGround = destTiles.some(
+      (dt) => getEffectiveTileType(state, dt.x, dt.y) === 'high_ground'
+    );
+    const hgTransitionCost = getHighGroundMoveCost({
+      fromTile: { type: startOnHighGround ? 'high_ground' : 'plain', isHighGround: startOnHighGround },
+      toTile: { type: destOnHighGround ? 'high_ground' : 'plain', isHighGround: destOnHighGround },
+      baseTileCost: 1,
+      unitSize: unit.footprint,
+      rules: HIGH_GROUND_RULES,
+    });
+    if (startOnHighGround !== destOnHighGround) {
+      terrainCost = Math.max(terrainCost, hgTransitionCost);
+    }
+
     const newlyEntered = destTiles.filter((dt) => !prevSet.has(`${dt.x},${dt.y}`));
     const checkedTiles = newlyEntered.length > 0 ? newlyEntered : destTiles;
 
@@ -784,11 +804,14 @@ export function evaluateMoveStep(
       const tileType = getEffectiveTileType(state, dt.x, dt.y);
       if (!tileType) continue;
       if (tileType === 'high_ground') {
-        const stepCost = startOnHighGround ? 1 : 2;
+        const stepCost = startOnHighGround ? 1 : HIGH_GROUND_RULES.movement.climb_cost_mov;
         if (stepCost > terrainCost) terrainCost = stepCost;
       } else {
         const stats = getEffectiveTerrainStats(state, dt.x, dt.y);
-        const stepCost = stats.movCost ?? 1;
+        const baseCost = stats.movCost ?? 1;
+        const stepCost = startOnHighGround && !destOnHighGround
+          ? Math.max(baseCost, hgTransitionCost)
+          : baseCost;
         if (stepCost > terrainCost) terrainCost = stepCost;
       }
     }
@@ -945,10 +968,18 @@ export function evaluateSignatureBorderCommit(
   let step2Terrain = 1;
   const ignoreTerrain = ignoresTerrainMovPenalty(state, unit, startFlank);
   if (!ignoreTerrain) {
+    const climbCost = HIGH_GROUND_RULES.movement.climb_cost_mov;
+    const exitCost = HIGH_GROUND_RULES.movement.exit_cost_mov;
     const prevTiles = getUnitTilesAt(fromX, fromY, unit);
     const startOnHighGround = prevTiles.some(
       (pt) => getEffectiveTileType(state, pt.x, pt.y) === 'high_ground'
     );
+    const midOnHighGround = midTiles.some(
+      (mt) => getEffectiveTileType(state, mt.x, mt.y) === 'high_ground'
+    );
+    if (startOnHighGround !== midOnHighGround) {
+      step1Terrain = Math.max(step1Terrain, startOnHighGround ? exitCost : climbCost);
+    }
     const col1X = dir > 0 ? midX + 1 : midX;
     for (const cy of [fromY, fromY + 1]) {
       const tt = getEffectiveTileType(state, col1X, cy);
@@ -957,14 +988,18 @@ export function evaluateSignatureBorderCommit(
         tt === 'high_ground'
           ? startOnHighGround
             ? 1
-            : 2
+            : climbCost
           : (getEffectiveTerrainStats(state, col1X, cy).movCost ?? 1);
       if (sc > step1Terrain) step1Terrain = sc;
     }
 
-    const midOnHighGround = midTiles.some(
-      (mt) => getEffectiveTileType(state, mt.x, mt.y) === 'high_ground'
+    const destTiles = getUnitTilesAt(toX, toY, unit);
+    const destOnHighGround = destTiles.some(
+      (dt) => getEffectiveTileType(state, dt.x, dt.y) === 'high_ground'
     );
+    if (midOnHighGround !== destOnHighGround) {
+      step2Terrain = Math.max(step2Terrain, midOnHighGround ? exitCost : climbCost);
+    }
     const col2X = dir > 0 ? toX + 1 : toX;
     for (const cy of [fromY, fromY + 1]) {
       const tt = getEffectiveTileType(state, col2X, cy);
@@ -973,7 +1008,7 @@ export function evaluateSignatureBorderCommit(
         tt === 'high_ground'
           ? midOnHighGround
             ? 1
-            : 2
+            : climbCost
           : (getEffectiveTerrainStats(state, col2X, cy).movCost ?? 1);
       if (sc > step2Terrain) step2Terrain = sc;
     }
@@ -1181,24 +1216,37 @@ export function getLegalMoves(
         let step1Terrain = 1;
         let step2Terrain = 1;
         if (!ignoreTerrain) {
-          const col1X = dx > 0 ? nx + 1 : nx;
-          const col1Top = cy * cols + col1X;
-          const col1Bot = (cy + 1) * cols + col1X;
-          const s1a = isHighGround[col1Top] === 1 ? (curOnHG ? 1 : 2) : tileMovCost[col1Top];
-          const s1b = isHighGround[col1Bot] === 1 ? (curOnHG ? 1 : 2) : tileMovCost[col1Bot];
-          step1Terrain = Math.max(1, s1a, s1b);
-
+          const climbCost = HIGH_GROUND_RULES.movement.climb_cost_mov;
+          const exitCost = HIGH_GROUND_RULES.movement.exit_cost_mov;
           const midOnHG =
             isHighGround[m0] === 1 ||
             isHighGround[m1] === 1 ||
             isHighGround[m2] === 1 ||
             isHighGround[m3] === 1;
+          if (curOnHG !== midOnHG) {
+            step1Terrain = Math.max(step1Terrain, curOnHG ? exitCost : climbCost);
+          }
+          const col1X = dx > 0 ? nx + 1 : nx;
+          const col1Top = cy * cols + col1X;
+          const col1Bot = (cy + 1) * cols + col1X;
+          const s1a = isHighGround[col1Top] === 1 ? (curOnHG ? 1 : climbCost) : tileMovCost[col1Top];
+          const s1b = isHighGround[col1Bot] === 1 ? (curOnHG ? 1 : climbCost) : tileMovCost[col1Bot];
+          step1Terrain = Math.max(step1Terrain, s1a, s1b);
+
+          const commitOnHG =
+            isHighGround[c0] === 1 ||
+            isHighGround[c1] === 1 ||
+            isHighGround[c2] === 1 ||
+            isHighGround[c3] === 1;
+          if (midOnHG !== commitOnHG) {
+            step2Terrain = Math.max(step2Terrain, midOnHG ? exitCost : climbCost);
+          }
           const col2X = dx > 0 ? commitX + 1 : commitX;
           const col2Top = cy * cols + col2X;
           const col2Bot = (cy + 1) * cols + col2X;
-          const s2a = isHighGround[col2Top] === 1 ? (midOnHG ? 1 : 2) : tileMovCost[col2Top];
-          const s2b = isHighGround[col2Bot] === 1 ? (midOnHG ? 1 : 2) : tileMovCost[col2Bot];
-          step2Terrain = Math.max(1, s2a, s2b);
+          const s2a = isHighGround[col2Top] === 1 ? (midOnHG ? 1 : climbCost) : tileMovCost[col2Top];
+          const s2b = isHighGround[col2Bot] === 1 ? (midOnHG ? 1 : climbCost) : tileMovCost[col2Bot];
+          step2Terrain = Math.max(step2Terrain, s2a, s2b);
         }
 
         const commitCost = hasTollWaiver
@@ -1229,8 +1277,16 @@ export function getLegalMoves(
       if (!is2x2) {
         if (passable[nIdx] === 0 || occ[nIdx] === 2) continue;
         if (!ignoreTerrain) {
-          terrainCost =
-            isHighGround[nIdx] === 1 ? (curOnHG ? 1 : 2) : tileMovCost[nIdx];
+          const climbCost = HIGH_GROUND_RULES.movement.climb_cost_mov;
+          const exitCost = HIGH_GROUND_RULES.movement.exit_cost_mov;
+          const destOnHG = isHighGround[nIdx] === 1;
+          if (!curOnHG && destOnHG) {
+            terrainCost = climbCost;
+          } else if (curOnHG && !destOnHG) {
+            terrainCost = Math.max(tileMovCost[nIdx], exitCost);
+          } else {
+            terrainCost = destOnHG ? 1 : tileMovCost[nIdx];
+          }
         }
       } else {
         const i0 = nIdx;
@@ -1250,13 +1306,23 @@ export function getLegalMoves(
           continue;
         }
         if (!ignoreTerrain) {
+          const climbCost = HIGH_GROUND_RULES.movement.climb_cost_mov;
+          const exitCost = HIGH_GROUND_RULES.movement.exit_cost_mov;
+          const destOnHG =
+            isHighGround[i0] === 1 ||
+            isHighGround[i1] === 1 ||
+            isHighGround[i2] === 1 ||
+            isHighGround[i3] === 1;
+          if (curOnHG !== destOnHG) {
+            terrainCost = Math.max(terrainCost, curOnHG ? exitCost : climbCost);
+          }
           const checkCell = (cellX: number, cellY: number, cellIdx: number) => {
             // Only newly entered tiles contribute to step cost
             if (cellX >= cx && cellX <= cx + 1 && cellY >= cy && cellY <= cy + 1) {
               return;
             }
             const sc =
-              isHighGround[cellIdx] === 1 ? (curOnHG ? 1 : 2) : tileMovCost[cellIdx];
+              isHighGround[cellIdx] === 1 ? (curOnHG ? 1 : climbCost) : tileMovCost[cellIdx];
             if (sc > terrainCost) terrainCost = sc;
           };
           checkCell(nx, ny, i0);
@@ -1392,6 +1458,17 @@ export function validateMoveAction(
       ok: false,
       error: 'FROZEN',
       message: `${unit.name} is frozen and cannot move`,
+      cost: 0,
+      path: [],
+      flanksEntered: [],
+      crossesFlank: false,
+    };
+  }
+  if (isUnitStunned(unit)) {
+    return {
+      ok: false,
+      error: 'STUNNED',
+      message: `${unit.name} is stunned and cannot move`,
       cost: 0,
       path: [],
       flanksEntered: [],

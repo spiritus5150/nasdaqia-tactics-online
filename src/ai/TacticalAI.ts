@@ -25,6 +25,8 @@ import {
   getAlphaBotInFlank,
   getAttackableTargets,
   getBuckyInFlank,
+  getDemolishableHighGroundTargets,
+  getEffectiveAttackRange,
   getEffectiveGoddessSkillCost,
   getEffectiveTileType,
   getFlankForX,
@@ -47,6 +49,7 @@ import {
   isUnitActiveOnBoard,
   isUnitFrozen,
   isUnitLockedFromMoving,
+  isUnitStunned,
   manhattanDistance,
   minPosToUnitDistance,
   minUnitDistance,
@@ -55,6 +58,7 @@ import type {
   Action,
   CanonicalGameData,
   CombatForecast,
+  DemolishStructureForecast,
   FlankIndex,
   GameState,
   GridPos,
@@ -270,6 +274,7 @@ function getForecastFromTile(
   // Fast Manhattan bounding-box pre-filter before shallow-cloning viewState.units
   if (!hasCraigy) {
     const uPad = unit.footprint === '2x2' ? 1 : 0;
+    const effMax = getEffectiveAttackRange(viewState, unit).max + (viewState.rules.enableV11Terrain ? 1 : 0);
     let anyInRange = false;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -277,7 +282,7 @@ function getForecastFromTile(
       const dx = Math.max(0, Math.max(e.x - (toX + uPad), toX - (e.x + ePad)));
       const dy = Math.max(0, Math.max(e.y - (toY + uPad), toY - (e.y + ePad)));
       const d = dx + dy;
-      if (d >= unit.rangeMin && d <= unit.rangeMax) {
+      if (d >= unit.rangeMin && d <= effMax) {
         anyInRange = true;
         break;
       }
@@ -289,6 +294,7 @@ function getForecastFromTile(
 
   const vState = makeVirtualUnitState(viewState, unit, toX, toY, tilesMoved);
   const vUnit = vState.units[unit.instanceId];
+  const vEffRange = getEffectiveAttackRange(vState, vUnit);
 
   let best: CombatForecast | null = null;
   let bestScore = Number.NEGATIVE_INFINITY;
@@ -296,7 +302,7 @@ function getForecastFromTile(
 
   for (const e of enemies) {
     const d = minUnitDistance(vUnit, e);
-    const inRange = d >= vUnit.rangeMin && d <= vUnit.rangeMax;
+    const inRange = d >= vEffRange.min && d <= vEffRange.max;
     if (!inRange) {
       if (!hasCraigy) continue;
       // Fast check against friendly Craigy range 2
@@ -332,14 +338,15 @@ function estimateIncomingThreat(
   let threat = 0;
   const tiles = getFootprintTiles(pos.x, pos.y, footprint);
   for (const e of enemies) {
-    if (isUnitFrozen(e)) continue;
+    if (isUnitFrozen(e) || isUnitStunned(e)) continue;
     let minDist = 999;
     for (const pt of tiles) {
       const d = minPosToUnitDistance(pt, e);
       if (d < minDist) minDist = d;
     }
-    const effRange = e.rangeMax + (e.roleCategory === 'goddess' ? e.mov : Math.min(e.mov, 5));
-    if (minDist <= e.rangeMax) {
+    const eMaxRange = getEffectiveAttackRange(viewState, e).max;
+    const effRange = eMaxRange + (e.roleCategory === 'goddess' ? e.mov : Math.min(e.mov, 5));
+    if (minDist <= eMaxRange) {
       // Immediate range threat
       const info = getSquadModelInfo(e);
       threat += Math.max(3, e.atk * info.atkMultiplier * 0.9);
@@ -1478,6 +1485,44 @@ function chooseSkillOrTransformAction(
   return null;
 }
 
+function scoreDemolishForecast(
+  _viewState: GameState,
+  player: PlayerId,
+  fc: DemolishStructureForecast,
+  difficulty: AIDifficulty
+): number {
+  if (!fc.canDemolish || !fc.structure) return Number.NEGATIVE_INFINITY;
+  const enemyOccupants = fc.unitsOnTile.filter((u) => u.owner !== player);
+  if (enemyOccupants.length === 0) return Number.NEGATIVE_INFINITY;
+  const friendlyGoddess = fc.unitsOnTile.some(
+    (u) => u.owner === player && u.roleCategory === 'goddess'
+  );
+  if (friendlyGoddess) return Number.NEGATIVE_INFINITY;
+
+  const enemyValueSum = enemyOccupants.reduce((acc, u) => acc + getUnitValue(u), 0);
+  if (fc.willCollapse) {
+    let score = 45 + enemyValueSum * 0.65;
+    for (const pen of fc.fallPreview) {
+      const target = fc.unitsOnTile.find((u) => u.instanceId === pen.unitId);
+      if (!target) continue;
+      if (target.owner !== player) {
+        if (pen.ko && target.roleCategory === 'goddess') score += 120;
+        else if (pen.ko) score += 35;
+        else score += 10;
+      } else {
+        score -= pen.ko ? 40 : 12;
+      }
+    }
+    return difficulty === 'easy' ? score * 0.6 : score;
+  }
+
+  let score = 24 + enemyValueSum * 0.4;
+  if (fc.unitsOnTile.some((u) => u.owner === player)) {
+    score -= 10;
+  }
+  return difficulty === 'easy' ? score * 0.55 : score;
+}
+
 // ---------------------------------------------------------------------------
 // Core Turn Decision Engine
 // ---------------------------------------------------------------------------
@@ -1525,6 +1570,21 @@ function pickBestActionUnsafe(
           score: sc + 200,
         });
       }
+      for (const dfc of getDemolishableHighGroundTargets(viewState, unit.instanceId)) {
+        const sc = scoreDemolishForecast(viewState, player, dfc, difficulty);
+        if (sc > 0) {
+          freeAttacks.push({
+            action: {
+              type: 'DEMOLISH_HIGH_GROUND',
+              player,
+              attackerId: unit.instanceId,
+              targetX: dfc.x,
+              targetY: dfc.y,
+            },
+            score: sc + 200,
+          });
+        }
+      }
     }
     if (freeAttacks.length > 0) {
       freeAttacks.sort((a, b) => b.score - a.score);
@@ -1569,6 +1629,7 @@ function pickBestActionUnsafe(
     if (!checkUnitAttackCostOk(realState, player, unit)) continue;
     if (canUnitAttackCheck(viewState, unit) !== null) continue;
     const targets = getAttackableTargets(viewState, unit.instanceId);
+    const directTargetIds = new Set(targets.map((fc) => fc.targetId));
     for (const fc of targets) {
       const target = viewState.units[fc.targetId];
       if (!target) continue;
@@ -1580,6 +1641,24 @@ function pickBestActionUnsafe(
       }
       attackCandidates.push({
         action: { type: 'ATTACK', player, attackerId: unit.instanceId, targetId: target.instanceId },
+        score: sc,
+      });
+    }
+    for (const dfc of getDemolishableHighGroundTargets(viewState, unit.instanceId)) {
+      let sc = scoreDemolishForecast(viewState, player, dfc, difficulty);
+      if (sc <= 0) continue;
+      const blockedEnemy = dfc.unitsOnTile.some(
+        (u) => u.owner !== player && !directTargetIds.has(u.instanceId)
+      );
+      if (blockedEnemy) sc += 10;
+      attackCandidates.push({
+        action: {
+          type: 'DEMOLISH_HIGH_GROUND',
+          player,
+          attackerId: unit.instanceId,
+          targetX: dfc.x,
+          targetY: dfc.y,
+        },
         score: sc,
       });
     }
@@ -1606,6 +1685,10 @@ function pickBestActionUnsafe(
         if (!t) continue;
         const asc = scoreAttackForecast(viewState, player, unit, t, fc, difficulty);
         if (asc > stationaryBestAttack) stationaryBestAttack = asc;
+      }
+      for (const dfc of getDemolishableHighGroundTargets(viewState, unit.instanceId)) {
+        const dsc = scoreDemolishForecast(viewState, player, dfc, difficulty);
+        if (dsc > stationaryBestAttack) stationaryBestAttack = dsc;
       }
     }
 
@@ -1829,6 +1912,16 @@ function pickBestActionUnsafe(
             if (distToTarget >= Math.max(2, unit.rangeMax - 1)) {
               score += 2.8;
             }
+          }
+        } else if (stationaryBestAttack <= 0 && viewState.rules.enableV11Terrain) {
+          const vState = makeVirtualUnitState(viewState, unit, sm.x, sm.y, sm.tilesMoved);
+          let bestDemo = 0;
+          for (const dfc of getDemolishableHighGroundTargets(vState, unit.instanceId)) {
+            const dsc = scoreDemolishForecast(vState, player, dfc, difficulty);
+            if (dsc > bestDemo) bestDemo = dsc;
+          }
+          if (bestDemo > 0) {
+            score += 18 + bestDemo * (isEliteDifficulty(difficulty) ? 1.0 : 0.75);
           }
         }
       }

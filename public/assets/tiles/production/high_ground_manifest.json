@@ -1,0 +1,239 @@
+{
+  "pack_id": "nasdaqia-high-ground-v2.1",
+  "schema_version": "2.1.0",
+  "title": "Nasdaqia Tactics Online \u2014 High-Ground v2.0 Upgrade Kit",
+  "engine": "Blender 3.4.1 (Cycles CPU, Filmic Medium High Contrast, Production 15-tile lighting rig)",
+  "format": "webp_rgba_512x512",
+  "rules_file": "high_ground_rules.json",
+  "mechanics_module": "highGroundMechanics.js",
+  "blend_source": "blend/nasdaqia_high_ground_v2.0.blend",
+  "preview_sheet": "previews/nasdaqia_high_ground_v2_sheet.png",
+  "cameras": {
+    "iso_25d": {
+      "type": "ORTHO",
+      "ortho_scale": 3.42,
+      "azimuth_deg": 45.0,
+      "elevation_deg": 34.0,
+      "target": [
+        0.0,
+        0.0,
+        0.08
+      ]
+    },
+    "topdown": {
+      "type": "ORTHO",
+      "ortho_scale": 2.24,
+      "location": [
+        0.0,
+        0.0,
+        12.0
+      ]
+    }
+  },
+  "board_theme_mapping": {
+    "standard_nasdaqia": "hg_office",
+    "tech_cloud_fab": "hg_datacenter",
+    "diamond_hands_ipo": "hg_retail"
+  },
+  "damage_state_map": {
+    "2": "intact",
+    "1": "cracked",
+    "0": "collapsed"
+  },
+  "themes": [
+    {
+      "theme_id": "hg_office",
+      "label": "Corporate Office",
+      "board_mapping": "Standard Nasdaqia boards",
+      "description": "Small glass-and-concrete corporate office with accessible front stairs and parapet roof deck.",
+      "states": {
+        "intact": {
+          "sprite_key": "hg_office_intact",
+          "iso_25d": "iso_25d/hg_office_intact.webp",
+          "topdown": "topdown/hg_office_intact.webp",
+          "dimensions": [
+            512,
+            512
+          ],
+          "anchor_point": [
+            0.5,
+            0.56
+          ],
+          "effective_tile_type": "high_ground",
+          "passable_low_cover": false,
+          "structure_hp": 2
+        },
+        "cracked": {
+          "sprite_key": "hg_office_cracked",
+          "iso_25d": "iso_25d/hg_office_cracked.webp",
+          "topdown": "topdown/hg_office_cracked.webp",
+          "dimensions": [
+            512,
+            512
+          ],
+          "anchor_point": [
+            0.5,
+            0.56
+          ],
+          "effective_tile_type": "high_ground",
+          "passable_low_cover": false,
+          "structure_hp": 1
+        },
+        "collapsed": {
+          "sprite_key": "hg_office_collapsed",
+          "iso_25d": "iso_25d/hg_office_collapsed.webp",
+          "topdown": "topdown/hg_office_collapsed.webp",
+          "dimensions": [
+            512,
+            512
+          ],
+          "anchor_point": [
+            0.5,
+            0.5
+          ],
+          "effective_tile_type": "rubble",
+          "passable_low_cover": true,
+          "structure_hp": 0
+        }
+      }
+    },
+    {
+      "theme_id": "hg_datacenter",
+      "label": "Data Center Server Building",
+      "board_mapping": "Tech / cloud / fab boards",
+      "description": "Dark charcoal server rack bunker with cyan/amber LED bays, cooling shroud, and yellow safety rails.",
+      "states": {
+        "intact": {
+          "sprite_key": "hg_datacenter_intact",
+          "iso_25d": "iso_25d/hg_datacenter_intact.webp",
+          "topdown": "topdown/hg_datacenter_intact.webp",
+          "dimensions": [
+            512,
+            512
+          ],
+          "anchor_point": [
+            0.5,
+            0.56
+          ],
+          "effective_tile_type": "high_ground",
+          "passable_low_cover": false,
+          "structure_hp": 2
+        },
+        "cracked": {
+          "sprite_key": "hg_datacenter_cracked",
+          "iso_25d": "iso_25d/hg_datacenter_cracked.webp",
+          "topdown": "topdown/hg_datacenter_cracked.webp",
+          "dimensions": [
+            512,
+            512
+          ],
+          "anchor_point": [
+            0.5,
+            0.56
+          ],
+          "effective_tile_type": "high_ground",
+          "passable_low_cover": false,
+          "structure_hp": 1
+        },
+        "collapsed": {
+          "sprite_key": "hg_datacenter_collapsed",
+          "iso_25d": "iso_25d/hg_datacenter_collapsed.webp",
+          "topdown": "topdown/hg_datacenter_collapsed.webp",
+          "dimensions": [
+            512,
+            512
+          ],
+          "anchor_point": [
+            0.5,
+            0.5
+          ],
+          "effective_tile_type": "rubble",
+          "passable_low_cover": true,
+          "structure_hp": 0
+        }
+      }
+    },
+    {
+      "theme_id": "hg_retail",
+      "label": "Diamond Hands Retail Kiosk",
+      "board_mapping": "Diamond Hands IPO boards",
+      "description": "Modern retro-retail strip mall kiosk with crimson canopy awning, power-ring fascia, and diamond roof inlay.",
+      "states": {
+        "intact": {
+          "sprite_key": "hg_retail_intact",
+          "iso_25d": "iso_25d/hg_retail_intact.webp",
+          "topdown": "topdown/hg_retail_intact.webp",
+          "dimensions": [
+            512,
+            512
+          ],
+          "anchor_point": [
+            0.5,
+            0.56
+          ],
+          "effective_tile_type": "high_ground",
+          "passable_low_cover": false,
+          "structure_hp": 2
+        },
+        "cracked": {
+          "sprite_key": "hg_retail_cracked",
+          "iso_25d": "iso_25d/hg_retail_cracked.webp",
+          "topdown": "topdown/hg_retail_cracked.webp",
+          "dimensions": [
+            512,
+            512
+          ],
+          "anchor_point": [
+            0.5,
+            0.56
+          ],
+          "effective_tile_type": "high_ground",
+          "passable_low_cover": false,
+          "structure_hp": 1
+        },
+        "collapsed": {
+          "sprite_key": "hg_retail_collapsed",
+          "iso_25d": "iso_25d/hg_retail_collapsed.webp",
+          "topdown": "topdown/hg_retail_collapsed.webp",
+          "dimensions": [
+            512,
+            512
+          ],
+          "anchor_point": [
+            0.5,
+            0.5
+          ],
+          "effective_tile_type": "rubble",
+          "passable_low_cover": true,
+          "structure_hp": 0
+        }
+      }
+    }
+  ],
+  "ui_badge": {
+    "id": "high_ground_badge",
+    "webp": "icons/high_ground_badge.webp",
+    "png": "icons/high_ground_badge.png",
+    "dimensions": [
+      128,
+      128
+    ],
+    "transparent": true,
+    "palette": {
+      "background": "#0B2D52",
+      "emblem": "#f59e0b"
+    },
+    "recommended_render_size_px": [
+      18,
+      24
+    ],
+    "anchor": "bottom_center",
+    "offset_above_unit_hp_bar_px": 6,
+    "z_index_hint": "above_hp_bar_never_obscure_standee_base",
+    "preview": "previews/nasdaqia_high_ground_v2_1_badge_preview.png"
+  },
+  "previews": {
+    "contact_sheet": "previews/nasdaqia_high_ground_v2_sheet.png",
+    "badge_preview": "previews/nasdaqia_high_ground_v2_1_badge_preview.png"
+  }
+}

@@ -873,6 +873,7 @@ export type ActiveEffectKind =
   | 'PROPILOT_LOCK'
   | 'PROPILOT_365_LOCK'
   | 'FROZEN'
+  | 'STUNNED'
   | 'SLOW_MOV'
   | 'NO_MOVE_THIS_TURN'
   | 'HIJACKED'
@@ -1064,7 +1065,26 @@ export type BattleEventType =
   | 'PASSIVE_TRIGGER'
   | 'EFFECT_APPLIED'
   | 'EFFECT_EXPIRED'
+  | 'STRUCTURE_DAMAGED'
+  | 'STRUCTURE_COLLAPSED'
   | 'MATCH_END';
+
+export type HighGroundThemeId = 'hg_office' | 'hg_datacenter' | 'hg_retail';
+export type HighGroundDamageState = 'intact' | 'cracked' | 'collapsed';
+
+export interface HighGroundStructureState {
+  id: string;
+  x: number;
+  y: number;
+  theme: HighGroundThemeId;
+  structureHp: number;
+  maxStructureHp: number;
+  damageState: HighGroundDamageState;
+  spriteKey: string;
+  type: 'high_ground' | 'rubble';
+  isHighGround: boolean;
+  passableLowCover: boolean;
+}
 
 export interface BattleEvent {
   seq: number;
@@ -1109,6 +1129,8 @@ export interface GameState {
   flankColumns: [[number, number], [number, number], [number, number]];
   /** Row-major `[y][x]` effective gameplay tile grid */
   tiles: TileType[][];
+  /** Tracked High-Ground v2.1 building HP/damage states keyed by `"x,y"`. */
+  highGroundStructures?: Record<string, HighGroundStructureState>;
   round: number;
   roundCap: number;
   closingBellStartRound: number;
@@ -1138,6 +1160,13 @@ export type Action =
   | { type: 'CONFIRM_DEPLOY'; player: PlayerId }
   | { type: 'MOVE'; player?: PlayerId; unitId: string; toX: number; toY: number; path?: GridPos[] }
   | { type: 'ATTACK'; player?: PlayerId; attackerId: string; targetId: string }
+  | {
+      type: 'DEMOLISH_HIGH_GROUND';
+      player?: PlayerId;
+      attackerId: string;
+      targetX: number;
+      targetY: number;
+    }
   | {
       type: 'USE_SKILL';
       player?: PlayerId;
@@ -1187,6 +1216,9 @@ export type ActionErrorCode =
   | 'UNIT_ALREADY_ATTACKED'
   | 'UNIT_CANNOT_MOVE'
   | 'FROZEN'
+  | 'STUNNED'
+  | 'HIGH_GROUND_TARGET_BLOCKED'
+  | 'NOT_ACTIVE_HIGH_GROUND'
   | 'OUT_OF_RANGE'
   | 'LINE_OF_SIGHT_BLOCKED'
   | 'TARGET_CONCEALED'
@@ -1225,6 +1257,7 @@ export interface CombatForecast {
   terrainDefBonus: number;
   terrainHitPenaltyPct: number;
   highGroundModifierPct: number;
+  highGroundRangeBonus?: number;
   losBlocked: boolean;
   modifiers: string[];
 }

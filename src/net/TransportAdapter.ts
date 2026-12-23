@@ -330,6 +330,13 @@ function validateActionShape(value: unknown): value is Action {
         isNonEmptyString(value.attackerId, 64) &&
         isNonEmptyString(value.targetId, 64)
       );
+    case 'DEMOLISH_HIGH_GROUND':
+      return (
+        (value.player === undefined || isPlayerId(value.player)) &&
+        isNonEmptyString(value.attackerId, 64) &&
+        isFiniteNonNegInt(value.targetX) &&
+        isFiniteNonNegInt(value.targetY)
+      );
     case 'USE_SKILL':
       return (
         (value.player === undefined || isPlayerId(value.player)) &&

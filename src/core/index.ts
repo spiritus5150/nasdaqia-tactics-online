@@ -6,6 +6,7 @@ export * from './types';
 export * from './dataLoader';
 export * from './marketFeed';
 export * from './rng';
+export * from './highGround';
 export * from './movement';
 export * from './fow';
 export * from './combat';

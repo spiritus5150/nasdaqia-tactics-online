@@ -99,6 +99,7 @@ export interface MapThemeEntry {
   weatherAccent: string;
   accentColor?: string;
   tileSet?: 'production' | 'christmas' | 'newyears';
+  highGroundTheme?: 'hg_office' | 'hg_datacenter' | 'hg_retail';
   seasonal?: string;
 }
 
@@ -190,6 +191,7 @@ export interface BoardCanvasProps {
   hoveredTile?: GridPos | null;
   reachableTiles?: readonly (GridPos | ReachableTileRef)[];
   attackableTiles?: readonly GridPos[];
+  demolishableTiles?: readonly GridPos[];
   deployZones?: readonly GridPos[];
   pendingDeployUnit?: PendingDeployUnit | null;
   previewPath?: readonly GridPos[];
@@ -254,6 +256,7 @@ export interface BoardSceneState {
   hoveredTile: GridPos | null;
   reachableTiles: readonly (GridPos | ReachableTileRef)[];
   attackableTiles: readonly GridPos[];
+  demolishableTiles?: readonly GridPos[];
   deployZones: readonly GridPos[];
   pendingDeployUnit: PendingDeployUnit | null;
   previewPath: readonly GridPos[];

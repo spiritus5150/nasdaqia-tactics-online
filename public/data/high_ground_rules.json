@@ -1,0 +1,141 @@
+{
+  "schema_version": "2.1.0",
+  "feature": "high_ground_v2",
+  "title": "Nasdaqia Tactics Online \u2014 High-Ground v2.0 Rules",
+  "theme_function": "Small climbable themed buildings/structures matching the board. Acts as a barrier to go around if the player chooses not to climb.",
+  "movement": {
+    "climb_cost_mov": 2,
+    "exit_cost_mov": 2,
+    "applies_to_sizes": [
+      "1x1",
+      "2x2"
+    ],
+    "climb_replaces_base_tile_cost": true,
+    "exit_replaces_base_tile_cost": true
+  },
+  "offense_from_high_ground": {
+    "bonus_range": 1,
+    "bonus_hit_pct": 5,
+    "qualifying_unit_types": [
+      "long_range",
+      "special_forces",
+      "siege"
+    ],
+    "min_base_range_qualifies": 2
+  },
+  "targeting_high_ground_units": {
+    "allowed_attacker_types": [
+      "long_range",
+      "special_forces",
+      "siege",
+      "signature"
+    ],
+    "standard_melee_can_target_directly": false
+  },
+  "demolition": {
+    "max_structure_hp": 2,
+    "hits_to_cracked": 1,
+    "hits_to_collapse": 2,
+    "ground_units_can_attack_structure": true,
+    "state_on_full_hp": "intact",
+    "state_on_damaged": "cracked",
+    "state_on_zero_hp": "collapsed",
+    "collapsed_tile_type": "rubble",
+    "collapsed_passable_low_cover": true,
+    "collapsed_blocks_climb_rules": true
+  },
+  "collapse_fall_penalty": {
+    "fall_damage_pct": 0.35,
+    "damage_basis": "max_hp",
+    "damage_rounding": "round",
+    "minimum_damage_if_alive": 1,
+    "apply_stun_turns": 1,
+    "cannot_counter_turns": 1,
+    "replaces_legacy_one_third_hp_drop": true,
+    "instant_kill_below_one_third_hp": false
+  },
+  "vision_and_cover": {
+    "fog_of_war_vision_bonus_manhattan": 1,
+    "clear_overlooks_adjacent_cover": true
+  },
+  "board_theme_defaults": {
+    "standard_nasdaqia": "hg_office",
+    "tech_cloud_fab": "hg_datacenter",
+    "diamond_hands_ipo": "hg_retail"
+  },
+  "board_allocation_guide": {
+    "design_principle": "Use high ground sparingly so boards feel tactically distinct. Open/flat maps with 0 high-ground tiles are intentional and valid.",
+    "tiers": {
+      "none": {
+        "count_range": [
+          0,
+          0
+        ],
+        "intent": "Open/flat skirmish maps \u2014 pure maneuvering, cover corridors, and line play with zero elevation mechanics."
+      },
+      "few": {
+        "count_range": [
+          1,
+          2
+        ],
+        "intent": "Standard tactical boards \u2014 1\u20132 focal vantage buildings to contest or demolish without crowding lanes."
+      },
+      "vertical": {
+        "count_range": [
+          3,
+          4
+        ],
+        "intent": "Vertical / rooftop-focused boards \u2014 multiple climbable structures supporting sniper nests and coordinated demolition."
+      }
+    },
+    "archetype_recommendations": {
+      "small_board": {
+        "recommended_tier": "none_or_few",
+        "range": [
+          0,
+          1
+        ],
+        "notes": "0 for fast brawls; max 1 central/flank building."
+      },
+      "medium_board": {
+        "recommended_tier": "few",
+        "range": [
+          0,
+          2
+        ],
+        "notes": "0 on flat lanes, 1\u20132 on balanced corporate/tech boards."
+      },
+      "large_board": {
+        "recommended_tier": "few_or_vertical",
+        "range": [
+          2,
+          4
+        ],
+        "notes": "2 standard; 3\u20134 only on designated vertical/rooftop maps."
+      },
+      "diamond_hands_ipo": {
+        "recommended_tier": "few_or_vertical",
+        "range": [
+          0,
+          3
+        ],
+        "theme": "hg_retail",
+        "notes": "0 on open meme-rush boards; 1\u20132 typical; 3 max on strip-mall vertical variants."
+      }
+    }
+  },
+  "ui_badge": {
+    "show_when_states": [
+      "intact",
+      "cracked"
+    ],
+    "hide_when_states": [
+      "collapsed"
+    ],
+    "hide_on_flat_terrain": true,
+    "recommended_display_px": 20,
+    "min_display_px": 18,
+    "max_display_px": 24,
+    "anchor": "top_center_above_hp_bar"
+  }
+}

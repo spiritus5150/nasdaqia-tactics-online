@@ -286,6 +286,11 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
             HG {forecast.highGroundModifierPct > 0 ? `+${forecast.highGroundModifierPct}%` : `${forecast.highGroundModifierPct}%`}
           </span>
         )}
+        {(forecast.highGroundRangeBonus ?? 0) > 0 && (
+          <span className="pill pill-warn">
+            HG +{forecast.highGroundRangeBonus} RNG
+          </span>
+        )}
         {hasFlankToll && (
           <span className="pill pill-warn">FLANK TOLL</span>
         )}
@@ -300,9 +305,15 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
       </div>
 
       {!forecast.canAttack && (
-        <div className="pill pill-danger" style={{ whiteSpace: 'normal' }}>
-          Cannot attack: {forecast.reason?.replace(/_/g, ' ') ?? 'OUT OF RANGE'}
-        </div>
+        forecast.reason === 'HIGH_GROUND_TARGET_BLOCKED' ? (
+          <div className="pill pill-warn" style={{ whiteSpace: 'normal' }} data-testid="hg-melee-blocked-banner">
+            HIGH GROUND — MELEE BLOCKED · CLICK TO DEMOLISH BUILDING
+          </div>
+        ) : (
+          <div className="pill pill-danger" style={{ whiteSpace: 'normal' }}>
+            Cannot attack: {forecast.reason?.replace(/_/g, ' ') ?? 'OUT OF RANGE'}
+          </div>
+        )
       )}
     </aside>
   );

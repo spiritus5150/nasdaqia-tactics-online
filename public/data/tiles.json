@@ -139,20 +139,20 @@
     },
     "high_ground": {
       "ascii": "^",
-      "in_world_name": "High Ground / Rooftop Deck / Elevated Server Rack",
+      "in_world_name": "High Ground / Climbable Building / Rooftop Deck",
       "tier": "v1.1_extension",
       "mov_cost_1x1": 2,
-      "mov_cost_stepping_down": 1,
+      "mov_cost_stepping_down": 2,
       "passable_2x2": true,
-      "passable_2x2_note": "Yes (any 1 tile makes step 2 MOV climbing up)",
+      "passable_2x2_note": "Yes (2 MOV to climb onto or exit off active high ground for 1x1 and 2x2 units)",
       "cover_def_bonus": 1,
-      "cover_note": "+1 DEF vs. lower elevation",
-      "ranged_hit_mod_pct": 10,
-      "hit_mod_note": "+10% Hit for Ranged/SF attacking lower tiles; -10% Hit vs. incoming melee from below",
+      "cover_note": "+1 DEF vs. lower elevation; melee units must demolish building (2 Structure HP)",
+      "ranged_hit_mod_pct": 5,
+      "hit_mod_note": "Ranged/SF/Siege (or range >= 2) firing FROM high ground get +1 Range & +5% Hit; only Long-Range, SF, Siege, or Signatures can directly attack units on active high ground. 2-Hit Demolition: Hit 1 cracked (1 HP), Hit 2 collapses to rubble (35% max HP fall damage + 1 turn Stun/No-Counter).",
       "hp_or_hype_effect": null,
       "line_of_sight": "clear_overlooks_adjacent_cover",
       "fog_interaction": "+1 bonus Manhattan vision radius in Forecast of War.",
-      "surface_palette": "Raised +8px architectural mezzanine (#334155) with beveled stair ramps, glass balustrade, and subtle pale slate highlight (#64748b) along top edge."
+      "surface_palette": "Themed small climbable Blender structures (hg_office / hg_datacenter / hg_retail) with intact, cracked, and collapsed rubble states plus floating gold double-chevron elevation badge."
     },
     "flank_border": {
       "ascii": "|",

@@ -28,6 +28,7 @@ export const ACTION_TYPE_CODES: Readonly<Record<Action['type'], number>> = {
   UNDO_MOVE: 0x0c,
   END_TURN: 0x0d,
   FORFEIT: 0x0e,
+  DEMOLISH_HIGH_GROUND: 0x0f,
 };
 
 const CODE_TO_ACTION_TYPE: Readonly<Record<number, Action['type']>> = Object.fromEntries(
@@ -286,6 +287,18 @@ export function computeStateHash(state: GameState): string {
     h.updateStr(';');
   }
 
+  // Hash High-Ground v2.1 building HP/damage states
+  const hgMap = state.highGroundStructures;
+  if (hgMap) {
+    const hgKeys = Object.keys(hgMap).sort();
+    h.updateStr(`HG:${hgKeys.length};`);
+    for (let i = 0; i < hgKeys.length; i++) {
+      const k = hgKeys[i];
+      const s = hgMap[k];
+      h.updateStr(`${k}:${s.structureHp}:${s.damageState};`);
+    }
+  }
+
   // Summarize events in O(1) to keep reducer strictly O(live state)
   const last = state.events.length > 0 ? state.events[state.events.length - 1] : null;
   h.updateStr(`E:${state.events.length};`);
@@ -369,6 +382,11 @@ export function encodeActionPacket(
     case 'ATTACK':
       unitSlot = options?.unitSlot ?? hashIdToByte(action.attackerId);
       param = hashIdToUint16(action.targetId);
+      break;
+    case 'DEMOLISH_HIGH_GROUND':
+      unitSlot = options?.unitSlot ?? hashIdToByte(action.attackerId);
+      targetX = action.targetX;
+      targetY = action.targetY;
       break;
     case 'USE_SKILL':
       unitSlot = options?.unitSlot ?? hashIdToByte(action.actorId);

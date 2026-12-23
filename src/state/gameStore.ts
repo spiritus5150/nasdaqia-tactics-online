@@ -40,6 +40,7 @@ import {
   getActiveLimitedTimeBoards,
   getAttackableTargets,
   getCurrentQuarterSeasonId,
+  getDemolishableHighGroundTargets,
   getFavoriteGoddess,
   getFlankForUnitPos,
   getLegalMoves,
@@ -78,6 +79,7 @@ import type {
   BattleEvent,
   CanonicalGameData,
   CombatForecast,
+  DemolishStructureForecast,
   FlankIndex,
   GameState,
   GridPos,
@@ -571,6 +573,8 @@ export interface GameStoreValue {
   setPendingDeployUnitId: (id: string | null) => void;
   targetingSkill: TargetingSkillState | null;
   setTargetingSkill: (t: TargetingSkillState | null) => void;
+  demolishMode: boolean;
+  toggleDemolishMode: () => void;
   unitSheetState: 0 | 1 | 2;
   setUnitSheetState: (s: 0 | 1 | 2) => void;
   unitDockCollapsed: boolean;
@@ -587,9 +591,12 @@ export interface GameStoreValue {
   reachableMoves: ReturnType<typeof getLegalMoves>;
   attackableTargetIds: Set<string>;
   attackableTiles: GridPos[];
+  demolishableTargets: DemolishStructureForecast[];
+  demolishableTiles: GridPos[];
   skillTargetTiles: { allyTiles: GridPos[]; enemyTiles: GridPos[] };
   deployZones: GridPos[];
   activeForecast: CombatForecast | null;
+  hoveredDemolishForecast: DemolishStructureForecast | null;
   boardEvents: BoardVisualEvent[];
 
   // Actions
@@ -954,6 +961,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [hoveredScreenPos, setHoveredScreenPos] = useState<{ x: number; y: number } | null>(null);
   const [pendingDeployUnitId, setPendingDeployUnitId] = useState<string | null>(null);
   const [targetingSkill, setTargetingSkill] = useState<TargetingSkillState | null>(null);
+  const [demolishMode, setDemolishMode] = useState(false);
   const [unitSheetState, setUnitSheetState] = useState<0 | 1 | 2>(0);
   const [unitDockCollapsed, setUnitDockCollapsed] = useState(false);
   const [rightRailOpen, setRightRailOpen] = useState(true);
@@ -965,6 +973,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   selectedUnitIdRef.current = selectedUnitId;
   const targetingSkillRef = useRef<TargetingSkillState | null>(null);
   targetingSkillRef.current = targetingSkill;
+  const demolishModeRef = useRef(false);
+  demolishModeRef.current = demolishMode;
   const hoveredTileRef = useRef<GridPos | null>(null);
   hoveredTileRef.current = hoveredTile;
   const prewarmedKeyRef = useRef<string>('');
@@ -2799,11 +2809,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const p = evt.pos ?? unitPos(evt.targetId);
           const dmgVal = evt.value ?? 0;
           if (p) {
+            const isFall = /fall damage/i.test(evt.message);
             emitBoardEvent({
               kind: 'popup',
               to: p,
-              text: evt.isTrueDamage ? `-${dmgVal} TRUE` : `-${dmgVal}`,
-              color: evt.isTrueDamage ? '#fde047' : '#ff4d6a',
+              text: isFall ? `-${dmgVal} FALL · STUN` : evt.isTrueDamage ? `-${dmgVal} TRUE` : `-${dmgVal}`,
+              color: isFall ? '#f59e0b' : evt.isTrueDamage ? '#fde047' : '#ff4d6a',
             });
           }
           audioEngine.playSfx('sfx_atk_siege', { volume: 0.78 });
@@ -2830,6 +2841,29 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             });
           }
           audioEngine.playSfx('sfx_ui_invalid', { volume: 0.65 });
+          pushToast(evt.message, 'warn');
+        } else if (evt.type === 'STRUCTURE_DAMAGED') {
+          if (evt.pos) {
+            emitBoardEvent({
+              kind: 'popup',
+              to: evt.pos,
+              text: `CRACKED (${evt.value ?? 1}/${evt.secondaryValue ?? 2} HP)`,
+              color: '#f59e0b',
+            });
+          }
+          audioEngine.playSfx('sfx_atk_siege', { volume: 0.85 });
+          pushToast(evt.message, 'warn');
+        } else if (evt.type === 'STRUCTURE_COLLAPSED') {
+          if (evt.pos) {
+            emitBoardEvent({
+              kind: 'popup',
+              to: evt.pos,
+              text: 'COLLAPSED!',
+              color: '#fb7185',
+            });
+          }
+          audioEngine.playSfx('sfx_hit_crit', { volume: 0.9 });
+          audioEngine.playSfx('sfx_atk_siege', { volume: 0.85 });
           pushToast(evt.message, 'warn');
         } else if (evt.type === 'HEAL') {
           const p = evt.pos ?? unitPos(evt.targetId);
@@ -3517,8 +3551,23 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 isUnitVisibleToPlayer(res.state, effectiveViewer, sel))));
         if (!stillValid) {
           setSelectedUnitId(null);
+          setDemolishMode(false);
           setUnitSheetState(0);
         }
+      }
+
+      if (
+        demolishModeRef.current &&
+        (res.state.phase !== 'PLAYING' ||
+          res.state.activePlayer !== prev.activePlayer ||
+          action.type === 'END_TURN' ||
+          action.type === 'UNDO_MOVE' ||
+          action.type === 'MOVE' ||
+          action.type === 'ATTACK' ||
+          action.type === 'DEMOLISH_HIGH_GROUND' ||
+          action.type === 'USE_SKILL')
+      ) {
+        setDemolishMode(false);
       }
 
       if (targetingSkillRef.current) {
@@ -3530,6 +3579,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           action.type === 'UNDO_MOVE' ||
           action.type === 'MOVE' ||
           action.type === 'ATTACK' ||
+          action.type === 'DEMOLISH_HIGH_GROUND' ||
           (action.type === 'USE_SKILL' &&
             action.actorId === curTarget.actorId &&
             action.skillId === curTarget.skillId) ||
@@ -4505,6 +4555,39 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return out;
   }, [attackableTargets, gameState]);
 
+  const toggleDemolishMode = useCallback(() => {
+    setDemolishMode((v) => !v);
+  }, []);
+
+  const demolishableTargets = useMemo<DemolishStructureForecast[]>(() => {
+    if (
+      !gameState ||
+      !selectedUnit ||
+      gameState.phase !== 'PLAYING' ||
+      selectedUnit.owner !== gameState.activePlayer ||
+      selectedUnit.hasAttackedThisTurn ||
+      selectedUnit.hasActivatedThisTurn ||
+      targetingSkill !== null
+    ) {
+      return [];
+    }
+    return getDemolishableHighGroundTargets(gameState, selectedUnit.instanceId);
+  }, [gameState, selectedUnit, targetingSkill]);
+
+  const demolishableTiles = useMemo<GridPos[]>(() => {
+    if (!gameState || !selectedUnit || demolishableTargets.length === 0) return [];
+    if (demolishMode) {
+      return demolishableTargets.map((d) => ({ x: d.x, y: d.y }));
+    }
+    return demolishableTargets
+      .filter((d) =>
+        d.unitsOnTile.some(
+          (u) => u.owner !== selectedUnit.owner && !attackableTargetIds.has(u.instanceId)
+        )
+      )
+      .map((d) => ({ x: d.x, y: d.y }));
+  }, [attackableTargetIds, demolishMode, demolishableTargets, gameState, selectedUnit]);
+
   const skillTargetTiles = useMemo<{ allyTiles: GridPos[]; enemyTiles: GridPos[] }>(() => {
     if (!gameState || !targetingSkill || !targetingSkill.canCast || gameState.phase !== 'PLAYING') {
       return { allyTiles: [], enemyTiles: [] };
@@ -4663,6 +4746,44 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     viewerPlayer,
   ]);
 
+  const hoveredDemolishForecast = useMemo<DemolishStructureForecast | null>(() => {
+    if (
+      !gameState ||
+      !selectedUnit ||
+      !hoveredTile ||
+      gameState.phase !== 'PLAYING' ||
+      targetingSkill !== null ||
+      overlayBusy ||
+      privacyCurtainOpen ||
+      activeDrawer !== null ||
+      helpOpen ||
+      selectedUnit.owner !== gameState.activePlayer ||
+      demolishableTargets.length === 0
+    ) {
+      return null;
+    }
+    const match = demolishableTargets.find(
+      (d) => d.x === hoveredTile.x && d.y === hoveredTile.y
+    );
+    if (!match) return null;
+    if (demolishMode || activeForecast?.reason === 'HIGH_GROUND_TARGET_BLOCKED') {
+      return match;
+    }
+    return null;
+  }, [
+    activeDrawer,
+    activeForecast?.reason,
+    demolishMode,
+    demolishableTargets,
+    gameState,
+    helpOpen,
+    hoveredTile,
+    overlayBusy,
+    privacyCurtainOpen,
+    selectedUnit,
+    targetingSkill,
+  ]);
+
   // --- Board Interaction Handlers ---
   const handleUnitClick = useCallback(
     (unitId: string, pos: GridPos) => {
@@ -4799,14 +4920,50 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         });
         if (res.ok) {
           setSelectedUnitId(null);
+          setDemolishMode(false);
           setHoveredTile(null, null);
           if (isMobile) setUnitSheetState(0);
         }
         return;
       }
 
+      // Demolish high-ground building when clicking a blocked enemy standing on it
+      if (selectedUnitId && demolishableTargets.length > 0) {
+        const clickedUnit = st.units[unitId];
+        if (clickedUnit && clickedUnit.owner !== st.activePlayer) {
+          const hit = demolishableTargets.find((d) => {
+            if (clickedUnit.footprint === '2x2') {
+              return (
+                d.x >= clickedUnit.x &&
+                d.x <= clickedUnit.x + 1 &&
+                d.y >= clickedUnit.y &&
+                d.y <= clickedUnit.y + 1
+              );
+            }
+            return d.x === clickedUnit.x && d.y === clickedUnit.y;
+          });
+          if (hit) {
+            const res = dispatchAction({
+              type: 'DEMOLISH_HIGH_GROUND',
+              player: st.activePlayer,
+              attackerId: selectedUnitId,
+              targetX: hit.x,
+              targetY: hit.y,
+            });
+            if (res.ok) {
+              setSelectedUnitId(null);
+              setDemolishMode(false);
+              setHoveredTile(null, null);
+              if (isMobile) setUnitSheetState(0);
+            }
+            return;
+          }
+        }
+      }
+
       // Otherwise select / inspect unit
       setSelectedUnitId(unitId);
+      setDemolishMode(false);
       if (!isMobile) {
         hoveredTileRef.current = pos;
         setHoveredTileState(pos);
@@ -4819,7 +4976,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setUnitSheetState(1);
       }
     },
-    [attackableTargetIds, dispatchAction, isMobile, matchMode, pushToast, selectedUnitId, setHoveredTile, targetingSkill, viewerPlayer]
+    [attackableTargetIds, demolishableTargets, dispatchAction, isMobile, matchMode, pushToast, selectedUnitId, setHoveredTile, targetingSkill, viewerPlayer]
   );
 
   const handleTileClick = useCallback(
@@ -4883,6 +5040,27 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         return;
       }
 
+      // Demolish high-ground building when demolishMode is active
+      if (selectedUnitId && demolishMode) {
+        const hit = demolishableTargets.find((d) => d.x === pos.x && d.y === pos.y);
+        if (hit) {
+          const res = dispatchAction({
+            type: 'DEMOLISH_HIGH_GROUND',
+            player: st.activePlayer,
+            attackerId: selectedUnitId,
+            targetX: hit.x,
+            targetY: hit.y,
+          });
+          if (res.ok) {
+            setDemolishMode(false);
+            setSelectedUnitId(null);
+            setHoveredTile(null, null);
+            if (isMobile) setUnitSheetState(0);
+          }
+          return;
+        }
+      }
+
       // Move selected unit to reachable tile
       if (selectedUnitId) {
         const moveMatch = reachableMoves.find((m) => m.x === pos.x && m.y === pos.y);
@@ -4902,12 +5080,13 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // Empty tile tap deselects & auto-dismisses mobile unit sheet
       setSelectedUnitId(null);
       setTargetingSkill(null);
+      setDemolishMode(false);
       if (isMobile) {
         setUnitSheetState(0);
         setHoveredTile(null, null);
       }
     },
-    [dispatchAction, isMobile, matchMode, pendingDeployUnitId, pushToast, reachableMoves, selectedUnitId, setHoveredTile, targetingSkill, viewerPlayer]
+    [demolishMode, demolishableTargets, dispatchAction, isMobile, matchMode, pendingDeployUnitId, pushToast, reachableMoves, selectedUnitId, setHoveredTile, targetingSkill, viewerPlayer]
   );
 
   // --- Action Shortcuts ---
@@ -5459,6 +5638,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setPendingDeployUnitId,
       targetingSkill,
       setTargetingSkill,
+      demolishMode,
+      toggleDemolishMode,
       unitSheetState,
       setUnitSheetState,
       unitDockCollapsed,
@@ -5473,9 +5654,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       reachableMoves,
       attackableTargetIds,
       attackableTiles,
+      demolishableTargets,
+      demolishableTiles,
       skillTargetTiles,
       deployZones,
       activeForecast,
+      hoveredDemolishForecast,
       boardEvents,
       dispatchAction,
       handleTileClick,
@@ -5595,6 +5779,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setHoveredTile,
       pendingDeployUnitId,
       targetingSkill,
+      demolishMode,
+      toggleDemolishMode,
       unitSheetState,
       unitDockCollapsed,
       rightRailOpen,
@@ -5605,9 +5791,12 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       reachableMoves,
       attackableTargetIds,
       attackableTiles,
+      demolishableTargets,
+      demolishableTiles,
       skillTargetTiles,
       deployZones,
       activeForecast,
+      hoveredDemolishForecast,
       boardEvents,
       dispatchAction,
       handleTileClick,

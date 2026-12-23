@@ -24,6 +24,7 @@ import {
   isEliteOrLeader,
   isNonEliteTargetable,
   isUnitActiveOnBoard,
+  isUnitStunned,
 } from './movement';
 import { nextInt, sampleWithoutReplacement } from './rng';
 import type { RngCursor } from './rng';
@@ -36,6 +37,7 @@ import type {
   GameState,
   GoddessSkillDef,
   GridPos,
+  HighGroundStructureState,
   PlayerId,
   UnitInstance,
 } from './types';
@@ -174,6 +176,11 @@ export function cloneGameState(state: GameState): GameState {
       [...state.flankColumns[2]] as [number, number],
     ],
     tiles: state.tiles.map((row) => [...row]),
+    highGroundStructures: state.highGroundStructures
+      ? (Object.fromEntries(
+          Object.entries(state.highGroundStructures).map(([k, v]) => [k, { ...v }])
+        ) as Record<string, HighGroundStructureState>)
+      : undefined,
     players: {
       p1: {
         ...state.players.p1,
@@ -930,6 +937,9 @@ export function executeSkill(
   const actor = draft.units[ctx.actorId];
   if (!actor || !isUnitActiveOnBoard(actor)) {
     return { ok: false, error: 'INVALID_UNIT', message: 'Skill actor is invalid or defeated.' };
+  }
+  if (isUnitStunned(actor)) {
+    return { ok: false, error: 'STUNNED', message: `${actor.name} is stunned and cannot act.` };
   }
   const player = draft.players[actor.owner];
   const oppId = getOpponent(actor.owner);

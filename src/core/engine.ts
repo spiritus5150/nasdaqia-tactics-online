@@ -10,9 +10,17 @@
  *   TC-DEATH, TC-SIG, TC-ASHA, TC-COL, TC-MOS, TC-SUN, TC-UNDO, TC-DET)
  */
 
-import { forecastCombat, resolveCombatRoll } from './combat';
+import { forecastCombat, forecastDemolishStructure, resolveCombatRoll } from './combat';
 import { parseMapGrid } from './dataLoader';
 import { getVisibleEnemyIds } from './fow';
+import {
+  HIGH_GROUND_RULES,
+  applyStructureHit,
+  buildInitialHighGroundStructures,
+  getHighGroundStructureAt,
+  highGroundKey,
+  toHighGroundUnitAdapter,
+} from './highGround';
 import { lockMarketState, getGoddessMarketModifier } from './marketFeed';
 import {
   findNearestOpenPassableTile,
@@ -60,6 +68,8 @@ import type {
   GameState,
   GoddessDef,
   GridPos,
+  HighGroundDamageState,
+  HighGroundThemeId,
   MapDef,
   MarketState,
   MatchRules,
@@ -451,6 +461,11 @@ export function createInitialState(options: CreateMatchOptions): GameState {
       [...parsedMap.flankColumns[2]] as [number, number],
     ],
     tiles: parsedMap.tiles.map((row) => row.map((t) => t.type)),
+    highGroundStructures: buildInitialHighGroundStructures(
+      mapDef.map_id,
+      parsedMap.tiles.map((row) => row.map((t) => t.type)),
+      enableV11Terrain
+    ),
     round: 1,
     roundCap: tierCfg.round_cap,
     closingBellStartRound: tierCfg.closing_bell_start_round,
@@ -1533,6 +1548,151 @@ export function applyAction(
           killerId: draftAttacker.instanceId,
           isActiveCombatOrSkill: true,
         });
+      }
+
+      return commit(draft, batch);
+    }
+
+    case 'DEMOLISH_HIGH_GROUND': {
+      if (prevState.phase !== 'PLAYING') {
+        return failAction(prevState, 'WRONG_PHASE', 'Match is not in PLAYING phase.');
+      }
+      if (actorPlayer !== prevState.activePlayer) {
+        return failAction(prevState, 'WRONG_PLAYER', 'Not your turn.');
+      }
+      if (prevState.players[actorPlayer].proPilotPromptPending) {
+        return failAction(prevState, 'PROPILOT_PENDING', 'Resolve ProPilot prompt before demolishing.');
+      }
+      const attacker = prevState.units[action.attackerId];
+      if (!attacker || !isUnitActiveOnBoard(attacker) || attacker.owner !== actorPlayer) {
+        return failAction(prevState, 'INVALID_UNIT', 'Attacker not valid or not owned by active player.');
+      }
+
+      const fc = forecastDemolishStructure(prevState, action.attackerId, action.targetX, action.targetY);
+      if (!fc.canDemolish) {
+        return failAction(
+          prevState,
+          fc.reason ?? 'NOT_ACTIVE_HIGH_GROUND',
+          `Demolition illegal: ${fc.reason ?? 'NOT_ACTIVE_HIGH_GROUND'}`
+        );
+      }
+
+      const startFlank = getUnitPrimaryFlank(attacker, prevState.flankColumns);
+      const antitrustActive = isActiveEffectPresent(prevState, 'ANTITRUST_LAWSUIT');
+      const needsCp = !attacker.hasMovedThisTurn || antitrustActive;
+      if (needsCp && prevState.players[actorPlayer].flankCp[startFlank] < 1) {
+        return failAction(prevState, 'INSUFFICIENT_CP', `No CP remaining in flank ${startFlank}.`);
+      }
+
+      const draft = cloneGameState(prevState);
+      const batch: BattleEvent[] = [];
+      const draftAttacker = draft.units[action.attackerId];
+      const pState = draft.players[actorPlayer];
+
+      if (needsCp) {
+        pState.flankCp[startFlank] -= 1;
+      }
+      draftAttacker.hasAttackedThisTurn = true;
+      draftAttacker.hasActivatedThisTurn = true;
+      pState.hasActedThisTurn = true;
+      lockPendingUndo(draft, 'UNDO_LOCKED_AFTER_ACTION');
+
+      if (!draft.highGroundStructures) {
+        draft.highGroundStructures = {};
+      }
+      const currentStruct = getHighGroundStructureAt(draft, action.targetX, action.targetY)!;
+      const unitsOnTile = Object.values(draft.units).filter(
+        (u) =>
+          isUnitActiveOnBoard(u) &&
+          getUnitTiles(u).some((t) => t.x === action.targetX && t.y === action.targetY)
+      );
+      const result = applyStructureHit({
+        tile: currentStruct,
+        hits: 1,
+        unitsOnTile: unitsOnTile.map(toHighGroundUnitAdapter),
+        rules: HIGH_GROUND_RULES,
+      });
+
+      const updatedStruct = {
+        ...currentStruct,
+        structureHp: result.tile.structureHp,
+        maxStructureHp: result.tile.maxStructureHp,
+        damageState: result.tile.damageState as HighGroundDamageState,
+        theme: (result.tile.theme ?? currentStruct.theme) as HighGroundThemeId,
+        spriteKey: result.tile.spriteKey,
+        type: (result.tile.type === 'rubble' ? 'rubble' : 'high_ground') as 'high_ground' | 'rubble',
+        isHighGround: result.tile.isHighGround,
+        passableLowCover: result.tile.passableLowCover,
+      };
+      draft.highGroundStructures[highGroundKey(action.targetX, action.targetY)] = updatedStruct;
+
+      if (!result.collapsed) {
+        emitEvent(draft, batch, {
+          type: 'STRUCTURE_DAMAGED',
+          player: actorPlayer,
+          actorId: draftAttacker.instanceId,
+          pos: { x: action.targetX, y: action.targetY },
+          value: updatedStruct.structureHp,
+          secondaryValue: updatedStruct.maxStructureHp,
+          message: `${draftAttacker.name} cracked the high-ground building (${updatedStruct.structureHp}/${updatedStruct.maxStructureHp} HP left).`,
+        });
+      } else {
+        draft.tiles[action.targetY][action.targetX] = 'rubble';
+        emitEvent(draft, batch, {
+          type: 'STRUCTURE_COLLAPSED',
+          player: actorPlayer,
+          actorId: draftAttacker.instanceId,
+          pos: { x: action.targetX, y: action.targetY },
+          value: 0,
+          secondaryValue: updatedStruct.maxStructureHp,
+          message: `${draftAttacker.name} demolished the high-ground building into rubble!`,
+        });
+
+        const collapsedDeadIds: string[] = [];
+        for (const pen of result.fallPenalties) {
+          if (!pen.unitId) continue;
+          const u = draft.units[pen.unitId];
+          if (!u || !isUnitActiveOnBoard(u)) continue;
+          u.hp = Math.max(0, u.hp - pen.damage);
+          if (u.owner !== actorPlayer) {
+            pState.totalDamageDealt += pen.damage;
+          }
+          emitEvent(draft, batch, {
+            type: 'DAMAGE',
+            player: actorPlayer,
+            actorId: draftAttacker.instanceId,
+            targetId: u.instanceId,
+            pos: { x: action.targetX, y: action.targetY },
+            value: pen.damage,
+            isTrueDamage: true,
+            message: `${u.name} took ${pen.damage} fall damage from the collapse!`,
+          });
+          if (pen.ko || u.hp <= 0) {
+            collapsedDeadIds.push(u.instanceId);
+          } else if (pen.stunnedTurns > 0) {
+            u.effects.push({
+              id: `eff_hg_stun_${draft.actionSeq}_${u.instanceId}`,
+              kind: 'STUNNED',
+              sourcePlayer: actorPlayer,
+              sourceUnitId: draftAttacker.instanceId,
+              targetScope: 'unit',
+              targetUnitId: u.instanceId,
+              remainingTurns: pen.stunnedTurns,
+              expiresAt: 'end_of_enemy_turn',
+              metadata: {
+                cannotCounterTurns: pen.cannotCounterTurns,
+                source: 'high_ground_collapse',
+              },
+            });
+          }
+        }
+        if (collapsedDeadIds.length > 0) {
+          processSimultaneousDeaths(draft, batch, {
+            killerId: draftAttacker.instanceId,
+            isActiveCombatOrSkill: true,
+            explicitDeadIds: collapsedDeadIds,
+          });
+        }
       }
 
       return commit(draft, batch);

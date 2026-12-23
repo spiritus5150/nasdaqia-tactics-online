@@ -768,6 +768,7 @@ export class BoardScene {
     this.terrainBuilder.updateOverlays({
       reachableTiles: next.reachableTiles,
       attackableTiles: next.attackableTiles,
+      demolishableTiles: next.demolishableTiles ?? [],
       deployZones: next.deployZones,
       hoveredTile: next.hoveredTile,
       previewPath: next.previewPath,
@@ -1083,7 +1084,7 @@ export class BoardScene {
     }
 
     this.propsBuilder.update(dt, this.elapsed, yaw, pitch);
-    this.terrainBuilder.update(this.elapsed);
+    this.terrainBuilder.update(this.elapsed, yaw, pitch);
     this.standeeManager.update(dt, this.elapsed, yaw, pitch);
     this.fogOverlay.update(dt, this.elapsed);
     this.weatherShaders.update(dt, this.elapsed);

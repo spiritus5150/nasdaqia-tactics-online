@@ -14,6 +14,7 @@
  * - Server-safe state sanitizer `getVisibleState(state, viewer)`.
  */
 
+import { isTileActiveHighGround } from './highGround';
 import {
   getEffectiveTerrainStats,
   getEffectiveTileType,
@@ -42,7 +43,7 @@ export function getUnitVisionRadius(state: GameState, unit: UnitInstance): numbe
 
   if (state.rules.enableV11Terrain) {
     const onHighGround = getUnitTiles(unit).some(
-      (t) => getEffectiveTileType(state, t.x, t.y) === 'high_ground'
+      (t) => isTileActiveHighGround(state, t.x, t.y)
     );
     if (onHighGround) {
       radius += 1;

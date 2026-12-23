@@ -301,31 +301,33 @@ describe('Canon-vs-Prototype regressions, v1.1+ terrain, marketFeed, FoW, packet
   // 2. v1.1+ Terrain Extensions & Classic Core-7 Degradation
   // -------------------------------------------------------------------------
   describe('v1.1+ terrain extensions & Core-7 degradation', () => {
-    it('high_ground: climb=2, down=1, +1 DEF vs lower, +10% Ranged down, -10% melee from below, +1 FoW vision', () => {
+    it('high_ground v2.1: climb=2, exit=2, HG-to-HG=1, +1 DEF vs lower, +1 Range/+5% Hit ranged down, melee blocked, +1 FoW vision', () => {
       const state = makeSandboxState({ p1Faction: 'Appla', p2Faction: 'Micro', plainBoard: true, fogOfWarActive: true });
       state.tiles[10][8] = 'high_ground';
       const shooter = addUnit(state, 'p1', 'APP-RNG-1', 'shooter', 8, 10);
       const lowTarget = addUnit(state, 'p2', 'MIC-SOL-1', 'low_t', 8, 8);
       const lowMelee = addUnit(state, 'p2', 'MIC-SOL-1', 'low_m', 8, 9);
 
-      // Movement climb = 2 onto unoccupied high_ground, step down = 1
+      // Movement climb = 2, exit = 2, HG-to-HG = 1
       state.tiles[10][7] = 'high_ground';
       const climber = addUnit(state, 'p2', 'MIC-SOL-1', 'climber', 6, 10);
       expect(validateMoveAction(state, climber, 7, 10).cost).toBe(2);
-      expect(validateMoveAction(state, shooter, 8, 11).cost).toBe(1);
+      expect(validateMoveAction(state, shooter, 8, 11).cost).toBe(2);
+      expect(validateMoveAction(state, shooter, 7, 10).cost).toBe(1);
 
-      // Ranged shooting downward gets +10% Hit
+      // Ranged shooting downward gets +1 Range and +5% Hit
       const fcDown = forecastCombat(state, shooter.instanceId, lowTarget.instanceId);
-      expect(fcDown.highGroundModifierPct).toBe(10);
-      expect(fcDown.hitPct).toBe(90);
+      expect(fcDown.highGroundModifierPct).toBe(5);
+      expect(fcDown.highGroundRangeBonus).toBe(1);
+      expect(fcDown.hitPct).toBe(85);
 
-      // Melee attacking upward suffers -10% Hit and faces +1 DEF
+      // Standard melee cannot directly attack an active high-ground defender (must demolish building)
       const fcUp = forecastCombat(state, lowMelee.instanceId, shooter.instanceId);
-      expect(fcUp.highGroundModifierPct).toBe(-10);
+      expect(fcUp.canAttack).toBe(false);
+      expect(fcUp.reason).toBe('HIGH_GROUND_TARGET_BLOCKED');
       expect(fcUp.terrainDefBonus).toBe(1);
-      expect(fcUp.hitPct).toBe(70);
 
-      // Vision radius boosted +1 on high_ground
+      // Vision radius boosted +1 on active high_ground
       expect(getUnitVisionRadius(state, shooter)).toBe(4);
     });
 

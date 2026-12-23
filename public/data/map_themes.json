@@ -49,7 +49,8 @@
         "prop_streetlight"
       ],
       "weatherAccent": "sun_motes",
-      "accentColor": "#14b8a6"
+      "accentColor": "#14b8a6",
+      "highGroundTheme": "hg_datacenter"
     },
     "small_data_center_bridges": {
       "mapId": "small_data_center_bridges",
@@ -86,7 +87,8 @@
         "prop_streetlight"
       ],
       "weatherAccent": "cooling_mist",
-      "accentColor": "#0ea5e9"
+      "accentColor": "#0ea5e9",
+      "highGroundTheme": "hg_datacenter"
     },
     "small_garage_startup": {
       "mapId": "small_garage_startup",
@@ -125,7 +127,8 @@
         "prop_streetlight"
       ],
       "weatherAccent": "dust_motes",
-      "accentColor": "#f59e0b"
+      "accentColor": "#f59e0b",
+      "highGroundTheme": "hg_retail"
     },
     "medium_ipo_trading_floor": {
       "mapId": "medium_ipo_trading_floor",
@@ -162,7 +165,8 @@
         "prop_streetlight"
       ],
       "weatherAccent": "ticker_confetti",
-      "accentColor": "#fbbf24"
+      "accentColor": "#fbbf24",
+      "highGroundTheme": "hg_retail"
     },
     "medium_antitrust_canyon": {
       "mapId": "medium_antitrust_canyon",
@@ -200,7 +204,8 @@
         "prop_streetlight"
       ],
       "weatherAccent": "canyon_mist",
-      "accentColor": "#d97706"
+      "accentColor": "#d97706",
+      "highGroundTheme": "hg_office"
     },
     "medium_cloud_campus": {
       "mapId": "medium_cloud_campus",
@@ -239,7 +244,8 @@
         "prop_streetlight"
       ],
       "weatherAccent": "cloud_drift",
-      "accentColor": "#10b981"
+      "accentColor": "#10b981",
+      "highGroundTheme": "hg_datacenter"
     },
     "medium_holiday_exchange": {
       "mapId": "medium_holiday_exchange",
@@ -280,7 +286,8 @@
         "xmas_prop_snowbank"
       ],
       "weatherAccent": "holiday_snow",
-      "accentColor": "#f59e0b"
+      "accentColor": "#f59e0b",
+      "highGroundTheme": "hg_office"
     },
     "medium_new_years_2027": {
       "mapId": "medium_new_years_2027",
@@ -322,7 +329,8 @@
         "nye_prop_marquee_2027"
       ],
       "weatherAccent": "new_years_confetti",
-      "accentColor": "#f7c468"
+      "accentColor": "#f7c468",
+      "highGroundTheme": "hg_office"
     },
     "large_wall_street_corridor": {
       "mapId": "large_wall_street_corridor",
@@ -362,7 +370,8 @@
         "prop_streetlight"
       ],
       "weatherAccent": "canyon_rain_streaks",
-      "accentColor": "#eab308"
+      "accentColor": "#eab308",
+      "highGroundTheme": "hg_office"
     },
     "large_fab_foundry": {
       "mapId": "large_fab_foundry",
@@ -401,7 +410,8 @@
         "prop_streetlight"
       ],
       "weatherAccent": "volcanic_steam",
-      "accentColor": "#f97316"
+      "accentColor": "#f97316",
+      "highGroundTheme": "hg_datacenter"
     },
     "large_metaverse_plaza": {
       "mapId": "large_metaverse_plaza",
@@ -439,7 +449,8 @@
         "prop_streetlight"
       ],
       "weatherAccent": "glitch_wire_motes",
-      "accentColor": "#e879f9"
+      "accentColor": "#e879f9",
+      "highGroundTheme": "hg_datacenter"
     }
   }
 }

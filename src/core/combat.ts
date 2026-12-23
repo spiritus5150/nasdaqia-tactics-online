@@ -23,7 +23,17 @@
  *   / Volatility Rift +10%, Crit 1.5x rounded
  */
 
-import { hasLineOfSight, isUnitVisibleToPlayer } from './fow';
+import { hasLineOfSight, isTileVisibleToPlayer, isUnitVisibleToPlayer } from './fow';
+import {
+  HIGH_GROUND_RULES,
+  canUnitTargetHighGroundDefender,
+  computeCollapseFallPenalty,
+  getHighGroundOffenseForUnit,
+  getHighGroundStructureAt,
+  isTileActiveHighGround,
+  toHighGroundUnitAdapter,
+  type CollapseFallPenaltyResult,
+} from './highGround';
 import { getGoddessMarketModifier } from './marketFeed';
 import {
   getEffectiveTerrainStats,
@@ -35,6 +45,7 @@ import {
   isEliteOrLeader,
   isUnitActiveOnBoard,
   isUnitFrozen,
+  isUnitStunned,
   manhattanDistance,
   minUnitDistance,
 } from './movement';
@@ -46,6 +57,7 @@ import type {
   FlankIndex,
   GameState,
   GridPos,
+  HighGroundStructureState,
   PlayerId,
   UnitInstance,
 } from './types';
@@ -510,6 +522,20 @@ export function computeEffectiveStats(
 // Attack Legality & Combat Forecast
 // ---------------------------------------------------------------------------
 
+export function getEffectiveAttackRange(
+  state: GameState,
+  attacker: UnitInstance
+): { min: number; max: number; highGroundBonusRange: number } {
+  const bonusRange = state.rules.enableV11Terrain
+    ? getHighGroundOffenseForUnit(state, attacker).bonusRange
+    : 0;
+  return {
+    min: attacker.rangeMin,
+    max: attacker.rangeMax + bonusRange,
+    highGroundBonusRange: bonusRange,
+  };
+}
+
 export function canUnitAttackCheck(
   state: GameState,
   attacker: UnitInstance
@@ -519,6 +545,7 @@ export function canUnitAttackCheck(
     return 'UNIT_ALREADY_ATTACKED';
   }
   if (isUnitFrozen(attacker)) return 'FROZEN';
+  if (isUnitStunned(attacker)) return 'STUNNED';
 
   // Sundy — Don't Be Evil blocks ALL attacks for both players
   if (state.globalEffects.some((e) => e.kind === 'DONT_BE_EVIL' && e.remainingTurns > 0)) {
@@ -562,6 +589,7 @@ export function forecastCombat(
     terrainDefBonus: 0,
     terrainHitPenaltyPct: 0,
     highGroundModifierPct: 0,
+    highGroundRangeBonus: 0,
     losBlocked,
     modifiers: [reason],
   });
@@ -583,10 +611,11 @@ export function forecastCombat(
 
   const atkBlockReason = canUnitAttackCheck(state, attacker);
   const skyTagActive = hasFriendlyCraigySkyTagOnTarget(state, attacker, target);
+  const effectiveRange = getEffectiveAttackRange(state, attacker);
 
   // Range check (bypassed by Craigy SkyTag for Long Distance & Siege in Craigy's flank)
   const inRange =
-    skyTagActive || (distance >= attacker.rangeMin && distance <= attacker.rangeMax);
+    skyTagActive || (distance >= effectiveRange.min && distance <= effectiveRange.max);
 
   // FoW visibility check (SkyTag also reveals target)
   const visible =
@@ -608,9 +637,20 @@ export function forecastCombat(
 
   const atkHigh = getUnitHighGround(state, attacker);
   const defHigh = getUnitHighGround(state, target);
+  const hgOffense = state.rules.enableV11Terrain
+    ? getHighGroundOffenseForUnit(state, attacker)
+    : { bonusRange: 0, bonusHitPct: 0, visionBonus: 0, clearOverlooksAdjacentCover: false };
+  const hgTargetCheck =
+    state.rules.enableV11Terrain && defHigh
+      ? canUnitTargetHighGroundDefender(state, attacker, target)
+      : { allowed: true, reason: 'target_not_on_high_ground' };
 
   const modifiers = [...atkStats.modifiers];
   if (skyTagActive) modifiers.push('SkyTag (range & FoW bypass)');
+  if (hgOffense.bonusRange > 0) modifiers.push(`High Ground (+${hgOffense.bonusRange} Range)`);
+  if (!hgTargetCheck.allowed) {
+    modifiers.push('High Ground — Melee must demolish building');
+  }
 
   // Effective DEF incl. terrain cover (unless Mossi Rage Bait sets Effective DEF = 0!)
   let terrainDefBonus = cover.defBonus;
@@ -687,17 +727,11 @@ export function forecastCombat(
       }
     }
 
-    // High Ground Hit modifiers (v1.1+)
-    if (state.rules.enableV11Terrain) {
-      if (atkHigh && !defHigh && isRanged && !isSiege) {
-        highGroundModifierPct = 10;
-        hitPct += 10;
-        modifiers.push('High Ground (+10% Hit)');
-      } else if (defHigh && !atkHigh && !isRanged && !isSiege) {
-        highGroundModifierPct = -10;
-        hitPct -= 10;
-        modifiers.push('Uphill Melee (-10% Hit)');
-      }
+    // High-Ground v2.1 offense bonus (+5% Hit & +1 Range for qualifying ranged units firing FROM high ground)
+    if (state.rules.enableV11Terrain && hgOffense.bonusHitPct > 0) {
+      highGroundModifierPct = hgOffense.bonusHitPct;
+      hitPct += hgOffense.bonusHitPct;
+      modifiers.push(`High Ground (+${hgOffense.bonusHitPct}% Hit)`);
     }
 
     if (hasTrait(attacker, 'Precise')) {
@@ -746,6 +780,9 @@ export function forecastCombat(
   } else if (!visible) {
     canAttack = false;
     reason = 'TARGET_CONCEALED';
+  } else if (!hgTargetCheck.allowed) {
+    canAttack = false;
+    reason = 'HIGH_GROUND_TARGET_BLOCKED';
   } else if (losBlocked) {
     canAttack = false;
     reason = 'LINE_OF_SIGHT_BLOCKED';
@@ -769,6 +806,7 @@ export function forecastCombat(
     terrainDefBonus,
     terrainHitPenaltyPct,
     highGroundModifierPct,
+    highGroundRangeBonus: hgOffense.bonusRange,
     losBlocked,
     modifiers,
   };
@@ -782,6 +820,7 @@ export function getAttackableTargets(
   if (!attacker || !isUnitActiveOnBoard(attacker)) return [];
   if (canUnitAttackCheck(state, attacker) !== null) return [];
 
+  const effectiveRange = getEffectiveAttackRange(state, attacker);
   const isLongOrSiege = attacker.unitClass === 'Long Distance' || attacker.unitClass === 'Siege';
   const attackerFlank = getUnitPrimaryFlank(attacker, state.flankColumns);
   const friendlyCraigy = isLongOrSiege
@@ -798,7 +837,7 @@ export function getAttackableTargets(
   for (const target of Object.values(state.units)) {
     if (!isUnitActiveOnBoard(target) || target.owner === attacker.owner) continue;
     const dist = minUnitDistance(attacker, target);
-    const inRange = dist >= attacker.rangeMin && dist <= attacker.rangeMax;
+    const inRange = dist >= effectiveRange.min && dist <= effectiveRange.max;
     if (!inRange) {
       if (!friendlyCraigy || minUnitDistance(friendlyCraigy, target) > 2) continue;
     }
@@ -806,6 +845,158 @@ export function getAttackableTargets(
     if (fc.canAttack) results.push(fc);
   }
   results.sort((a, b) => a.distance - b.distance || a.targetId.localeCompare(b.targetId));
+  return results;
+}
+
+export interface DemolishStructureForecast {
+  canDemolish: boolean;
+  reason?: ActionErrorCode;
+  x: number;
+  y: number;
+  structure: HighGroundStructureState | null;
+  distance: number;
+  willCollapse: boolean;
+  unitsOnTile: UnitInstance[];
+  fallPreview: CollapseFallPenaltyResult[];
+}
+
+export function forecastDemolishStructure(
+  state: GameState,
+  attackerId: string,
+  targetX: number,
+  targetY: number
+): DemolishStructureForecast {
+  const empty = (reason: ActionErrorCode, distance = 0): DemolishStructureForecast => ({
+    canDemolish: false,
+    reason,
+    x: targetX,
+    y: targetY,
+    structure: null,
+    distance,
+    willCollapse: false,
+    unitsOnTile: [],
+    fallPreview: [],
+  });
+
+  if (!state.rules.enableV11Terrain) {
+    return empty('NOT_ACTIVE_HIGH_GROUND');
+  }
+  const attacker = state.units[attackerId];
+  if (!attacker || !isUnitActiveOnBoard(attacker)) {
+    return empty('INVALID_UNIT');
+  }
+  if (targetX < 0 || targetY < 0 || targetX >= state.cols || targetY >= state.rows) {
+    return empty('OUT_OF_BOUNDS');
+  }
+  if (!isTileActiveHighGround(state, targetX, targetY)) {
+    return empty('NOT_ACTIVE_HIGH_GROUND');
+  }
+  const structure = getHighGroundStructureAt(state, targetX, targetY);
+  if (!structure) {
+    return empty('NOT_ACTIVE_HIGH_GROUND');
+  }
+
+  const attackerTiles = getUnitTiles(attacker);
+  if (attackerTiles.some((t) => t.x === targetX && t.y === targetY)) {
+    return empty('INVALID_TARGET');
+  }
+
+  let bestFrom = attackerTiles[0];
+  let distance = Number.POSITIVE_INFINITY;
+  for (const t of attackerTiles) {
+    const d = manhattanDistance(t, { x: targetX, y: targetY });
+    if (d < distance) {
+      distance = d;
+      bestFrom = t;
+    }
+  }
+
+  const unitsOnTile = Object.values(state.units).filter(
+    (u) =>
+      isUnitActiveOnBoard(u) &&
+      getUnitTiles(u).some((t) => t.x === targetX && t.y === targetY)
+  );
+  const willCollapse = structure.structureHp <= 1;
+  const fallPreview = willCollapse
+    ? unitsOnTile.map((u) => computeCollapseFallPenalty(toHighGroundUnitAdapter(u), HIGH_GROUND_RULES))
+    : [];
+
+  const atkBlockReason = canUnitAttackCheck(state, attacker);
+  const effectiveRange = getEffectiveAttackRange(state, attacker);
+  const isSiege = attacker.unitClass === 'Siege' || hasTrait(attacker, 'Siege');
+  const inRange = distance >= effectiveRange.min && distance <= effectiveRange.max;
+  const visible =
+    !state.rules.fogOfWarActive ||
+    isTileVisibleToPlayer(state, attacker.owner, { x: targetX, y: targetY });
+  const losBlocked =
+    !isSiege && distance > 1 && !hasLineOfSight(state, bestFrom, { x: targetX, y: targetY });
+
+  let canDemolish = true;
+  let reason: ActionErrorCode | undefined;
+  if (atkBlockReason) {
+    canDemolish = false;
+    reason = atkBlockReason;
+  } else if (!inRange) {
+    canDemolish = false;
+    reason = 'OUT_OF_RANGE';
+  } else if (!visible) {
+    canDemolish = false;
+    reason = 'TARGET_CONCEALED';
+  } else if (losBlocked) {
+    canDemolish = false;
+    reason = 'LINE_OF_SIGHT_BLOCKED';
+  }
+
+  return {
+    canDemolish,
+    reason,
+    x: targetX,
+    y: targetY,
+    structure,
+    distance,
+    willCollapse,
+    unitsOnTile,
+    fallPreview,
+  };
+}
+
+export function getDemolishableHighGroundTargets(
+  state: GameState,
+  attackerId: string
+): DemolishStructureForecast[] {
+  if (!state.rules.enableV11Terrain) return [];
+  const attacker = state.units[attackerId];
+  if (!attacker || !isUnitActiveOnBoard(attacker)) return [];
+  if (canUnitAttackCheck(state, attacker) !== null) return [];
+
+  const seen = new Set<string>();
+  const results: DemolishStructureForecast[] = [];
+
+  const checkCoord = (x: number, y: number) => {
+    const key = `${x},${y}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (!isTileActiveHighGround(state, x, y)) return;
+    const fc = forecastDemolishStructure(state, attackerId, x, y);
+    if (fc.canDemolish) results.push(fc);
+  };
+
+  if (state.highGroundStructures) {
+    for (const s of Object.values(state.highGroundStructures)) {
+      if (s.isHighGround && s.damageState !== 'collapsed' && s.structureHp > 0) {
+        checkCoord(s.x, s.y);
+      }
+    }
+  }
+  for (let y = 0; y < state.rows; y++) {
+    for (let x = 0; x < state.cols; x++) {
+      if (state.tiles[y]?.[x] === 'high_ground') {
+        checkCoord(x, y);
+      }
+    }
+  }
+
+  results.sort((a, b) => a.distance - b.distance || a.y - b.y || a.x - b.x);
   return results;
 }
 
