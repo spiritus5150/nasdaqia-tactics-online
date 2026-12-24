@@ -474,7 +474,7 @@
       "dayPlainB": "#dfedf7",
       "nightPlainA": "#243b59",
       "nightPlainB": "#1b304b",
-      "surfaceTexture": "assets/tiles/north_pole/topdown/np_snow_plain.webp",
+      "surfaceTexture": "assets/tiles/north_pole/topdown/np_snow_plain_a.webp",
       "perimeterProps": [
         "np_prop_north_pole_sign",
         "np_prop_sleigh_dock",

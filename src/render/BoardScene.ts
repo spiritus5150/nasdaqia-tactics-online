@@ -393,7 +393,7 @@ const MAP_ATMOSPHERE_PROFILES: Readonly<Record<string, MapAtmosphereProfile>> = 
       vignette: 0.2,
       shaftColorDay: '#bae6fd',
       shaftColorNight: '#2dd4bf',
-      shaftStrength: 0.065,
+      shaftStrength: 0,
     },
   },
 };

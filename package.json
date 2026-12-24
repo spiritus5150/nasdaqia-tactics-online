@@ -1,7 +1,7 @@
 {
   "name": "nasdaqia-tactics-online",
   "private": true,
-  "version": "1.17.0",
+  "version": "1.17.1",
   "type": "module",
   "description": "Nasdaqia Tactics Online v1 — AAA Browser Tactical Strategy Game (Division 6 / Silent Nights Project)",
   "scripts": {

@@ -715,6 +715,7 @@ export interface MapDef {
   exchange_points: MapExchangePointDef[];
   art_theme: MapArtTheme;
   ascii_grid: string[];
+  snow_variant_grid?: string[];
 }
 
 /** Matches `public/data/maps/index.json` */

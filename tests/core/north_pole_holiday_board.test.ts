@@ -28,17 +28,19 @@ const EXPECTED_PERIMETER_SLOTS = [
   'np_frame_candy_trim',
 ] as const;
 
-describe('North Pole Holiday Large Board (v1.17.0)', () => {
-  it('installs all 42 WebP sprites, manifests, perimeter copies, Day/Night backdrops, and audio track', () => {
+describe('North Pole Holiday Large Board (v1.17.1 / pack v1.3)', () => {
+  it('installs all 46 WebP sprites, manifests, perimeter copies, Day/Night backdrops, and audio track', () => {
     const manifestPath = path.join(northPoleDir, 'north_pole_manifest.json');
     const atmoPath = path.join(northPoleDir, 'north_pole_atmosphere.json');
     expect(fs.existsSync(manifestPath)).toBe(true);
     expect(fs.existsSync(atmoPath)).toBe(true);
 
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {
+      version?: string;
       assets: Array<{ id: string; iso_25d: string; topdown: string }>;
     };
-    expect(manifest.assets).toHaveLength(21);
+    expect(manifest.version).toBe('1.3');
+    expect(manifest.assets).toHaveLength(23);
 
     for (const asset of manifest.assets) {
       const isoPath = path.join(northPoleDir, asset.iso_25d);
@@ -75,17 +77,24 @@ describe('North Pole Holiday Large Board (v1.17.0)', () => {
     expect(fs.existsSync(path.join(publicDir, track!.mp3))).toBe(true);
   });
 
-  it('parses hazard overrides and builds 2 Toy Workshops + 2 Glacial Ice Towers with demolish progression', async () => {
+  it('parses v1.3 snow_variant_grid, hazard overrides, and 2 Toy Workshops + 2 Glacial Ice Towers with demolish progression', async () => {
     const data = await loadCanonicalData();
     const mapDef = JSON.parse(
       fs.readFileSync(path.join(publicDir, 'data', 'maps', 'large_north_pole.json'), 'utf-8')
     ) as MapDef;
 
+    expect(mapDef.schema_version).toBe('1.3.0');
     expect(mapDef.map_id).toBe(NORTH_POLE_MAP_ID);
     expect(mapDef.tier).toBe('large');
     expect(mapDef.cols).toBe(24);
     expect(mapDef.rows).toBe(24);
     expect(mapDef.seasonal).toBe('december');
+
+    expect(mapDef.snow_variant_grid).toHaveLength(24);
+    for (const row of mapDef.snow_variant_grid ?? []) {
+      expect(row).toHaveLength(24);
+      expect(row).toMatch(/^[abc]{24}$/);
+    }
 
     const parsed = parseMapGrid(mapDef);
     let rivers = 0;
@@ -107,10 +116,10 @@ describe('North Pole Holiday Large Board (v1.17.0)', () => {
       }
     }
 
-    expect(rivers).toBe(22);
+    expect(rivers).toBe(40);
     expect(bridges).toBe(12);
-    expect(thinIce).toBe(6);
-    expect(cocoaVents).toBe(4);
+    expect(thinIce).toBe(12);
+    expect(cocoaVents).toBe(8);
     expect(epTiles).toBe(8);
     expect(parsed.def.exchange_points).toHaveLength(5);
     expect(highGround).toBe(4);
@@ -134,11 +143,13 @@ describe('North Pole Holiday Large Board (v1.17.0)', () => {
     });
     const hgs = Object.values(state.highGroundStructures ?? {});
     expect(hgs).toHaveLength(4);
-    expect(hgs.filter((h) => h.theme === 'hg_np_workshop')).toHaveLength(2);
-    expect(hgs.filter((h) => h.theme === 'hg_np_ice_tower')).toHaveLength(2);
+    const workshops = hgs.filter((h) => h.theme === 'hg_np_workshop');
+    const iceTowers = hgs.filter((h) => h.theme === 'hg_np_ice_tower');
+    expect(workshops.map((h) => `${h.x},${h.y}`).sort()).toEqual(['15,15', '8,8']);
+    expect(iceTowers.map((h) => `${h.x},${h.y}`).sort()).toEqual(['15,8', '8,15']);
     expect(hgs.every((h) => h.damageState === 'intact')).toBe(true);
 
-    const workshop = hgs.find((h) => h.theme === 'hg_np_workshop')!;
+    const workshop = workshops[0];
     const crackedRes = applyStructureHit({
       tile: workshop,
       hits: 1,

@@ -1,16 +1,30 @@
 {
-  "pack_id": "nasdaqia-north-pole-holiday-v1.0",
-  "schema_version": "2.1.0",
-  "title": "Nasdaqia Tactics Online \u2014 North Pole Holiday Large Map Pack (v1.0)",
-  "engine": "Blender 3.4.1 (Cycles CPU, Filmic Medium High Contrast, Clear Water v1.1 + High-Ground v2.1 parity)",
-  "format": "webp_rgba_512x512",
-  "blend_source": "blend/nasdaqia_north_pole_v1.0.blend",
-  "map_file": "large_north_pole.json",
-  "atmosphere_file": "north_pole_atmosphere.json",
-  "previews": {
-    "contact_sheet": "previews/nasdaqia_north_pole_pack_sheet.png",
-    "mini_board": "previews/nasdaqia_north_pole_mini_board.png"
+  "pack_id": "nasdaqia-north-pole-holiday-v1.3",
+  "version": "1.3",
+  "supersedes": "nasdaqia-north-pole-holiday-v1.2",
+  "blender_version": "3.4.1",
+  "sprite_format": "webp",
+  "sprite_resolution": [
+    512,
+    512
+  ],
+  "alpha": true,
+  "cameras": {
+    "iso_25d": {
+      "ortho_scale": 3.3,
+      "folder": "iso_25d/"
+    },
+    "topdown": {
+      "ortho_scale": 2.02,
+      "folder": "topdown/",
+      "note": "Tight edge-to-edge fill (85-95%)"
+    }
   },
+  "snow_variants": [
+    "np_snow_plain_a",
+    "np_snow_plain_b",
+    "np_snow_plain_c"
+  ],
   "high_ground_state_map": {
     "hg_np_workshop": {
       "intact": "hg_np_workshop_intact",
@@ -23,350 +37,313 @@
       "collapsed": "hg_np_ice_tower_collapsed"
     }
   },
-  "perimeter_slots": [
-    "np_prop_north_pole_sign",
-    "np_prop_sleigh_dock",
-    "np_prop_snowman_trader",
-    "np_prop_aurora_tree",
-    "np_prop_igloo_vault",
-    "np_frame_candy_trim"
+  "perimeter_layout": [
+    {
+      "prop_id": "np_prop_north_pole_sign",
+      "x": 1.2,
+      "y": -0.95,
+      "scale": 1.45,
+      "rotation_deg": 0
+    },
+    {
+      "prop_id": "np_prop_aurora_tree",
+      "x": 11.9,
+      "y": -1.15,
+      "scale": 1.65,
+      "rotation_deg": 0
+    },
+    {
+      "prop_id": "np_prop_sleigh_dock",
+      "x": 21.8,
+      "y": -1.0,
+      "scale": 1.55,
+      "rotation_deg": 0
+    },
+    {
+      "prop_id": "np_prop_igloo_vault",
+      "x": -1.05,
+      "y": 4.2,
+      "scale": 1.45,
+      "rotation_deg": 0
+    },
+    {
+      "prop_id": "np_prop_snowman_trader",
+      "x": -0.95,
+      "y": 11.9,
+      "scale": 1.35,
+      "rotation_deg": 0
+    },
+    {
+      "prop_id": "np_prop_aurora_tree",
+      "x": -1.1,
+      "y": 19.6,
+      "scale": 1.55,
+      "rotation_deg": 0
+    },
+    {
+      "prop_id": "np_prop_aurora_tree",
+      "x": 25.05,
+      "y": 4.2,
+      "scale": 1.55,
+      "rotation_deg": 0
+    },
+    {
+      "prop_id": "np_prop_snowman_trader",
+      "x": 24.95,
+      "y": 11.9,
+      "scale": 1.35,
+      "rotation_deg": 0
+    },
+    {
+      "prop_id": "np_prop_igloo_vault",
+      "x": 25.05,
+      "y": 19.6,
+      "scale": 1.45,
+      "rotation_deg": 0
+    },
+    {
+      "prop_id": "np_prop_sleigh_dock",
+      "x": 2.1,
+      "y": 24.95,
+      "scale": 1.55,
+      "rotation_deg": 180
+    },
+    {
+      "prop_id": "np_prop_aurora_tree",
+      "x": 11.9,
+      "y": 25.05,
+      "scale": 1.65,
+      "rotation_deg": 0
+    },
+    {
+      "prop_id": "np_prop_north_pole_sign",
+      "x": 22.6,
+      "y": 24.95,
+      "scale": 1.45,
+      "rotation_deg": 0
+    }
+  ],
+  "candy_trim_edges": [
+    {
+      "edge": "top",
+      "tile_count": 24,
+      "y": -0.22
+    },
+    {
+      "edge": "bottom",
+      "tile_count": 24,
+      "y": 24.22
+    },
+    {
+      "edge": "left",
+      "tile_count": 24,
+      "x": -0.22
+    },
+    {
+      "edge": "right",
+      "tile_count": 24,
+      "x": 24.22
+    }
   ],
   "assets": [
     {
-      "id": "np_snow_plain",
-      "label": "Snow Plain",
+      "id": "np_snow_plain_a",
       "category": "terrain",
-      "replaces_id": "plain",
-      "iso_25d": "iso_25d/np_snow_plain.webp",
-      "topdown": "topdown/np_snow_plain.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "label": "Snow Plain A (Smooth)",
+      "iso_25d": "iso_25d/np_snow_plain_a.webp",
+      "topdown": "topdown/np_snow_plain_a.webp"
+    },
+    {
+      "id": "np_snow_plain_b",
+      "category": "terrain",
+      "label": "Snow Plain B (Sparkles)",
+      "iso_25d": "iso_25d/np_snow_plain_b.webp",
+      "topdown": "topdown/np_snow_plain_b.webp"
+    },
+    {
+      "id": "np_snow_plain_c",
+      "category": "terrain",
+      "label": "Snow Plain C (Drifts)",
+      "iso_25d": "iso_25d/np_snow_plain_c.webp",
+      "topdown": "topdown/np_snow_plain_c.webp"
     },
     {
       "id": "np_ice_road",
-      "label": "Black-Ice Road",
       "category": "terrain",
-      "replaces_id": "road",
+      "label": "Black-Ice Express Lane",
       "iso_25d": "iso_25d/np_ice_road.webp",
-      "topdown": "topdown/np_ice_road.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "topdown": "topdown/np_ice_road.webp"
     },
     {
       "id": "np_frozen_river",
-      "label": "Glacial River",
       "category": "terrain",
-      "replaces_id": "river",
+      "label": "Glacial S-Curve River",
       "iso_25d": "iso_25d/np_frozen_river.webp",
-      "topdown": "topdown/np_frozen_river.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "topdown": "topdown/np_frozen_river.webp"
     },
     {
       "id": "np_candy_bridge",
-      "label": "Peppermint Bridge",
       "category": "terrain",
-      "replaces_id": "bridge",
+      "label": "Peppermint Bridge",
       "iso_25d": "iso_25d/np_candy_bridge.webp",
-      "topdown": "topdown/np_candy_bridge.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "topdown": "topdown/np_candy_bridge.webp"
     },
     {
       "id": "np_exchange_point",
-      "label": "Star Pad EP",
-      "category": "terrain",
-      "replaces_id": "exchange_point",
+      "category": "objective",
+      "label": "Exchange Point Star Pad",
       "iso_25d": "iso_25d/np_exchange_point.webp",
-      "topdown": "topdown/np_exchange_point.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "topdown": "topdown/np_exchange_point.webp"
     },
     {
       "id": "np_cover_gifts",
-      "label": "Gift Crate Cover",
-      "category": "terrain",
-      "replaces_id": "rubble",
+      "category": "cover",
+      "label": "Gift-Crate Cover Cluster",
       "iso_25d": "iso_25d/np_cover_gifts.webp",
-      "topdown": "topdown/np_cover_gifts.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "topdown": "topdown/np_cover_gifts.webp"
     },
     {
       "id": "np_grove_pines",
-      "label": "Frosted Pines",
-      "category": "terrain",
-      "replaces_id": "grove",
+      "category": "cover",
+      "label": "Lush Pine Grove (5 Trees)",
       "iso_25d": "iso_25d/np_grove_pines.webp",
-      "topdown": "topdown/np_grove_pines.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "topdown": "topdown/np_grove_pines.webp"
     },
     {
       "id": "np_hazard_thin_ice",
-      "label": "Thin Ice Hazard",
       "category": "hazard",
-      "replaces_id": "hazard_cable_pit",
+      "label": "Thin-Ice Hazard",
       "iso_25d": "iso_25d/np_hazard_thin_ice.webp",
-      "topdown": "topdown/np_hazard_thin_ice.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "topdown": "topdown/np_hazard_thin_ice.webp"
     },
     {
       "id": "np_hazard_hot_cocoa_vent",
-      "label": "Hot Cocoa Vent",
       "category": "hazard",
-      "replaces_id": "hazard_server_vent",
+      "label": "Hot-Cocoa Thermal Vent",
       "iso_25d": "iso_25d/np_hazard_hot_cocoa_vent.webp",
-      "topdown": "topdown/np_hazard_hot_cocoa_vent.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "topdown": "topdown/np_hazard_hot_cocoa_vent.webp"
     },
     {
       "id": "hg_np_workshop_intact",
-      "label": "Workshop (Intact)",
       "category": "high_ground",
-      "replaces_id": "high_ground",
+      "label": "Toy Workshop (Intact)",
       "iso_25d": "iso_25d/hg_np_workshop_intact.webp",
-      "topdown": "topdown/hg_np_workshop_intact.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.56
-      ]
+      "topdown": "topdown/hg_np_workshop_intact.webp"
     },
     {
       "id": "hg_np_workshop_cracked",
-      "label": "Workshop (Cracked)",
       "category": "high_ground",
-      "replaces_id": "high_ground",
+      "label": "Toy Workshop (Cracked)",
       "iso_25d": "iso_25d/hg_np_workshop_cracked.webp",
-      "topdown": "topdown/hg_np_workshop_cracked.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.56
-      ]
+      "topdown": "topdown/hg_np_workshop_cracked.webp"
     },
     {
       "id": "hg_np_workshop_collapsed",
-      "label": "Workshop (Rubble)",
       "category": "high_ground",
-      "replaces_id": "rubble",
+      "label": "Toy Workshop (Collapsed)",
       "iso_25d": "iso_25d/hg_np_workshop_collapsed.webp",
-      "topdown": "topdown/hg_np_workshop_collapsed.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "topdown": "topdown/hg_np_workshop_collapsed.webp"
     },
     {
       "id": "hg_np_ice_tower_intact",
-      "label": "Ice Tower (Intact)",
       "category": "high_ground",
-      "replaces_id": "high_ground",
+      "label": "Ice Tower (Intact)",
       "iso_25d": "iso_25d/hg_np_ice_tower_intact.webp",
-      "topdown": "topdown/hg_np_ice_tower_intact.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.56
-      ]
+      "topdown": "topdown/hg_np_ice_tower_intact.webp"
     },
     {
       "id": "hg_np_ice_tower_cracked",
-      "label": "Ice Tower (Cracked)",
       "category": "high_ground",
-      "replaces_id": "high_ground",
+      "label": "Ice Tower (Cracked)",
       "iso_25d": "iso_25d/hg_np_ice_tower_cracked.webp",
-      "topdown": "topdown/hg_np_ice_tower_cracked.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.56
-      ]
+      "topdown": "topdown/hg_np_ice_tower_cracked.webp"
     },
     {
       "id": "hg_np_ice_tower_collapsed",
-      "label": "Ice Tower (Rubble)",
       "category": "high_ground",
-      "replaces_id": "rubble",
+      "label": "Ice Tower (Collapsed)",
       "iso_25d": "iso_25d/hg_np_ice_tower_collapsed.webp",
-      "topdown": "topdown/hg_np_ice_tower_collapsed.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.5
-      ]
+      "topdown": "topdown/hg_np_ice_tower_collapsed.webp"
     },
     {
       "id": "np_prop_north_pole_sign",
+      "category": "perimeter",
       "label": "North Pole Sign",
-      "category": "prop",
-      "replaces_id": "prop_ticker_pylon",
       "iso_25d": "iso_25d/np_prop_north_pole_sign.webp",
-      "topdown": "topdown/np_prop_north_pole_sign.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.7
-      ]
+      "topdown": "topdown/np_prop_north_pole_sign.webp"
     },
     {
       "id": "np_prop_sleigh_dock",
-      "label": "Santa's Sleigh",
-      "category": "prop",
-      "replaces_id": "prop_ev_shuttle",
+      "category": "perimeter",
+      "label": "Sleigh Loading Dock",
       "iso_25d": "iso_25d/np_prop_sleigh_dock.webp",
-      "topdown": "topdown/np_prop_sleigh_dock.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.7
-      ]
+      "topdown": "topdown/np_prop_sleigh_dock.webp"
     },
     {
       "id": "np_prop_snowman_trader",
+      "category": "perimeter",
       "label": "Snowman Trader",
-      "category": "prop",
-      "replaces_id": "prop_hedge_bench",
       "iso_25d": "iso_25d/np_prop_snowman_trader.webp",
-      "topdown": "topdown/np_prop_snowman_trader.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.7
-      ]
+      "topdown": "topdown/np_prop_snowman_trader.webp"
     },
     {
       "id": "np_prop_aurora_tree",
-      "label": "Aurora Tree",
-      "category": "prop",
-      "replaces_id": "xmas_prop_plaza_tree",
+      "category": "perimeter",
+      "label": "Aurora Hero Tree",
       "iso_25d": "iso_25d/np_prop_aurora_tree.webp",
-      "topdown": "topdown/np_prop_aurora_tree.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.7
-      ]
+      "topdown": "topdown/np_prop_aurora_tree.webp"
     },
     {
       "id": "np_prop_igloo_vault",
-      "label": "Igloo Vault",
-      "category": "prop",
-      "replaces_id": "prop_hq_tower_a",
+      "category": "perimeter",
+      "label": "Igloo Gold Vault",
       "iso_25d": "iso_25d/np_prop_igloo_vault.webp",
-      "topdown": "topdown/np_prop_igloo_vault.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.7
-      ]
+      "topdown": "topdown/np_prop_igloo_vault.webp"
     },
     {
       "id": "np_frame_candy_trim",
-      "label": "Candy Frame Trim",
-      "category": "frame",
-      "replaces_id": "frame_edge_flank",
+      "category": "perimeter",
+      "label": "Candy-Cane Frame Trim",
       "iso_25d": "iso_25d/np_frame_candy_trim.webp",
-      "topdown": "topdown/np_frame_candy_trim.webp",
-      "dimensions": [
-        512,
-        512
-      ],
-      "anchor_point": [
-        0.5,
-        0.7
-      ]
+      "topdown": "topdown/np_frame_candy_trim.webp"
     }
-  ]
+  ],
+  "map_file": "large_north_pole.json",
+  "atmosphere_file": "north_pole_atmosphere.json",
+  "blend_source": "blend/nasdaqia_north_pole_v1.1.blend",
+  "exchange_points_total": 5,
+  "exchange_point_tiles": 8,
+  "bridge_crossings_total": 4,
+  "center_exchange_point_rule": {
+    "id": "ep_center",
+    "anchor": [
+      11,
+      11
+    ],
+    "footprint": [
+      2,
+      2
+    ],
+    "tiles": [
+      [
+        11,
+        11
+      ],
+      [
+        11,
+        12
+      ],
+      [
+        12,
+        11
+      ],
+      [
+        12,
+        12
+      ]
+    ],
+    "render_mode": "single_2x2_scaled",
+    "sprite": "np_exchange_point",
+    "instruction": "Render np_exchange_point ONCE scaled to cover the full 2x2 footprint (2*tileSize x 2*tileSize) anchored at (11,11). Never stamp 4 separate 1x1 Star Pads. Treat all 4 tiles as 1 single logical Exchange Point for ownership, capture Hype (+1 Hype max once per round), and Market Monopoly (5 EPs total)."
+  }
 }

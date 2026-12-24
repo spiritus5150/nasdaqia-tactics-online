@@ -317,7 +317,7 @@
       "name": "North Pole Holiday Arena",
       "tier": "large",
       "has_water": true,
-      "river_tiles": 22,
+      "river_tiles": 40,
       "bridge_tiles": 12,
       "mood": "Arctic Aurora & Warm Cabin Glow",
       "css_filter": {

@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "1.3.0",
   "map_id": "large_north_pole",
   "name": "North Pole Holiday Arena",
   "tier": "large",
@@ -28,68 +28,132 @@
   "hazard_type": "hazard_server_vent",
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
-  "symmetry_note": "Strictly 180-degree rotationally symmetrical across (23-c, 23-r) with double-wide peppermint bridges crossing the S-curve glacial river in all 3 flanks, 4 High-Ground v2.1 buildings (2 Toy Workshops + 2 Glacial Ice Towers), and a 2x2 Star Pad Center Exchange.",
+  "symmetry_note": "North Pole v1.3: strictly 180-degree rotationally symmetrical across (23-c, 23-r), featuring 3 seamless snow variants, 62 lush pine groves, 24 gift-crate cover clusters, 40 glacial river tiles, 4 double-wide peppermint bridge crossings (West/East 2x2 + North/South 2x1 causeways), 5 Exchange Points including the unified 2x2 Center Star Pad, 12 thin-ice hazards, 8 hot cocoa vents, and 4 High-Ground v2.1 structures (2 Toy Workshops + 2 Glacial Ice Towers).",
   "sig_2x2_verified": true,
-  "tactical_identity": "Limited-time December 24x24 Arctic arena featuring an S-curve glacial river crossed by double-wide peppermint bridges, 2 destructible Toy Workshops and 2 Glacial Ice Towers, thin-ice patches, steaming hot cocoa vents, and a Star Pad Center Exchange.",
+  "tactical_identity": "Limited-time December 24x24 Arctic arena (v1.3) with 3 seamless snow variants, dense pine forests, clustered gift-crate cover, continuous glacial river around a unified 2x2 Star Pad island crossed by 4 double-wide peppermint bridges, 2 Toy Workshops, 2 Glacial Ice Towers, thin-ice patches, and hot cocoa thermal vents.",
   "exchange_points": [
     {
       "id": "XP_CENTER",
-      "name": "North Pole Star Pit (2x2)",
+      "name": "North Pole Central Exchange (2x2)",
       "flank": 1,
       "tiles": [
-        [11, 11],
-        [12, 11],
-        [11, 12],
-        [12, 12]
+        [
+          11,
+          11
+        ],
+        [
+          12,
+          11
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          12,
+          12
+        ]
       ]
     },
     {
       "id": "XP_NW",
-      "name": "Frost Pine Exchange",
+      "name": "NW Quadrant Exchange",
       "flank": 0,
       "tiles": [
-        [6, 4]
+        [
+          6,
+          6
+        ]
       ]
     },
     {
       "id": "XP_NE",
-      "name": "Aurora Crest Exchange",
+      "name": "NE Quadrant Exchange",
       "flank": 2,
       "tiles": [
-        [17, 4]
+        [
+          17,
+          6
+        ]
       ]
     },
     {
       "id": "XP_SW",
-      "name": "Candy Lane Exchange",
+      "name": "SW Quadrant Exchange",
       "flank": 0,
       "tiles": [
-        [6, 19]
+        [
+          6,
+          17
+        ]
       ]
     },
     {
       "id": "XP_SE",
-      "name": "Glacier Gate Exchange",
+      "name": "SE Quadrant Exchange",
       "flank": 2,
       "tiles": [
-        [17, 19]
+        [
+          17,
+          17
+        ]
       ]
     }
   ],
   "high_ground_overrides": {
-    "6,7": "hg_np_workshop",
-    "17,16": "hg_np_workshop",
-    "17,7": "hg_np_ice_tower",
-    "6,16": "hg_np_ice_tower"
+    "8,8": "hg_np_workshop",
+    "15,8": "hg_np_ice_tower",
+    "8,15": "hg_np_ice_tower",
+    "15,15": "hg_np_workshop"
   },
   "hazard_overrides": {
-    "16,8": "hazard_cable_pit",
-    "4,9": "hazard_cable_pit",
-    "19,9": "hazard_cable_pit",
-    "4,14": "hazard_cable_pit",
-    "19,14": "hazard_cable_pit",
-    "7,15": "hazard_cable_pit"
+    "6,3": "hazard_server_vent",
+    "17,3": "hazard_server_vent",
+    "9,7": "hazard_cable_pit",
+    "14,7": "hazard_cable_pit",
+    "2,8": "hazard_server_vent",
+    "21,8": "hazard_server_vent",
+    "3,9": "hazard_cable_pit",
+    "5,9": "hazard_cable_pit",
+    "18,9": "hazard_cable_pit",
+    "20,9": "hazard_cable_pit",
+    "3,14": "hazard_cable_pit",
+    "5,14": "hazard_cable_pit",
+    "18,14": "hazard_cable_pit",
+    "20,14": "hazard_cable_pit",
+    "2,15": "hazard_server_vent",
+    "21,15": "hazard_server_vent",
+    "9,16": "hazard_cable_pit",
+    "14,16": "hazard_cable_pit",
+    "6,20": "hazard_server_vent",
+    "17,20": "hazard_server_vent"
   },
+  "snow_variant_grid": [
+    "bccccaccbcaabaaaabbccccc",
+    "ccccccabaabaabababcccccc",
+    "cccbcbaaaaaabcababcccccb",
+    "cccccbaaaabbccbccbcccccc",
+    "ccccaaaaaaabcccccbbbbaba",
+    "cbbcbaaaaaaccccccbaaabaa",
+    "aaabbbaaaaabcccccbbaaabb",
+    "aaaaabccbbccccbbbaaaaaaa",
+    "aaabaccbbccbbcbcbaaaaaaa",
+    "aaabbccccccbabbcbaaaaaaa",
+    "aaaabccccbabaaaabcbaaacb",
+    "aabaccccccbaaaaabacccccb",
+    "bcccccabaaaaabccccccabaa",
+    "bcaaabcbaaaababccccbaaaa",
+    "aaaaaaabcbbabccccccbbaaa",
+    "aaaaaaabcbcbbccbbccabaaa",
+    "aaaaaaabbbccccbbccbaaaaa",
+    "bbaaabbcccccbaaaaabbbaaa",
+    "aabaaabccccccaaaaaabcbbc",
+    "ababbbbcccccbaaaaaaacccc",
+    "ccccccbccbccbbaaaabccccc",
+    "bcccccbabacbaaaaaabcbccc",
+    "ccccccbababaabaabacccccc",
+    "cccccbbaaaabaacbccaccccb"
+  ],
   "art_theme": {
     "backdrop_id": "north_pole_aurora",
     "day_palette": {
@@ -111,29 +175,29 @@
     ]
   },
   "ascii_grid": [
-    "...........==...........",
-    "...........==...........",
-    "...........==...........",
-    "..GG.......==.......GG..",
-    "......$....=R....$......",
-    "========================",
-    "..GG......R==R.......GG.",
-    "......^....!!....^......",
-    ".GG......R.==.R.!.......",
-    "..G.!..R...==......!....",
-    "~~~BB~.....==...........",
-    "~~~BB~~BB~~$$...........",
-    "...........$$~~BB~~BB~~~",
-    "...........==.....~BB~~~",
-    "....!......==...R..!.G..",
-    ".......!.R.==.R......GG.",
-    "......^....!!....^......",
-    ".GG.......R==R......GG..",
-    "========================",
-    "......$....R=....$......",
-    "..GG.......==.......GG..",
-    "...........==...........",
-    "...........==...........",
-    "...........==..........."
+    "GGGG................GGGG",
+    "GGG..................GGG",
+    "GG....................GG",
+    "GG....!..........!......",
+    "....================....",
+    "GG..=.R....==....R.=..GG",
+    "GG..==$R...==...R$==..GG",
+    "GG..=.R..!.==.!..R.=...G",
+    "..!.=..R^..==..^R..=.!..",
+    "...!=!..R.R==R.R..!=!...",
+    "....=.....~BB~.....=....",
+    "~~~~BB~~~~~$$~~~~~BB~~~~",
+    "~~~~BB~~~~~$$~~~~~BB~~~~",
+    "....=.....~BB~.....=....",
+    "...!=!..R.R==R.R..!=!...",
+    "..!.=..R^..==..^R..=.!..",
+    "G...=.R..!.==.!..R.=..GG",
+    "GG..==$R...==...R$==..GG",
+    "GG..=.R....==....R.=..GG",
+    "....================....",
+    "......!..........!....GG",
+    "GG....................GG",
+    "GGG..................GGG",
+    "GGGG................GGGG"
   ]
 }

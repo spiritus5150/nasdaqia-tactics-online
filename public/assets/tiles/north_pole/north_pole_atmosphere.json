@@ -1,65 +1,81 @@
 {
-  "schema_version": "1.0.0",
-  "map_id": "large_north_pole",
-  "title": "North Pole Holiday Arena — Atmosphere & VIX Blizzard Preset",
-  "base_mood": "Arctic Aurora & Warm Cabin Glow",
-  "css_filter": {
-    "brightness": 0.99,
-    "contrast": 1.07,
-    "saturate": 1.04,
-    "hue_rotate_deg": -6
-  },
-  "ambient_tint": "rgba(14, 116, 144, 0.10)",
-  "aurora_rim_gradient": [
-    "rgba(45, 212, 191, 0.22)",
-    "rgba(56, 189, 248, 0.18)",
-    "rgba(168, 85, 247, 0.14)"
-  ],
-  "warm_cabin_glow_contrast": {
-    "enabled": true,
-    "color": "#f59e0b",
-    "bloom_strength": 0.35
-  },
-  "particles": {
-    "snowfall_enabled": true,
-    "snowfall_density_base": 0.42,
-    "snowfall_drift_speed": 1.0,
-    "river_glint_shimmer": true,
-    "hot_cocoa_steam_wisps": true,
-    "star_pad_gold_pulse": true
-  },
-  "vix_modifiers": {
-    "calm": {
-      "label": "Calm (< 15 VIX — Clear Aurora Night)",
-      "snowfall_density": 0.22,
-      "wind_angle_deg": 6,
-      "fog_opacity": 0.04,
-      "aurora_intensity": 1.15,
-      "brightness_delta": 0.03
+  "pack_id": "north_pole_holiday_v1_1",
+  "board_id": "large_north_pole",
+  "supersedes": "north_pole_holiday_v1_0",
+  "lighting": {
+    "diagonal_spotlight_beam": {
+      "enabled": false,
+      "note": "Removed in v1.1 because the harsh diagonal beam washed out contrast in the middle of the arena."
     },
-    "normal": {
-      "label": "Normal (15–22 VIX — Gentle Snowfall)",
-      "snowfall_density": 0.42,
-      "wind_angle_deg": 14,
-      "fog_opacity": 0.08,
-      "aurora_intensity": 1.0,
-      "brightness_delta": 0.0
+    "ambient_base": {
+      "tint_hex": "#dceeff",
+      "opacity": 0.08,
+      "blend_mode": "soft-light"
     },
-    "elevated": {
-      "label": "Elevated (22–32 VIX — Brisk Arctic Squall)",
-      "snowfall_density": 0.70,
-      "wind_angle_deg": 28,
-      "fog_opacity": 0.16,
-      "aurora_intensity": 0.85,
-      "brightness_delta": -0.05
+    "aurora_edge_glow": {
+      "enabled": true,
+      "placement": "outer_border_only",
+      "inner_safe_margin_tiles": 2.5,
+      "bands": [
+        { "edge": "top", "color_hex": "#2dd4bf", "opacity": 0.16, "blur_px": 110 },
+        { "edge": "left", "color_hex": "#38bdf8", "opacity": 0.12, "blur_px": 95 },
+        { "edge": "right", "color_hex": "#34d399", "opacity": 0.12, "blur_px": 95 },
+        { "edge": "bottom", "color_hex": "#60a5fa", "opacity": 0.10, "blur_px": 90 }
+      ]
     },
-    "panic": {
-      "label": "Panic (> 32 VIX — Whiteout Blizzard)",
-      "snowfall_density": 1.0,
-      "wind_angle_deg": 42,
-      "fog_opacity": 0.26,
-      "aurora_intensity": 0.65,
-      "brightness_delta": -0.10
+    "warm_light_pools": {
+      "enabled": true,
+      "sources": [
+        { "tile_symbol": "W", "label": "Toy Workshop", "color_hex": "#fbbf24", "radius_tiles": 2.4, "opacity": 0.22 },
+        { "tile_symbol": "I", "label": "Ice Tower", "color_hex": "#38bdf8", "radius_tiles": 2.1, "opacity": 0.18 },
+        { "tile_symbol": "$", "label": "Exchange Point Star Pad", "color_hex": "#fde68a", "radius_tiles": 1.8, "opacity": 0.18 },
+        { "tile_symbol": "C", "label": "Hot Cocoa Vent", "color_hex": "#fb923c", "radius_tiles": 1.3, "opacity": 0.14 },
+        { "prop_id": "np_prop_aurora_tree", "color_hex": "#fcd34d", "radius_tiles": 2.2, "opacity": 0.22 },
+        { "prop_id": "np_prop_north_pole_sign", "color_hex": "#fde047", "radius_tiles": 1.6, "opacity": 0.18 }
+      ]
+    },
+    "backdrop": {
+      "style": "cozy_arctic_frame",
+      "inner_glow_hex": "#1e3a5f",
+      "outer_edge_hex": "#0b192c",
+      "snow_apron_padding_tiles": 0.75,
+      "snow_apron_color_hex": "#cbd5e1",
+      "snow_apron_opacity": 0.22
     }
+  },
+  "snowfall": {
+    "enabled": true,
+    "states": {
+      "calm": {
+        "vix_max": 18,
+        "particle_count": 48,
+        "speed_px_s": 22,
+        "wind_drift_px_s": 6,
+        "opacity": 0.35,
+        "size_px": [1.2, 2.6]
+      },
+      "elevated": {
+        "vix_min": 18,
+        "vix_max": 28,
+        "particle_count": 88,
+        "speed_px_s": 44,
+        "wind_drift_px_s": 20,
+        "opacity": 0.48,
+        "size_px": [1.4, 3.2]
+      },
+      "panic_blizzard": {
+        "vix_min": 28,
+        "particle_count": 145,
+        "speed_px_s": 78,
+        "wind_drift_px_s": 48,
+        "opacity": 0.60,
+        "size_px": [1.6, 3.8]
+      }
+    }
+  },
+  "standee_contrast_guardrail": {
+    "preserve_rimless_bases": true,
+    "allowed_overlay_opacity_max": 0.22,
+    "note": "Keep tile overlays subtle so flat rimless standee discs (#22c55e, #facc15, #3b82f6, #f59e0b) remain crisp."
   }
 }

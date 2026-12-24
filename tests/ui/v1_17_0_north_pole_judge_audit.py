@@ -47,7 +47,7 @@ from responsive_audit import DEFAULT_DIST_DIR, start_server  # noqa: E402
 
 OUT_DIR = Path(
     "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/"
-    "efc506d7-0625-4408-9c8e-e9a3efa83bd6/scratch/north-pole/judge_shots"
+    "efc506d7-0625-4408-9c8e-e9a3efa83bd6/scratch/north-pole-v1.3/judge_shots"
 )
 SUBPATH = "/nasdaqia-tactics-online/"
 EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
@@ -475,7 +475,9 @@ def main() -> int:
             )
             unique_np_hits = sorted(set(Path(u.split("?")[0]).name for u in np_hits))
             required_assets = [
-                "np_snow_plain.webp",
+                "np_snow_plain_a.webp",
+                "np_snow_plain_b.webp",
+                "np_snow_plain_c.webp",
                 "np_ice_road.webp",
                 "np_frozen_river.webp",
                 "np_candy_bridge.webp",
