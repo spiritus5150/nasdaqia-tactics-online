@@ -215,7 +215,7 @@ describe('Standee cutout model count & single-plane rendering', () => {
   });
 
   it('scales standees uniformly smaller in top-down camera without squishing aspect ratio', () => {
-    expect(getTopDownStandeeScale(0.06)).toBeCloseTo(0.8, 5);
+    expect(getTopDownStandeeScale(0.06)).toBeCloseTo(0.94, 5);
     expect(getTopDownStandeeScale(0.56)).toBe(1);
     expect(getTopDownStandeeScale(1.02)).toBe(1);
 
@@ -244,9 +244,9 @@ describe('Standee cutout model count & single-plane rendering', () => {
 
     manager.update(0.016, 0.5, 0, 0.06);
     for (const vis of visuals.values()) {
-      expect(vis.modelGroup.scale.x).toBeCloseTo(0.8, 5);
-      expect(vis.modelGroup.scale.y).toBeCloseTo(0.8, 5);
-      expect(vis.modelGroup.scale.z).toBeCloseTo(0.8, 5);
+      expect(vis.modelGroup.scale.x).toBeCloseTo(0.94, 5);
+      expect(vis.modelGroup.scale.y).toBeCloseTo(0.94, 5);
+      expect(vis.modelGroup.scale.z).toBeCloseTo(0.94, 5);
     }
 
     manager.update(0.016, 0.5, -0.22, 0.56);

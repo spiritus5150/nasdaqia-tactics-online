@@ -63,7 +63,7 @@ export function getStandeePlaneSpec(
 export function getTopDownStandeeScale(cameraPitch: number): number {
   if (cameraPitch >= 0.25) return 1;
   const t = Math.max(0, Math.min(1, (cameraPitch - 0.06) / 0.19));
-  return 0.8 + t * 0.2;
+  return 0.94 + t * 0.06;
 }
 
 function createRoundedSquareShape(size: number, radius: number): THREE.Shape {
@@ -1735,7 +1735,7 @@ export class StandeeManager {
       vis.modelGroup.rotation.y = cameraYaw;
       vis.modelGroup.rotation.x = tiltX;
       vis.modelGroup.scale.setScalar(topDownScale);
-      const topDownShift = (is2x2 ? 0.54 : 0.28) * topDownBlend;
+      const topDownShift = (is2x2 ? 0.64 : 0.30) * topDownBlend;
       vis.modelGroup.position.x = sinYaw * topDownShift;
       vis.modelGroup.position.z = cosYaw * topDownShift;
 
