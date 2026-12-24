@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "game_version": "v1.18.0",
+  "game_version": "v1.19.0",
   "match_tiers": {
     "small": {
       "funding_cap_usd": 24,
@@ -39,6 +39,9 @@
         "Silicon Strip",
         "Data Center Bridges",
         "Garage Startup"
+      ],
+      "seasonal_maps": [
+        "Christmas Village Square"
       ]
     },
     "medium_ranked": {
@@ -81,7 +84,7 @@
         "Cloud Campus"
       ],
       "seasonal_maps": [
-        "Winter Bell Plaza",
+        "Polar Express Depot",
         "Midnight Countdown Plaza"
       ]
     },
@@ -353,12 +356,12 @@
     },
     "team_cues": {
       "player_1": {
-        "symbol": "▲",
+        "symbol": "\u25b2",
         "color_hex": "#38bdf8",
         "hp_bar_hex": "#38bdf8"
       },
       "player_2": {
-        "symbol": "▼",
+        "symbol": "\u25bc",
         "color_hex": "#fb7185",
         "hp_bar_hex": "#fb7185"
       }

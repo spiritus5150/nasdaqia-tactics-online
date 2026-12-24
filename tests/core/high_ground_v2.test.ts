@@ -166,8 +166,10 @@ describe('High-Ground v2.1 Installation & Mechanics', () => {
       'cc_hg_brick_hall',
       'hg_np_workshop',
       'hg_np_ice_tower',
+      'hg_cv_chalet',
+      'hg_pe_station',
     ]);
-    expect(index.maps).toHaveLength(12);
+    expect(index.maps).toHaveLength(13);
 
     for (const entry of index.maps) {
       const mapJson = JSON.parse(fs.readFileSync(path.resolve(rootDir, 'public/data', entry.file), 'utf8')) as {

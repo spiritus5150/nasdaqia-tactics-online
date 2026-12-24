@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { audioEngine, resolveTitleLobbyMusicTrackId } from '../audio/AudioEngine';
-import { applyAction, createInitialState, loadMap, parseMapGrid } from '../core';
+import { applyAction, createInitialState, loadMap, normalizeMapId, parseMapGrid } from '../core';
 import type { GameState, MapDef, ReplayLog } from '../core';
 import { BoardCanvas } from '../render';
 import { useGameStore } from '../state/gameStore';
@@ -107,7 +107,7 @@ export const ReplayViewerScreen: React.FC = () => {
     });
   }, [mapDef, selectedReplay]);
 
-  const mapTheme = selectedReplay && mapThemes ? mapThemes.maps[selectedReplay.rules.mapId] ?? null : null;
+  const mapTheme = selectedReplay && mapThemes ? mapThemes.maps[normalizeMapId(selectedReplay.rules.mapId)] ?? null : null;
 
   const handleExport = async () => {
     if (!selectedReplay) return;

@@ -1,0 +1,161 @@
+{
+  "schema_version": "1.0.0",
+  "map_id": "medium_polar_express_depot",
+  "name": "Polar Express Depot",
+  "tier": "medium_ranked",
+  "seasonal": "december",
+  "limited_time_holiday": true,
+  "cols": 18,
+  "rows": 20,
+  "total_tiles": 360,
+  "flanks": [
+    6,
+    6,
+    6
+  ],
+  "deploy_rows": {
+    "p2_north": [
+      0,
+      1,
+      2
+    ],
+    "p1_south": [
+      17,
+      18,
+      19
+    ]
+  },
+  "hazard_type": "hazard_server_vent",
+  "v11_extensions_enabled_default": true,
+  "symmetry": "180_rotational",
+  "symmetry_note": "Strictly 180-degree rotationally symmetrical across (17-c, 19-r), deploy-safe 3-row N/S zones, twin brass/iron railway tracks, 8 crimson railcars (including paired midfield cars), 2 symmetrical 3-state Stationmaster Depot Towers (hg_pe_station), flanking frozen skating ponds, 16 brass luggage carts, 32 snow-laden pine groves, and 5 EPs including unified 2x2 Grand Clock-Arch Platform.",
+  "sig_2x2_verified": true,
+  "tactical_identity": "Limited-time December 18x20 Victorian holiday railway depot with 3 seamless snow-dusted platform variants, twin railway tracks, vintage crimson passenger railcars, flanking frozen skating ponds, brass luggage trolley cover, 2 destructible brick Stationmaster Depot Towers (High-Ground v2.1), and Grand Clock-Arch Center Exchange.",
+  "exchange_points": [
+    {
+      "id": "XP_CENTER",
+      "name": "Grand Clock-Arch Platform (2x2)",
+      "flank": 1,
+      "tiles": [
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          9,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "XP_NW",
+      "name": "NW Depot Switch",
+      "flank": 0,
+      "tiles": [
+        [
+          4,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "XP_NE",
+      "name": "NE Depot Switch",
+      "flank": 2,
+      "tiles": [
+        [
+          13,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "XP_SW",
+      "name": "SW Depot Switch",
+      "flank": 0,
+      "tiles": [
+        [
+          4,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "XP_SE",
+      "name": "SE Depot Switch",
+      "flank": 2,
+      "tiles": [
+        [
+          13,
+          15
+        ]
+      ]
+    }
+  ],
+  "high_ground_overrides": {
+    "6,6": "hg_pe_station",
+    "11,13": "hg_pe_station"
+  },
+  "custom_assets": {
+    "plain": "pe_snow_platform_a",
+    "plain_variants": [
+      "pe_snow_platform_a",
+      "pe_snow_platform_b",
+      "pe_snow_platform_c"
+    ],
+    "road": "pe_rail_track",
+    "river": "pe_pond_ice",
+    "exchange_point": "pe_exchange_point",
+    "grove": "pe_grove_snow_pine",
+    "rubble": "pe_cover_luggage_cart",
+    "wall": "pe_wall_railcar"
+  },
+  "art_theme": {
+    "backdrop_id": "medium_polar_express_depot",
+    "day_palette": {
+      "plain_a": "#dfe7f2",
+      "plain_b": "#cfd9e8",
+      "ambient": "#e2eeff",
+      "accent": "#fbbf24"
+    },
+    "night_palette": {
+      "plain_a": "#29384d",
+      "plain_b": "#1f2c3f",
+      "ambient": "#101620",
+      "accent": "#fde047"
+    },
+    "perimeter_props": [
+      "pe_prop_victorian_lamp"
+    ]
+  },
+  "ascii_grid": [
+    "GG..=...==...=..GG",
+    "GG..=...==...=..GG",
+    "G...R...==...R...G",
+    "GG.#=...==...=#.GG",
+    ".==.$===..===$==..",
+    ".=.R..R.==.R..R.=.",
+    "~~.=..^.==..#.=.~~",
+    "~~.=....==..#...~~",
+    "G..=..======..=..G",
+    "R..=...=$$=...=..R",
+    "R..=...=$$=...=..R",
+    "G..=..======..=..G",
+    "~~...#..==....=.~~",
+    "~~.=.#..==.^..=.~~",
+    ".=.R..R.==.R..R.=.",
+    "..==$===..===$.==.",
+    "GG.#=...==...=#.GG",
+    "G...R...==...R...G",
+    "GG..=...==...=..GG",
+    "GG..=...==...=..GG"
+  ]
+}

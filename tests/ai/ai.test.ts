@@ -261,9 +261,9 @@ describe('DraftAI — Goddess Pick, Legal Drafting & Collision-Free Deployment',
     }
   });
 
-  it('deploys with ZERO OCCUPIED errors across ALL 12 maps (incl. 2×2 Signatures & Holiday Boards)', () => {
+  it('deploys with ZERO OCCUPIED errors across ALL 13 maps (incl. 2×2 Signatures & Holiday Boards)', () => {
     const allMapIds = data.mapIndex.maps.map((m) => m.map_id);
-    expect(allMapIds).toHaveLength(12);
+    expect(allMapIds).toHaveLength(13);
 
     for (let i = 0; i < allMapIds.length; i++) {
       const mapId = allMapIds[i];

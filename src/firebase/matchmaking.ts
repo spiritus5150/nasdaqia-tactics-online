@@ -22,7 +22,7 @@ import {
   type Timestamp,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { sanitizeTraderHandle, type RankedPlaylistId } from '../core';
+import { normalizeMapId, sanitizeTraderHandle, type RankedPlaylistId } from '../core';
 import {
   db,
   handleFirestoreError,
@@ -179,6 +179,7 @@ export function findMatchingTickets(
   maxSharesDiff = DEFAULT_MAX_SHARES_DIFF,
   requiredMapId?: string
 ): RankedQueueTicket[] {
+  const normalizedRequired = requiredMapId ? normalizeMapId(requiredMapId) : undefined;
   return tickets
     .filter(
       (t) =>
@@ -186,7 +187,7 @@ export function findMatchingTickets(
         t.hostUid !== '' &&
         t.hostUid !== myUid &&
         t.guestUid === '' &&
-        (!requiredMapId || t.mapId === requiredMapId) &&
+        (!normalizedRequired || normalizeMapId(t.mapId) === normalizedRequired) &&
         Math.abs(t.hostShares - myShares) <= maxSharesDiff
     )
     .sort((a, b) => {
@@ -455,7 +456,9 @@ export function findMatchingRotationTickets(
   maxSharesDiff: number,
   rotationCandidates: readonly RankedQueueRotationCandidate[]
 ): RankedQueueTicket[] {
-  const allowedKeys = new Set(rotationCandidates.map((c) => `${c.playlistId}:${c.mapId}`));
+  const allowedKeys = new Set(
+    rotationCandidates.map((c) => `${c.playlistId}:${normalizeMapId(c.mapId)}`)
+  );
   return tickets
     .filter(
       (t) =>
@@ -463,7 +466,7 @@ export function findMatchingRotationTickets(
         t.hostUid !== '' &&
         t.hostUid !== myUid &&
         t.guestUid === '' &&
-        allowedKeys.has(`${t.playlistId}:${t.mapId}`) &&
+        allowedKeys.has(`${t.playlistId}:${normalizeMapId(t.mapId)}`) &&
         Math.abs(t.hostShares - myShares) <= maxSharesDiff
     )
     .sort((a, b) => {
@@ -506,7 +509,12 @@ export async function joinOrCreateRankedQueue(
     onError,
   } = params;
 
-  const hasRotation = Boolean(rotationCandidates && rotationCandidates.length > 0);
+  const normalizedRequiredMapId = requiredMapId ? normalizeMapId(requiredMapId) : undefined;
+  const normalizedRotation = rotationCandidates?.map((c) => ({
+    playlistId: c.playlistId,
+    mapId: normalizeMapId(c.mapId),
+  }));
+  const hasRotation = Boolean(normalizedRotation && normalizedRotation.length > 0);
   const safeHandle = sanitizeTraderHandle(traderHandle);
   const safeShares = clampShares(tradingShares);
 
@@ -514,7 +522,7 @@ export async function joinOrCreateRankedQueue(
   let waitingTickets: RankedQueueTicket[] = [];
   try {
     waitingTickets = hasRotation
-      ? await queryWaitingTicketsForRotation(rotationCandidates!)
+      ? await queryWaitingTicketsForRotation(normalizedRotation!)
       : await queryWaitingTickets(playlistId);
   } catch (err) {
     if (isFirestorePermissionError(err)) {
@@ -525,8 +533,8 @@ export async function joinOrCreateRankedQueue(
 
   // 2. Attempt atomic transaction claim on the closest compatible waiting ticket
   const candidates = hasRotation
-    ? findMatchingRotationTickets(waitingTickets, uid, safeShares, maxSharesDiff, rotationCandidates!)
-    : findMatchingTickets(waitingTickets, uid, safeShares, maxSharesDiff, requiredMapId);
+    ? findMatchingRotationTickets(waitingTickets, uid, safeShares, maxSharesDiff, normalizedRotation!)
+    : findMatchingTickets(waitingTickets, uid, safeShares, maxSharesDiff, normalizedRequiredMapId);
   const initialClaim = await attemptClaimFromCandidates(candidates, uid, safeHandle, safeShares);
   if (initialClaim) {
     onUpdate?.(initialClaim);
@@ -552,11 +560,11 @@ export async function joinOrCreateRankedQueue(
   const docRef = doc(collection(db, RANKED_QUEUE_COLLECTION));
   const ticketId = docRef.id;
   const ticketPath = `${RANKED_QUEUE_COLLECTION}/${ticketId}`;
-  const pickedRotation = hasRotation ? pickRandomRotationCandidate(rotationCandidates!) : null;
+  const pickedRotation = hasRotation ? pickRandomRotationCandidate(normalizedRotation!) : null;
   const ticketPlaylistId: RankedPlaylistId = pickedRotation ? pickedRotation.playlistId : playlistId;
   const ticketMapId = pickedRotation
     ? pickedRotation.mapId
-    : requiredMapId || pickRandomMapId(mapIdsForTier);
+    : normalizedRequiredMapId || pickRandomMapId(mapIdsForTier.map((id) => normalizeMapId(id)));
 
   const baseTicketFields = {
     ticketId,

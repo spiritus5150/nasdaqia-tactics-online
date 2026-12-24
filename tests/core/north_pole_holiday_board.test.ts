@@ -6,8 +6,10 @@ import { parseMapGrid } from '../../src/core/dataLoader';
 import { createInitialState } from '../../src/core/engine';
 import { HIGH_GROUND_RULES, applyStructureHit } from '../../src/core/highGround';
 import {
+  CHRISTMAS_VILLAGE_MAP_ID,
   HOLIDAY_MAP_ID,
   NORTH_POLE_MAP_ID,
+  POLAR_EXPRESS_MAP_ID,
   getActiveLimitedTimeBoardGroups,
   getActiveLimitedTimeBoards,
   pickRandomLimitedTimeBoard,
@@ -170,17 +172,26 @@ describe('North Pole Holiday Large Board (v1.17.1 / pack v1.3)', () => {
     expect(collapsedRes.tile?.spriteKey).toBe('hg_np_workshop_collapsed');
   });
 
-  it('registers North Pole alongside Winter Bell in December rotation and supports random pick + cross-tier matchmaking', () => {
+  it('registers North Pole alongside Christmas Village and Polar Express Depot in December rotation with 3-tier matchmaking', () => {
     const decDate = new Date(2026, 11, 24, 12, 0);
     const active = getActiveLimitedTimeBoards(decDate);
-    expect(active.map((b) => b.mapId)).toEqual([HOLIDAY_MAP_ID, NORTH_POLE_MAP_ID]);
+    expect(active.map((b) => b.mapId)).toEqual([
+      CHRISTMAS_VILLAGE_MAP_ID,
+      POLAR_EXPRESS_MAP_ID,
+      NORTH_POLE_MAP_ID,
+    ]);
 
     const groups = getActiveLimitedTimeBoardGroups(decDate);
     expect(groups).toHaveLength(1);
     expect(groups[0].id).toBe('holiday_december');
-    expect(groups[0].boards).toHaveLength(2);
+    expect(groups[0].boards).toHaveLength(3);
 
-    expect(pickRandomLimitedTimeBoard(groups[0].boards, () => 0.1)?.mapId).toBe(HOLIDAY_MAP_ID);
+    expect(pickRandomLimitedTimeBoard(groups[0].boards, () => 0.1)?.mapId).toBe(
+      CHRISTMAS_VILLAGE_MAP_ID
+    );
+    expect(pickRandomLimitedTimeBoard(groups[0].boards, () => 0.5)?.mapId).toBe(
+      POLAR_EXPRESS_MAP_ID
+    );
     expect(pickRandomLimitedTimeBoard(groups[0].boards, () => 0.9)?.mapId).toBe(NORTH_POLE_MAP_ID);
 
     const gameConfig = JSON.parse(
@@ -195,7 +206,7 @@ describe('North Pole Holiday Large Board (v1.17.1 / pack v1.3)', () => {
     expect(mapThemes.maps[NORTH_POLE_MAP_ID]?.musicKey).toBe('mus_map_north_pole');
     expect(mapThemes.maps[NORTH_POLE_MAP_ID]?.highGroundTheme).toBe('hg_np_workshop');
 
-    // Cross-tier holiday rotation matchmaking matches both Medium & Large waiting tickets and ignores others
+    // Cross-tier holiday rotation matchmaking matches Small, Medium & Large waiting tickets and ignores others
     const mkTicket = (
       id: string,
       playlistId: RankedQueueTicket['playlistId'],
@@ -224,16 +235,23 @@ describe('North Pole Holiday Large Board (v1.17.1 / pack v1.3)', () => {
     });
 
     const tickets = [
+      mkTicket('unrelated_small', 'small', 'small_silicon_strip', 1000),
       mkTicket('unrelated_med', 'medium_ranked', 'medium_cloud_campus', 1000),
       mkTicket('unrelated_large', 'large', 'large_fab_foundry', 1000),
       mkTicket('north_pole', 'large', NORTH_POLE_MAP_ID, 1080),
-      mkTicket('winter_bell', 'medium_ranked', HOLIDAY_MAP_ID, 1020),
+      mkTicket('polar_express', 'medium_ranked', HOLIDAY_MAP_ID, 1020),
+      mkTicket('christmas_village', 'small', CHRISTMAS_VILLAGE_MAP_ID, 1010),
     ];
     const matches = findMatchingRotationTickets(tickets, 'me', 1000, 400, [
+      { playlistId: 'small', mapId: CHRISTMAS_VILLAGE_MAP_ID },
       { playlistId: 'medium_ranked', mapId: HOLIDAY_MAP_ID },
       { playlistId: 'large', mapId: NORTH_POLE_MAP_ID },
     ]);
-    expect(matches.map((t) => t.ticketId)).toEqual(['winter_bell', 'north_pole']);
+    expect(matches.map((t) => t.ticketId)).toEqual([
+      'christmas_village',
+      'polar_express',
+      'north_pole',
+    ]);
   });
 
   it('verifies clean transparent iso_25d cutouts and TerrainBuilder upright/top-down switching with row depth sorting', async () => {

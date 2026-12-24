@@ -130,6 +130,41 @@
       "accentColor": "#f59e0b",
       "highGroundTheme": "hg_retail"
     },
+    "small_christmas_village": {
+      "mapId": "small_christmas_village",
+      "name": "Christmas Village Square",
+      "tier": "small",
+      "seasonal": "december",
+      "backdropId": "small_christmas_village",
+      "dayBackdrop": "assets/maps/small_christmas_village_day.webp",
+      "nightBackdrop": "assets/maps/small_christmas_village_night.webp",
+      "horizonColor": "#2c1d16",
+      "horizonColorDay": "#dfeaf5",
+      "horizonColorNight": "#1a110c",
+      "fogColor": "#261912",
+      "fogColorDay": "#e9f0f7",
+      "fogColorNight": "#160f0b",
+      "ambientDay": "#ffefd6",
+      "ambientNight": "#1a110c",
+      "musicKey": "mus_map_christmas_village",
+      "dayPlainA": "#d7cdc4",
+      "dayPlainB": "#c8beb5",
+      "nightPlainA": "#3d2f28",
+      "nightPlainB": "#31241e",
+      "surfaceTexture": "assets/tiles/holiday_v1_1/topdown/cv_cobble_snow_a.webp",
+      "perimeterProps": [
+        "cv_prop_lamppost_arch",
+        "cv_frame_village_trim"
+      ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "cv_frame_village_trim",
+        "cv_prop_lamppost_arch"
+      ],
+      "weatherAccent": "holiday_snow",
+      "accentColor": "#fbbf24",
+      "highGroundTheme": "hg_cv_chalet"
+    },
     "medium_ipo_trading_floor": {
       "mapId": "medium_ipo_trading_floor",
       "name": "IPO Trading Floor",
@@ -247,47 +282,39 @@
       "accentColor": "#10b981",
       "highGroundTheme": "cc_hg_brick_hall"
     },
-    "medium_holiday_exchange": {
-      "mapId": "medium_holiday_exchange",
-      "name": "Winter Bell Plaza",
+    "medium_polar_express_depot": {
+      "mapId": "medium_polar_express_depot",
+      "name": "Polar Express Depot",
       "tier": "medium_ranked",
-      "tileSet": "christmas",
       "seasonal": "december",
-      "backdropId": "holiday_exchange_winter",
-      "dayBackdrop": "assets/maps/medium_holiday_exchange_day.webp",
-      "nightBackdrop": "assets/maps/medium_holiday_exchange_night.webp",
-      "horizonColor": "#1a2f4d",
-      "horizonColorDay": "#d6e6f5",
-      "horizonColorNight": "#12213d",
-      "fogColor": "#162847",
-      "fogColorDay": "#e2eef8",
-      "fogColorNight": "#132342",
-      "ambientDay": "#eef5fc",
-      "ambientNight": "#101e36",
-      "musicKey": "mus_map_holiday_exchange",
-      "dayPlainA": "#eef5fc",
-      "dayPlainB": "#dde9f5",
-      "nightPlainA": "#2a4163",
-      "nightPlainB": "#1f3454",
-      "surfaceTexture": "assets/tiles/christmas/topdown/xmas_plain.webp",
+      "backdropId": "medium_polar_express_depot",
+      "dayBackdrop": "assets/maps/medium_polar_express_depot_day.webp",
+      "nightBackdrop": "assets/maps/medium_polar_express_depot_night.webp",
+      "horizonColor": "#1d2a3d",
+      "horizonColorDay": "#d8e5f4",
+      "horizonColorNight": "#101620",
+      "fogColor": "#182334",
+      "fogColorDay": "#e2eefc",
+      "fogColorNight": "#0e1522",
+      "ambientDay": "#e2eeff",
+      "ambientNight": "#101620",
+      "musicKey": "mus_map_polar_express_depot",
+      "dayPlainA": "#dfe7f2",
+      "dayPlainB": "#cfd9e8",
+      "nightPlainA": "#29384d",
+      "nightPlainB": "#1f2c3f",
+      "surfaceTexture": "assets/tiles/holiday_v1_1/topdown/pe_snow_platform_a.webp",
       "perimeterProps": [
-        "holiday_pine_trees",
-        "gift_crate_stacks",
-        "holiday_bell_arch",
-        "winter_lanterns"
+        "pe_prop_victorian_lamp"
       ],
       "blenderPerimeterAssets": [
         "frame_corner",
         "frame_edge_flank",
-        "xmas_prop_hq_tower",
-        "xmas_prop_plaza_tree",
-        "xmas_prop_arch_gate",
-        "xmas_prop_streetlight",
-        "xmas_prop_snowbank"
+        "pe_prop_victorian_lamp"
       ],
       "weatherAccent": "holiday_snow",
-      "accentColor": "#f59e0b",
-      "highGroundTheme": "hg_office"
+      "accentColor": "#fbbf24",
+      "highGroundTheme": "hg_pe_station"
     },
     "medium_new_years_2027": {
       "mapId": "medium_new_years_2027",

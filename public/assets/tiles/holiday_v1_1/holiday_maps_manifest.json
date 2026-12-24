@@ -1,0 +1,849 @@
+{
+  "pack_id": "nasdaqia-holiday-maps-master-v1.1",
+  "generated_date": "2026-12-24",
+  "total_maps": 3,
+  "total_custom_assets": 49,
+  "total_webp_sprites": 98,
+  "render_layer_rules": {
+    "ground_flat": "Render flush on the board plane in both Top-Down and tilted 2.5D modes (snow/cobblestone floors, garland/ice lanes, frozen river, candy bridges, Star Pad EPs, flat hazards).",
+    "upright_billboard": "In tilted 2.5D mode, render upright anchored at bottom-center and Y/depth-sorted WITH unit standee discs so pines, gift crates, market stalls, chalets, workshops, ice towers, lampposts, snowmen, and perimeter props stand vertically with realistic occlusion instead of flattening like stickers."
+  },
+  "exchange_point_rule": {
+    "total_per_map": 5,
+    "ep_center": "Always render ep_center ONCE as a single unified 2x2 scaled sprite spanning its 4 anchor tiles (never 4 separate 1x1 Star Pads). Treat as 1 logical Market Monopoly objective."
+  },
+  "high_ground_state_map": {
+    "hg_np_workshop": {
+      "intact": "hg_np_workshop_intact",
+      "cracked": "hg_np_workshop_cracked",
+      "collapsed": "hg_np_workshop_collapsed"
+    },
+    "hg_np_ice_tower": {
+      "intact": "hg_np_ice_tower_intact",
+      "cracked": "hg_np_ice_tower_cracked",
+      "collapsed": "hg_np_ice_tower_collapsed"
+    },
+    "hg_cv_chalet": {
+      "intact": "hg_cv_chalet_intact",
+      "cracked": "hg_cv_chalet_cracked",
+      "collapsed": "hg_cv_chalet_collapsed"
+    },
+    "hg_pe_station": {
+      "intact": "hg_pe_station_intact",
+      "cracked": "hg_pe_station_cracked",
+      "collapsed": "hg_pe_station_collapsed"
+    }
+  },
+  "maps": [
+    {
+      "id": "small_christmas_village",
+      "version": "1.0",
+      "tier": "small",
+      "path": "maps/small/small_christmas_village.json",
+      "cols": 16,
+      "rows": 16,
+      "total_tiles": 256,
+      "symmetry": "180_rotational",
+      "water_tiles": 0,
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "high_ground_buildings": [
+        {
+          "row": 5,
+          "col": 5,
+          "asset_base": "hg_cv_chalet",
+          "states": [
+            "intact",
+            "cracked",
+            "collapsed"
+          ]
+        },
+        {
+          "row": 10,
+          "col": 10,
+          "asset_base": "hg_cv_chalet",
+          "states": [
+            "intact",
+            "cracked",
+            "collapsed"
+          ]
+        }
+      ],
+      "atmosphere": {
+        "lighting": {
+          "ambient_base": {
+            "tint_hex": "#ffefd6",
+            "opacity": 0.08,
+            "blend_mode": "soft-light"
+          },
+          "warm_lantern_glow": {
+            "enabled": true,
+            "color_hex": "#fbbf24",
+            "opacity": 0.2,
+            "radius_tiles": 2.2
+          },
+          "backdrop": {
+            "style": "cozy_alpine_hearth",
+            "inner_glow_hex": "#45281c",
+            "outer_edge_hex": "#1a110c"
+          }
+        },
+        "snowfall": {
+          "enabled": true,
+          "style": "gentle_warm_snow",
+          "opacity": 0.34,
+          "particle_count": 42
+        }
+      }
+    },
+    {
+      "id": "medium_polar_express_depot",
+      "version": "1.0",
+      "tier": "medium",
+      "path": "maps/medium/medium_polar_express_depot.json",
+      "cols": 18,
+      "rows": 20,
+      "total_tiles": 360,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "high_ground_buildings": [
+        {
+          "row": 6,
+          "col": 6,
+          "asset_base": "hg_pe_station",
+          "states": [
+            "intact",
+            "cracked",
+            "collapsed"
+          ]
+        },
+        {
+          "row": 13,
+          "col": 11,
+          "asset_base": "hg_pe_station",
+          "states": [
+            "intact",
+            "cracked",
+            "collapsed"
+          ]
+        }
+      ],
+      "atmosphere": {
+        "lighting": {
+          "ambient_base": {
+            "tint_hex": "#e2eeff",
+            "opacity": 0.08,
+            "blend_mode": "soft-light"
+          },
+          "warm_station_glow": {
+            "enabled": true,
+            "color_hex": "#fbbf24",
+            "opacity": 0.22,
+            "radius_tiles": 2.4
+          },
+          "backdrop": {
+            "style": "snowy_victorian_depot",
+            "inner_glow_hex": "#2b394d",
+            "outer_edge_hex": "#101620"
+          }
+        },
+        "snowfall": {
+          "enabled": true,
+          "style": "gentle_evening_snow",
+          "opacity": 0.36,
+          "particle_count": 56
+        },
+        "board_polish_v1_1_compatible": true
+      }
+    },
+    {
+      "id": "large_north_pole",
+      "version": "1.3",
+      "tier": "large",
+      "path": "maps/large/large_north_pole.json",
+      "atmosphere_path": "maps/large/north_pole_atmosphere.json",
+      "cols": 24,
+      "rows": 24,
+      "total_tiles": 576,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "high_ground_buildings": [
+        {
+          "row": 8,
+          "col": 8,
+          "asset_base": "hg_np_workshop"
+        },
+        {
+          "row": 15,
+          "col": 15,
+          "asset_base": "hg_np_workshop"
+        },
+        {
+          "row": 8,
+          "col": 15,
+          "asset_base": "hg_np_ice_tower"
+        },
+        {
+          "row": 15,
+          "col": 8,
+          "asset_base": "hg_np_ice_tower"
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "hg_np_ice_tower_collapsed",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_np_ice_tower_collapsed.webp",
+      "topdown": "assets/topdown/hg_np_ice_tower_collapsed.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_np_ice_tower_cracked",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_np_ice_tower_cracked.webp",
+      "topdown": "assets/topdown/hg_np_ice_tower_cracked.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_np_ice_tower_intact",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_np_ice_tower_intact.webp",
+      "topdown": "assets/topdown/hg_np_ice_tower_intact.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_np_workshop_collapsed",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_np_workshop_collapsed.webp",
+      "topdown": "assets/topdown/hg_np_workshop_collapsed.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_np_workshop_cracked",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_np_workshop_cracked.webp",
+      "topdown": "assets/topdown/hg_np_workshop_cracked.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_np_workshop_intact",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_np_workshop_intact.webp",
+      "topdown": "assets/topdown/hg_np_workshop_intact.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "np_candy_bridge",
+      "map": "large_north_pole",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/np_candy_bridge.webp",
+      "topdown": "assets/topdown/np_candy_bridge.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "np_cover_gifts",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/np_cover_gifts.webp",
+      "topdown": "assets/topdown/np_cover_gifts.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "np_exchange_point",
+      "map": "large_north_pole",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/np_exchange_point.webp",
+      "topdown": "assets/topdown/np_exchange_point.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "np_frame_candy_trim",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/np_frame_candy_trim.webp",
+      "topdown": "assets/topdown/np_frame_candy_trim.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "np_frozen_river",
+      "map": "large_north_pole",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/np_frozen_river.webp",
+      "topdown": "assets/topdown/np_frozen_river.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "np_grove_pines",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/np_grove_pines.webp",
+      "topdown": "assets/topdown/np_grove_pines.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "np_hazard_hot_cocoa_vent",
+      "map": "large_north_pole",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/np_hazard_hot_cocoa_vent.webp",
+      "topdown": "assets/topdown/np_hazard_hot_cocoa_vent.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "np_hazard_thin_ice",
+      "map": "large_north_pole",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/np_hazard_thin_ice.webp",
+      "topdown": "assets/topdown/np_hazard_thin_ice.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "np_ice_road",
+      "map": "large_north_pole",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/np_ice_road.webp",
+      "topdown": "assets/topdown/np_ice_road.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "np_prop_aurora_tree",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/np_prop_aurora_tree.webp",
+      "topdown": "assets/topdown/np_prop_aurora_tree.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "np_prop_igloo_vault",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/np_prop_igloo_vault.webp",
+      "topdown": "assets/topdown/np_prop_igloo_vault.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "np_prop_north_pole_sign",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/np_prop_north_pole_sign.webp",
+      "topdown": "assets/topdown/np_prop_north_pole_sign.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "np_prop_sleigh_dock",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/np_prop_sleigh_dock.webp",
+      "topdown": "assets/topdown/np_prop_sleigh_dock.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "np_prop_snowman_trader",
+      "map": "large_north_pole",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/np_prop_snowman_trader.webp",
+      "topdown": "assets/topdown/np_prop_snowman_trader.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "np_snow_plain_a",
+      "map": "large_north_pole",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/np_snow_plain_a.webp",
+      "topdown": "assets/topdown/np_snow_plain_a.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "np_snow_plain_b",
+      "map": "large_north_pole",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/np_snow_plain_b.webp",
+      "topdown": "assets/topdown/np_snow_plain_b.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "np_snow_plain_c",
+      "map": "large_north_pole",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/np_snow_plain_c.webp",
+      "topdown": "assets/topdown/np_snow_plain_c.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "cv_cobble_snow_a",
+      "map": "small_christmas_village",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/cv_cobble_snow_a.webp",
+      "topdown": "assets/topdown/cv_cobble_snow_a.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "cv_cobble_snow_b",
+      "map": "small_christmas_village",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/cv_cobble_snow_b.webp",
+      "topdown": "assets/topdown/cv_cobble_snow_b.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "cv_cobble_snow_c",
+      "map": "small_christmas_village",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/cv_cobble_snow_c.webp",
+      "topdown": "assets/topdown/cv_cobble_snow_c.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "cv_cover_gifts_wreath",
+      "map": "small_christmas_village",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cv_cover_gifts_wreath.webp",
+      "topdown": "assets/topdown/cv_cover_gifts_wreath.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cv_exchange_point",
+      "map": "small_christmas_village",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/cv_exchange_point.webp",
+      "topdown": "assets/topdown/cv_exchange_point.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "cv_frame_village_trim",
+      "map": "small_christmas_village",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cv_frame_village_trim.webp",
+      "topdown": "assets/topdown/cv_frame_village_trim.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cv_grove_wreath_pine",
+      "map": "small_christmas_village",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cv_grove_wreath_pine.webp",
+      "topdown": "assets/topdown/cv_grove_wreath_pine.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cv_prop_lamppost_arch",
+      "map": "small_christmas_village",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cv_prop_lamppost_arch.webp",
+      "topdown": "assets/topdown/cv_prop_lamppost_arch.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cv_road_garland_lane",
+      "map": "small_christmas_village",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/cv_road_garland_lane.webp",
+      "topdown": "assets/topdown/cv_road_garland_lane.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "cv_wall_market_stall",
+      "map": "small_christmas_village",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cv_wall_market_stall.webp",
+      "topdown": "assets/topdown/cv_wall_market_stall.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_cv_chalet_collapsed",
+      "map": "small_christmas_village",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_cv_chalet_collapsed.webp",
+      "topdown": "assets/topdown/hg_cv_chalet_collapsed.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_cv_chalet_cracked",
+      "map": "small_christmas_village",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_cv_chalet_cracked.webp",
+      "topdown": "assets/topdown/hg_cv_chalet_cracked.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_cv_chalet_intact",
+      "map": "small_christmas_village",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_cv_chalet_intact.webp",
+      "topdown": "assets/topdown/hg_cv_chalet_intact.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_pe_station_collapsed",
+      "map": "medium_polar_express_depot",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_pe_station_collapsed.webp",
+      "topdown": "assets/topdown/hg_pe_station_collapsed.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_pe_station_cracked",
+      "map": "medium_polar_express_depot",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_pe_station_cracked.webp",
+      "topdown": "assets/topdown/hg_pe_station_cracked.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "hg_pe_station_intact",
+      "map": "medium_polar_express_depot",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/hg_pe_station_intact.webp",
+      "topdown": "assets/topdown/hg_pe_station_intact.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "pe_cover_luggage_cart",
+      "map": "medium_polar_express_depot",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/pe_cover_luggage_cart.webp",
+      "topdown": "assets/topdown/pe_cover_luggage_cart.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "pe_exchange_point",
+      "map": "medium_polar_express_depot",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/pe_exchange_point.webp",
+      "topdown": "assets/topdown/pe_exchange_point.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "pe_grove_snow_pine",
+      "map": "medium_polar_express_depot",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/pe_grove_snow_pine.webp",
+      "topdown": "assets/topdown/pe_grove_snow_pine.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "pe_pond_ice",
+      "map": "medium_polar_express_depot",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/pe_pond_ice.webp",
+      "topdown": "assets/topdown/pe_pond_ice.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "pe_prop_victorian_lamp",
+      "map": "medium_polar_express_depot",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/pe_prop_victorian_lamp.webp",
+      "topdown": "assets/topdown/pe_prop_victorian_lamp.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "pe_rail_track",
+      "map": "medium_polar_express_depot",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/pe_rail_track.webp",
+      "topdown": "assets/topdown/pe_rail_track.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "pe_snow_platform_a",
+      "map": "medium_polar_express_depot",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/pe_snow_platform_a.webp",
+      "topdown": "assets/topdown/pe_snow_platform_a.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "pe_snow_platform_b",
+      "map": "medium_polar_express_depot",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/pe_snow_platform_b.webp",
+      "topdown": "assets/topdown/pe_snow_platform_b.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "pe_snow_platform_c",
+      "map": "medium_polar_express_depot",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/pe_snow_platform_c.webp",
+      "topdown": "assets/topdown/pe_snow_platform_c.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "pe_wall_railcar",
+      "map": "medium_polar_express_depot",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/pe_wall_railcar.webp",
+      "topdown": "assets/topdown/pe_wall_railcar.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    }
+  ],
+  "supersedes": "nasdaqia-holiday-maps-master-v1.0",
+  "board_polish_v1_1_compat": {
+    "drive_id": "1fo2vFrOp8e-uLfaZFWm_Lba5iSSv04Vg",
+    "note": "All 3 holiday maps are compatible with Board Polish v1.1 clear-water reflections and mood/snowfall presets."
+  }
+}

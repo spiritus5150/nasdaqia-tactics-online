@@ -23,6 +23,7 @@ import {
   getEffectiveTileType,
   getFlankForUnitPos,
   getGoddessMarketModifier,
+  normalizeMapId,
   getHighGroundStructureAt,
   getLiveUnitCount,
   getSquadModelInfo,
@@ -195,7 +196,7 @@ export const MatchHUD: React.FC = () => {
 
   const mapTheme = useMemo(() => {
     if (!mapThemes || !gameState) return null;
-    return mapThemes.maps[gameState.mapId] ?? null;
+    return mapThemes.maps[normalizeMapId(gameState.mapId)] ?? null;
   }, [gameState, mapThemes]);
 
   const visibilityView = useMemo<VisibilityView | null>(() => {

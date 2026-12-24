@@ -2,10 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  CHRISTMAS_VILLAGE_MAP_ID,
   HOLIDAY_MAP_ID,
+  LEGACY_HOLIDAY_MAP_ID,
   LIMITED_TIME_BOARDS,
   NEW_YEARS_MAP_ID,
   NORTH_POLE_MAP_ID,
+  POLAR_EXPRESS_MAP_ID,
   getActiveLimitedTimeBoardGroups,
   getActiveLimitedTimeBoards,
   getAvailableMaps,
@@ -15,8 +18,10 @@ import {
   isLimitedTimeBoardActive,
   isMapAvailableNow,
   isSnowSeason,
+  normalizeMapId,
   type LimitedTimeBoardDef,
 } from '../../src/core/seasonal';
+import { loadMap } from '../../src/core/dataLoader';
 
 const publicDir = path.resolve(process.cwd(), 'public');
 const mapIndex = JSON.parse(
@@ -56,18 +61,20 @@ const XMAS_TILES = [
 ];
 
 describe('Seasonal December Christmas board & Blender tile assets', () => {
-  it('enables Winter Bell Plaza and North Pole Holiday Arena during December and hides them outside December', () => {
+  it('enables the 3-map Holiday Trio during December and hides them outside December', () => {
     const decDates = [
-      { date: new Date(2026, 11, 1, 12, 0, 0), expectedCount: 11 },
-      { date: new Date(2026, 11, 20, 12, 0, 0), expectedCount: 11 },
-      { date: new Date(2026, 11, 31, 23, 59, 0), expectedCount: 12 },
+      { date: new Date(2026, 11, 1, 12, 0, 0), expectedCount: 12 },
+      { date: new Date(2026, 11, 20, 12, 0, 0), expectedCount: 12 },
+      { date: new Date(2026, 11, 31, 23, 59, 0), expectedCount: 13 },
     ];
     for (const { date: d, expectedCount } of decDates) {
       expect(isSnowSeason(d)).toBe(true);
       const avail = getAvailableMaps(mapIndex.maps, d);
       expect(avail).toHaveLength(expectedCount);
-      expect(avail.some((m) => m.map_id === HOLIDAY_MAP_ID)).toBe(true);
+      expect(avail.some((m) => m.map_id === CHRISTMAS_VILLAGE_MAP_ID)).toBe(true);
+      expect(avail.some((m) => m.map_id === POLAR_EXPRESS_MAP_ID)).toBe(true);
       expect(avail.some((m) => m.map_id === NORTH_POLE_MAP_ID)).toBe(true);
+      expect(avail.some((m) => m.map_id === LEGACY_HOLIDAY_MAP_ID)).toBe(false);
     }
 
     const offSeasonDates = [
@@ -79,7 +86,8 @@ describe('Seasonal December Christmas board & Blender tile assets', () => {
       expect(isSnowSeason(d)).toBe(false);
       const avail = getAvailableMaps(mapIndex.maps, d);
       expect(avail).toHaveLength(expectedCount);
-      expect(avail.some((m) => m.map_id === HOLIDAY_MAP_ID)).toBe(false);
+      expect(avail.some((m) => m.map_id === CHRISTMAS_VILLAGE_MAP_ID)).toBe(false);
+      expect(avail.some((m) => m.map_id === POLAR_EXPRESS_MAP_ID)).toBe(false);
       expect(avail.some((m) => m.map_id === NORTH_POLE_MAP_ID)).toBe(false);
     }
 
@@ -88,7 +96,7 @@ describe('Seasonal December Christmas board & Blender tile assets', () => {
     expect(isMapAvailableNow({}, new Date(2027, 0, 1))).toBe(true);
   });
 
-  it('ships all 15 production Blender topdown tiles, all 8 Christmas topdown tiles, and both holiday backdrops on disk', () => {
+  it('ships all 15 production Blender topdown tiles, all 8 Christmas topdown tiles, and holiday v1.1 backdrops on disk', () => {
     for (const tile of PROD_TILES) {
       const p = path.join(publicDir, 'assets', 'tiles', 'production', 'topdown', `${tile}.webp`);
       expect(fs.existsSync(p), `Missing production tile: ${p}`).toBe(true);
@@ -99,30 +107,58 @@ describe('Seasonal December Christmas board & Blender tile assets', () => {
       expect(fs.existsSync(p), `Missing Christmas tile: ${p}`).toBe(true);
       expect(fs.statSync(p).size).toBeGreaterThan(2_000);
     }
-    for (const bd of ['medium_holiday_exchange_day.webp', 'medium_holiday_exchange_night.webp']) {
+    for (const bd of [
+      'small_christmas_village_day.webp',
+      'small_christmas_village_night.webp',
+      'medium_polar_express_depot_day.webp',
+      'medium_polar_express_depot_night.webp',
+    ]) {
       const p = path.join(publicDir, 'assets', 'maps', bd);
       expect(fs.existsSync(p), `Missing holiday backdrop: ${p}`).toBe(true);
       expect(fs.statSync(p).size).toBeGreaterThan(20_000);
     }
   });
 
-  it('supports plug-and-play LIMITED_TIME_BOARDS ordering, lookups, and custom recurring date ranges', () => {
-    expect(LIMITED_TIME_BOARDS.length).toBeGreaterThanOrEqual(3);
-    expect(getLimitedTimeBoardByMapId(HOLIDAY_MAP_ID)?.title).toBe('Winter Bell Plaza');
+  it('supports plug-and-play LIMITED_TIME_BOARDS ordering, legacy redirects, and custom recurring date ranges', async () => {
+    expect(LIMITED_TIME_BOARDS).toHaveLength(4);
+    expect(HOLIDAY_MAP_ID).toBe(POLAR_EXPRESS_MAP_ID);
+    expect(normalizeMapId(LEGACY_HOLIDAY_MAP_ID)).toBe(POLAR_EXPRESS_MAP_ID);
+    expect(getLimitedTimeBoardByMapId(CHRISTMAS_VILLAGE_MAP_ID)?.title).toBe('Christmas Village Square');
+    expect(getLimitedTimeBoardByMapId(POLAR_EXPRESS_MAP_ID)?.title).toBe('Polar Express Depot');
+    expect(getLimitedTimeBoardByMapId(LEGACY_HOLIDAY_MAP_ID)?.title).toBe('Polar Express Depot');
     expect(getLimitedTimeBoardByMapId(NORTH_POLE_MAP_ID)?.title).toBe('North Pole Holiday Arena');
     expect(getLimitedTimeBoardBySeasonalKey('new_years')?.mapId).toBe(NEW_YEARS_MAP_ID);
 
-    // Dec 21: Winter Bell Plaza + North Pole Holiday Arena grouped into 1 December holiday banner
+    const redirected = await loadMap(LEGACY_HOLIDAY_MAP_ID);
+    expect(redirected.map_id).toBe(POLAR_EXPRESS_MAP_ID);
+    expect(redirected.name).toBe('Polar Express Depot');
+
+    // Dec 21: Christmas Village Square + Polar Express Depot + North Pole grouped into 1 December holiday banner
     const dec21 = getActiveLimitedTimeBoards(new Date(2026, 11, 21, 12, 0));
-    expect(dec21.map((b) => b.mapId)).toEqual([HOLIDAY_MAP_ID, NORTH_POLE_MAP_ID]);
-    expect(getFeaturedLimitedTimeBoard(new Date(2026, 11, 21, 12, 0))?.mapId).toBe(HOLIDAY_MAP_ID);
+    expect(dec21.map((b) => b.mapId)).toEqual([
+      CHRISTMAS_VILLAGE_MAP_ID,
+      POLAR_EXPRESS_MAP_ID,
+      NORTH_POLE_MAP_ID,
+    ]);
+    expect(getFeaturedLimitedTimeBoard(new Date(2026, 11, 21, 12, 0))?.mapId).toBe(
+      CHRISTMAS_VILLAGE_MAP_ID
+    );
     const dec21Groups = getActiveLimitedTimeBoardGroups(new Date(2026, 11, 21, 12, 0));
     expect(dec21Groups).toHaveLength(1);
-    expect(dec21Groups[0].boards.map((b) => b.mapId)).toEqual([HOLIDAY_MAP_ID, NORTH_POLE_MAP_ID]);
+    expect(dec21Groups[0].boards.map((b) => b.mapId)).toEqual([
+      CHRISTMAS_VILLAGE_MAP_ID,
+      POLAR_EXPRESS_MAP_ID,
+      NORTH_POLE_MAP_ID,
+    ]);
 
-    // Dec 31: overlap — Midnight Countdown Plaza (priority 20) precedes December holiday rotation (priority 10, 9)
+    // Dec 31: overlap — Midnight Countdown Plaza (priority 20) precedes December holiday rotation (priority 11, 10, 9)
     const dec31 = getActiveLimitedTimeBoards(new Date(2026, 11, 31, 18, 0));
-    expect(dec31.map((b) => b.mapId)).toEqual([NEW_YEARS_MAP_ID, HOLIDAY_MAP_ID, NORTH_POLE_MAP_ID]);
+    expect(dec31.map((b) => b.mapId)).toEqual([
+      NEW_YEARS_MAP_ID,
+      CHRISTMAS_VILLAGE_MAP_ID,
+      POLAR_EXPRESS_MAP_ID,
+      NORTH_POLE_MAP_ID,
+    ]);
     expect(getFeaturedLimitedTimeBoard(new Date(2026, 11, 31, 18, 0))?.mapId).toBe(NEW_YEARS_MAP_ID);
     const dec31Groups = getActiveLimitedTimeBoardGroups(new Date(2026, 11, 31, 18, 0));
     expect(dec31Groups.map((g) => g.id)).toEqual(['new_years_2027', 'holiday_december']);

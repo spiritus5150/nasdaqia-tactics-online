@@ -61,23 +61,26 @@ export type {
   HighGroundUnitLike,
 };
 
+import { normalizeMapId } from './seasonal';
+
 const MAP_HIGH_GROUND_THEMES: Readonly<Record<string, HighGroundThemeId>> = {
   small_silicon_strip: 'hg_office',
   small_data_center_bridges: 'hg_datacenter',
+  small_christmas_village: 'hg_cv_chalet',
   medium_cloud_campus: 'cc_hg_brick_hall',
   large_fab_foundry: 'hg_datacenter',
   large_metaverse_plaza: 'hg_datacenter',
   medium_ipo_trading_floor: 'hg_retail',
   small_garage_startup: 'hg_retail',
   medium_antitrust_canyon: 'hg_office',
-  medium_holiday_exchange: 'hg_office',
+  medium_polar_express_depot: 'hg_pe_station',
   medium_new_years_2027: 'hg_office',
   large_wall_street_corridor: 'hg_office',
   large_north_pole: 'hg_np_workshop',
 };
 
 export function getHighGroundThemeForMap(mapId: string): HighGroundThemeId {
-  return MAP_HIGH_GROUND_THEMES[mapId] ?? 'hg_office';
+  return MAP_HIGH_GROUND_THEMES[normalizeMapId(mapId)] ?? 'hg_office';
 }
 
 export function highGroundKey(x: number, y: number): string {

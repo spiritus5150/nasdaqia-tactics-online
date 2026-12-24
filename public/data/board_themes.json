@@ -241,6 +241,30 @@
         "ambient_motes": "none"
       }
     },
+    "small_christmas_village": {
+      "name": "Christmas Village Square",
+      "tier": "small",
+      "has_water": false,
+      "river_tiles": 0,
+      "bridge_tiles": 0,
+      "mood": "Alpine Hearth Snowfall",
+      "css_filter": {
+        "brightness": 1.01,
+        "contrast": 1.04,
+        "saturate": 1.04,
+        "hue_rotate_deg": 2
+      },
+      "ambient_tint": "rgba(255, 239, 214, 0.08)",
+      "rim_highlight": "#fbbf24",
+      "surface_gloss": 0.42,
+      "particle_mode": "winter_frost_glint",
+      "particles": {
+        "river_shimmer": false,
+        "vent_steam": false,
+        "objective_glint": true,
+        "ambient_motes": "gold_dust"
+      }
+    },
     "small_silicon_strip": {
       "name": "Silicon Strip",
       "tier": "small",
@@ -265,22 +289,22 @@
         "ambient_motes": "light_dust"
       }
     },
-    "medium_holiday_exchange": {
-      "name": "Winter Bell Plaza",
+    "medium_polar_express_depot": {
+      "name": "Polar Express Depot",
       "tier": "medium_ranked",
       "has_water": true,
       "river_tiles": 16,
-      "bridge_tiles": 8,
-      "mood": "Winter Bell Frost",
+      "bridge_tiles": 0,
+      "mood": "Victorian Depot Snowfall",
       "css_filter": {
-        "brightness": 1.01,
-        "contrast": 1.05,
-        "saturate": 1.02,
-        "hue_rotate_deg": -4
+        "brightness": 1.0,
+        "contrast": 1.06,
+        "saturate": 1.03,
+        "hue_rotate_deg": -2
       },
-      "ambient_tint": "rgba(147, 197, 253, 0.10)",
-      "rim_highlight": "#93c5fd",
-      "surface_gloss": 0.44,
+      "ambient_tint": "rgba(226, 238, 255, 0.08)",
+      "rim_highlight": "#fbbf24",
+      "surface_gloss": 0.45,
       "particle_mode": "winter_frost_glint",
       "particles": {
         "river_shimmer": true,

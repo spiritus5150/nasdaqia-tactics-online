@@ -14,6 +14,8 @@
 
 import * as THREE from 'three';
 import { assetUrl } from '../core/dataLoader';
+import { normalizeMapId } from '../core/seasonal';
+import { HOLIDAY_V11_HERO_IDS } from './holidayV11Assets';
 
 type Disposable = { dispose: () => void };
 
@@ -40,7 +42,10 @@ const MASTER_V3_HERO_IDS: ReadonlySet<string> = new Set<MasterV3HeroId>([
   'ws_prop_charging_bull',
 ]);
 
+export type HolidayV11HeroId = 'cv_prop_lamppost_arch' | 'pe_prop_victorian_lamp';
+
 export type BlenderPerimeterAssetId =
+  | HolidayV11HeroId
   | 'prop_hq_tower_a'
   | 'prop_hq_tower_b'
   | 'prop_ticker_pylon'
@@ -223,6 +228,22 @@ const BLENDER_PERIMETER_SPECS: Readonly<Record<BlenderPerimeterAssetId, BlenderP
   mp_prop_holo_arch: { topY: 61 / 512, bottomY: 376 / 512, anchorY: 0.599, shadowRx: 0.273, shadowRz: 0.199 },
   ss_prop_strip_sign: { topY: 85 / 512, bottomY: 371 / 512, anchorY: 0.6017, shadowRx: 0.256, shadowRz: 0.186 },
   ws_prop_charging_bull: { topY: 169 / 512, bottomY: 370 / 512, anchorY: 0.6363, shadowRx: 0.261, shadowRz: 0.19 },
+  cv_prop_lamppost_arch: {
+    topY: 137 / 512,
+    bottomY: 429 / 512,
+    anchorY: 0.5527,
+    shadowRx: 0.28,
+    shadowRz: 0.2,
+    nightGlow: { nx: 0.5, ny: 0.34, color: '#fbbf24', radius: 0.18, opacity: 0.44 },
+  },
+  pe_prop_victorian_lamp: {
+    topY: 133 / 512,
+    bottomY: 427 / 512,
+    anchorY: 0.5469,
+    shadowRx: 0.28,
+    shadowRz: 0.2,
+    nightGlow: { nx: 0.5, ny: 0.34, color: '#fbbf24', radius: 0.18, opacity: 0.46 },
+  },
 };
 
 interface BlenderPropVisual {
@@ -369,7 +390,8 @@ export class PropsBuilder {
     isNight: boolean;
     lowFx: boolean;
   }): void {
-    const { mapId, cols, rows, isNight, lowFx } = params;
+    const { cols, rows, isNight, lowFx } = params;
+    const mapId = normalizeMapId(params.mapId);
     const key = `${mapId}|${cols}x${rows}|${isNight ? 'N' : 'D'}`;
     if (key === this.builtKey) {
       this.setLowFx(lowFx);
@@ -393,6 +415,9 @@ export class PropsBuilder {
       case 'small_garage_startup':
         this.buildGarageStartup(halfW, halfD, isNight);
         break;
+      case 'small_christmas_village':
+        this.buildChristmasVillage(halfW, halfD, isNight);
+        break;
       case 'medium_ipo_trading_floor':
         this.buildIpoTradingFloor(halfW, halfD, isNight);
         break;
@@ -402,8 +427,8 @@ export class PropsBuilder {
       case 'medium_cloud_campus':
         this.buildCloudCampus(halfW, halfD, isNight);
         break;
-      case 'medium_holiday_exchange':
-        this.buildHolidayExchange(halfW, halfD, isNight);
+      case 'medium_polar_express_depot':
+        this.buildPolarExpressDepot(halfW, halfD, isNight);
         break;
       case 'medium_new_years_2027':
         this.buildNewYearsPlaza(halfW, halfD, isNight);
@@ -694,7 +719,11 @@ export class PropsBuilder {
     const cached = this.perimeterTexCache.get(cacheKey);
     if (cached) return cached;
 
-    const relDir = MASTER_V3_HERO_IDS.has(assetId) ? 'assets/tiles/master_v3' : 'assets/perimeter';
+    const relDir = MASTER_V3_HERO_IDS.has(assetId)
+      ? 'assets/tiles/master_v3'
+      : HOLIDAY_V11_HERO_IDS.has(assetId)
+        ? 'assets/tiles/holiday_v1_1'
+        : 'assets/perimeter';
     const tex = this.texLoader.load(
       assetUrl(`${relDir}/${view}/${assetId}.webp`),
       (loaded) => {
@@ -2850,8 +2879,13 @@ export class PropsBuilder {
         break;
       }
 
-      case 'medium_holiday_exchange': {
-        addRimGlow('#fde047', 2.85, 2.95, 1.5);
+      case 'small_christmas_village': {
+        addRimGlow('#fbbf24', 2.65, 2.65, 1.35);
+        break;
+      }
+
+      case 'medium_polar_express_depot': {
+        addRimGlow('#fbbf24', 2.85, 2.95, 1.45);
         break;
       }
 
@@ -2870,147 +2904,157 @@ export class PropsBuilder {
     }
   }
 
-  private buildHolidayExchange(halfW: number, halfD: number, isNight: boolean): void {
+  private buildChristmasVillage(halfW: number, halfD: number, isNight: boolean): void {
     const yBase = -0.075;
-    // Snowy frosted stone perimeter apron with glowing warm holiday gold outer rim
+    // Warm alpine cobblestone apron toned to blend cleanly with lamppost stone plinths
     this.addPerimeterApron(
       halfW,
       halfD,
-      2.85,
-      2.95,
-      1.5,
-      isNight ? '#24354f' : '#dbe7f5',
-      isNight ? '#152236' : '#8fa5bd',
+      2.65,
+      2.65,
+      1.35,
+      isNight ? '#2b241f' : '#beb6aa',
+      isNight ? '#1b1511' : '#968c7f',
       yBase,
       0.42,
       '#fbbf24'
     );
 
-    const snowMat = this.makeStdMat(isNight ? '#829bbd' : '#f8fafc', { roughness: 0.78, metalness: 0.04 });
-    const pineMatA = this.makeStdMat(isNight ? '#14532d' : '#166534', { roughness: 0.85, flatShading: true });
-    const goldMat = this.makeStdMat('#f59e0b', {
+    const snowMat = this.makeStdMat(isNight ? '#909fb5' : '#f4f7fb', { roughness: 0.8, metalness: 0.04 });
+    const driftGeo = this.track(new THREE.SphereGeometry(0.9, 10, 6));
+    for (const [dx, dz, sx, sy, sz] of [
+      [-halfW - 1.55, -halfD - 1.35, 1.35, 0.36, 0.95],
+      [halfW + 1.55, -halfD - 1.35, 1.35, 0.36, 0.95],
+      [0, -halfD - 1.55, 1.85, 0.32, 0.75],
+    ]) {
+      const d = new THREE.Mesh(driftGeo, snowMat);
+      d.position.set(dx, yBase + 0.06, dz);
+      d.scale.set(sx, sy, sz);
+      this.group.add(d);
+    }
+
+    // Holiday v1.1 bespoke alpine lamppost arches (North + flanking West/East, zero overlap!)
+    const nt = '#d4c3b0';
+    this.addBlenderProp({ assetId: 'cv_prop_lamppost_arch', x: -halfW * 0.52, z: -halfD - 1.55, size: 2.65, isNight, yBase, nightTint: nt });
+    this.addBlenderProp({ assetId: 'cv_prop_lamppost_arch', x: halfW * 0.52, z: -halfD - 1.55, size: 2.65, isNight, yBase, flipX: true, nightTint: nt });
+    this.addBlenderProp({ assetId: 'cv_prop_lamppost_arch', x: -halfW - 1.55, z: -3.6, size: 2.55, isNight, yBase, nightTint: nt });
+    this.addBlenderProp({ assetId: 'cv_prop_lamppost_arch', x: halfW + 1.55, z: -3.6, size: 2.55, isNight, yBase, flipX: true, nightTint: nt });
+    this.addBlenderProp({ assetId: 'cv_prop_lamppost_arch', x: -halfW - 1.55, z: 2.6, size: 2.55, isNight, yBase, nightTint: nt });
+    this.addBlenderProp({ assetId: 'cv_prop_lamppost_arch', x: halfW + 1.55, z: 2.6, size: 2.55, isNight, yBase, flipX: true, nightTint: nt });
+
+    // Gentle warm alpine snowfall particles (FX only)
+    const flakeGeo = this.track(new THREE.OctahedronGeometry(0.055, 0));
+    const flakeMat = this.makeBasicMat('#fff8eb', { transparent: true, opacity: 0.72, depthWrite: false });
+    for (let i = 0; i < 28; i++) {
+      const side = (i % 3) - 1;
+      const fx = side === 0 ? ((i * 3.7) % (halfW * 2)) - halfW : side * (halfW + 1.2 + (i % 3) * 0.45);
+      const fz = ((i * 2.9) % (halfD * 2 + 2.4)) - (halfD + 1.8);
+      const m = new THREE.Mesh(flakeGeo, flakeMat);
+      m.position.set(fx, 1.8 + (i % 5) * 0.55, fz);
+      this.addFxOnly(m);
+      this.group.add(m);
+      this.bobRotators.push({
+        obj: m,
+        baseY: m.position.y,
+        bobAmp: 0.55,
+        bobSpeed: 0.55 + (i % 4) * 0.14,
+        rotSpeedY: 0.6,
+        rotSpeedX: 0.35,
+        phase: i * 0.7,
+      });
+    }
+  }
+
+  private buildPolarExpressDepot(halfW: number, halfD: number, isNight: boolean): void {
+    const yBase = -0.075;
+    // Slate-stone Victorian depot apron toned to blend cleanly with lamp plinths
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.85,
+      2.95,
+      1.45,
+      isNight ? '#212b38' : '#b7bec7',
+      isNight ? '#131922' : '#8d96a1',
+      yBase,
+      0.42,
+      '#fbbf24'
+    );
+
+    const ironMat = this.makeStdMat(isNight ? '#2d3a4f' : '#3a4658', { roughness: 0.46, metalness: 0.64 });
+    const stoneMat = this.makeStdMat(isNight ? '#334155' : '#8b939e', { roughness: 0.72, metalness: 0.1 });
+    const brassMat = this.makeStdMat('#d4a64a', {
       roughness: 0.28,
       metalness: 0.78,
-      emissive: '#f59e0b',
+      emissive: '#fbbf24',
       emissiveIntensity: isNight ? 0.42 : 0.14,
     });
-    const warmGlow = this.makeGlowMat('#fef08a', isNight ? 0.98 : 0.72);
-    const ribbonGold = this.makeStdMat('#fbbf24', { roughness: 0.34, metalness: 0.65 });
-    const giftPalette = ['#b91c1c', '#15803d', '#1d4ed8', '#7e22ce'];
+    const bulbMat = this.makeGlowMat('#fef08a', isNight ? 0.96 : 0.68);
 
-    // Helper: Wrapped holiday gift crate stack
-    const addGiftCrate = (x: number, z: number, w: number, h: number, d: number, colorHex: string, rotY = 0) => {
-      this.addContactShadow(x, yBase, z, w * 0.65, d * 0.65, 0.38);
-      const grp = new THREE.Group();
-      grp.position.set(x, yBase + h * 0.5, z);
-      grp.rotation.y = rotY;
-      const box = new THREE.Mesh(
-        this.track(new THREE.BoxGeometry(w, h, d)),
-        this.makeStdMat(colorHex, { roughness: 0.55, metalness: 0.14 })
-      );
-      const ribA = new THREE.Mesh(this.track(new THREE.BoxGeometry(w + 0.025, h + 0.025, 0.08)), ribbonGold);
-      const ribB = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.08, h + 0.025, d + 0.025)), ribbonGold);
-      const bow = new THREE.Mesh(this.track(new THREE.OctahedronGeometry(0.09, 0)), ribbonGold);
-      bow.position.y = h * 0.5 + 0.06;
-      grp.add(box, ribA, ribB, bow);
-      this.group.add(grp);
-    };
-
-    // 1. North Grand Holiday Bell Arch + Evergreen Wreath + Swinging Golden Bell
+    // North grand Victorian iron-and-brass train shed portico framing the twin central tracks
     const archZ = -halfD - 1.55;
-    this.addContactShadow(0, yBase, archZ, 3.4, 1.0, 0.52);
-    const pillarMat = this.makeStdMat(isNight ? '#334155' : '#cbd5e1', { roughness: 0.55, metalness: 0.25 });
-    const pillarGeo = this.track(new THREE.BoxGeometry(0.56, 2.35, 0.56));
-    for (const px of [-2.4, 2.4]) {
-      const p = new THREE.Mesh(pillarGeo, pillarMat);
-      p.position.set(px, yBase + 1.17, archZ);
-      const cap = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.68, 0.14, 0.68)), snowMat);
-      cap.position.set(px, yBase + 2.38, archZ);
-      this.group.add(p, cap);
+    this.addContactShadow(0, yBase, archZ, 3.1, 1.0, 0.46);
+    const pierGeo = this.track(new THREE.BoxGeometry(0.52, 0.85, 0.56));
+    const capGeo = this.track(new THREE.BoxGeometry(0.64, 0.12, 0.68));
+    for (const px of [-2.45, 2.45]) {
+      const pier = new THREE.Mesh(pierGeo, stoneMat);
+      pier.position.set(px, yBase + 0.42, archZ);
+      const cap = new THREE.Mesh(capGeo, brassMat);
+      cap.position.set(px, yBase + 0.88, archZ);
+      this.group.add(pier, cap);
     }
-    const lintel = new THREE.Mesh(this.track(new THREE.BoxGeometry(5.5, 0.34, 0.62)), pillarMat);
-    lintel.position.set(0, yBase + 2.45, archZ);
-    const snowRoof = new THREE.Mesh(this.track(new THREE.BoxGeometry(5.65, 0.12, 0.7)), snowMat);
-    snowRoof.position.set(0, yBase + 2.66, archZ);
-    this.group.add(lintel, snowRoof);
-
-    // Golden festive wreath & swinging Winter Exchange Bell under the arch
-    const wreath = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.62, 0.13, 8, 20)), pineMatA);
-    wreath.position.set(0, yBase + 3.05, archZ + 0.34);
-    const wreathRing = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.62, 0.04, 6, 20)), warmGlow);
-    wreathRing.position.set(0, yBase + 3.05, archZ + 0.42);
-    this.group.add(wreath, wreathRing);
-
-    const bellPivot = new THREE.Group();
-    bellPivot.position.set(0, yBase + 2.25, archZ);
-    const bellBody = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.32, 0.52, 12)), goldMat);
-    bellBody.position.y = -0.3;
-    const bellLip = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.31, 0.045, 6, 14)), goldMat);
-    bellLip.rotation.x = Math.PI / 2;
-    bellLip.position.y = -0.54;
-    const clapper = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.08, 8, 8)), warmGlow);
-    clapper.position.y = -0.56;
-    bellPivot.add(bellBody, bellLip, clapper);
-    this.group.add(bellPivot);
-    this.swingBellPivot = bellPivot;
-
-    // Warm string-light bulbs along the arch lintel
+    const lintel = new THREE.Mesh(this.track(new THREE.BoxGeometry(5.5, 0.22, 0.5)), ironMat);
+    lintel.position.set(0, yBase + 1.02, archZ);
+    const lintelTrim = new THREE.Mesh(this.track(new THREE.BoxGeometry(5.56, 0.06, 0.56)), brassMat);
+    lintelTrim.position.set(0, yBase + 1.16, archZ);
     const bulbGeo = this.track(new THREE.SphereGeometry(0.055, 6, 6));
-    for (let i = -5; i <= 5; i++) {
-      const b = new THREE.Mesh(bulbGeo, warmGlow);
-      b.position.set(i * 0.48, yBase + 2.26, archZ + 0.34);
+    for (let i = -4; i <= 4; i++) {
+      const b = new THREE.Mesh(bulbGeo, bulbMat);
+      b.position.set(i * 0.58, yBase + 0.92, archZ + 0.28);
       this.group.add(b);
     }
+    const archBeam = new THREE.Mesh(
+      this.track(new THREE.TorusGeometry(2.2, 0.16, 10, 32, Math.PI)),
+      ironMat
+    );
+    archBeam.position.set(0, yBase + 1.02, archZ);
+    const archTrim = new THREE.Mesh(
+      this.track(new THREE.TorusGeometry(2.2, 0.05, 8, 32, Math.PI)),
+      brassMat
+    );
+    archTrim.position.set(0, yBase + 1.02, archZ + 0.14);
+    this.group.add(lintel, lintelTrim, archBeam, archTrim);
 
-    // 2. Scrolling Holiday Ticker Marquee on North Arch
-    const tickerTex = this.makeCanvasTex(512, 64, (ctx, w, h) => {
-      ctx.fillStyle = '#0f2942';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#fde047';
-      ctx.font = '700 26px "JetBrains Mono", monospace';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('WINTER BELL PLAZA  ·  HOLIDAY EDITION  ·  DEC 1-31  ·  ', 10, h / 2);
-    });
-    tickerTex.wrapS = THREE.RepeatWrapping;
-    const tickerMat = this.makeBasicMat('#ffffff', { map: tickerTex, toneMapped: false });
-    const tickerMesh = new THREE.Mesh(this.track(new THREE.PlaneGeometry(4.4, 0.24)), tickerMat);
-    tickerMesh.position.set(0, yBase + 2.45, archZ + 0.32);
-    this.group.add(tickerMesh);
-    this.scrollTexes.push({ tex: tickerTex, speedX: 0.14 });
+    // Holiday v1.1 bespoke Victorian brass station lamps (North + flanking West/East, zero overlap!)
+    const nt = '#c8d6e8';
+    this.addBlenderProp({ assetId: 'pe_prop_victorian_lamp', x: -halfW * 0.56, z: -halfD - 1.75, size: 2.65, isNight, yBase, nightTint: nt });
+    this.addBlenderProp({ assetId: 'pe_prop_victorian_lamp', x: halfW * 0.56, z: -halfD - 1.75, size: 2.65, isNight, yBase, flipX: true, nightTint: nt });
+    this.addBlenderProp({ assetId: 'pe_prop_victorian_lamp', x: -halfW - 1.75, z: -5.2, size: 2.55, isNight, yBase, nightTint: nt });
+    this.addBlenderProp({ assetId: 'pe_prop_victorian_lamp', x: halfW + 1.75, z: -5.2, size: 2.55, isNight, yBase, flipX: true, nightTint: nt });
+    this.addBlenderProp({ assetId: 'pe_prop_victorian_lamp', x: -halfW - 1.75, z: 4.6, size: 2.55, isNight, yBase, nightTint: nt });
+    this.addBlenderProp({ assetId: 'pe_prop_victorian_lamp', x: halfW + 1.75, z: 4.6, size: 2.55, isNight, yBase, flipX: true, nightTint: nt });
 
-    // 3. Blender Cycles Christmas Perimeter Pack — ALL 5 Holiday Assets (Grand scale + moonlit Night!)
-    const dt = '#ffffff';
-    const nt = '#62799e';
-    const snowNt = '#51678a'; // Moonlit snowdrifts — NEVER bloom white in Night mode!
-    // Towering NW & NE Snow-Capped Exchange HQ Towers (`xmas_prop_hq_tower`)
-    this.addBlenderProp({ assetId: 'xmas_prop_hq_tower', x: -halfW - 1.38, z: -halfD - 1.82, size: 5.5, isNight, yBase, dayTint: dt, nightTint: nt });
-    this.addBlenderProp({ assetId: 'xmas_prop_hq_tower', x: halfW + 1.38, z: -halfD - 1.82, size: 5.5, isNight, yBase, flipX: true, dayTint: dt, nightTint: nt });
-    // Grand Flanking Garland-Draped Holiday Entrance Arch Gates (`xmas_prop_arch_gate`)
-    this.addBlenderProp({ assetId: 'xmas_prop_arch_gate', x: -halfW * 0.62, z: -halfD - 1.72, size: 4.05, isNight, yBase, dayTint: dt, nightTint: nt });
-    this.addBlenderProp({ assetId: 'xmas_prop_arch_gate', x: halfW * 0.62, z: -halfD - 1.72, size: 4.05, isNight, yBase, flipX: true, dayTint: dt, nightTint: nt });
-    // Tall Decorated Snow-Dusted Spruce Plaza Trees (`xmas_prop_plaza_tree` — taller than Appla!)
-    this.addBlenderProp({ assetId: 'xmas_prop_plaza_tree', x: -halfW - 1.78, z: -5.4, size: 4.2, isNight, yBase, dayTint: dt, nightTint: nt });
-    this.addBlenderProp({ assetId: 'xmas_prop_plaza_tree', x: halfW + 1.78, z: -5.4, size: 4.2, isNight, yBase, dayTint: dt, nightTint: nt });
-    this.addBlenderProp({ assetId: 'xmas_prop_plaza_tree', x: -halfW - 1.78, z: 4.4, size: 3.85, isNight, yBase, dayTint: dt, nightTint: nt });
-    this.addBlenderProp({ assetId: 'xmas_prop_plaza_tree', x: halfW + 1.78, z: 4.4, size: 3.85, isNight, yBase, dayTint: dt, nightTint: nt });
-    // Tall Garland-Wrapped Holiday Lampposts (`xmas_prop_streetlight`)
-    this.addBlenderProp({ assetId: 'xmas_prop_streetlight', x: -halfW - 1.65, z: -1.1, size: 2.95, isNight, yBase, dayTint: dt, nightTint: nt });
-    this.addBlenderProp({ assetId: 'xmas_prop_streetlight', x: halfW + 1.65, z: -1.1, size: 2.95, isNight, yBase, flipX: true, dayTint: dt, nightTint: nt });
-    this.addBlenderProp({ assetId: 'xmas_prop_streetlight', x: -halfW - 1.65, z: 8.1, size: 2.75, isNight, yBase, dayTint: dt, nightTint: nt });
-    this.addBlenderProp({ assetId: 'xmas_prop_streetlight', x: halfW + 1.65, z: 8.1, size: 2.75, isNight, yBase, flipX: true, dayTint: dt, nightTint: nt });
-    // Sculpted Moonlit Snowbank Drifts (`xmas_prop_snowbank`) — low margin accents (South strictly y <= 0.60!)
-    this.addBlenderProp({ assetId: 'xmas_prop_snowbank', x: -halfW * 0.66, z: halfD + 1.08, size: 1.48, isNight, yBase, southCapY: 0.6, dayTint: dt, nightTint: snowNt });
-    this.addBlenderProp({ assetId: 'xmas_prop_snowbank', x: -halfW * 0.2, z: halfD + 1.1, size: 1.32, isNight, yBase, flipX: true, southCapY: 0.6, dayTint: dt, nightTint: snowNt });
-    this.addBlenderProp({ assetId: 'xmas_prop_snowbank', x: halfW * 0.2, z: halfD + 1.1, size: 1.32, isNight, yBase, southCapY: 0.6, dayTint: dt, nightTint: snowNt });
-    this.addBlenderProp({ assetId: 'xmas_prop_snowbank', x: halfW * 0.66, z: halfD + 1.08, size: 1.48, isNight, yBase, flipX: true, southCapY: 0.6, dayTint: dt, nightTint: snowNt });
-    this.addBlenderProp({ assetId: 'xmas_prop_snowbank', x: -halfW - 1.8, z: 1.75, size: 1.62, isNight, yBase, dayTint: dt, nightTint: snowNt });
-    this.addBlenderProp({ assetId: 'xmas_prop_snowbank', x: halfW + 1.8, z: 1.75, size: 1.62, isNight, yBase, flipX: true, dayTint: dt, nightTint: snowNt });
-
-    // 4. Stacked oversized wrapped holiday gift crates tucked cleanly beside mid-flank lampposts
-    addGiftCrate(-halfW - 1.3, 0.35, 0.56, 0.46, 0.56, giftPalette[0], 0.18);
-    addGiftCrate(-halfW - 1.7, 0.85, 0.46, 0.38, 0.46, giftPalette[1], -0.25);
-    addGiftCrate(halfW + 1.3, 0.35, 0.56, 0.46, 0.56, giftPalette[2], -0.22);
-    addGiftCrate(halfW + 1.7, 0.85, 0.46, 0.38, 0.46, giftPalette[0], 0.3);
+    // Gentle evening depot snowfall (FX only)
+    const flakeGeo = this.track(new THREE.OctahedronGeometry(0.055, 0));
+    const flakeMat = this.makeBasicMat('#e6f2ff', { transparent: true, opacity: 0.72, depthWrite: false });
+    for (let i = 0; i < 32; i++) {
+      const side = (i % 3) - 1;
+      const fx = side === 0 ? ((i * 4.1) % (halfW * 2)) - halfW : side * (halfW + 1.2 + (i % 3) * 0.5);
+      const fz = ((i * 3.1) % (halfD * 2 + 2.8)) - (halfD + 2.0);
+      const m = new THREE.Mesh(flakeGeo, flakeMat);
+      m.position.set(fx, 1.9 + (i % 5) * 0.58, fz);
+      this.addFxOnly(m);
+      this.group.add(m);
+      this.bobRotators.push({
+        obj: m,
+        baseY: m.position.y,
+        bobAmp: 0.58,
+        bobSpeed: 0.52 + (i % 4) * 0.14,
+        rotSpeedY: 0.55,
+        rotSpeedX: 0.3,
+        phase: i * 0.63,
+      });
+    }
   }
 
   private buildNewYearsPlaza(halfW: number, halfD: number, isNight: boolean): void {

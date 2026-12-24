@@ -24,19 +24,29 @@ function getCanonicalMapIds(): string[] {
 }
 
 describe('Per-board music routing & audio manifest integrity', () => {
-  it('maps all 12 boards to 12 strictly unique mus_map_* tracks', () => {
+  it('maps all 13 boards to 13 strictly unique mus_map_* tracks and redirects legacy Winter Bell ID', () => {
     const mapIds = getCanonicalMapIds();
-    expect(mapIds).toHaveLength(12);
+    expect(mapIds).toHaveLength(13);
 
     const resolved = mapIds.map((mapId) => resolveMapMusicTrackId(mapId, false, musicManifest.tracks));
     const unique = new Set(resolved);
-    expect(unique.size).toBe(12);
+    expect(unique.size).toBe(13);
 
     for (const trackId of resolved) {
       expect(trackId).toMatch(/^mus_map_/);
       expect(trackId).not.toBe('mus_battle_forecast_war');
       expect(musicManifest.tracks.some((t) => t.id === trackId)).toBe(true);
     }
+
+    expect(resolveMapMusicTrackId('small_christmas_village', false, musicManifest.tracks)).toBe(
+      'mus_map_christmas_village'
+    );
+    expect(resolveMapMusicTrackId('medium_polar_express_depot', false, musicManifest.tracks)).toBe(
+      'mus_map_polar_express_depot'
+    );
+    expect(resolveMapMusicTrackId('medium_holiday_exchange', false, musicManifest.tracks)).toBe(
+      'mus_map_polar_express_depot'
+    );
   });
 
   it('does NOT collapse per-board music to mus_battle_forecast_war when Forecast of War is active', async () => {
@@ -52,7 +62,7 @@ describe('Per-board music routing & audio manifest integrity', () => {
       if (currentId) seen.add(currentId);
     }
 
-    expect(seen.size).toBe(12);
+    expect(seen.size).toBe(13);
     engine.dispose();
   });
 
@@ -70,8 +80,8 @@ describe('Per-board music routing & audio manifest integrity', () => {
     engine.dispose();
   });
 
-  it('verifies all 17 music_manifest.json tracks exist on disk in both .ogg and .mp3 and are non-empty', () => {
-    expect(musicManifest.tracks).toHaveLength(17);
+  it('verifies all 18 music_manifest.json tracks exist on disk in both .ogg and .mp3 and are non-empty', () => {
+    expect(musicManifest.tracks).toHaveLength(18);
     for (const track of musicManifest.tracks) {
       const oggPath = path.join(publicDir, track.ogg.replace(/^\/+/, ''));
       const mp3Path = path.join(publicDir, track.mp3.replace(/^\/+/, ''));
@@ -82,10 +92,10 @@ describe('Per-board music routing & audio manifest integrity', () => {
     }
   });
 
-  it('verifies all 15 looping soundtrack tracks are 2–3 minutes (120–180s) while stings remain < 15s', () => {
+  it('verifies all 16 looping soundtrack tracks are 2–3 minutes (120–180s) while stings remain < 15s', () => {
     const looping = musicManifest.tracks.filter((t) => t.loop);
     const stings = musicManifest.tracks.filter((t) => !t.loop);
-    expect(looping).toHaveLength(15);
+    expect(looping).toHaveLength(16);
     expect(stings).toHaveLength(2);
 
     for (const track of looping) {

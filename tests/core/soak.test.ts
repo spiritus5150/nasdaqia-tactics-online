@@ -300,10 +300,10 @@ function runSimulatedMatch(mapDef: MapDef, matchSeed: number, fogOfWarActive: bo
 
 describe('500-match randomized soak simulation', () => {
   it(
-    'completes 500 matches across all 12 maps and 3 tiers with 0 exceptions, 0 zero-CP soft-locks, bounded rounds, and deterministic replay hashes',
+    'completes 500 matches across all 13 maps and 3 tiers with 0 exceptions, 0 zero-CP soft-locks, bounded rounds, and deterministic replay hashes',
     () => {
       const mapList = Object.values(mapsById);
-      expect(mapList).toHaveLength(12);
+      expect(mapList).toHaveLength(13);
 
       let totalMatches = 0;
       let totalSoftLocks = 0;

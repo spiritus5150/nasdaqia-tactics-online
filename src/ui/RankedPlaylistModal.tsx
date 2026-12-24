@@ -1,5 +1,5 @@
 /**
- * Nasdaqia Tactics Online v1.18.0 — Ranked Playlists & Live Matchmaking Modal
+ * Nasdaqia Tactics Online v1.19.0 — Ranked Playlists & Live Matchmaking Modal
  *
  * Dual-track Ranked Playlist selector:
  * - Paper Trading (`paper`): Ranked Skirmish vs. randomly rolled, Share-scaled AI across
@@ -128,23 +128,30 @@ export const RankedPlaylistModal: React.FC = () => {
   const queueBusy = isSearching || isMatchedOrConnecting;
 
   const rotationLabel = (() => {
+    const smallCapMaps = mapsByTier.small;
     const midCapMaps = mapsByTier.medium_ranked;
     const largeCapMaps = mapsByTier.large;
-    if (midCapMaps.length <= 3 && largeCapMaps.length <= 3) return '3-MAP ROTATION PER CAP';
+    if (smallCapMaps.length <= 3 && midCapMaps.length <= 3 && largeCapMaps.length <= 3) {
+      return '3-MAP ROTATION PER CAP';
+    }
     const activeSeasonalMaps = activeLimitedBoards.filter(
       (b) =>
+        smallCapMaps.some((m) => m.mapId === b.mapId) ||
         midCapMaps.some((m) => m.mapId === b.mapId) ||
         largeCapMaps.some((m) => m.mapId === b.mapId)
     );
     const uniqueLabels = Array.from(new Set(activeSeasonalMaps.map((b) => b.playlistEventLabel)));
     const prefix = uniqueLabels.length === 1 ? uniqueLabels[0] : 'SEASONAL EVENT';
-    if (largeCapMaps.length > 3 && midCapMaps.length > 3) {
-      return `${prefix} · ${midCapMaps.length} MID / ${largeCapMaps.length} LARGE`;
+    const parts: string[] = [];
+    if (smallCapMaps.length > 3) parts.push(`${smallCapMaps.length} SMALL`);
+    if (midCapMaps.length > 3) parts.push(`${midCapMaps.length} MID`);
+    if (largeCapMaps.length > 3) parts.push(`${largeCapMaps.length} LARGE`);
+    if (parts.length === 1) {
+      const cap =
+        smallCapMaps.length > 3 ? 'SMALL-CAP' : largeCapMaps.length > 3 ? 'LARGE-CAP' : 'MID-CAP';
+      return `${prefix} · ${parts[0].split(' ')[0]} MAPS IN ${cap}`;
     }
-    if (largeCapMaps.length > 3) {
-      return `${prefix} · ${largeCapMaps.length} MAPS IN LARGE-CAP`;
-    }
-    return `${prefix} · ${midCapMaps.length} MAPS IN MID-CAP`;
+    return `${prefix} · ${parts.join(' / ')}`;
   })();
 
   return (

@@ -55,7 +55,7 @@ def enter_exchange_if_gated(page: Page) -> None:
         pass
     if btn.count() > 0 and btn.first.is_visible():
         subtag = page.locator(".enter-exchange-subtag").inner_text()
-        assert "v1.18.0" in subtag.lower(), f"Expected v1.18.0 on EnterExchangeScreen, got {subtag!r}"
+        assert "v1.19.0" in subtag.lower(), f"Expected v1.19.0 on EnterExchangeScreen, got {subtag!r}"
         btn.first.click()
     title_card.wait_for(state="visible", timeout=12000)
     time.sleep(0.35)

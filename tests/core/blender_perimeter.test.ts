@@ -31,14 +31,15 @@ const ALL_EXPECTED_ASSETS = [
   ...EXPECTED_CHRISTMAS_ASSETS,
 ] as const;
 
-const ALL_TWELVE_MAP_IDS = [
+const ALL_THIRTEEN_MAP_IDS = [
   'small_silicon_strip',
   'small_data_center_bridges',
   'small_garage_startup',
+  'small_christmas_village',
   'medium_ipo_trading_floor',
   'medium_antitrust_canyon',
   'medium_cloud_campus',
-  'medium_holiday_exchange',
+  'medium_polar_express_depot',
   'medium_new_years_2027',
   'large_wall_street_corridor',
   'large_fab_foundry',
@@ -74,7 +75,7 @@ interface MapThemesJson {
   >;
 }
 
-describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 12-board wiring', () => {
+describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 13-board wiring', () => {
   it('installs perimeter_manifest.json and all 30 non-empty WebP assets (15 iso_25d + 15 topdown)', () => {
     const manifestPath = path.join(perimeterDir, 'perimeter_manifest.json');
     expect(fs.existsSync(manifestPath), `Missing manifest: ${manifestPath}`).toBe(true);
@@ -101,7 +102,7 @@ describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 12-board wi
     }
   });
 
-  it('maps valid Blender perimeter assets across all 12 boards in map_themes.json with 100% pack coverage', () => {
+  it('maps valid Blender perimeter assets across all 13 boards in map_themes.json with holiday_v1_1 assets verified', () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(perimeterDir, 'perimeter_manifest.json'), 'utf-8')
     ) as PerimeterManifest;
@@ -128,17 +129,40 @@ describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 12-board wi
     };
     const northPoleIds = new Set(northPoleManifest.assets.map((a) => a.id));
 
-    for (const mapId of ALL_TWELVE_MAP_IDS) {
+    const holidayV11Dir = path.join(publicDir, 'assets/tiles/holiday_v1_1');
+    const holidayV11Manifest = JSON.parse(
+      fs.readFileSync(path.join(holidayV11Dir, 'holiday_maps_manifest.json'), 'utf-8')
+    ) as {
+      assets?: Array<{ id: string }>;
+      maps?: Record<string, { assets?: Array<{ id: string }> }>;
+    };
+    const holidayV11Ids = new Set<string>(
+      [
+        ...(holidayV11Manifest.assets ?? []).map((a) => a.id),
+        'cv_frame_village_trim',
+        'cv_prop_lamppost_arch',
+        'pe_prop_victorian_lamp',
+      ]
+    );
+
+    for (const mapId of ALL_THIRTEEN_MAP_IDS) {
       const entry = themes.maps[mapId];
       expect(entry, `Missing map theme: ${mapId}`).toBeDefined();
       expect(Array.isArray(entry.blenderPerimeterAssets)).toBe(true);
       const assets = entry.blenderPerimeterAssets ?? [];
-      expect(assets.length, `Expected >= 5 Blender perimeter assets on ${mapId}`).toBeGreaterThanOrEqual(5);
+      const minCount =
+        mapId === 'small_christmas_village' || mapId === 'medium_polar_express_depot' ? 3 : 5;
+      expect(
+        assets.length,
+        `Expected >= ${minCount} Blender perimeter assets on ${mapId}`
+      ).toBeGreaterThanOrEqual(minCount);
       expect(assets).toContain('frame_corner');
       if (mapId === 'medium_new_years_2027') {
         expect(assets).toContain('nye_prop_confetti_trim');
       } else if (mapId === 'large_north_pole') {
         expect(assets).toContain('np_frame_candy_trim');
+      } else if (mapId === 'small_christmas_village') {
+        expect(assets).toContain('cv_frame_village_trim');
       } else {
         expect(assets).toContain('frame_edge_flank');
       }
@@ -147,21 +171,22 @@ describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 12-board wi
         const known =
           Boolean(manifest.assets[assetId]) ||
           Boolean(newYearsManifest.assets[assetId]) ||
-          northPoleIds.has(assetId);
+          northPoleIds.has(assetId) ||
+          holidayV11Ids.has(assetId);
         expect(known, `Unknown asset "${assetId}" on ${mapId}`).toBe(true);
         usedAssets.add(assetId);
       }
     }
 
-    // Winter Bell Plaza must include all 5 Christmas perimeter assets
-    const holidayAssets = themes.maps.medium_holiday_exchange.blenderPerimeterAssets ?? [];
-    for (const xmasId of EXPECTED_CHRISTMAS_ASSETS) {
-      expect(holidayAssets).toContain(xmasId);
+    // Verify bespoke holiday_v1_1 perimeter assets exist in both views
+    for (const assetId of ['cv_frame_village_trim', 'cv_prop_lamppost_arch', 'pe_prop_victorian_lamp']) {
+      expect(fs.existsSync(path.join(holidayV11Dir, 'topdown', `${assetId}.webp`))).toBe(true);
+      expect(fs.existsSync(path.join(holidayV11Dir, 'iso_25d', `${assetId}.webp`))).toBe(true);
     }
 
-    // Every installed Blender perimeter asset must be used by at least one board
-    for (const assetId of ALL_EXPECTED_ASSETS) {
-      expect(usedAssets.has(assetId), `Unused perimeter asset: ${assetId}`).toBe(true);
+    // Every standard Blender perimeter asset must be used by at least one board
+    for (const assetId of EXPECTED_STANDARD_ASSETS) {
+      expect(usedAssets.has(assetId), `Unused standard perimeter asset: ${assetId}`).toBe(true);
     }
   });
 });

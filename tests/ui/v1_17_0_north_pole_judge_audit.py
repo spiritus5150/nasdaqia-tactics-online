@@ -197,16 +197,24 @@ def main() -> int:
             results["banner"]["desktop"] = {
                 "overflowX": ov,
                 "map_ids": map_ids_attr,
-                "mentions_winter_bell": "Winter Bell" in banner_text,
+                "mentions_christmas_village": "Christmas Village" in banner_text,
+                "mentions_polar_express": "Polar Express" in banner_text,
                 "mentions_north_pole": "North Pole" in banner_text,
+                "zero_winter_bell": "winter bell" not in banner_text.lower(),
                 "no_customize": not has_customize,
                 "has_ranked_skirmish": has_rs,
                 "has_ranked_online": has_ro,
             }
-            if map_ids_attr != "medium_holiday_exchange,large_north_pole":
+            if map_ids_attr != "small_christmas_village,medium_polar_express_depot,large_north_pole":
                 failures.append(f"Banner data-map-ids mismatch: {map_ids_attr!r}")
-            if "Winter Bell" not in banner_text or "North Pole" not in banner_text:
-                failures.append(f"Banner missing Winter Bell / North Pole text: {banner_text!r}")
+            if (
+                "Christmas Village" not in banner_text
+                or "Polar Express" not in banner_text
+                or "North Pole" not in banner_text
+            ):
+                failures.append(f"Banner missing holiday trio text: {banner_text!r}")
+            if "winter bell" in banner_text.lower():
+                failures.append(f"Banner still mentions Winter Bell: {banner_text!r}")
             if has_customize or not has_rs or not has_ro:
                 failures.append("Banner buttons mismatch (expected Ranked Skirmish + Ranked Online, no Customize)")
             page.screenshot(path=str(OUT_DIR / "01_main_menu_desktop.png"))
@@ -216,25 +224,34 @@ def main() -> int:
             page.locator('[data-testid="ranked-playlist-modal"]').wait_for(state="visible", timeout=8000)
             time.sleep(0.3)
             callout_text = page.locator('[data-testid="ranked-featured-board-callout"]').inner_text()
-            wb_chip_cls = page.locator('[data-testid="ranked-holiday-map-chip"]').get_attribute("class") or ""
+            cv_chip_cls = page.locator('[data-testid="ranked-christmas-village-map-chip"]').get_attribute("class") or ""
+            pe_chip_cls = page.locator('[data-testid="ranked-holiday-map-chip"]').get_attribute("class") or ""
             np_chip_cls = page.locator('[data-testid="ranked-north-pole-map-chip"]').get_attribute("class") or ""
             check_overflow_and_emojis(page, "Desktop Ranked Online Rotation", failures)
             results["ranked_online_rotation"]["desktop"] = {
                 "callout_text": callout_text,
                 "has_rotation_locked": "LIMITED-TIME ROTATION LOCKED" in callout_text,
-                "wb_locked": "is-locked-target" in wb_chip_cls,
+                "cv_locked": "is-locked-target" in cv_chip_cls,
+                "pe_locked": "is-locked-target" in pe_chip_cls,
                 "np_locked": "is-locked-target" in np_chip_cls,
             }
             if "LIMITED-TIME ROTATION LOCKED" not in callout_text:
                 failures.append(f"Expected LIMITED-TIME ROTATION LOCKED callout, got: {callout_text!r}")
-            if "is-locked-target" not in wb_chip_cls or "is-locked-target" not in np_chip_cls:
-                failures.append(f"Both chips must have is-locked-target: wb={wb_chip_cls!r} np={np_chip_cls!r}")
+            if (
+                "is-locked-target" not in cv_chip_cls
+                or "is-locked-target" not in pe_chip_cls
+                or "is-locked-target" not in np_chip_cls
+            ):
+                failures.append(
+                    f"All 3 holiday chips must have is-locked-target: cv={cv_chip_cls!r} pe={pe_chip_cls!r} np={np_chip_cls!r}"
+                )
             page.screenshot(path=str(OUT_DIR / "02_ranked_online_rotation_desktop.png"))
 
             # Click All Playlists to unlock and verify Regular Ranked Online pools
             page.locator('[data-testid="ranked-featured-clear-btn"]').click()
             time.sleep(0.2)
             lock_gone = page.locator('[data-testid="ranked-featured-board-callout"]').count() == 0
+            ro_small_text = page.locator('[data-testid="ranked-playlist-small"]').inner_text()
             ro_mid_text = page.locator('[data-testid="ranked-playlist-medium_ranked"]').inner_text()
             ro_large_text = page.locator('[data-testid="ranked-playlist-large"]').inner_text()
             ro_large_count = page.locator('[data-testid="ranked-playlist-large"] .ranked-playlist-map-chip').count()
@@ -248,6 +265,7 @@ def main() -> int:
             page.locator('[data-testid="btn-ranked-skirmish"]').click()
             page.locator('[data-testid="ranked-playlist-modal"]').wait_for(state="visible", timeout=8000)
             time.sleep(0.25)
+            rs_small_text = page.locator('[data-testid="ranked-playlist-small"]').inner_text()
             rs_mid_text = page.locator('[data-testid="ranked-playlist-medium_ranked"]').inner_text()
             rs_large_text = page.locator('[data-testid="ranked-playlist-large"]').inner_text()
             rs_large_count = page.locator('[data-testid="ranked-playlist-large"] .ranked-playlist-map-chip').count()
@@ -260,10 +278,14 @@ def main() -> int:
 
             results["regular_ranked"] = {
                 "unlock_cleared": lock_gone,
-                "ro_mid_has_winter_bell": "Winter Bell Plaza" in ro_mid_text,
+                "ro_small_has_cv": "Christmas Village Square" in ro_small_text,
+                "ro_mid_has_polar_express": "Polar Express Depot" in ro_mid_text,
+                "ro_mid_zero_winter_bell": "winter bell" not in ro_mid_text.lower(),
                 "ro_large_has_north_pole": "North Pole Holiday Arena" in ro_large_text,
                 "ro_large_chip_count": ro_large_count,
-                "rs_mid_has_winter_bell": "Winter Bell Plaza" in rs_mid_text,
+                "rs_small_has_cv": "Christmas Village Square" in rs_small_text,
+                "rs_mid_has_polar_express": "Polar Express Depot" in rs_mid_text,
+                "rs_mid_zero_winter_bell": "winter bell" not in rs_mid_text.lower(),
                 "rs_large_has_north_pole": "North Pole Holiday Arena" in rs_large_text,
                 "rs_large_chip_count": rs_large_count,
             }
@@ -273,16 +295,23 @@ def main() -> int:
             if ro_large_count != 4 or rs_large_count != 4:
                 failures.append(f"Expected 4 Large-Cap map chips, got ro={ro_large_count} rs={rs_large_count}")
 
-            # Quick Skirmish MatchSetupModal (Large Day, Large Night, Medium Ranked)
+            # Quick Skirmish MatchSetupModal (Small, Medium Ranked, Large Day/Night)
             page.get_by_role("button", name="PLAY SKIRMISH").first.click()
             page.locator(".modal-card").first.wait_for(state="visible", timeout=8000)
             time.sleep(0.25)
 
-            # Medium Ranked still has Winter Bell Plaza
+            # Small tab has Christmas Village Square (4 maps)
+            page.locator(".tier-picker-grid button").nth(0).click()
+            time.sleep(0.25)
+            small_text = page.locator(".modal-card").first.inner_text()
+            small_has_cv = "Christmas Village Square" in small_text
+
+            # Medium Ranked has Polar Express Depot (zero Winter Bell)
             page.locator(".tier-picker-grid button").nth(1).click()
             time.sleep(0.25)
             med_text = page.locator(".modal-card").first.inner_text()
-            med_has_wb = "Winter Bell Plaza" in med_text
+            med_has_pe = "Polar Express Depot" in med_text
+            med_zero_wb = "winter bell" not in med_text.lower()
             page.screenshot(path=str(OUT_DIR / "05_match_setup_medium_desktop.png"))
 
             # Large tab shows 4 maps including North Pole Holiday Arena (Day)
@@ -318,7 +347,9 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "07_match_setup_large_night_desktop.png"))
 
             results["match_setup"]["desktop"] = {
-                "medium_has_winter_bell": med_has_wb,
+                "small_has_christmas_village": small_has_cv,
+                "medium_has_polar_express": med_has_pe,
+                "medium_zero_winter_bell": med_zero_wb,
                 "large_count": large_count,
                 "has_north_pole": "North Pole Holiday Arena" in large_text,
                 "has_24x24": "24×24" in large_text,
@@ -337,21 +368,25 @@ def main() -> int:
             page.get_by_role("button", name="Cancel").click()
             time.sleep(0.2)
 
-            # JukeboxScreen — 17 tracks including Aurora Borealis Bell
+            # JukeboxScreen — 18 tracks including Aurora Borealis Bell, Alpine Market Waltz, Polar Express Nocturne
             page.get_by_role("button", name="Jukebox").first.click()
             time.sleep(0.45)
             juke_text = page.locator("body").inner_text()
             has_aurora = "Aurora Borealis Bell" in juke_text
+            has_alpine = "Alpine Market Waltz" in juke_text
+            has_nocturne = "Polar Express Nocturne" in juke_text
             has_122 = "122 BPM" in juke_text or "122" in juke_text
             track_cards = page.locator(".jukebox-track-card, .jukebox-track-row, .track-item").count()
             results["jukebox"] = {
                 "has_aurora_bell": has_aurora,
+                "has_alpine_waltz": has_alpine,
+                "has_polar_nocturne": has_nocturne,
                 "has_122_bpm": has_122,
-                "has_17_tracks_label": "17" in juke_text,
+                "has_18_tracks_label": "18" in juke_text,
                 "track_cards_found": track_cards,
             }
-            if not has_aurora:
-                failures.append("JukeboxScreen missing Aurora Borealis Bell")
+            if not has_aurora or not has_alpine or not has_nocturne:
+                failures.append("JukeboxScreen missing holiday trio tracks")
             check_overflow_and_emojis(page, "Desktop JukeboxScreen", failures)
             page.screenshot(path=str(OUT_DIR / "08_jukebox_desktop.png"))
             ctx.close()
@@ -390,7 +425,7 @@ def main() -> int:
             mpage.screenshot(path=str(OUT_DIR / "11_match_setup_large_mobile.png"))
             mctx.close()
 
-            # 3. Random Pick test (0.1 -> Winter Bell Plaza Medium)
+            # 3. Random Pick test (0.1 -> Christmas Village Square Small)
             rctx1 = browser.new_context(viewport={"width": 1440, "height": 900})
             install_fixed_date(rctx1)
             rctx1.add_init_script("Math.random = () => 0.1;")
@@ -399,12 +434,28 @@ def main() -> int:
             rpage1.goto(url, wait_until="networkidle", timeout=30000)
             enter_exchange_if_gated(rpage1)
             rpage1.locator('[data-testid="btn-limited-board-ranked-skirmish"]').click()
-            rpage1.locator('[data-testid="draft-holiday-badge"]').wait_for(state="visible", timeout=12000)
+            rpage1.locator('[data-testid="draft-christmas-village-badge"]').wait_for(state="visible", timeout=12000)
             d1_header = rpage1.locator(".screen-header-bar").first.inner_text()
             results["random_pick"]["low_rng_header"] = d1_header
-            if "Winter Bell Plaza" not in d1_header:
-                failures.append(f"rng=0.1 expected Winter Bell Plaza, got {d1_header!r}")
+            if "Christmas Village Square" not in d1_header:
+                failures.append(f"rng=0.1 expected Christmas Village Square, got {d1_header!r}")
             rctx1.close()
+
+            # 3b. Random Pick test (0.5 -> Polar Express Depot Medium)
+            rctx_mid = browser.new_context(viewport={"width": 1440, "height": 900})
+            install_fixed_date(rctx_mid)
+            rctx_mid.add_init_script("Math.random = () => 0.5;")
+            rpage_mid = rctx_mid.new_page()
+            attach_listeners(rpage_mid)
+            rpage_mid.goto(url, wait_until="networkidle", timeout=30000)
+            enter_exchange_if_gated(rpage_mid)
+            rpage_mid.locator('[data-testid="btn-limited-board-ranked-skirmish"]').click()
+            rpage_mid.locator('[data-testid="draft-holiday-badge"]').wait_for(state="visible", timeout=12000)
+            dm_header = rpage_mid.locator(".screen-header-bar").first.inner_text()
+            results["random_pick"]["mid_rng_header"] = dm_header
+            if "Polar Express Depot" not in dm_header:
+                failures.append(f"rng=0.5 expected Polar Express Depot, got {dm_header!r}")
+            rctx_mid.close()
 
             # 4. Random Pick test (0.9 -> North Pole Holiday Arena Large) + LIVE 3D BOARD CAPTURE!
             np_hits: list[str] = []

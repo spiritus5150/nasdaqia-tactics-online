@@ -258,7 +258,7 @@ def run_webkit_mobile_audit(url: str, port: int, p) -> None:
     enter_btn = page.locator('[data-testid="enter-exchange-btn"]')
     enter_btn.wait_for(state="visible", timeout=10000)
     subtag = page.locator(".enter-exchange-subtag").inner_text()
-    assert "v1.18.0" in subtag.lower(), f"Expected v1.18.0 on EnterExchangeScreen, got {subtag!r}"
+    assert "v1.19.0" in subtag.lower(), f"Expected v1.19.0 on EnterExchangeScreen, got {subtag!r}"
     assert_no_emojis(page, "WebKit EnterExchangeScreen")
 
     # Tap immediately!

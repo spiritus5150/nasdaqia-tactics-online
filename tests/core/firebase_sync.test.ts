@@ -429,6 +429,12 @@ describe('Ranked Online Matchmaking Ticket Matching', () => {
         ticketId: 'holiday',
         hostUid: 'u2',
         hostShares: 1020,
+        mapId: 'medium_polar_express_depot',
+      }),
+      makeTicket({
+        ticketId: 'holiday_legacy',
+        hostUid: 'u4',
+        hostShares: 1015,
         mapId: 'medium_holiday_exchange',
       }),
       makeTicket({
@@ -440,14 +446,18 @@ describe('Ranked Online Matchmaking Ticket Matching', () => {
     ];
 
     expect(
+      findMatchingTickets(tickets, 'me', 1000, 300, 'medium_polar_express_depot').map((t) => t.ticketId)
+    ).toEqual(['holiday_legacy', 'holiday']);
+    expect(
       findMatchingTickets(tickets, 'me', 1000, 300, 'medium_holiday_exchange').map((t) => t.ticketId)
-    ).toEqual(['holiday']);
+    ).toEqual(['holiday_legacy', 'holiday']);
     expect(
       findMatchingTickets(tickets, 'me', 1000, 300, 'medium_new_years_2027').map((t) => t.ticketId)
     ).toEqual(['nye']);
     expect(findMatchingTickets(tickets, 'me', 1000, 300).map((t) => t.ticketId)).toEqual([
       'regular',
       'nye',
+      'holiday_legacy',
       'holiday',
     ]);
   });

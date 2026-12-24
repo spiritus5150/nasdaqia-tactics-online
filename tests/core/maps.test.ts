@@ -175,15 +175,15 @@ function can2x2ReachSouthFromNorth(
 }
 
 describe('Canonical maps & terrain metadata validation', () => {
-  it('indexes 12 maps (9 permanent — 3 per tier — plus 2 seasonal medium maps and 1 seasonal large map)', () => {
-    expect(mapIndex.count).toBe(12);
-    expect(mapIndex.maps).toHaveLength(12);
-    expect(mapIndex.tiers.small).toHaveLength(3);
+  it('indexes 13 maps (9 permanent — 3 per tier — plus 3 December holiday maps and 1 New Years medium map)', () => {
+    expect(mapIndex.count).toBe(13);
+    expect(mapIndex.maps).toHaveLength(13);
+    expect(mapIndex.tiers.small).toHaveLength(4);
     expect(mapIndex.tiers.medium_ranked).toHaveLength(5);
     expect(mapIndex.tiers.large).toHaveLength(4);
 
     const uniqueIds = new Set(mapIndex.maps.map((m) => m.map_id));
-    expect(uniqueIds.size).toBe(12);
+    expect(uniqueIds.size).toBe(13);
   });
 
   it('locks canonical terrain and tier cap metadata in tiles.json and game_config.json', () => {

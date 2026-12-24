@@ -65,20 +65,54 @@ export interface LimitedTimeBoardBannerGroup {
   bannerTestId?: string;
 }
 
-export const HOLIDAY_MAP_ID = 'medium_holiday_exchange';
+export const CHRISTMAS_VILLAGE_MAP_ID = 'small_christmas_village';
+export const POLAR_EXPRESS_MAP_ID = 'medium_polar_express_depot';
+export const LEGACY_HOLIDAY_MAP_ID = 'medium_holiday_exchange';
+export const HOLIDAY_MAP_ID = POLAR_EXPRESS_MAP_ID;
 export const NORTH_POLE_MAP_ID = 'large_north_pole';
 export const NEW_YEARS_MAP_ID = 'medium_new_years_2027';
 
+export const MAP_ID_REDIRECTS: Readonly<Record<string, string>> = {
+  [LEGACY_HOLIDAY_MAP_ID]: POLAR_EXPRESS_MAP_ID,
+};
+
+/** Redirects retired legacy map IDs (e.g. `medium_holiday_exchange` -> `medium_polar_express_depot`). */
+export function normalizeMapId(mapId: string): string {
+  const trimmed = mapId.trim();
+  return MAP_ID_REDIRECTS[trimmed] ?? trimmed;
+}
+
 export const LIMITED_TIME_BOARDS: readonly LimitedTimeBoardDef[] = [
   {
-    id: 'winter_bell_2026',
+    id: 'christmas_village_2026',
     bannerGroupId: 'holiday_december',
     seasonalKey: 'december',
-    mapId: HOLIDAY_MAP_ID,
-    tier: 'medium_ranked',
-    title: 'Winter Bell Plaza',
+    mapId: CHRISTMAS_VILLAGE_MAP_ID,
+    tier: 'small',
+    title: 'Christmas Village Square',
     description:
-      'Festive winter snow arena available through December alongside the holiday snow menu.',
+      'Storybook 16×16 alpine holiday market square with garland lanes, market stalls, and destructible chalets.',
+    eyebrowBadge: 'LIMITED-TIME HOLIDAY BOARD · DEC 1–31',
+    sizeBadge: 'SMALL 16×16',
+    shortBadge: 'HOLIDAY BOARD',
+    playlistEventLabel: 'HOLIDAY EVENT',
+    bannerTheme: 'holiday',
+    icon: 'snowflake',
+    priority: 11,
+    schedule: { startMonth: 12, startDay: 1, endMonth: 12, endDay: 31 },
+    bannerTestId: 'holiday-board-announcement',
+    draftBadgeTestId: 'draft-christmas-village-badge',
+    playlistChipTestId: 'ranked-christmas-village-map-chip',
+  },
+  {
+    id: 'polar_express_2026',
+    bannerGroupId: 'holiday_december',
+    seasonalKey: 'december',
+    mapId: POLAR_EXPRESS_MAP_ID,
+    tier: 'medium_ranked',
+    title: 'Polar Express Depot',
+    description:
+      'Snowy 18×20 Victorian railway depot with twin rail lines, crimson railcars, skating ponds, and Stationmaster towers.',
     eyebrowBadge: 'LIMITED-TIME HOLIDAY BOARD · DEC 1–31',
     sizeBadge: 'MEDIUM 18×20',
     shortBadge: 'HOLIDAY BOARD',
@@ -238,9 +272,11 @@ export function getActiveLimitedTimeBoardGroups(
       id,
       primaryBoard,
       boards,
-      title: isDecHoliday ? 'Winter Bell & North Pole' : boards.map((b) => b.title).join(' & '),
+      title: isDecHoliday
+        ? 'Christmas Village · Polar Express · North Pole'
+        : boards.map((b) => b.title).join(' & '),
       description: isDecHoliday
-        ? 'December limited-time holiday rotation — random pick between Winter Bell Plaza (Medium) and North Pole Holiday Arena (Large).'
+        ? 'December limited-time holiday rotation — random pick across Christmas Village Square (Small), Polar Express Depot (Medium), and North Pole Holiday Arena (Large).'
         : `Limited-time rotation — random pick across ${boards.map((b) => `${b.title} (${b.sizeBadge})`).join(' and ')}.`,
       eyebrowBadge: isDecHoliday
         ? 'LIMITED-TIME HOLIDAY ROTATION · DEC 1–31'
@@ -278,7 +314,8 @@ export function getLimitedTimeBoardByMapId(
   mapId: string,
   registry: readonly LimitedTimeBoardDef[] = LIMITED_TIME_BOARDS
 ): LimitedTimeBoardDef | undefined {
-  return registry.find((b) => b.mapId === mapId);
+  const normalized = normalizeMapId(mapId);
+  return registry.find((b) => b.mapId === normalized);
 }
 
 export function getLimitedTimeBoardBySeasonalKey(

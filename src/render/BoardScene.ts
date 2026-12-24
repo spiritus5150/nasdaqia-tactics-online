@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { assetUrl } from '../core/dataLoader';
+import { normalizeMapId } from '../core/seasonal';
 import type { GridPos, VixRegime } from '../core/types';
 import type { ResolvedBoardAtmosphere } from './boardAtmosphere.js';
 import { CameraController } from './CameraController';
@@ -234,29 +235,56 @@ const MAP_ATMOSPHERE_PROFILES: Readonly<Record<string, MapAtmosphereProfile>> = 
       shaftStrength: 0.055,
     },
   },
-  medium_holiday_exchange: {
-    keyDay: '#f6faff',
-    keyNight: '#fef3c7',
-    rimDay: '#bae6fd',
-    rimNight: '#93c5fd',
-    hemiSkyDay: '#eef6ff',
-    hemiSkyNight: '#a8c6eb',
-    accentColor: '#f59e0b',
-    accentIntensityDay: 0.58,
-    accentIntensityNight: 1.55,
+  small_christmas_village: {
+    keyDay: '#fff6e8',
+    keyNight: '#fde8be',
+    rimDay: '#fde68a',
+    rimNight: '#fbbf24',
+    hemiSkyDay: '#fff4e3',
+    hemiSkyNight: '#8f7d72',
+    accentColor: '#fbbf24',
+    accentIntensityDay: 0.62,
+    accentIntensityNight: 1.65,
     postFx: {
       bloomStrengthDay: 0.22,
       bloomStrengthNight: 0.44,
-      bloomRadius: 0.58,
-      bloomThresholdDay: 0.86,
-      bloomThresholdNight: 0.68,
-      tintDay: '#f4f9ff',
-      tintNight: '#dbeafe',
-      tintStrength: 0.07,
+      bloomRadius: 0.56,
+      bloomThresholdDay: 0.85,
+      bloomThresholdNight: 0.66,
+      tintDay: '#fff5e6',
+      tintNight: '#ffe9c7',
+      tintStrength: 0.08,
       saturation: 1.12,
       contrast: 1.05,
-      vignette: 0.2,
+      vignette: 0.19,
       shaftColorDay: '#fef3c7',
+      shaftColorNight: '#fbbf24',
+      shaftStrength: 0.055,
+    },
+  },
+  medium_polar_express_depot: {
+    keyDay: '#f4f8ff',
+    keyNight: '#fef0c7',
+    rimDay: '#bae6fd',
+    rimNight: '#fbbf24',
+    hemiSkyDay: '#e8f1fc',
+    hemiSkyNight: '#8ca8cc',
+    accentColor: '#fbbf24',
+    accentIntensityDay: 0.6,
+    accentIntensityNight: 1.62,
+    postFx: {
+      bloomStrengthDay: 0.22,
+      bloomStrengthNight: 0.46,
+      bloomRadius: 0.58,
+      bloomThresholdDay: 0.86,
+      bloomThresholdNight: 0.66,
+      tintDay: '#eef5ff',
+      tintNight: '#dbeafe',
+      tintStrength: 0.075,
+      saturation: 1.11,
+      contrast: 1.06,
+      vignette: 0.21,
+      shaftColorDay: '#e0f2fe',
       shaftColorNight: '#fde68a',
       shaftStrength: 0.055,
     },
@@ -771,8 +799,9 @@ export class BoardScene {
       this.cameraController.setPreset(next.cameraPreset, snapCamera);
     }
 
-    const resolvedMapId =
-      next.mapTheme?.mapId ?? next.map?.def.map_id ?? next.gameState?.mapId ?? 'small_silicon_strip';
+    const resolvedMapId = normalizeMapId(
+      next.mapTheme?.mapId ?? next.map?.def.map_id ?? next.gameState?.mapId ?? 'small_silicon_strip'
+    );
     this.applyLightingAndTheme(
       next.mapTheme,
       resolvedMapId,

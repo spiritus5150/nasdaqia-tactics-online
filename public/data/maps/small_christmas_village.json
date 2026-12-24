@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0.0",
+  "map_id": "small_christmas_village",
+  "name": "Christmas Village Square",
+  "tier": "small",
+  "seasonal": "december",
+  "limited_time_holiday": true,
+  "cols": 16,
+  "rows": 16,
+  "total_tiles": 256,
+  "flanks": [
+    5,
+    6,
+    5
+  ],
+  "deploy_rows": {
+    "p2_north": [
+      0,
+      1,
+      2
+    ],
+    "p1_south": [
+      13,
+      14,
+      15
+    ]
+  },
+  "hazard_type": "hazard_cable_pit",
+  "v11_extensions_enabled_default": true,
+  "symmetry": "180_rotational",
+  "symmetry_note": "Strictly 180-degree rotationally symmetrical across (15-c, 15-r), deploy-safe 3-row N/S zones, 2 symmetrical 3-state alpine chalets (hg_cv_chalet), 10 market stalls, 24 wreath pines, 16 gift cover stacks, and 5 EPs including unified 2x2 Star Pad.",
+  "sig_2x2_verified": true,
+  "tactical_identity": "Limited-time December 16x16 alpine holiday square with 3 seamless snow-cobblestone variants, fairy-light garland lanes, red-and-cream striped market stalls, wreath pine groves, wrapped gift cover, 2 destructible alpine chalets (High-Ground v2.1), and zero water.",
+  "exchange_points": [
+    {
+      "id": "XP_CENTER",
+      "name": "Christmas Village Star Pad (2x2)",
+      "flank": 1,
+      "tiles": [
+        [
+          7,
+          7
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "XP_NW",
+      "name": "NW Market Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          3,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "XP_NE",
+      "name": "NE Market Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          12,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "XP_SW",
+      "name": "SW Market Exchange",
+      "flank": 0,
+      "tiles": [
+        [
+          3,
+          12
+        ]
+      ]
+    },
+    {
+      "id": "XP_SE",
+      "name": "SE Market Exchange",
+      "flank": 2,
+      "tiles": [
+        [
+          12,
+          12
+        ]
+      ]
+    }
+  ],
+  "high_ground_overrides": {
+    "5,5": "hg_cv_chalet",
+    "10,10": "hg_cv_chalet"
+  },
+  "custom_assets": {
+    "plain": "cv_cobble_snow_a",
+    "plain_variants": [
+      "cv_cobble_snow_a",
+      "cv_cobble_snow_b",
+      "cv_cobble_snow_c"
+    ],
+    "road": "cv_road_garland_lane",
+    "exchange_point": "cv_exchange_point",
+    "grove": "cv_grove_wreath_pine",
+    "rubble": "cv_cover_gifts_wreath",
+    "wall": "cv_wall_market_stall"
+  },
+  "art_theme": {
+    "backdrop_id": "small_christmas_village",
+    "day_palette": {
+      "plain_a": "#d7cdc4",
+      "plain_b": "#c8beb5",
+      "ambient": "#ffefd6",
+      "accent": "#fbbf24"
+    },
+    "night_palette": {
+      "plain_a": "#3d2f28",
+      "plain_b": "#31241e",
+      "ambient": "#1a110c",
+      "accent": "#fde047"
+    },
+    "perimeter_props": [
+      "cv_prop_lamppost_arch",
+      "cv_frame_village_trim"
+    ]
+  },
+  "ascii_grid": [
+    "GG.....==.....GG",
+    "GG.R...==...R.GG",
+    "G...R..==..R...G",
+    "..R$===..===$R..",
+    "#G.=..R..R..=.G#",
+    "...=.^....#.=...",
+    "#..=..====..=..#",
+    ".==...=$$=...==.",
+    ".==...=$$=...==.",
+    "#..=..====..=..#",
+    "...=.#....^.=...",
+    "#G.=..R..R..=.G#",
+    "..R$===..===$R..",
+    "G...R..==..R...G",
+    "GG.R...==...R.GG",
+    "GG.....==.....GG"
+  ]
+}

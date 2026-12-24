@@ -57,6 +57,20 @@
       "mapId": "small_garage_startup"
     },
     {
+      "id": "mus_map_christmas_village",
+      "title": "Alpine Market Waltz",
+      "genre": "Cozy Holiday Waltz, Celesta, Harp & Choir",
+      "bpm": 116,
+      "durationSec": 142.76,
+      "loop": true,
+      "hasChoir": true,
+      "mood": "Warm, festive, storybook",
+      "ogg": "assets/audio/music/mus_map_christmas_village.ogg",
+      "mp3": "assets/audio/music/mus_map_christmas_village.mp3",
+      "description": "Extended alpine holiday waltz: sparkling celesta & harp arpeggios, pizzicato strings, warm French horn & flute melody, glockenspiel, sleigh bells & lush SATB choir swells.",
+      "mapId": "small_christmas_village"
+    },
+    {
       "id": "mus_map_ipo_trading_floor",
       "title": "Bell Ringer Boogie",
       "genre": "Glitzy Nu-Disco / Wall Street Funk",
@@ -99,18 +113,18 @@
       "mapId": "medium_cloud_campus"
     },
     {
-      "id": "mus_map_holiday_exchange",
-      "title": "Winter Bell Exchange",
-      "genre": "Festive Synth-Jazz, Orchestral Chimes & Choir",
-      "bpm": 118,
-      "durationSec": 142.38,
+      "id": "mus_map_polar_express_depot",
+      "title": "Polar Express Nocturne",
+      "genre": "Victorian Orchestral, Chimes, Sleigh Bells & Choir",
+      "bpm": 126,
+      "durationSec": 148.57,
       "loop": true,
       "hasChoir": true,
-      "mood": "Festive, wintry, joyful",
-      "ogg": "assets/audio/music/mus_map_holiday_exchange.ogg",
-      "mp3": "assets/audio/music/mus_map_holiday_exchange.mp3",
-      "description": "Extended 2:22 seasonal holiday suite: celesta snowfall intro, upright jazz bass & sleigh-bell groove, glockenspiel breakdown, tubular bells & warm SATB holiday choir climax.",
-      "mapId": "medium_holiday_exchange"
+      "mood": "Adventurous, nostalgic, sparkling",
+      "ogg": "assets/audio/music/mus_map_polar_express_depot.ogg",
+      "mp3": "assets/audio/music/mus_map_polar_express_depot.mp3",
+      "description": "Extended Victorian railway holiday suite: chugging staccato strings, brass locomotive fanfare, celesta & tubular station bells, sleigh-bell march & soaring SATB choir climax.",
+      "mapId": "medium_polar_express_depot"
     },
     {
       "id": "mus_map_new_years_2027",

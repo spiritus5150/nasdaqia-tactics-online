@@ -226,9 +226,22 @@ export function loadRawMarketState(options?: LoadOptions): Promise<MarketState> 
 export async function loadMap(mapIdOrFile: string, options?: LoadOptions): Promise<MapDef> {
   let relPath: string;
   if (mapIdOrFile.endsWith('.json')) {
-    relPath = mapIdOrFile.startsWith('data/') ? mapIdOrFile : `data/${mapIdOrFile.replace(/^\/+/, '')}`;
+    const trimmed = mapIdOrFile.trim().replace(/^\/+/, '');
+    const cleaned = trimmed.startsWith('data/')
+      ? trimmed
+      : trimmed.startsWith('maps/')
+        ? `data/${trimmed}`
+        : `data/maps/${trimmed}`;
+    relPath = cleaned.replace(
+      /(^|\/)medium_holiday_exchange\.json$/,
+      '$1medium_polar_express_depot.json'
+    );
   } else {
-    relPath = `data/maps/${mapIdOrFile}.json`;
+    const normalized =
+      mapIdOrFile.trim() === 'medium_holiday_exchange'
+        ? 'medium_polar_express_depot'
+        : mapIdOrFile.trim();
+    relPath = `data/maps/${normalized}.json`;
   }
   return fetchJson<MapDef>(relPath, options);
 }

@@ -564,7 +564,11 @@ describe('v1.16.0 Core Regressions (CA-01..CA-19, SN-07, DI-02/03)', () => {
       expect(fs.existsSync(path.join(root, 'public/assets/perimeter', a.topdown))).toBe(true);
     }
 
-    for (const mapFile of ['medium_holiday_exchange.json', 'medium_new_years_2027.json']) {
+    for (const mapFile of [
+      'small_christmas_village.json',
+      'medium_polar_express_depot.json',
+      'medium_new_years_2027.json',
+    ]) {
       const m = JSON.parse(
         fs.readFileSync(path.join(root, 'public/data/maps', mapFile), 'utf8')
       ) as MapDef;

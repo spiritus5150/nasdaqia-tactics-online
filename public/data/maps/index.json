@@ -1,18 +1,19 @@
 {
   "schema_version": "1.1.0",
   "source_doc_id": "1y5cxJ_6BUyvOrdCUOasPIwy_zlmPMSEwsxr_ZqJhy0o",
-  "count": 12,
+  "count": 13,
   "tiers": {
     "small": [
       "small_silicon_strip",
       "small_data_center_bridges",
-      "small_garage_startup"
+      "small_garage_startup",
+      "small_christmas_village"
     ],
     "medium_ranked": [
       "medium_ipo_trading_floor",
       "medium_antitrust_canyon",
       "medium_cloud_campus",
-      "medium_holiday_exchange",
+      "medium_polar_express_depot",
       "medium_new_years_2027"
     ],
     "large": [
@@ -78,6 +79,25 @@
       "file": "maps/small_garage_startup.json"
     },
     {
+      "map_id": "small_christmas_village",
+      "name": "Christmas Village Square",
+      "tier": "small",
+      "cols": 16,
+      "rows": 16,
+      "total_tiles": 256,
+      "flanks": [
+        5,
+        6,
+        5
+      ],
+      "hazard_type": "hazard_cable_pit",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "seasonal": "december",
+      "file": "maps/small_christmas_village.json"
+    },
+    {
       "map_id": "medium_ipo_trading_floor",
       "name": "IPO Trading Floor",
       "tier": "medium_ranked",
@@ -132,8 +152,8 @@
       "file": "maps/medium_cloud_campus.json"
     },
     {
-      "map_id": "medium_holiday_exchange",
-      "name": "Winter Bell Plaza",
+      "map_id": "medium_polar_express_depot",
+      "name": "Polar Express Depot",
       "tier": "medium_ranked",
       "cols": 18,
       "rows": 20,
@@ -148,7 +168,7 @@
       "symmetry": "180_rotational",
       "sig_2x2_verified": true,
       "seasonal": "december",
-      "file": "maps/medium_holiday_exchange.json"
+      "file": "maps/medium_polar_express_depot.json"
     },
     {
       "map_id": "medium_new_years_2027",

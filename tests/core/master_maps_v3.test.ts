@@ -30,7 +30,8 @@ const NINE_CORE_MAP_IDS = [
 ] as const;
 
 const SEASONAL_MAP_IDS = [
-  'medium_holiday_exchange',
+  'small_christmas_village',
+  'medium_polar_express_depot',
   'medium_new_years_2027',
   'large_north_pole',
 ] as const;
@@ -44,7 +45,7 @@ function hasValidWebpHeader(filePath: string): boolean {
   );
 }
 
-describe('Nasdaqia All 9 Maps Master v3.0 (v1.18.0)', () => {
+describe('Nasdaqia All 9 Maps Master v3.0 (v1.18.0 / v1.19.0)', () => {
   let data: CanonicalGameData;
 
   beforeAll(async () => {
@@ -88,8 +89,11 @@ describe('Nasdaqia All 9 Maps Master v3.0 (v1.18.0)', () => {
       ) as MapDef;
 
       expect(mapJson.custom_assets, `Missing custom_assets on ${mapId}`).toBeDefined();
-      for (const [k, assetId] of Object.entries(mapJson.custom_assets ?? {})) {
-        expect(MASTER_V3_ASSETS[assetId], `${mapId} custom_assets[${k}] unknown: ${assetId}`).toBeDefined();
+      for (const [k, rawVal] of Object.entries(mapJson.custom_assets ?? {})) {
+        const assetIds = Array.isArray(rawVal) ? rawVal : rawVal ? [rawVal] : [];
+        for (const assetId of assetIds) {
+          expect(MASTER_V3_ASSETS[assetId], `${mapId} custom_assets[${k}] unknown: ${assetId}`).toBeDefined();
+        }
       }
 
       const checkSymRecord = (label: string, rec?: Record<string, string>) => {
@@ -156,10 +160,20 @@ describe('Nasdaqia All 9 Maps Master v3.0 (v1.18.0)', () => {
     expect(onPanic.tiles.flat().some((t) => t.type === 'hazard_volatility_rift')).toBe(true);
   });
 
-  it('leaves the 3 seasonal holiday maps untouched without master_v3 overrides', () => {
+  it('keeps the 4 seasonal holiday maps free of master_v3 overrides', () => {
     for (const id of SEASONAL_MAP_IDS) {
       const m = JSON.parse(fs.readFileSync(path.resolve(mapsDir, `${id}.json`), 'utf8')) as MapDef;
-      expect(m.custom_assets, `${id} should not use master_v3 custom_assets`).toBeUndefined();
+      if (m.custom_assets) {
+        for (const v of Object.values(m.custom_assets)) {
+          const ids = Array.isArray(v) ? v : [v];
+          for (const assetId of ids) {
+            expect(
+              MASTER_V3_ASSETS[assetId],
+              `${id} should not reference master_v3 asset ${assetId}`
+            ).toBeUndefined();
+          }
+        }
+      }
       expect(m.tile_asset_overrides, `${id} should not use master_v3 tile_asset_overrides`).toBeUndefined();
       expect(m.seasonal).toBeDefined();
     }

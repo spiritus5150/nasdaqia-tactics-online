@@ -22,6 +22,7 @@
 
 import { assetUrl } from '../core/dataLoader';
 import { isMarketOpenNow } from '../core/marketFeed';
+import { normalizeMapId } from '../core/seasonal';
 import type { MarketState } from '../core/types';
 
 export const AUDIO_PREFS_STORAGE_KEY = 'nasdaqia_audio_prefs_v1';
@@ -204,10 +205,12 @@ const MAP_MUSIC_FALLBACKS: Readonly<Record<string, string>> = {
   small_silicon_strip: 'mus_map_silicon_strip',
   small_data_center_bridges: 'mus_map_data_center_bridges',
   small_garage_startup: 'mus_map_garage_startup',
+  small_christmas_village: 'mus_map_christmas_village',
   medium_ipo_trading_floor: 'mus_map_ipo_trading_floor',
   medium_antitrust_canyon: 'mus_map_antitrust_canyon',
   medium_cloud_campus: 'mus_map_cloud_campus',
-  medium_holiday_exchange: 'mus_map_holiday_exchange',
+  medium_polar_express_depot: 'mus_map_polar_express_depot',
+  medium_holiday_exchange: 'mus_map_polar_express_depot',
   medium_new_years_2027: 'mus_map_new_years_2027',
   large_wall_street_corridor: 'mus_map_wall_street_corridor',
   large_fab_foundry: 'mus_map_fab_foundry',
@@ -223,11 +226,13 @@ export function resolveMapMusicTrackId(
   if (closingBell) {
     return 'mus_closing_bell';
   }
-  const byMapField = tracks?.find((t) => t.mapId === mapId);
+  const normalized = normalizeMapId(mapId);
+  const byMapField = tracks?.find((t) => t.mapId === normalized);
   if (byMapField) {
     return byMapField.id;
   }
   return (
+    MAP_MUSIC_FALLBACKS[normalized] ??
     MAP_MUSIC_FALLBACKS[mapId] ??
     `mus_map_${mapId.replace(/^(small|medium|large)_/, '')}`
   );

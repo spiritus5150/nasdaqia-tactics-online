@@ -63,6 +63,7 @@ import {
   loadCareerStats,
   loadMap,
   loadMarketState,
+  normalizeMapId,
   loadRankState,
   mergeCareerStats,
   mergeRankStates,
@@ -833,10 +834,14 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setRankingsModalOpen(false);
       setAccountModalOpen(false);
       const nextIds = Array.isArray(opts?.featuredMapIds)
-        ? opts!.featuredMapIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+        ? opts!.featuredMapIds
+            .filter((id): id is string => typeof id === 'string' && id.length > 0)
+            .map((id) => normalizeMapId(id))
         : [];
       setRankedPlaylistFeaturedMapIds(nextIds);
-      setRankedPlaylistFeaturedMapId(opts?.featuredMapId ?? nextIds[0] ?? null);
+      setRankedPlaylistFeaturedMapId(
+        opts?.featuredMapId ? normalizeMapId(opts.featuredMapId) : nextIds[0] ?? null
+      );
       setRankedPlaylistModalTrack(track);
     },
     []
@@ -1163,7 +1168,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const hpBefore = maxHp;
         const hpAfter = isHit ? Math.max(1, hpBefore - damage) : hpBefore;
         const mapId = 'medium_ipo_trading_floor';
-        const theme = mapThemes?.maps[mapId] ?? null;
+        const theme = mapThemes?.maps[normalizeMapId(mapId)] ?? null;
 
         const clashData: BattleClashData = {
           id: `debug_hs_hit_${defId}_${isHit ? 'hit' : 'miss'}_${theaterSeqRef.current++}`,
@@ -1247,7 +1252,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const hpBefore = maxHp;
         const hpAfter = isHit ? Math.max(1, hpBefore - damage) : hpBefore;
         const mapId = 'medium_ipo_trading_floor';
-        const theme = mapThemes?.maps[mapId] ?? null;
+        const theme = mapThemes?.maps[normalizeMapId(mapId)] ?? null;
 
         const clashData: BattleClashData = {
           id: `debug_human_hit_${defId}_${isHit ? 'hit' : 'miss'}_${theaterSeqRef.current++}`,
@@ -1334,7 +1339,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const defHpBefore = defMaxHp;
         const defHpAfter = isHit ? Math.max(1, defHpBefore - damage) : defHpBefore;
         const mapId = 'medium_ipo_trading_floor';
-        const theme = mapThemes?.maps[mapId] ?? null;
+        const theme = mapThemes?.maps[normalizeMapId(mapId)] ?? null;
 
         const clashData: BattleClashData = {
           id: `debug_${isHyperscale ? 'hs' : 'human'}_atk_${defId}_${isHit ? 'hit' : 'miss'}_${theaterSeqRef.current++}`,
@@ -1441,7 +1446,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const defEffAtk = Math.round(defBaseAtk * defModelBefore.atkMultiplier);
 
         const mapId = 'medium_ipo_trading_floor';
-        const theme = mapThemes?.maps[mapId] ?? null;
+        const theme = mapThemes?.maps[normalizeMapId(mapId)] ?? null;
 
         const clashData: BattleClashData = {
           id: `debug_model_drop_${defId}_${defModelBefore.models}to${defModelAfter.models}_${theaterSeqRef.current++}`,
@@ -2429,7 +2434,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setHelpOpen(false);
   }, []);
 
-  const ensureMapLoaded = useCallback(async (mapId: string): Promise<MapDef | null> => {
+  const ensureMapLoaded = useCallback(async (rawMapId: string): Promise<MapDef | null> => {
+    const mapId = normalizeMapId(rawMapId);
     const cached = mapsByIdRef.current[mapId];
     if (cached) return cached;
     const existingPromise = inFlightMapsRef.current.get(mapId);
@@ -2450,7 +2456,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const setSetupConfig = useCallback((patch: Partial<MatchSetupConfig>) => {
-    setSetupConfigState((prev) => ({ ...prev, ...patch }));
+    const normalizedPatch =
+      typeof patch.mapId === 'string' ? { ...patch, mapId: normalizeMapId(patch.mapId) } : patch;
+    setSetupConfigState((prev) => ({ ...prev, ...normalizedPatch }));
   }, []);
 
   const setHoveredTile = useCallback(
@@ -2489,7 +2497,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     prewarmedKeyRef.current = key;
     prewarmMatchSprites(units, spriteIndex);
     prewarmModelVariantSprites(units, spriteIndex);
-    const theme = mapThemes?.maps[gameState.mapId];
+    const theme = mapThemes?.maps[normalizeMapId(gameState.mapId)];
     if (theme) {
       if (theme.dayBackdrop) void loadDecodedBattleImage(theme.dayBackdrop, 0);
       if (theme.nightBackdrop) void loadDecodedBattleImage(theme.nightBackdrop, 0);
@@ -2501,7 +2509,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     (prevState: GameState, nextState: GameState, events: BattleEvent[], action: Action) => {
       if (!data) return;
 
-      const theme = mapThemes?.maps[nextState.mapId] ?? null;
+      const theme = mapThemes?.maps[normalizeMapId(nextState.mapId)] ?? null;
       const isNight =
         prefs.dayNightMode === 'night'
           ? true
@@ -3889,7 +3897,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             }
           }
           const tierPool = Array.from(tierMapIds);
-          const requestedMapId = override?.mapId;
+          const requestedMapId = override?.mapId ? normalizeMapId(override.mapId) : undefined;
           const pickedMapId =
             requestedMapId && tierMapIds.has(requestedMapId)
               ? requestedMapId
@@ -3917,6 +3925,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             neutralMarketMode: false,
           };
         }
+
+        // Redirect retired legacy map IDs (e.g. medium_holiday_exchange -> medium_polar_express_depot)
+        cfg = { ...cfg, mapId: normalizeMapId(cfg.mapId) };
 
         // Guarantee mapId belongs to the selected tier and is currently in season
         const isRequestedLimitedBoardActive = getActiveLimitedTimeBoards().some(
@@ -4110,14 +4121,16 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       const validRotation =
         Array.isArray(rotationTargets) && rotationTargets.length > 1
-          ? rotationTargets.filter((target) => {
-              const entry = data.mapIndex.maps.find((m) => m.map_id === target.mapId);
-              if (entry && entry.tier === target.playlistId && isMapAvailableNow(entry)) {
-                return true;
-              }
-              return getActiveLimitedTimeBoards().some(
-                (b) => b.tier === target.playlistId && b.mapId === target.mapId
-              );
+          ? rotationTargets
+              .map((t) => ({ playlistId: t.playlistId, mapId: normalizeMapId(t.mapId) }))
+              .filter((target) => {
+                const entry = data.mapIndex.maps.find((m) => m.map_id === target.mapId);
+                if (entry && entry.tier === target.playlistId && isMapAvailableNow(entry)) {
+                  return true;
+                }
+                return getActiveLimitedTimeBoards().some(
+                  (b) => b.tier === target.playlistId && b.mapId === target.mapId
+                );
             })
           : [];
 

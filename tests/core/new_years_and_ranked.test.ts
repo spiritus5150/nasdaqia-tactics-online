@@ -33,7 +33,7 @@ describe('New Year\'s Eve & Day 2027 Seasonal Map & 2x Shares Event (v1.14.0)', 
 
     // On Jan 1, Christmas board is off-season while New Year's board is active
     expect(isMapAvailableNow({ seasonal: 'december' }, new Date(2027, 0, 1, 12, 0))).toBe(false);
-    expect(HOLIDAY_MAP_ID).toBe('medium_holiday_exchange');
+    expect(HOLIDAY_MAP_ID).toBe('medium_polar_express_depot');
     expect(NEW_YEARS_MAP_ID).toBe('medium_new_years_2027');
   });
 
