@@ -235,4 +235,171 @@ describe('North Pole Holiday Large Board (v1.17.1 / pack v1.3)', () => {
     ]);
     expect(matches.map((t) => t.ticketId)).toEqual(['winter_bell', 'north_pole']);
   });
+
+  it('verifies clean transparent iso_25d cutouts and TerrainBuilder upright/top-down switching with row depth sorting', async () => {
+    const { vi } = await import('vitest');
+    const THREE = await import('three');
+    const { TerrainBuilder } = await import('../../src/render/TerrainBuilder');
+
+    const uprightIds = [
+      'np_grove_pines',
+      'np_cover_gifts',
+      'hg_np_workshop_intact',
+      'hg_np_workshop_cracked',
+      'hg_np_ice_tower_intact',
+      'hg_np_ice_tower_cracked',
+    ];
+    for (const id of uprightIds) {
+      const isoFile = path.join(northPoleDir, 'iso_25d', `${id}.webp`);
+      const topFile = path.join(northPoleDir, 'topdown', `${id}.webp`);
+      expect(fs.existsSync(isoFile), `Missing iso cutout ${isoFile}`).toBe(true);
+      expect(fs.existsSync(topFile), `Missing topdown tile ${topFile}`).toBe(true);
+      expect(fs.statSync(isoFile).size).toBeGreaterThan(2_000);
+    }
+
+    const origDocument = (globalThis as { document?: unknown }).document;
+    const origLoad = THREE.TextureLoader.prototype.load;
+    const loadSpy = vi
+      .spyOn(THREE.TextureLoader.prototype, 'load')
+      .mockImplementation((url: string) => {
+        const tex = new THREE.Texture();
+        tex.name = url;
+        return tex;
+      });
+    const fakeGrad = { addColorStop: vi.fn() };
+    const fakeCtx = {
+      clearRect: vi.fn(),
+      fillRect: vi.fn(),
+      beginPath: vi.fn(),
+      arc: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      closePath: vi.fn(),
+      stroke: vi.fn(),
+      fillText: vi.fn(),
+      createRadialGradient: vi.fn(() => fakeGrad),
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      font: '',
+      textAlign: '',
+      textBaseline: '',
+    };
+    (globalThis as { document?: unknown }).document = {
+      createElement: () => ({
+        width: 256,
+        height: 256,
+        getContext: () => fakeCtx,
+      }),
+    };
+
+    try {
+      const data = await loadCanonicalData();
+      const mapDef = JSON.parse(
+        fs.readFileSync(path.join(publicDir, 'data', 'maps', 'large_north_pole.json'), 'utf-8')
+      ) as MapDef;
+      const parsed = parseMapGrid(mapDef);
+      const mapThemes = JSON.parse(
+        fs.readFileSync(path.join(publicDir, 'data', 'map_themes.json'), 'utf-8')
+      ) as { maps: Record<string, import('../../src/render/types').MapThemeEntry> };
+      const state = createInitialState({
+        data,
+        mapDef,
+        matchSeed: 1225,
+        marketState: buildNeutralMarketState(),
+        rules: { tier: 'large', mapId: NORTH_POLE_MAP_ID, enableV11Terrain: true },
+      });
+      // Collapse one Workshop to verify collapsed HG always stays flat even in 2.5D
+      const firstWorkshopKey = Object.keys(state.highGroundStructures!).find(
+        (k) => state.highGroundStructures![k].theme === 'hg_np_workshop'
+      )!;
+      state.highGroundStructures![firstWorkshopKey] = {
+        ...state.highGroundStructures![firstWorkshopKey],
+        structureHp: 0,
+        damageState: 'collapsed',
+      };
+
+      const builder = new TerrainBuilder(4);
+      builder.rebuildIfNeeded({
+        map: parsed,
+        mapTheme: mapThemes.maps[NORTH_POLE_MAP_ID],
+        gameState: state,
+        isNight: false,
+        enableV11Terrain: true,
+        vixRegime: 'normal',
+        showCoords: false,
+        showFlankDividers: true,
+      });
+
+      const priv = builder as unknown as {
+        uprightTileVisuals: Array<{
+          gridY: number;
+          isoPivot: import('three').Group;
+          topMesh: import('three').Mesh;
+          shadowMesh?: import('three').Mesh;
+        }>;
+        highGroundVisuals: Array<{
+          key: string;
+          gridY: number;
+          damageState: string;
+          isoPivot: import('three').Group;
+          topMesh: import('three').Mesh;
+          shadowMesh?: import('three').Mesh;
+        }>;
+        northPoleBridge3dMeshes: Array<import('three').Object3D>;
+      };
+
+      expect(priv.uprightTileVisuals).toHaveLength(86); // 62 groves + 24 gifts
+      expect(priv.highGroundVisuals).toHaveLength(4);
+      expect(priv.northPoleBridge3dMeshes.length).toBeGreaterThan(0);
+
+      // 2.5D Orbit (pitch 0.56)
+      builder.update(0, -0.22, 0.56);
+      const expectedTilt25d = -(Math.PI / 2 - 0.56);
+      for (const u of priv.uprightTileVisuals) {
+        expect(u.isoPivot.visible).toBe(true);
+        expect(u.topMesh.visible).toBe(false);
+        expect(u.shadowMesh?.visible).toBe(true);
+        expect(u.isoPivot.rotation.x).toBeCloseTo(expectedTilt25d, 5);
+        expect(u.isoPivot.children[0].renderOrder).toBe(12 + u.gridY * 2);
+      }
+      for (const hg of priv.highGroundVisuals) {
+        if (hg.damageState === 'collapsed') {
+          expect(hg.isoPivot.visible).toBe(false);
+          expect(hg.topMesh.visible).toBe(true);
+        } else {
+          expect(hg.isoPivot.visible).toBe(true);
+          expect(hg.topMesh.visible).toBe(false);
+          expect(hg.isoPivot.rotation.x).toBeCloseTo(expectedTilt25d, 5);
+          expect(hg.isoPivot.children[0].renderOrder).toBe(12 + hg.gridY * 2);
+        }
+      }
+      expect(priv.northPoleBridge3dMeshes.every((o) => o.visible)).toBe(true);
+
+      // Eye-Level (pitch 1.02)
+      builder.update(0, 0, 1.02);
+      const expectedTiltEye = -(Math.PI / 2 - 1.02);
+      expect(priv.uprightTileVisuals[0].isoPivot.rotation.x).toBeCloseTo(expectedTiltEye, 5);
+      expect(priv.northPoleBridge3dMeshes.every((o) => o.visible)).toBe(true);
+
+      // Straight Top-Down (pitch 0.06)
+      builder.update(0, 0, 0.06);
+      for (const u of priv.uprightTileVisuals) {
+        expect(u.isoPivot.visible).toBe(false);
+        expect(u.topMesh.visible).toBe(true);
+        expect(u.shadowMesh?.visible).toBe(false);
+      }
+      for (const hg of priv.highGroundVisuals) {
+        expect(hg.isoPivot.visible).toBe(false);
+        expect(hg.topMesh.visible).toBe(true);
+      }
+      expect(priv.northPoleBridge3dMeshes.every((o) => !o.visible)).toBe(true);
+
+      builder.dispose();
+    } finally {
+      loadSpy.mockRestore();
+      THREE.TextureLoader.prototype.load = origLoad;
+      (globalThis as { document?: unknown }).document = origDocument;
+    }
+  });
 });

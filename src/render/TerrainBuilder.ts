@@ -541,8 +541,10 @@ export class TerrainBuilder {
   private rubbleLeds: BlinkLedVisual[] = [];
   private highGroundVisuals: Array<{
     key: string;
+    gridY: number;
     isoPivot: THREE.Group;
     topMesh: THREE.Mesh;
+    shadowMesh?: THREE.Mesh;
     pedestal?: THREE.Mesh;
     crackBar?: THREE.Mesh;
     isoMat: THREE.MeshBasicMaterial;
@@ -551,6 +553,17 @@ export class TerrainBuilder {
     damageState: HighGroundDamageState;
     topTexBound: boolean;
   }> = [];
+  private uprightTileVisuals: Array<{
+    gridY: number;
+    isoPivot: THREE.Group;
+    topMesh: THREE.Mesh;
+    shadowMesh?: THREE.Mesh;
+    topMat: THREE.MeshBasicMaterial;
+    topTexPath: string;
+    topTexBound: boolean;
+  }> = [];
+  private northPoleBridge3dMeshes: THREE.Object3D[] = [];
+  private npContactShadowTex: THREE.CanvasTexture | null = null;
   private lastCameraYaw = -0.22;
   private lastCameraPitch = 0.56;
   private pickPlane: THREE.Mesh | null = null;
@@ -1289,9 +1302,15 @@ export class TerrainBuilder {
           roads.push(pos);
         } else if (t === 'grove') {
           groves.push(pos);
+          if (tileSet === 'north_pole') {
+            plainA.push(pos);
+          }
         } else if (t === 'rubble') {
           if (!hgEntryMap.has(highGroundKey(x, y))) {
             rubbles.push(pos);
+            if (tileSet === 'north_pole') {
+              plainA.push(pos);
+            }
           }
         } else if (t === 'river') {
           rivers.push(pos);
@@ -1303,6 +1322,12 @@ export class TerrainBuilder {
           const hk = highGroundKey(x, y);
           if (enableV11 && !hgEntryMap.has(hk)) {
             hgEntryMap.set(hk, { x, y, theme: defaultHgTheme, damageState: 'intact' });
+          }
+          if (tileSet === 'north_pole') {
+            const hgEntry = hgEntryMap.get(hk);
+            if (!hgEntry || hgEntry.damageState !== 'collapsed') {
+              plainA.push(pos);
+            }
           }
         } else if (t === 'hazard_cable_pit') {
           cablePits.push(pos);
@@ -1479,6 +1504,9 @@ export class TerrainBuilder {
         [];
       this.addNorthPoleLightPools(hgEntries, eps, serverVents, isNight);
     }
+
+    // 12. Ensure initial upright/top-down prop visibility matches active camera preset immediately
+    this.syncBoardCamera(this.lastCameraYaw, this.lastCameraPitch);
   }
 
   private buildRoadTiles(
@@ -1584,16 +1612,67 @@ export class TerrainBuilder {
     inst.receiveShadow = true;
 
     if (tileSet === 'north_pole') {
-      this.sharedResources.push(baseGeo, turfMat);
-      const dummy = new THREE.Object3D();
-      groves.forEach((p, idx) => {
-        const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
-        dummy.position.set(wx, -0.075, wz);
-        dummy.updateMatrix();
-        inst.setMatrixAt(idx, dummy.matrix);
+      inst.dispose();
+      baseGeo.dispose();
+      turfMat.dispose();
+      const spec = { cx: 279.5, opaqueWFrac: 0.6875, bottomYFrac: 0.6875, targetWidthTiles: 0.96 };
+      const effSize = spec.targetWidthTiles / spec.opaqueWFrac;
+      const isoGeo = new THREE.PlaneGeometry(effSize, effSize);
+      isoGeo.translate((0.5 - spec.cx / 512) * effSize, (spec.bottomYFrac - 0.5) * effSize, 0);
+      const isoTex = this.loadBlenderTileTexture('assets/tiles/north_pole/iso_25d/np_grove_pines.webp');
+      const isoMat = new THREE.MeshBasicMaterial({
+        map: isoTex,
+        color: isNight ? '#c8ddf2' : '#ffffff',
+        alphaTest: 0.22,
+        side: THREE.DoubleSide,
       });
-      inst.instanceMatrix.needsUpdate = true;
-      this.terrainGroup.add(inst);
+      const topGeo = new THREE.PlaneGeometry(TILE_SIZE - 0.008, TILE_SIZE - 0.008);
+      topGeo.rotateX(-Math.PI / 2);
+      const topMat = new THREE.MeshBasicMaterial({
+        color: isNight ? '#c4d4e8' : '#ffffff',
+        transparent: true,
+        alphaTest: 0.06,
+      });
+      const shadowGeo = new THREE.PlaneGeometry(0.42 * 2, 0.26 * 2);
+      shadowGeo.rotateX(-Math.PI / 2);
+      const shadowMat = new THREE.MeshBasicMaterial({
+        map: this.getNpContactShadowTex(),
+        transparent: true,
+        opacity: isNight ? 0.3 : 0.22,
+        depthWrite: false,
+      });
+      this.sharedResources.push(isoGeo, isoMat, topGeo, topMat, shadowGeo, shadowMat);
+
+      for (const p of groves) {
+        const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+        const isoPivot = new THREE.Group();
+        isoPivot.position.set(wx, 0.012, wz - 0.14);
+        const isoMesh = new THREE.Mesh(isoGeo, isoMat);
+        isoMesh.renderOrder = 12 + p.y * 2;
+        isoPivot.add(isoMesh);
+        this.terrainGroup.add(isoPivot);
+
+        const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+        shadowMesh.position.set(wx, 0.002, wz - 0.06);
+        shadowMesh.renderOrder = 1;
+        this.terrainGroup.add(shadowMesh);
+
+        const topMesh = new THREE.Mesh(topGeo, topMat);
+        topMesh.position.set(wx, 0.003, wz);
+        topMesh.renderOrder = 2;
+        topMesh.visible = false;
+        this.terrainGroup.add(topMesh);
+
+        this.uprightTileVisuals.push({
+          gridY: p.y,
+          isoPivot,
+          topMesh,
+          shadowMesh,
+          topMat,
+          topTexPath: 'assets/tiles/north_pole/topdown/np_grove_pines.webp',
+          topTexBound: false,
+        });
+      }
       return;
     }
 
@@ -1790,14 +1869,65 @@ export class TerrainBuilder {
 
     const dummy = new THREE.Object3D();
     if (tileSet === 'north_pole') {
-      rubbles.forEach((p, idx) => {
-        const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
-        dummy.position.set(wx, -0.075, wz);
-        dummy.updateMatrix();
-        inst.setMatrixAt(idx, dummy.matrix);
+      inst.dispose();
+      const spec = { cx: 265.0, opaqueWFrac: 0.49805, bottomYFrac: 0.68359, targetWidthTiles: 0.88 };
+      const effSize = spec.targetWidthTiles / spec.opaqueWFrac;
+      const isoGeo = new THREE.PlaneGeometry(effSize, effSize);
+      isoGeo.translate((0.5 - spec.cx / 512) * effSize, (spec.bottomYFrac - 0.5) * effSize, 0);
+      const isoTex = this.loadBlenderTileTexture('assets/tiles/north_pole/iso_25d/np_cover_gifts.webp');
+      const isoMat = new THREE.MeshBasicMaterial({
+        map: isoTex,
+        color: isNight ? '#c8ddf2' : '#ffffff',
+        alphaTest: 0.22,
+        side: THREE.DoubleSide,
       });
-      inst.instanceMatrix.needsUpdate = true;
-      this.terrainGroup.add(inst);
+      const topGeo = new THREE.PlaneGeometry(TILE_SIZE - 0.008, TILE_SIZE - 0.008);
+      topGeo.rotateX(-Math.PI / 2);
+      const topMat = new THREE.MeshBasicMaterial({
+        color: isNight ? '#c4d2e6' : '#ffffff',
+        transparent: true,
+        alphaTest: 0.06,
+      });
+      const shadowGeo = new THREE.PlaneGeometry(0.38 * 2, 0.24 * 2);
+      shadowGeo.rotateX(-Math.PI / 2);
+      const shadowMat = new THREE.MeshBasicMaterial({
+        map: this.getNpContactShadowTex(),
+        transparent: true,
+        opacity: isNight ? 0.3 : 0.22,
+        depthWrite: false,
+      });
+      this.sharedResources.push(isoGeo, isoMat, topGeo, topMat, shadowGeo, shadowMat);
+
+      for (const p of rubbles) {
+        const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+        const isoPivot = new THREE.Group();
+        isoPivot.position.set(wx, 0.012, wz - 0.14);
+        const isoMesh = new THREE.Mesh(isoGeo, isoMat);
+        isoMesh.renderOrder = 12 + p.y * 2;
+        isoPivot.add(isoMesh);
+        this.terrainGroup.add(isoPivot);
+
+        const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+        shadowMesh.position.set(wx, 0.002, wz - 0.06);
+        shadowMesh.renderOrder = 1;
+        this.terrainGroup.add(shadowMesh);
+
+        const topMesh = new THREE.Mesh(topGeo, topMat);
+        topMesh.position.set(wx, 0.003, wz);
+        topMesh.renderOrder = 2;
+        topMesh.visible = false;
+        this.terrainGroup.add(topMesh);
+
+        this.uprightTileVisuals.push({
+          gridY: p.y,
+          isoPivot,
+          topMesh,
+          shadowMesh,
+          topMat,
+          topTexPath: 'assets/tiles/north_pole/topdown/np_cover_gifts.webp',
+          topTexBound: false,
+        });
+      }
       return;
     }
     if (isXmas) {
@@ -2182,7 +2312,11 @@ export class TerrainBuilder {
     const isNorthPole = tileSet === 'north_pole';
     const isXmas = tileSet === 'christmas' || isNorthPole;
     const bridgeTex = this.resolveTileTexture('bridge', tileSet);
-    const deckGeo = new THREE.BoxGeometry(TILE_SIZE - 0.01, 0.036, TILE_SIZE - 0.01);
+    const deckGeo = new THREE.BoxGeometry(
+      TILE_SIZE - 0.01,
+      isNorthPole ? 0.044 : 0.036,
+      TILE_SIZE - 0.01
+    );
     const deckMat = new THREE.MeshStandardMaterial({
       color: isNight ? '#ccd9ec' : '#ffffff',
       map: bridgeTex,
@@ -2228,6 +2362,79 @@ export class TerrainBuilder {
       beaconCapGeo,
       beaconCapMat
     );
+
+    // North Pole 3D peppermint bridge rail resources (hidden in Top-Down mode!)
+    const npCurbMat = isNorthPole
+      ? new THREE.MeshStandardMaterial({
+          color: isNight ? '#9db6cf' : '#dce8f5',
+          roughness: 0.56,
+          metalness: 0.14,
+        })
+      : null;
+    const npPostMat = isNorthPole
+      ? new THREE.MeshStandardMaterial({
+          color: isNight ? '#c5d6e8' : '#f1f5f9',
+          roughness: 0.5,
+          metalness: 0.12,
+        })
+      : null;
+    const npCurbGeoX = isNorthPole ? new THREE.BoxGeometry(TILE_SIZE, 0.09, 0.085) : null;
+    const npCurbGeoZ = isNorthPole ? new THREE.BoxGeometry(0.085, 0.09, TILE_SIZE) : null;
+    const npPostGeo = isNorthPole ? new THREE.BoxGeometry(0.072, 0.28, 0.072) : null;
+    const npEndPostGeo = isNorthPole ? new THREE.BoxGeometry(0.082, 0.32, 0.082) : null;
+    const npSegGeoX = isNorthPole ? new THREE.BoxGeometry(0.2, 0.056, 0.068) : null;
+    const npSegGeoZ = isNorthPole ? new THREE.BoxGeometry(0.068, 0.056, 0.2) : null;
+    const npFinialGeo = isNorthPole ? new THREE.BoxGeometry(0.095, 0.075, 0.095) : null;
+    if (isNorthPole) {
+      this.sharedResources.push(
+        npCurbMat!,
+        npPostMat!,
+        npCurbGeoX!,
+        npCurbGeoZ!,
+        npPostGeo!,
+        npEndPostGeo!,
+        npSegGeoX!,
+        npSegGeoZ!,
+        npFinialGeo!
+      );
+    }
+
+    const addNorthPoleRailEdge = (wx: number, wz: number, axis: 'x' | 'z', side: -1 | 1) => {
+      const grp = new THREE.Group();
+      if (axis === 'x') {
+        grp.position.set(wx, 0, wz + side * 0.455);
+        const curb = new THREE.Mesh(npCurbGeoX!, npCurbMat!);
+        curb.position.y = -0.018;
+        grp.add(curb);
+        for (const sx of [-0.42, 0, 0.42]) {
+          const post = new THREE.Mesh(npPostGeo!, npPostMat!);
+          post.position.set(sx, 0.14, 0);
+          grp.add(post);
+        }
+        for (let i = 0; i < 5; i++) {
+          const seg = new THREE.Mesh(npSegGeoX!, i % 2 === 0 ? railMat : ochreMat);
+          seg.position.set(-0.4 + i * 0.2, 0.28, 0);
+          grp.add(seg);
+        }
+      } else {
+        grp.position.set(wx + side * 0.455, 0, wz);
+        const curb = new THREE.Mesh(npCurbGeoZ!, npCurbMat!);
+        curb.position.y = -0.018;
+        grp.add(curb);
+        for (const sz of [-0.42, 0, 0.42]) {
+          const post = new THREE.Mesh(npPostGeo!, npPostMat!);
+          post.position.set(0, 0.14, sz);
+          grp.add(post);
+        }
+        for (let i = 0; i < 5; i++) {
+          const seg = new THREE.Mesh(npSegGeoZ!, i % 2 === 0 ? railMat : ochreMat);
+          seg.position.set(0, 0.28, -0.4 + i * 0.2);
+          grp.add(seg);
+        }
+      }
+      this.terrainGroup.add(grp);
+      this.northPoleBridge3dMeshes.push(grp);
+    };
 
     const addTrussEdge = (wx: number, wz: number, axis: 'x' | 'z', side: -1 | 1) => {
       const grp = new THREE.Group();
@@ -2302,25 +2509,41 @@ export class TerrainBuilder {
       }
 
       const deck = new THREE.Mesh(deckGeo, deckMat);
-      deck.position.set(wx, 0.002, wz);
+      deck.position.set(wx, isNorthPole ? 0.012 : 0.002, wz);
       if ((nRiver || sRiver) && !(wRiver || eRiver)) {
         deck.rotation.y = Math.PI / 2;
       }
       deck.receiveShadow = true;
       this.terrainGroup.add(deck);
 
-      if (nRiver) addTrussEdge(wx, wz, 'x', -1);
-      if (sRiver) addTrussEdge(wx, wz, 'x', 1);
-      if (wRiver) addTrussEdge(wx, wz, 'z', -1);
-      if (eRiver) addTrussEdge(wx, wz, 'z', 1);
+      if (isNorthPole) {
+        if (nRiver) addNorthPoleRailEdge(wx, wz, 'x', -1);
+        if (sRiver) addNorthPoleRailEdge(wx, wz, 'x', 1);
+        if (wRiver) addNorthPoleRailEdge(wx, wz, 'z', -1);
+        if (eRiver) addNorthPoleRailEdge(wx, wz, 'z', 1);
+      } else {
+        if (nRiver) addTrussEdge(wx, wz, 'x', -1);
+        if (sRiver) addTrussEdge(wx, wz, 'x', 1);
+        if (wRiver) addTrussEdge(wx, wz, 'z', -1);
+        if (eRiver) addTrussEdge(wx, wz, 'z', 1);
+      }
 
       // Subtle bridgehead beacon posts at corners where bridge transitions to land
       const addBeaconPost = (bx: number, bz: number) => {
-        const post = new THREE.Mesh(postGeo, railMat);
-        post.position.set(bx, 0.14, bz);
-        const cap = new THREE.Mesh(beaconCapGeo, beaconCapMat);
-        cap.position.set(bx, 0.28, bz);
-        this.terrainGroup.add(post, cap);
+        if (isNorthPole) {
+          const post = new THREE.Mesh(npEndPostGeo!, npPostMat!);
+          post.position.set(bx, 0.16, bz);
+          const cap = new THREE.Mesh(npFinialGeo!, beaconCapMat);
+          cap.position.set(bx, 0.34, bz);
+          this.terrainGroup.add(post, cap);
+          this.northPoleBridge3dMeshes.push(post, cap);
+        } else {
+          const post = new THREE.Mesh(postGeo, railMat);
+          post.position.set(bx, 0.14, bz);
+          const cap = new THREE.Mesh(beaconCapGeo, beaconCapMat);
+          cap.position.set(bx, 0.28, bz);
+          this.terrainGroup.add(post, cap);
+        }
       };
       const nLand = this.effectiveTypes[p.y - 1]?.[p.x] !== 'river' && this.effectiveTypes[p.y - 1]?.[p.x] !== 'bridge';
       const sLand = this.effectiveTypes[p.y + 1]?.[p.x] !== 'river' && this.effectiveTypes[p.y + 1]?.[p.x] !== 'bridge';
@@ -2670,18 +2893,50 @@ export class TerrainBuilder {
     const activeTopGeo = new THREE.PlaneGeometry(1.02, 1.02);
     activeTopGeo.rotateX(-Math.PI / 2);
 
-    const HG_NP_ISO_BOTTOM_Y = 428 / 512;
-    const npActiveEffSize = 1.48;
-    const npActiveIsoGeo = new THREE.PlaneGeometry(npActiveEffSize, npActiveEffSize);
-    npActiveIsoGeo.translate(0, (HG_NP_ISO_BOTTOM_Y - 0.5) * npActiveEffSize, 0);
+    const makeNpHgGeo = (spec: {
+      cx: number;
+      opaqueWFrac: number;
+      bottomYFrac: number;
+      targetWidthTiles: number;
+    }) => {
+      const effSize = spec.targetWidthTiles / spec.opaqueWFrac;
+      const geo = new THREE.PlaneGeometry(effSize, effSize);
+      geo.translate((0.5 - spec.cx / 512) * effSize, (spec.bottomYFrac - 0.5) * effSize, 0);
+      return geo;
+    };
+    const npWorkshopIsoGeo = makeNpHgGeo({
+      cx: 270.5,
+      opaqueWFrac: 0.69922,
+      bottomYFrac: 0.67383,
+      targetWidthTiles: 1.04,
+    });
+    const npIceTowerIsoGeo = makeNpHgGeo({
+      cx: 282.0,
+      opaqueWFrac: 0.69727,
+      bottomYFrac: 0.68945,
+      targetWidthTiles: 1.02,
+    });
 
     const collapsedEffSize = 1.02;
     const collapsedIsoGeo = new THREE.PlaneGeometry(collapsedEffSize, collapsedEffSize);
     collapsedIsoGeo.translate(0, (HG_ISO_BOTTOM_Y - 0.5) * collapsedEffSize, 0);
+    const HG_NP_COLLAPSED_BOTTOM_Y = 428 / 512;
     const npCollapsedIsoGeo = new THREE.PlaneGeometry(collapsedEffSize, collapsedEffSize);
-    npCollapsedIsoGeo.translate(0, (HG_NP_ISO_BOTTOM_Y - 0.5) * collapsedEffSize, 0);
+    npCollapsedIsoGeo.translate(0, (HG_NP_COLLAPSED_BOTTOM_Y - 0.5) * collapsedEffSize, 0);
     const collapsedTopGeo = new THREE.PlaneGeometry(1.0, 1.0);
     collapsedTopGeo.rotateX(-Math.PI / 2);
+
+    const npHgShadowGeo = new THREE.PlaneGeometry(0.48 * 2, 0.3 * 2);
+    npHgShadowGeo.rotateX(-Math.PI / 2);
+    const npHgShadowMat =
+      tileSet === 'north_pole'
+        ? new THREE.MeshBasicMaterial({
+            map: this.getNpContactShadowTex(),
+            transparent: true,
+            opacity: isNight ? 0.34 : 0.24,
+            depthWrite: false,
+          })
+        : null;
 
     this.sharedResources.push(
       foundationGeo,
@@ -2693,12 +2948,17 @@ export class TerrainBuilder {
       crackBarGeo,
       crackBarMat,
       activeIsoGeo,
-      npActiveIsoGeo,
+      npWorkshopIsoGeo,
+      npIceTowerIsoGeo,
       activeTopGeo,
       collapsedIsoGeo,
       npCollapsedIsoGeo,
-      collapsedTopGeo
+      collapsedTopGeo,
+      npHgShadowGeo
     );
+    if (npHgShadowMat) {
+      this.sharedResources.push(npHgShadowMat);
+    }
 
     const tint = isNight ? '#d4e0f2' : '#ffffff';
 
@@ -2711,17 +2971,27 @@ export class TerrainBuilder {
       const isoTex = this.loadBlenderTileTexture(`assets/tiles/${hgFolder}/iso_25d/${spriteBase}.webp`);
       let pedestal: THREE.Mesh | undefined;
       let crackBar: THREE.Mesh | undefined;
+      let shadowMesh: THREE.Mesh | undefined;
 
       if (!isCollapsed) {
-        const foundation = new THREE.Mesh(foundationGeo, foundationMat);
-        foundation.position.set(wx, -0.08, wz);
-        foundation.receiveShadow = true;
-        this.terrainGroup.add(foundation);
+        if (tileSet !== 'north_pole') {
+          const foundation = new THREE.Mesh(foundationGeo, foundationMat);
+          foundation.position.set(wx, -0.08, wz);
+          foundation.receiveShadow = true;
+          this.terrainGroup.add(foundation);
+        }
 
         pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
         pedestal.position.set(wx, HIGH_GROUND_HEIGHT * 0.5 - 0.06, wz);
         pedestal.receiveShadow = true;
         this.terrainGroup.add(pedestal);
+
+        if (isNpHg && npHgShadowMat) {
+          shadowMesh = new THREE.Mesh(npHgShadowGeo, npHgShadowMat);
+          shadowMesh.position.set(wx, 0.002, wz - 0.06);
+          shadowMesh.renderOrder = 1;
+          this.terrainGroup.add(shadowMesh);
+        }
 
         if (entry.damageState === 'cracked') {
           crackBar = new THREE.Mesh(crackBarGeo, crackBarMat);
@@ -2739,23 +3009,32 @@ export class TerrainBuilder {
       const isoPivot = new THREE.Group();
       // Keep active isoPivot slightly behind standee center so units on High Ground always draw in front
       isoPivot.position.set(wx, 0.014, wz - 0.14);
-      const isoMat = new THREE.MeshBasicMaterial({
-        map: isoTex,
-        color: tint,
-        transparent: true,
-        alphaTest: 0.06,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
+      const isoMat = isNpHg
+        ? new THREE.MeshBasicMaterial({
+            map: isoTex,
+            color: tint,
+            alphaTest: 0.22,
+            side: THREE.DoubleSide,
+          })
+        : new THREE.MeshBasicMaterial({
+            map: isoTex,
+            color: tint,
+            transparent: true,
+            alphaTest: 0.06,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
       const hgIsoGeo = isCollapsed
         ? isNpHg
           ? npCollapsedIsoGeo
           : collapsedIsoGeo
         : isNpHg
-          ? npActiveIsoGeo
+          ? entry.theme === 'hg_np_ice_tower'
+            ? npIceTowerIsoGeo
+            : npWorkshopIsoGeo
           : activeIsoGeo;
       const isoMesh = new THREE.Mesh(hgIsoGeo, isoMat);
-      isoMesh.renderOrder = 2;
+      isoMesh.renderOrder = isNpHg ? 12 + entry.y * 2 : 2;
       isoPivot.add(isoMesh);
       this.terrainGroup.add(isoPivot);
 
@@ -2774,8 +3053,10 @@ export class TerrainBuilder {
 
       this.highGroundVisuals.push({
         key: highGroundKey(entry.x, entry.y),
+        gridY: entry.y,
         isoPivot,
         topMesh,
+        shadowMesh,
         pedestal,
         crackBar,
         isoMat,
@@ -2786,10 +3067,23 @@ export class TerrainBuilder {
       });
     }
 
-    this.syncHighGroundCamera(this.lastCameraYaw, this.lastCameraPitch);
+    this.syncBoardCamera(this.lastCameraYaw, this.lastCameraPitch);
   }
 
-  private syncHighGroundCamera(cameraYaw: number, cameraPitch: number): void {
+  private getNpContactShadowTex(): THREE.CanvasTexture {
+    if (this.npContactShadowTex) return this.npContactShadowTex;
+    this.npContactShadowTex = this.createCanvasTexture(64, 64, (ctx, w, h) => {
+      const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.08, w / 2, h / 2, w * 0.5);
+      grad.addColorStop(0, 'rgba(10, 22, 42, 0.72)');
+      grad.addColorStop(0.55, 'rgba(10, 22, 42, 0.34)');
+      grad.addColorStop(1, 'rgba(10, 22, 42, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    });
+    return this.npContactShadowTex;
+  }
+
+  private syncBoardCamera(cameraYaw: number, cameraPitch: number): void {
     const useTopDown = cameraPitch < 0.22;
     const tiltX = -Math.max(0, Math.PI / 2 - cameraPitch);
 
@@ -2798,6 +3092,9 @@ export class TerrainBuilder {
       const showFlat = useTopDown || isCollapsed;
       hg.isoPivot.visible = !showFlat;
       hg.topMesh.visible = showFlat;
+      if (hg.shadowMesh) {
+        hg.shadowMesh.visible = !showFlat;
+      }
       if (hg.pedestal) {
         hg.pedestal.visible = useTopDown;
       }
@@ -2816,6 +3113,29 @@ export class TerrainBuilder {
         );
         hg.topMat.needsUpdate = true;
       }
+    }
+
+    for (const u of this.uprightTileVisuals) {
+      u.isoPivot.visible = !useTopDown;
+      u.topMesh.visible = useTopDown;
+      if (u.shadowMesh) {
+        u.shadowMesh.visible = !useTopDown;
+      }
+      if (!useTopDown) {
+        u.isoPivot.rotation.order = 'YXZ';
+        u.isoPivot.rotation.y = cameraYaw;
+        u.isoPivot.rotation.x = tiltX;
+      } else if (!u.topTexBound) {
+        u.topTexBound = true;
+        if (!u.topMat.map) {
+          u.topMat.map = this.loadBlenderTileTexture(u.topTexPath);
+          u.topMat.needsUpdate = true;
+        }
+      }
+    }
+
+    for (const obj of this.northPoleBridge3dMeshes) {
+      obj.visible = !useTopDown;
     }
   }
 
@@ -3562,7 +3882,7 @@ export class TerrainBuilder {
     if (cameraYaw !== undefined && cameraPitch !== undefined) {
       this.lastCameraYaw = cameraYaw;
       this.lastCameraPitch = cameraPitch;
-      this.syncHighGroundCamera(cameraYaw, cameraPitch);
+      this.syncBoardCamera(cameraYaw, cameraPitch);
     }
     const t = this.reducedMotion ? 0 : elapsed;
 
@@ -3713,6 +4033,9 @@ export class TerrainBuilder {
     this.swayTrees = [];
     this.rubbleLeds = [];
     this.highGroundVisuals = [];
+    this.uprightTileVisuals = [];
+    this.northPoleBridge3dMeshes = [];
+    this.npContactShadowTex = null;
 
     for (const res of this.sharedResources) {
       res.dispose();

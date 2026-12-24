@@ -1,5 +1,5 @@
 /**
- * Nasdaqia Tactics Online v1.17.1 — Ranked Playlists & Live Matchmaking Modal
+ * Nasdaqia Tactics Online v1.17.2 — Ranked Playlists & Live Matchmaking Modal
  *
  * Dual-track Ranked Playlist selector:
  * - Paper Trading (`paper`): Ranked Skirmish vs. randomly rolled, Share-scaled AI across

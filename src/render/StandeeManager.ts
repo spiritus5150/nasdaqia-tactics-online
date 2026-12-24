@@ -1155,7 +1155,7 @@ export class StandeeManager {
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(0, 0, 0);
-    mesh.renderOrder = 25;
+    mesh.renderOrder = 12 + Math.max(0, vis.gridY) * 2 + 1;
     vis.modelGroup.add(mesh);
     vis.modelMeshes.push(mesh);
   }
@@ -1606,7 +1606,7 @@ export class StandeeManager {
     const scaleMult = isCrit ? 1.2 : isMiss ? 0.96 : 1.02;
     sprite.position.set(wx + ox + jitterX, startY, wz);
     sprite.scale.set(1.68 * scaleMult, 0.52 * scaleMult, 1);
-    sprite.renderOrder = 60 + Math.min(20, nearbyActive);
+    sprite.renderOrder = 140 + Math.min(20, nearbyActive);
     this.fxGroup.add(sprite);
 
     this.popups.push({
@@ -1739,8 +1739,14 @@ export class StandeeManager {
       vis.modelGroup.position.x = sinYaw * topDownShift;
       vis.modelGroup.position.z = cosYaw * topDownShift;
 
+      const rowIdx = Math.max(0, Math.round(vis.root.position.z + this.rows / 2 - 0.5));
+      const unitModelOrder = 12 + rowIdx * 2 + 1;
+      for (let i = 0; i < vis.modelMeshes.length; i++) {
+        vis.modelMeshes[i].renderOrder = unitModelOrder;
+      }
+
       const badgeOffset = is2x2 ? 0.92 : 0.46;
-      const depthOrder = 35 + Math.round((vis.worldZ + 20) * 2);
+      const depthOrder = 70 + Math.round((vis.worldZ + 20) * 2);
       vis.badgeSprite.position.x = sinYaw * badgeOffset;
       vis.badgeSprite.position.z = cosYaw * badgeOffset;
       vis.badgeSprite.renderOrder = depthOrder;
@@ -1756,9 +1762,11 @@ export class StandeeManager {
       const lockSide = is2x2 ? 0.72 : 0.36;
       vis.lockSprite.position.x = cosYaw * lockSide;
       vis.lockSprite.position.z = -sinYaw * lockSide;
+      vis.lockSprite.renderOrder = 136;
       const tdFront = 0.18;
       vis.twoDriveSprite.position.x = sinYaw * tdFront;
       vis.twoDriveSprite.position.z = cosYaw * tdFront;
+      vis.twoDriveSprite.renderOrder = 137;
 
       if (vis.bloomMesh && vis.bloomMesh.visible && !this.reducedMotion) {
         const s = 0.96 + 0.08 * Math.sin(elapsed * 4.2);

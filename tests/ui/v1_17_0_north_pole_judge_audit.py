@@ -47,7 +47,7 @@ from responsive_audit import DEFAULT_DIST_DIR, start_server  # noqa: E402
 
 OUT_DIR = Path(
     "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/"
-    "efc506d7-0625-4408-9c8e-e9a3efa83bd6/scratch/north-pole-v1.3/judge_shots"
+    "efc506d7-0625-4408-9c8e-e9a3efa83bd6/scratch/north-pole-v1.3/judge_shots_v172"
 )
 SUBPATH = "/nasdaqia-tactics-online/"
 EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
@@ -454,10 +454,26 @@ def main() -> int:
             night_top_path = OUT_DIR / "16_north_pole_night_topdown.png"
             rpage2.screenshot(path=str(night_top_path))
 
-            # Verify Top-Down frames genuinely switched camera away from 2.5D
+            # Eye-Level Day (`3:Eye` button)
+            eye_btn = rpage2.locator('button:has-text("3:Eye")').first
+            eye_btn.wait_for(state="visible", timeout=5000)
+            set_lighting(rpage2, "Day")
+            eye_btn.click()
+            time.sleep(1.4)
+            eye_day_path = OUT_DIR / "17_north_pole_day_eye.png"
+            rpage2.screenshot(path=str(eye_day_path))
+
+            # Detail crop from 2.5D Day shot highlighting corner pines, workshops, gifts, 3D bridge & units
             from PIL import Image, ImageChops
             import numpy as np
-            day_diff = float(np.array(ImageChops.difference(Image.open(day_25d_path).convert("RGB"), Image.open(day_top_path).convert("RGB"))).mean())
+            day_25d_img = Image.open(day_25d_path).convert("RGB")
+            iw, ih = day_25d_img.size
+            crop_box = (int(iw * 0.24), int(ih * 0.22), int(iw * 0.78), int(ih * 0.76))
+            crop_img = day_25d_img.crop(crop_box)
+            crop_img.save(OUT_DIR / "18_north_pole_detail_crop.png")
+
+            # Verify Top-Down frames genuinely switched camera away from 2.5D
+            day_diff = float(np.array(ImageChops.difference(day_25d_img, Image.open(day_top_path).convert("RGB"))).mean())
             night_diff = float(np.array(ImageChops.difference(Image.open(night_25d_path).convert("RGB"), Image.open(night_top_path).convert("RGB"))).mean())
             top_btn_cls = top_btn.get_attribute("class") or ""
             top_pressed = top_btn.get_attribute("aria-pressed") or ""
@@ -473,7 +489,21 @@ def main() -> int:
                   return rect.width > 300 && rect.height > 200;
                 }"""
             )
-            unique_np_hits = sorted(set(Path(u.split("?")[0]).name for u in np_hits))
+            clean_np_paths = sorted(set(u.split("?")[0] for u in np_hits))
+            unique_np_hits = sorted(set(Path(p).name for p in clean_np_paths))
+            required_dual_view_assets = [
+                "iso_25d/np_grove_pines.webp",
+                "topdown/np_grove_pines.webp",
+                "iso_25d/np_cover_gifts.webp",
+                "topdown/np_cover_gifts.webp",
+                "iso_25d/hg_np_workshop_intact.webp",
+                "topdown/hg_np_workshop_intact.webp",
+                "iso_25d/hg_np_ice_tower_intact.webp",
+                "topdown/hg_np_ice_tower_intact.webp",
+            ]
+            missing_dual_view = [
+                rel for rel in required_dual_view_assets if not any(rel in p for p in clean_np_paths)
+            ]
             required_assets = [
                 "np_snow_plain_a.webp",
                 "np_snow_plain_b.webp",
@@ -505,11 +535,14 @@ def main() -> int:
                 "topdown_night_diff": round(night_diff, 2),
                 "unique_np_assets_loaded": len(unique_np_hits),
                 "missing_required_assets": missing_assets,
+                "missing_dual_view_assets": missing_dual_view,
             }
             if not canvas_ok:
                 failures.append("North Pole 3D WebGL canvas did not render properly")
             if missing_assets:
                 failures.append(f"North Pole missing loaded assets: {missing_assets}")
+            if missing_dual_view:
+                failures.append(f"North Pole missing dual-view iso_25d/topdown URLs: {missing_dual_view}")
 
             rctx2.close()
             browser.close()
