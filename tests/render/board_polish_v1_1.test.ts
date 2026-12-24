@@ -60,7 +60,7 @@ describe('Board Polish v1.1 — Clear Water Tiles, Atmosphere Helper, and Upgrad
     }
   });
 
-  it('defines all 11 maps (9 canonical + 2 seasonal) and all 4 VIX modifiers matching actual ascii_grid counts', () => {
+  it('defines all 12 maps (9 canonical + 3 seasonal) and all 4 VIX modifiers matching actual ascii_grid counts', () => {
     const themes = JSON.parse(fs.readFileSync(themesPath, 'utf8')) as BoardThemesFile;
     const mapIndex = JSON.parse(fs.readFileSync(path.resolve(mapsDir, 'index.json'), 'utf8')) as {
       maps: Array<{ map_id: string; file: string }>;
@@ -70,7 +70,7 @@ describe('Board Polish v1.1 — Clear Water Tiles, Atmosphere Helper, and Upgrad
       expect(themes.vix_modifiers[regime]).toBeDefined();
     }
 
-    expect(Object.keys(themes.boards)).toHaveLength(11);
+    expect(Object.keys(themes.boards)).toHaveLength(12);
     for (const entry of mapIndex.maps) {
       const preset = themes.boards[entry.map_id];
       expect(preset, `Missing board_themes entry for ${entry.map_id}`).toBeDefined();

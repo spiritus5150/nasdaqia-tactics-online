@@ -212,6 +212,7 @@ const MAP_MUSIC_FALLBACKS: Readonly<Record<string, string>> = {
   large_wall_street_corridor: 'mus_map_wall_street_corridor',
   large_fab_foundry: 'mus_map_fab_foundry',
   large_metaverse_plaza: 'mus_map_metaverse_plaza',
+  large_north_pole: 'mus_map_north_pole',
 };
 
 export function resolveMapMusicTrackId(

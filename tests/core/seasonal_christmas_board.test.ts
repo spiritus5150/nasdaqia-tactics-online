@@ -5,6 +5,8 @@ import {
   HOLIDAY_MAP_ID,
   LIMITED_TIME_BOARDS,
   NEW_YEARS_MAP_ID,
+  NORTH_POLE_MAP_ID,
+  getActiveLimitedTimeBoardGroups,
   getActiveLimitedTimeBoards,
   getAvailableMaps,
   getFeaturedLimitedTimeBoard,
@@ -54,17 +56,18 @@ const XMAS_TILES = [
 ];
 
 describe('Seasonal December Christmas board & Blender tile assets', () => {
-  it('enables Winter Bell Plaza during December (Dec 1, Dec 20, Dec 31) and hides it outside December', () => {
+  it('enables Winter Bell Plaza and North Pole Holiday Arena during December and hides them outside December', () => {
     const decDates = [
-      { date: new Date(2026, 11, 1, 12, 0, 0), expectedCount: 10 },
-      { date: new Date(2026, 11, 20, 12, 0, 0), expectedCount: 10 },
-      { date: new Date(2026, 11, 31, 23, 59, 0), expectedCount: 11 },
+      { date: new Date(2026, 11, 1, 12, 0, 0), expectedCount: 11 },
+      { date: new Date(2026, 11, 20, 12, 0, 0), expectedCount: 11 },
+      { date: new Date(2026, 11, 31, 23, 59, 0), expectedCount: 12 },
     ];
     for (const { date: d, expectedCount } of decDates) {
       expect(isSnowSeason(d)).toBe(true);
       const avail = getAvailableMaps(mapIndex.maps, d);
       expect(avail).toHaveLength(expectedCount);
       expect(avail.some((m) => m.map_id === HOLIDAY_MAP_ID)).toBe(true);
+      expect(avail.some((m) => m.map_id === NORTH_POLE_MAP_ID)).toBe(true);
     }
 
     const offSeasonDates = [
@@ -77,6 +80,7 @@ describe('Seasonal December Christmas board & Blender tile assets', () => {
       const avail = getAvailableMaps(mapIndex.maps, d);
       expect(avail).toHaveLength(expectedCount);
       expect(avail.some((m) => m.map_id === HOLIDAY_MAP_ID)).toBe(false);
+      expect(avail.some((m) => m.map_id === NORTH_POLE_MAP_ID)).toBe(false);
     }
 
     expect(isMapAvailableNow({ seasonal: 'december' }, new Date(2026, 11, 25))).toBe(true);
@@ -103,19 +107,25 @@ describe('Seasonal December Christmas board & Blender tile assets', () => {
   });
 
   it('supports plug-and-play LIMITED_TIME_BOARDS ordering, lookups, and custom recurring date ranges', () => {
-    expect(LIMITED_TIME_BOARDS.length).toBeGreaterThanOrEqual(2);
+    expect(LIMITED_TIME_BOARDS.length).toBeGreaterThanOrEqual(3);
     expect(getLimitedTimeBoardByMapId(HOLIDAY_MAP_ID)?.title).toBe('Winter Bell Plaza');
+    expect(getLimitedTimeBoardByMapId(NORTH_POLE_MAP_ID)?.title).toBe('North Pole Holiday Arena');
     expect(getLimitedTimeBoardBySeasonalKey('new_years')?.mapId).toBe(NEW_YEARS_MAP_ID);
 
-    // Dec 21: Winter Bell Plaza only
+    // Dec 21: Winter Bell Plaza + North Pole Holiday Arena grouped into 1 December holiday banner
     const dec21 = getActiveLimitedTimeBoards(new Date(2026, 11, 21, 12, 0));
-    expect(dec21.map((b) => b.mapId)).toEqual([HOLIDAY_MAP_ID]);
+    expect(dec21.map((b) => b.mapId)).toEqual([HOLIDAY_MAP_ID, NORTH_POLE_MAP_ID]);
     expect(getFeaturedLimitedTimeBoard(new Date(2026, 11, 21, 12, 0))?.mapId).toBe(HOLIDAY_MAP_ID);
+    const dec21Groups = getActiveLimitedTimeBoardGroups(new Date(2026, 11, 21, 12, 0));
+    expect(dec21Groups).toHaveLength(1);
+    expect(dec21Groups[0].boards.map((b) => b.mapId)).toEqual([HOLIDAY_MAP_ID, NORTH_POLE_MAP_ID]);
 
-    // Dec 31: overlap — Midnight Countdown Plaza (priority 20) precedes Winter Bell Plaza (priority 10)
+    // Dec 31: overlap — Midnight Countdown Plaza (priority 20) precedes December holiday rotation (priority 10, 9)
     const dec31 = getActiveLimitedTimeBoards(new Date(2026, 11, 31, 18, 0));
-    expect(dec31.map((b) => b.mapId)).toEqual([NEW_YEARS_MAP_ID, HOLIDAY_MAP_ID]);
+    expect(dec31.map((b) => b.mapId)).toEqual([NEW_YEARS_MAP_ID, HOLIDAY_MAP_ID, NORTH_POLE_MAP_ID]);
     expect(getFeaturedLimitedTimeBoard(new Date(2026, 11, 31, 18, 0))?.mapId).toBe(NEW_YEARS_MAP_ID);
+    const dec31Groups = getActiveLimitedTimeBoardGroups(new Date(2026, 11, 31, 18, 0));
+    expect(dec31Groups.map((g) => g.id)).toEqual(['new_years_2027', 'holiday_december']);
 
     // Jan 1: New Year's board only
     const jan1 = getActiveLimitedTimeBoards(new Date(2027, 0, 1, 12, 0));

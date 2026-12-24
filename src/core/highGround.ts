@@ -73,6 +73,7 @@ const MAP_HIGH_GROUND_THEMES: Readonly<Record<string, HighGroundThemeId>> = {
   medium_holiday_exchange: 'hg_office',
   medium_new_years_2027: 'hg_office',
   large_wall_street_corridor: 'hg_office',
+  large_north_pole: 'hg_np_workshop',
 };
 
 export function getHighGroundThemeForMap(mapId: string): HighGroundThemeId {
@@ -152,7 +153,8 @@ export function createHighGroundStructureState(
 export function buildInitialHighGroundStructures(
   mapId: string,
   tiles: readonly (readonly string[])[],
-  enableV11Terrain: boolean
+  enableV11Terrain: boolean,
+  tileThemeOverrides?: Readonly<Record<string, HighGroundThemeId>>
 ): Record<string, HighGroundStructureState> {
   const out: Record<string, HighGroundStructureState> = {};
   if (!enableV11Terrain) return out;
@@ -161,7 +163,9 @@ export function buildInitialHighGroundStructures(
     const row = tiles[y];
     for (let x = 0; x < row.length; x++) {
       if (row[x] === 'high_ground') {
-        out[highGroundKey(x, y)] = createHighGroundStructureState(x, y, theme);
+        const key = highGroundKey(x, y);
+        const tileTheme = tileThemeOverrides?.[key] ?? theme;
+        out[key] = createHighGroundStructureState(x, y, tileTheme);
       }
     }
   }

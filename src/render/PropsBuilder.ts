@@ -35,7 +35,12 @@ export type BlenderPerimeterAssetId =
   | 'nye_prop_light_arch'
   | 'nye_prop_champagne_table'
   | 'nye_prop_firework_burst'
-  | 'nye_prop_marquee_2027';
+  | 'nye_prop_marquee_2027'
+  | 'np_prop_aurora_tree'
+  | 'np_prop_igloo_vault'
+  | 'np_prop_north_pole_sign'
+  | 'np_prop_sleigh_dock'
+  | 'np_prop_snowman_trader';
 
 interface BlenderPropSpec {
   /** Normalized top opaque Y in 512x512 iso_25d cutout (0 = top) */
@@ -145,6 +150,45 @@ const BLENDER_PERIMETER_SPECS: Readonly<Record<BlenderPerimeterAssetId, BlenderP
     shadowRx: 0.36,
     shadowRz: 0.2,
     nightGlow: { nx: 0.5, ny: 0.44, color: '#f7c468', radius: 0.2, opacity: 0.48 },
+  },
+  np_prop_aurora_tree: {
+    topY: 87 / 512,
+    bottomY: 303 / 512,
+    anchorY: 0.56,
+    shadowRx: 0.28,
+    shadowRz: 0.24,
+    nightGlow: { nx: 0.5, ny: 0.26, color: '#2dd4bf', radius: 0.16, opacity: 0.52 },
+  },
+  np_prop_igloo_vault: {
+    topY: 179 / 512,
+    bottomY: 337 / 512,
+    anchorY: 0.61,
+    shadowRx: 0.34,
+    shadowRz: 0.24,
+    nightGlow: { nx: 0.5, ny: 0.54, color: '#f59e0b', radius: 0.14, opacity: 0.36 },
+  },
+  np_prop_north_pole_sign: {
+    topY: 104 / 512,
+    bottomY: 295 / 512,
+    anchorY: 0.55,
+    shadowRx: 0.2,
+    shadowRz: 0.16,
+    nightGlow: { nx: 0.5, ny: 0.26, color: '#f59e0b', radius: 0.13, opacity: 0.46 },
+  },
+  np_prop_sleigh_dock: {
+    topY: 170 / 512,
+    bottomY: 335 / 512,
+    anchorY: 0.61,
+    shadowRx: 0.38,
+    shadowRz: 0.22,
+    nightGlow: { nx: 0.5, ny: 0.45, color: '#fbbf24', radius: 0.16, opacity: 0.32 },
+  },
+  np_prop_snowman_trader: {
+    topY: 101 / 512,
+    bottomY: 297 / 512,
+    anchorY: 0.55,
+    shadowRx: 0.22,
+    shadowRz: 0.18,
   },
 };
 
@@ -339,6 +383,9 @@ export class PropsBuilder {
         break;
       case 'large_metaverse_plaza':
         this.buildMetaversePlaza(halfW, halfD, isNight);
+        break;
+      case 'large_north_pole':
+        this.buildNorthPoleArena(halfW, halfD, isNight);
         break;
       default:
         this.buildSiliconStrip(halfW, halfD, isNight);
@@ -2756,6 +2803,11 @@ export class PropsBuilder {
         break;
       }
 
+      case 'large_north_pole': {
+        addRimGlow('#2dd4bf', 2.85, 2.95, 1.5);
+        break;
+      }
+
       default:
         break;
     }
@@ -3091,6 +3143,217 @@ export class PropsBuilder {
       yBase,
       flipX: true,
       southCapY: 0.65,
+      dayTint: dt,
+      nightTint: nt,
+    });
+  }
+
+  private buildNorthPoleArena(halfW: number, halfD: number, isNight: boolean): void {
+    const yBase = -0.075;
+    // Frosted Arctic ice perimeter apron with glowing aurora teal rim
+    this.addPerimeterApron(
+      halfW,
+      halfD,
+      2.85,
+      2.95,
+      1.5,
+      isNight ? '#1b314c' : '#ddecf7',
+      isNight ? '#0e1f33' : '#89a7bf',
+      yBase,
+      0.42,
+      '#2dd4bf'
+    );
+
+    const snowMat = this.makeStdMat(isNight ? '#7c99ba' : '#f4f9fd', { roughness: 0.76, metalness: 0.05 });
+    const iceMat = this.makeStdMat(isNight ? '#1c4f6e' : '#bae6fd', { roughness: 0.25, metalness: 0.35 });
+    const candyRedMat = this.makeStdMat('#dc2626', { roughness: 0.42, metalness: 0.14 });
+    const auroraGlow = this.makeGlowMat('#2dd4bf', isNight ? 0.96 : 0.62);
+    const warmAmberGlow = this.makeGlowMat('#fbbf24', isNight ? 0.92 : 0.66);
+
+    // 1. North Polar Aurora Beacon Arch + scrolling Holiday Rotation Marquee
+    const archZ = -halfD - 1.55;
+    this.addContactShadow(0, yBase, archZ, 4.2, 1.0, 0.48);
+    for (const px of [-3.1, 3.1]) {
+      const pillar = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.56, 2.45, 0.56)), iceMat);
+      pillar.position.set(px, yBase + 1.22, archZ);
+      const candyBand = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.6, 0.22, 0.6)), candyRedMat);
+      candyBand.position.set(px, yBase + 0.95, archZ);
+      const cap = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.7, 0.14, 0.7)), snowMat);
+      cap.position.set(px, yBase + 2.48, archZ);
+      this.group.add(pillar, candyBand, cap);
+    }
+    const lintel = new THREE.Mesh(this.track(new THREE.BoxGeometry(7.0, 0.58, 0.64)), iceMat);
+    lintel.position.set(0, yBase + 2.6, archZ);
+    const snowRoof = new THREE.Mesh(this.track(new THREE.BoxGeometry(7.16, 0.14, 0.72)), snowMat);
+    snowRoof.position.set(0, yBase + 2.94, archZ);
+    const auroraBar = new THREE.Mesh(this.track(new THREE.BoxGeometry(6.6, 0.08, 0.12)), auroraGlow);
+    auroraBar.position.set(0, yBase + 2.29, archZ + 0.34);
+    this.group.add(lintel, snowRoof, auroraBar);
+
+    // Twin warm lantern spheres hanging from arch ends
+    const orbGeo = this.track(new THREE.SphereGeometry(0.12, 8, 8));
+    for (const ox of [-2.4, 2.4]) {
+      const orb = new THREE.Mesh(orbGeo, warmAmberGlow);
+      orb.position.set(ox, yBase + 2.13, archZ + 0.28);
+      this.group.add(orb);
+    }
+
+    const tickerTex = this.makeCanvasTex(512, 64, (ctx, w, h) => {
+      ctx.fillStyle = '#0c2236';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#5eead4';
+      ctx.font = '700 30px "JetBrains Mono", monospace';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('NORTH POLE ARENA · HOLIDAY · 24x24 · ', 10, h / 2);
+    });
+    tickerTex.wrapS = THREE.RepeatWrapping;
+    const tickerMat = this.makeBasicMat('#ffffff', { map: tickerTex, toneMapped: false });
+    const tickerMesh = new THREE.Mesh(this.track(new THREE.PlaneGeometry(6.4, 0.38)), tickerMat);
+    tickerMesh.position.set(0, yBase + 2.6, archZ + 0.34);
+    this.group.add(tickerMesh);
+    this.scrollTexes.push({ tex: tickerTex, speedX: 0.13 });
+
+    // 2. Blender Cycles North Pole Perimeter Pack — ALL 5 Hero Assets
+    const dt = '#ffffff';
+    const nt = '#8cb1d4';
+    const warmNt = '#b7cee6';
+
+    // NW & NE Igloo Vaults (`np_prop_igloo_vault`)
+    this.addBlenderProp({
+      assetId: 'np_prop_igloo_vault',
+      x: -halfW - 1.48,
+      z: -halfD - 1.72,
+      size: 5.2,
+      isNight,
+      yBase,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+    this.addBlenderProp({
+      assetId: 'np_prop_igloo_vault',
+      x: halfW + 1.48,
+      z: -halfD - 1.72,
+      size: 5.2,
+      isNight,
+      yBase,
+      flipX: true,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+
+    // North-flank Santa's Sleigh Docks (`np_prop_sleigh_dock`)
+    this.addBlenderProp({
+      assetId: 'np_prop_sleigh_dock',
+      x: -halfW * 0.62,
+      z: -halfD - 1.82,
+      size: 4.8,
+      isNight,
+      yBase,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+    this.addBlenderProp({
+      assetId: 'np_prop_sleigh_dock',
+      x: halfW * 0.62,
+      z: -halfD - 1.82,
+      size: 4.8,
+      isNight,
+      yBase,
+      flipX: true,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+
+    // Iconic North Pole Signposts (`np_prop_north_pole_sign`) flanking the North Arch + West/East mid-rim
+    this.addBlenderProp({
+      assetId: 'np_prop_north_pole_sign',
+      x: -4.25,
+      z: -halfD - 1.55,
+      size: 4.1,
+      isNight,
+      yBase,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+    this.addBlenderProp({
+      assetId: 'np_prop_north_pole_sign',
+      x: 4.25,
+      z: -halfD - 1.55,
+      size: 4.1,
+      isNight,
+      yBase,
+      flipX: true,
+      dayTint: dt,
+      nightTint: warmNt,
+    });
+
+    // Tall Aurora-Lit Pine Trees (`np_prop_aurora_tree`) lining West & East flanks
+    for (const tz of [-7.2, 0.2, 7.6]) {
+      this.addBlenderProp({
+        assetId: 'np_prop_aurora_tree',
+        x: -halfW - 1.82,
+        z: tz,
+        size: tz === 0.2 ? 4.4 : 4.0,
+        isNight,
+        yBase,
+        dayTint: dt,
+        nightTint: nt,
+      });
+      this.addBlenderProp({
+        assetId: 'np_prop_aurora_tree',
+        x: halfW + 1.82,
+        z: tz,
+        size: tz === 0.2 ? 4.4 : 4.0,
+        isNight,
+        yBase,
+        flipX: true,
+        dayTint: dt,
+        nightTint: nt,
+      });
+    }
+
+    // Snowman Traders (`np_prop_snowman_trader`) — flank sentries + low South rim corners (southCapY: 0.6!)
+    this.addBlenderProp({
+      assetId: 'np_prop_snowman_trader',
+      x: -halfW - 1.62,
+      z: -3.5,
+      size: 3.1,
+      isNight,
+      yBase,
+      dayTint: dt,
+      nightTint: nt,
+    });
+    this.addBlenderProp({
+      assetId: 'np_prop_snowman_trader',
+      x: halfW + 1.62,
+      z: -3.5,
+      size: 3.1,
+      isNight,
+      yBase,
+      flipX: true,
+      dayTint: dt,
+      nightTint: nt,
+    });
+    this.addBlenderProp({
+      assetId: 'np_prop_snowman_trader',
+      x: -halfW * 0.72,
+      z: halfD + 1.08,
+      size: 1.4,
+      isNight,
+      yBase,
+      southCapY: 0.6,
+      dayTint: dt,
+      nightTint: nt,
+    });
+    this.addBlenderProp({
+      assetId: 'np_prop_snowman_trader',
+      x: halfW * 0.72,
+      z: halfD + 1.08,
+      size: 1.4,
+      isNight,
+      yBase,
+      flipX: true,
+      southCapY: 0.6,
       dayTint: dt,
       nightTint: nt,
     });

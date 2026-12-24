@@ -1,5 +1,5 @@
 /**
- * Nasdaqia Tactics Online v1.16.6 — Ranked Playlists & Live Matchmaking Modal
+ * Nasdaqia Tactics Online v1.17.0 — Ranked Playlists & Live Matchmaking Modal
  *
  * Dual-track Ranked Playlist selector:
  * - Paper Trading (`paper`): Ranked Skirmish vs. randomly rolled, Share-scaled AI across
@@ -38,6 +38,7 @@ export const RankedPlaylistModal: React.FC = () => {
     data,
     rankedPlaylistModalTrack,
     rankedPlaylistFeaturedMapId,
+    rankedPlaylistFeaturedMapIds,
     clearRankedPlaylistFeaturedMap,
     closeRankedPlaylist,
     setRankingsModalOpen,
@@ -57,13 +58,18 @@ export const RankedPlaylistModal: React.FC = () => {
   const [selectedTier, setSelectedTier] = useState<MatchTierId>('medium_ranked');
   const modalCardRef = useRef<HTMLDivElement | null>(null);
 
-  const featuredBoard = useMemo(
-    () =>
-      rankedPlaylistFeaturedMapId
-        ? getLimitedTimeBoardByMapId(rankedPlaylistFeaturedMapId) ?? null
-        : null,
-    [rankedPlaylistFeaturedMapId]
-  );
+  const featuredBoards = useMemo(() => {
+    const ids =
+      rankedPlaylistFeaturedMapIds.length > 0
+        ? rankedPlaylistFeaturedMapIds
+        : rankedPlaylistFeaturedMapId
+          ? [rankedPlaylistFeaturedMapId]
+          : [];
+    return ids
+      .map((id) => getLimitedTimeBoardByMapId(id))
+      .filter((b): b is NonNullable<typeof b> => Boolean(b));
+  }, [rankedPlaylistFeaturedMapId, rankedPlaylistFeaturedMapIds]);
+  const featuredBoard = featuredBoards[0] ?? null;
 
   useEffect(() => {
     if (featuredBoard) {
@@ -103,7 +109,11 @@ export const RankedPlaylistModal: React.FC = () => {
 
   const isPaper = rankedPlaylistModalTrack === 'paper';
   const badge = isPaper ? paperRankBadge : tradingRankBadge;
-  const lockedBoard = !isPaper ? featuredBoard : null;
+  const lockedBoards = !isPaper ? featuredBoards : [];
+  const lockedBoard = lockedBoards.length === 1 ? lockedBoards[0] : null;
+  const lockedMapIdSet = new Set(lockedBoards.map((b) => b.mapId));
+  const lockedTierSet = new Set(lockedBoards.map((b) => b.tier));
+  const isRotationLocked = lockedBoards.length > 1;
   const aiBracketLabel =
     aiPool.length >= 2
       ? `${aiPool[0].opponent.label} (${aiPool[0].opponent.shares.toLocaleString('en-US')}) – ${aiPool[aiPool.length - 1].opponent.label} (${aiPool[aiPool.length - 1].opponent.shares.toLocaleString('en-US')})`
@@ -119,14 +129,21 @@ export const RankedPlaylistModal: React.FC = () => {
 
   const rotationLabel = (() => {
     const midCapMaps = mapsByTier.medium_ranked;
-    if (midCapMaps.length <= 3) return '3-MAP ROTATION PER CAP';
-    const activeInMidCap = activeLimitedBoards.filter((b) =>
-      midCapMaps.some((m) => m.mapId === b.mapId)
+    const largeCapMaps = mapsByTier.large;
+    if (midCapMaps.length <= 3 && largeCapMaps.length <= 3) return '3-MAP ROTATION PER CAP';
+    const activeSeasonalMaps = activeLimitedBoards.filter(
+      (b) =>
+        midCapMaps.some((m) => m.mapId === b.mapId) ||
+        largeCapMaps.some((m) => m.mapId === b.mapId)
     );
-    const prefix =
-      activeInMidCap.length === 1
-        ? activeInMidCap[0].playlistEventLabel
-        : 'SEASONAL EVENT';
+    const uniqueLabels = Array.from(new Set(activeSeasonalMaps.map((b) => b.playlistEventLabel)));
+    const prefix = uniqueLabels.length === 1 ? uniqueLabels[0] : 'SEASONAL EVENT';
+    if (largeCapMaps.length > 3 && midCapMaps.length > 3) {
+      return `${prefix} · ${midCapMaps.length} MID / ${largeCapMaps.length} LARGE`;
+    }
+    if (largeCapMaps.length > 3) {
+      return `${prefix} · ${largeCapMaps.length} MAPS IN LARGE-CAP`;
+    }
     return `${prefix} · ${midCapMaps.length} MAPS IN MID-CAP`;
   })();
 
@@ -179,15 +196,32 @@ export const RankedPlaylistModal: React.FC = () => {
         </div>
 
         <div className="modal-body">
-          {lockedBoard && (
+          {(lockedBoard || isRotationLocked) && (
             <div
               className="ranked-featured-board-callout"
               data-testid="ranked-featured-board-callout"
             >
               <div className="ranked-featured-board-copy">
-                <span className="pill pill-hype">LIMITED-TIME ARENA LOCKED</span>
+                <span className="pill pill-hype">
+                  {isRotationLocked ? 'LIMITED-TIME ROTATION LOCKED' : 'LIMITED-TIME ARENA LOCKED'}
+                </span>
                 <span>
-                  Matchmaking locked to <strong>{lockedBoard.title}</strong> ({lockedBoard.sizeBadge}).
+                  {isRotationLocked ? (
+                    <>
+                      Random match between{' '}
+                      {lockedBoards.map((b, idx) => (
+                        <React.Fragment key={b.id}>
+                          {idx > 0 && (idx === lockedBoards.length - 1 ? ' and ' : ', ')}
+                          <strong>{b.title}</strong> ({b.sizeBadge})
+                        </React.Fragment>
+                      ))}
+                      .
+                    </>
+                  ) : (
+                    <>
+                      Matchmaking locked to <strong>{lockedBoard!.title}</strong> ({lockedBoard!.sizeBadge}).
+                    </>
+                  )}
                 </span>
               </div>
               <button
@@ -364,7 +398,9 @@ export const RankedPlaylistModal: React.FC = () => {
             </div>
             <div className="ranked-playlist-grid">
               {RANKED_PLAYLISTS.map((pl) => {
-                const isSelected = selectedTier === pl.id;
+                const isSelected = isRotationLocked
+                  ? lockedTierSet.has(pl.id)
+                  : selectedTier === pl.id;
                 const mapEntries = mapsByTier[pl.id] ?? [];
                 return (
                   <button
@@ -375,7 +411,9 @@ export const RankedPlaylistModal: React.FC = () => {
                     disabled={queueBusy}
                     className={`ranked-playlist-tile ${isSelected ? 'is-selected' : ''}`}
                     onClick={() => {
-                      if (lockedBoard && pl.id !== lockedBoard.tier) {
+                      if (lockedBoards.length > 0 && !lockedTierSet.has(pl.id)) {
+                        clearRankedPlaylistFeaturedMap();
+                      } else if (isRotationLocked && lockedTierSet.has(pl.id)) {
                         clearRankedPlaylistFeaturedMap();
                       }
                       setSelectedTier(pl.id);
@@ -396,7 +434,7 @@ export const RankedPlaylistModal: React.FC = () => {
                     <div className="ranked-playlist-maps font-mono">
                       {mapEntries.map((entry) => {
                         const limited = getLimitedTimeBoardByMapId(entry.mapId);
-                        const isLockedTarget = Boolean(lockedBoard && entry.mapId === lockedBoard.mapId);
+                        const isLockedTarget = lockedMapIdSet.has(entry.mapId);
                         return (
                           <span
                             key={entry.mapId}
@@ -466,15 +504,25 @@ export const RankedPlaylistModal: React.FC = () => {
               className="btn btn-hype btn-touch"
               data-testid="ranked-online-queue-btn"
               disabled={isMatchedOrConnecting || authLoading}
-              onClick={() => void startRankedOnlineQueue(selectedTier, lockedBoard?.mapId)}
+              onClick={() =>
+                void startRankedOnlineQueue(
+                  selectedTier,
+                  lockedBoard?.mapId,
+                  isRotationLocked
+                    ? lockedBoards.map((b) => ({ playlistId: b.tier, mapId: b.mapId }))
+                    : undefined
+                )
+              }
             >
               {isMatchedOrConnecting
                 ? 'Connecting…'
                 : !authUser
                   ? 'Sign In to Queue'
-                  : lockedBoard
-                    ? `Find Match · ${lockedBoard.title}`
-                    : 'Find Ranked Match'}
+                  : isRotationLocked
+                    ? 'Find Match · Holiday Rotation'
+                    : lockedBoard
+                      ? `Find Match · ${lockedBoard.title}`
+                      : 'Find Ranked Match'}
             </button>
           )}
         </div>

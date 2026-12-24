@@ -473,7 +473,8 @@ export function createInitialState(options: CreateMatchOptions): GameState {
     highGroundStructures: buildInitialHighGroundStructures(
       mapDef.map_id,
       parsedMap.tiles.map((row) => row.map((t) => t.type)),
-      enableV11Terrain
+      enableV11Terrain,
+      mapDef.high_ground_overrides
     ),
     round: 1,
     roundCap: tierCfg.round_cap,

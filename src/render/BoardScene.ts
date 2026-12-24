@@ -369,6 +369,33 @@ const MAP_ATMOSPHERE_PROFILES: Readonly<Record<string, MapAtmosphereProfile>> = 
       shaftStrength: 0.065,
     },
   },
+  large_north_pole: {
+    keyDay: '#f4faff',
+    keyNight: '#dff3ff',
+    rimDay: '#7dd3fc',
+    rimNight: '#2dd4bf',
+    hemiSkyDay: '#ecf7ff',
+    hemiSkyNight: '#8ab8d9',
+    accentColor: '#f59e0b',
+    accentIntensityDay: 0.56,
+    accentIntensityNight: 1.65,
+    postFx: {
+      bloomStrengthDay: 0.22,
+      bloomStrengthNight: 0.48,
+      bloomRadius: 0.6,
+      bloomThresholdDay: 0.86,
+      bloomThresholdNight: 0.64,
+      tintDay: '#f0faff',
+      tintNight: '#cceeff',
+      tintStrength: 0.08,
+      saturation: 1.12,
+      contrast: 1.07,
+      vignette: 0.2,
+      shaftColorDay: '#bae6fd',
+      shaftColorNight: '#2dd4bf',
+      shaftStrength: 0.065,
+    },
+  },
 };
 
 export class BoardScene {

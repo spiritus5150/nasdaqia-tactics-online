@@ -3,5 +3,5 @@
  * Single source of truth for version labels displayed across all screens and modals.
  */
 
-export const APP_VERSION = '1.16.14';
+export const APP_VERSION = '1.17.0';
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;

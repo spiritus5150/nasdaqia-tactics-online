@@ -708,6 +708,9 @@ export interface MapDef {
   symmetry_note?: string;
   sig_2x2_verified: boolean;
   seasonal?: string;
+  limited_time_holiday?: boolean;
+  high_ground_overrides?: Record<string, HighGroundThemeId>;
+  hazard_overrides?: Record<string, TileType>;
   tactical_identity: string;
   exchange_points: MapExchangePointDef[];
   art_theme: MapArtTheme;
@@ -1079,7 +1082,12 @@ export type BattleEventType =
   | 'STRUCTURE_COLLAPSED'
   | 'MATCH_END';
 
-export type HighGroundThemeId = 'hg_office' | 'hg_datacenter' | 'hg_retail';
+export type HighGroundThemeId =
+  | 'hg_office'
+  | 'hg_datacenter'
+  | 'hg_retail'
+  | 'hg_np_workshop'
+  | 'hg_np_ice_tower';
 export type HighGroundDamageState = 'intact' | 'cracked' | 'collapsed';
 
 export interface HighGroundStructureState {

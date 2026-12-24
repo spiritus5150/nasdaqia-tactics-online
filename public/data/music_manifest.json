@@ -169,6 +169,20 @@
       "mapId": "large_metaverse_plaza"
     },
     {
+      "id": "mus_map_north_pole",
+      "title": "Aurora Borealis Bell",
+      "genre": "Arctic Orchestral, Chimes, Sleigh Bells & Choir",
+      "bpm": 122,
+      "durationSec": 153.1,
+      "loop": true,
+      "hasChoir": true,
+      "mood": "Sparkling, heroic, wintry",
+      "ogg": "assets/audio/music/mus_map_north_pole.ogg",
+      "mp3": "assets/audio/music/mus_map_north_pole.mp3",
+      "description": "Extended 2:33 North Pole suite: celesta aurora shimmer intro, sleigh-bell & synth-bass march, glockenspiel workshop breakdown, tubular bell chimes & soaring SATB choir Nasdaqia climax.",
+      "mapId": "large_north_pole"
+    },
+    {
       "id": "mus_battle_forecast_war",
       "title": "After-Hours Fog",
       "genre": "Moody Neon-Pastel Night Synthwave",

@@ -484,9 +484,10 @@ export interface GameStoreValue {
   setRankingsModalOpen: (open: boolean) => void;
   rankedPlaylistModalTrack: RankingTrackId | null;
   rankedPlaylistFeaturedMapId: string | null;
+  rankedPlaylistFeaturedMapIds: string[];
   openRankedPlaylist: (
     track: RankingTrackId,
-    opts?: { featuredMapId?: string | null }
+    opts?: { featuredMapId?: string | null; featuredMapIds?: readonly string[] | null }
   ) => void;
   clearRankedPlaylistFeaturedMap: () => void;
   closeRankedPlaylist: () => void;
@@ -528,7 +529,11 @@ export interface GameStoreValue {
   refreshSavedArmies: () => void;
   syncSavedArmiesNow: () => Promise<void>;
   rankedQueueState: RankedQueueState;
-  startRankedOnlineQueue: (tier: MatchTierId, forcedMapId?: string) => Promise<void>;
+  startRankedOnlineQueue: (
+    tier: MatchTierId,
+    forcedMapId?: string,
+    rotationTargets?: ReadonlyArray<{ playlistId: MatchTierId; mapId: string }>
+  ) => Promise<void>;
   cancelRankedOnlineQueue: () => Promise<void>;
 
   // Responsive & QA prefs
@@ -813,17 +818,25 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [rankingsModalOpen, setRankingsModalOpen] = useState(false);
   const [rankedPlaylistModalTrack, setRankedPlaylistModalTrack] = useState<RankingTrackId | null>(null);
   const [rankedPlaylistFeaturedMapId, setRankedPlaylistFeaturedMapId] = useState<string | null>(null);
+  const [rankedPlaylistFeaturedMapIds, setRankedPlaylistFeaturedMapIds] = useState<string[]>([]);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
 
   const openRankedPlaylist = useCallback(
-    (track: RankingTrackId, opts?: { featuredMapId?: string | null }) => {
+    (
+      track: RankingTrackId,
+      opts?: { featuredMapId?: string | null; featuredMapIds?: readonly string[] | null }
+    ) => {
       setSetupModalOpen(false);
       setOnlineModalOpen(false);
       setRankingsModalOpen(false);
       setAccountModalOpen(false);
-      setRankedPlaylistFeaturedMapId(opts?.featuredMapId ?? null);
+      const nextIds = Array.isArray(opts?.featuredMapIds)
+        ? opts!.featuredMapIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+        : [];
+      setRankedPlaylistFeaturedMapIds(nextIds);
+      setRankedPlaylistFeaturedMapId(opts?.featuredMapId ?? nextIds[0] ?? null);
       setRankedPlaylistModalTrack(track);
     },
     []
@@ -831,11 +844,13 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const clearRankedPlaylistFeaturedMap = useCallback(() => {
     setRankedPlaylistFeaturedMapId(null);
+    setRankedPlaylistFeaturedMapIds([]);
   }, []);
 
   const closeRankedPlaylist = useCallback(() => {
     setRankedPlaylistModalTrack(null);
     setRankedPlaylistFeaturedMapId(null);
+    setRankedPlaylistFeaturedMapIds([]);
   }, []);
 
   const [rankingConfig, setRankingConfig] = useState<RankingConfig>(DEFAULT_RANKING_CONFIG);
@@ -4021,6 +4036,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setAccountModalOpen(false);
         setRankedPlaylistModalTrack(null);
         setRankedPlaylistFeaturedMapId(null);
+        setRankedPlaylistFeaturedMapIds([]);
         setLastMatchRankSummary(null);
         setAiThinking(false);
         clearTheaterQueues();
@@ -4072,7 +4088,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const startRankedOnlineQueue = useCallback(
-    async (tier: MatchTierId, forcedMapId?: string): Promise<void> => {
+    async (
+      tier: MatchTierId,
+      forcedMapId?: string,
+      rotationTargets?: ReadonlyArray<{ playlistId: MatchTierId; mapId: string }>
+    ): Promise<void> => {
       if (!data) return;
 
       let user = authUserRef.current;
@@ -4088,6 +4108,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       await cancelRankedOnlineQueue();
 
+      const validRotation =
+        Array.isArray(rotationTargets) && rotationTargets.length > 1
+          ? rotationTargets.filter((target) => {
+              const entry = data.mapIndex.maps.find((m) => m.map_id === target.mapId);
+              if (entry && entry.tier === target.playlistId && isMapAvailableNow(entry)) {
+                return true;
+              }
+              return getActiveLimitedTimeBoards().some(
+                (b) => b.tier === target.playlistId && b.mapId === target.mapId
+              );
+            })
+          : [];
+
       const tierMapSet = new Set(
         data.mapIndex.maps
           .filter((m) => m.tier === tier && isMapAvailableNow(m))
@@ -4098,7 +4131,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           tierMapSet.add(b.mapId);
         }
       }
-      const lockedMapId = forcedMapId && tierMapSet.has(forcedMapId) ? forcedMapId : undefined;
+      const lockedMapId =
+        validRotation.length === 0 && forcedMapId && tierMapSet.has(forcedMapId)
+          ? forcedMapId
+          : undefined;
       const mapIdsForTier = lockedMapId ? [lockedMapId] : Array.from(tierMapSet);
 
       rankedQueueSearchWindowRef.current = computeRankedSearchWindow(0);
@@ -4152,6 +4188,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           playlistId: tier,
           mapIdsForTier,
           requiredMapId: lockedMapId,
+          rotationCandidates: validRotation.length > 1 ? validRotation : undefined,
           maxSharesDiff: rankedQueueSearchWindowRef.current,
           onMatched: (ticket: RankedQueueTicket, role: 'host' | 'guest') => {
             if (typeof window !== 'undefined') {
@@ -4202,6 +4239,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 setOnlineRoomCode(ticket.roomCode);
                 setRankedPlaylistModalTrack(null);
                 setRankedPlaylistFeaturedMapId(null);
+                setRankedPlaylistFeaturedMapIds([]);
                 await startMatch({
                   mode: 'ranked_online',
                   tier: ticket.playlistId,
@@ -5562,6 +5600,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (s.rankedPlaylistModalTrack !== null) {
           setRankedPlaylistModalTrack(null);
           setRankedPlaylistFeaturedMapId(null);
+          setRankedPlaylistFeaturedMapIds([]);
           return;
         }
         if (s.setupModalOpen) {
@@ -5699,6 +5738,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setRankingsModalOpen,
       rankedPlaylistModalTrack,
       rankedPlaylistFeaturedMapId,
+      rankedPlaylistFeaturedMapIds,
       openRankedPlaylist,
       clearRankedPlaylistFeaturedMap,
       closeRankedPlaylist,
@@ -5848,6 +5888,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       rankingsModalOpen,
       rankedPlaylistModalTrack,
       rankedPlaylistFeaturedMapId,
+      rankedPlaylistFeaturedMapIds,
       openRankedPlaylist,
       clearRankedPlaylistFeaturedMap,
       closeRankedPlaylist,

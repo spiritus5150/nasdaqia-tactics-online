@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.1.0",
+  "map_id": "large_north_pole",
+  "name": "North Pole Holiday Arena",
+  "tier": "large",
+  "seasonal": "december",
+  "limited_time_holiday": true,
+  "cols": 24,
+  "rows": 24,
+  "total_tiles": 576,
+  "flanks": [
+    8,
+    8,
+    8
+  ],
+  "deploy_rows": {
+    "p2_north": [
+      0,
+      1,
+      2
+    ],
+    "p1_south": [
+      21,
+      22,
+      23
+    ]
+  },
+  "hazard_type": "hazard_server_vent",
+  "v11_extensions_enabled_default": true,
+  "symmetry": "180_rotational",
+  "symmetry_note": "Strictly 180-degree rotationally symmetrical across (23-c, 23-r) with double-wide peppermint bridges crossing the S-curve glacial river in all 3 flanks, 4 High-Ground v2.1 buildings (2 Toy Workshops + 2 Glacial Ice Towers), and a 2x2 Star Pad Center Exchange.",
+  "sig_2x2_verified": true,
+  "tactical_identity": "Limited-time December 24x24 Arctic arena featuring an S-curve glacial river crossed by double-wide peppermint bridges, 2 destructible Toy Workshops and 2 Glacial Ice Towers, thin-ice patches, steaming hot cocoa vents, and a Star Pad Center Exchange.",
+  "exchange_points": [
+    {
+      "id": "XP_CENTER",
+      "name": "North Pole Star Pit (2x2)",
+      "flank": 1,
+      "tiles": [
+        [11, 11],
+        [12, 11],
+        [11, 12],
+        [12, 12]
+      ]
+    },
+    {
+      "id": "XP_NW",
+      "name": "Frost Pine Exchange",
+      "flank": 0,
+      "tiles": [
+        [6, 4]
+      ]
+    },
+    {
+      "id": "XP_NE",
+      "name": "Aurora Crest Exchange",
+      "flank": 2,
+      "tiles": [
+        [17, 4]
+      ]
+    },
+    {
+      "id": "XP_SW",
+      "name": "Candy Lane Exchange",
+      "flank": 0,
+      "tiles": [
+        [6, 19]
+      ]
+    },
+    {
+      "id": "XP_SE",
+      "name": "Glacier Gate Exchange",
+      "flank": 2,
+      "tiles": [
+        [17, 19]
+      ]
+    }
+  ],
+  "high_ground_overrides": {
+    "6,7": "hg_np_workshop",
+    "17,16": "hg_np_workshop",
+    "17,7": "hg_np_ice_tower",
+    "6,16": "hg_np_ice_tower"
+  },
+  "hazard_overrides": {
+    "16,8": "hazard_cable_pit",
+    "4,9": "hazard_cable_pit",
+    "19,9": "hazard_cable_pit",
+    "4,14": "hazard_cable_pit",
+    "19,14": "hazard_cable_pit",
+    "7,15": "hazard_cable_pit"
+  },
+  "art_theme": {
+    "backdrop_id": "north_pole_aurora",
+    "day_palette": {
+      "plain_a": "#f0f7fc",
+      "plain_b": "#dfeef9",
+      "ambient": "#f8fafc"
+    },
+    "night_palette": {
+      "plain_a": "#243b57",
+      "plain_b": "#1c3048",
+      "ambient": "#0b192c"
+    },
+    "perimeter_props": [
+      "np_prop_north_pole_sign",
+      "np_prop_sleigh_dock",
+      "np_prop_snowman_trader",
+      "np_prop_aurora_tree",
+      "np_prop_igloo_vault"
+    ]
+  },
+  "ascii_grid": [
+    "...........==...........",
+    "...........==...........",
+    "...........==...........",
+    "..GG.......==.......GG..",
+    "......$....=R....$......",
+    "========================",
+    "..GG......R==R.......GG.",
+    "......^....!!....^......",
+    ".GG......R.==.R.!.......",
+    "..G.!..R...==......!....",
+    "~~~BB~.....==...........",
+    "~~~BB~~BB~~$$...........",
+    "...........$$~~BB~~BB~~~",
+    "...........==.....~BB~~~",
+    "....!......==...R..!.G..",
+    ".......!.R.==.R......GG.",
+    "......^....!!....^......",
+    ".GG.......R==R......GG..",
+    "========================",
+    "......$....R=....$......",
+    "..GG.......==.......GG..",
+    "...........==...........",
+    "...........==...........",
+    "...........==..........."
+  ]
+}

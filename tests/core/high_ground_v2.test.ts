@@ -151,7 +151,7 @@ describe('High-Ground v2.1 Installation & Mechanics', () => {
     expect(fs.existsSync(path.resolve(rootDir, 'public/assets/tiles/production/icons/high_ground_badge.png'))).toBe(true);
   });
 
-  it('allocates sparing 180-degree-symmetric high_ground tiles and valid themes across all 11 maps', () => {
+  it('allocates sparing 180-degree-symmetric high_ground tiles and valid themes across all 12 maps', () => {
     const index = JSON.parse(fs.readFileSync(path.resolve(rootDir, 'public/data/maps/index.json'), 'utf8')) as {
       maps: Array<{ map_id: string; file: string; tier: string }>;
     };
@@ -159,8 +159,14 @@ describe('High-Ground v2.1 Installation & Mechanics', () => {
       maps: Record<string, { highGroundTheme?: string }>;
     };
 
-    const allowedThemes = new Set(['hg_office', 'hg_datacenter', 'hg_retail']);
-    expect(index.maps).toHaveLength(11);
+    const allowedThemes = new Set([
+      'hg_office',
+      'hg_datacenter',
+      'hg_retail',
+      'hg_np_workshop',
+      'hg_np_ice_tower',
+    ]);
+    expect(index.maps).toHaveLength(12);
 
     for (const entry of index.maps) {
       const mapJson = JSON.parse(fs.readFileSync(path.resolve(rootDir, 'public/data', entry.file), 'utf8')) as {

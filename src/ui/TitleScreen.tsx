@@ -53,7 +53,7 @@ export const TitleScreen: React.FC = () => {
       data.executives.executives.length +
       data.units.units.length
     : 141;
-  const [trackCount, setTrackCount] = useState<number>(() => audioEngine.getMusicTracks().length || 16);
+  const [trackCount, setTrackCount] = useState<number>(() => audioEngine.getMusicTracks().length || 17);
   const [sfxCount, setSfxCount] = useState<number>(() => audioEngine.getSfxCues().length || 44);
   const [nowPlayingTitle, setNowPlayingTitle] = useState<string | null>(
     () => audioEngine.getCurrentTrack()?.title ?? null

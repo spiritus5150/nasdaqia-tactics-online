@@ -7,7 +7,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
 import type { MusicTrackEntry } from '../audio/AudioEngine';
-import { assetUrl, getLimitedTimeBoardBySeasonalKey, isMapAvailableNow } from '../core';
+import {
+  assetUrl,
+  getLimitedTimeBoardByMapId,
+  getLimitedTimeBoardBySeasonalKey,
+  isMapAvailableNow,
+} from '../core';
 import type { MatchTierId } from '../core';
 import type { AIDifficulty } from '../state/aiBridge';
 import { useGameStore } from '../state/gameStore';
@@ -201,7 +206,9 @@ export const MatchSetupModal: React.FC = () => {
                         </span>
                         {(() => {
                           if (!m.seasonal) return null;
-                          const limitedBoard = getLimitedTimeBoardBySeasonalKey(m.seasonal);
+                          const limitedBoard =
+                            getLimitedTimeBoardByMapId(m.map_id) ??
+                            getLimitedTimeBoardBySeasonalKey(m.seasonal);
                           if (!limitedBoard) return null;
                           return (
                             <span

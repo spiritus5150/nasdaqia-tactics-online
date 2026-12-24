@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0.0",
+  "map_id": "large_north_pole",
+  "title": "North Pole Holiday Arena — Atmosphere & VIX Blizzard Preset",
+  "base_mood": "Arctic Aurora & Warm Cabin Glow",
+  "css_filter": {
+    "brightness": 0.99,
+    "contrast": 1.07,
+    "saturate": 1.04,
+    "hue_rotate_deg": -6
+  },
+  "ambient_tint": "rgba(14, 116, 144, 0.10)",
+  "aurora_rim_gradient": [
+    "rgba(45, 212, 191, 0.22)",
+    "rgba(56, 189, 248, 0.18)",
+    "rgba(168, 85, 247, 0.14)"
+  ],
+  "warm_cabin_glow_contrast": {
+    "enabled": true,
+    "color": "#f59e0b",
+    "bloom_strength": 0.35
+  },
+  "particles": {
+    "snowfall_enabled": true,
+    "snowfall_density_base": 0.42,
+    "snowfall_drift_speed": 1.0,
+    "river_glint_shimmer": true,
+    "hot_cocoa_steam_wisps": true,
+    "star_pad_gold_pulse": true
+  },
+  "vix_modifiers": {
+    "calm": {
+      "label": "Calm (< 15 VIX — Clear Aurora Night)",
+      "snowfall_density": 0.22,
+      "wind_angle_deg": 6,
+      "fog_opacity": 0.04,
+      "aurora_intensity": 1.15,
+      "brightness_delta": 0.03
+    },
+    "normal": {
+      "label": "Normal (15–22 VIX — Gentle Snowfall)",
+      "snowfall_density": 0.42,
+      "wind_angle_deg": 14,
+      "fog_opacity": 0.08,
+      "aurora_intensity": 1.0,
+      "brightness_delta": 0.0
+    },
+    "elevated": {
+      "label": "Elevated (22–32 VIX — Brisk Arctic Squall)",
+      "snowfall_density": 0.70,
+      "wind_angle_deg": 28,
+      "fog_opacity": 0.16,
+      "aurora_intensity": 0.85,
+      "brightness_delta": -0.05
+    },
+    "panic": {
+      "label": "Panic (> 32 VIX — Whiteout Blizzard)",
+      "snowfall_density": 1.0,
+      "wind_angle_deg": 42,
+      "fog_opacity": 0.26,
+      "aurora_intensity": 0.65,
+      "brightness_delta": -0.10
+    }
+  }
+}

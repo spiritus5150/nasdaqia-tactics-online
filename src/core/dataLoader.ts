@@ -426,7 +426,18 @@ export function parseMapGrid(mapDef: MapDef, options?: ParseMapOptions): ParsedM
     }
     const parsedRow: ParsedTile[] = [];
     for (let x = 0; x < mapDef.cols; x++) {
-      const { ascii, type, rawType } = parseAsciiTileChar(rowStr[x], mapDef, options);
+      const { ascii, type: parsedType, rawType: parsedRawType } = parseAsciiTileChar(rowStr[x], mapDef, options);
+      let type = parsedType;
+      let rawType = parsedRawType;
+      if (ascii === '!' && mapDef.hazard_overrides) {
+        const override = mapDef.hazard_overrides[`${x},${y}`];
+        if (override) {
+          rawType = override;
+          if (options?.enableV11Terrain ?? true) {
+            type = override;
+          }
+        }
+      }
       const flank = getFlankForCol(x, flankColumns);
       const isFlankBorderWest = x === flankColumns[1][0] || x === flankColumns[2][0];
       const isFlankBorderEast = x === flankColumns[0][1] || x === flankColumns[1][1];

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1.0",
   "source_doc_id": "1y5cxJ_6BUyvOrdCUOasPIwy_zlmPMSEwsxr_ZqJhy0o",
-  "count": 11,
+  "count": 12,
   "tiers": {
     "small": [
       "small_silicon_strip",
@@ -18,7 +18,8 @@
     "large": [
       "large_wall_street_corridor",
       "large_fab_foundry",
-      "large_metaverse_plaza"
+      "large_metaverse_plaza",
+      "large_north_pole"
     ]
   },
   "maps": [
@@ -221,6 +222,25 @@
       "symmetry": "180_rotational",
       "sig_2x2_verified": true,
       "file": "maps/large_metaverse_plaza.json"
+    },
+    {
+      "map_id": "large_north_pole",
+      "name": "North Pole Holiday Arena",
+      "tier": "large",
+      "cols": 24,
+      "rows": 24,
+      "total_tiles": 576,
+      "flanks": [
+        8,
+        8,
+        8
+      ],
+      "hazard_type": "hazard_server_vent",
+      "exchange_point_count": 5,
+      "symmetry": "180_rotational",
+      "sig_2x2_verified": true,
+      "seasonal": "december",
+      "file": "maps/large_north_pole.json"
     }
   ]
 }

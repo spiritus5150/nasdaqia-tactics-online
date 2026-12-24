@@ -67,6 +67,11 @@ export interface RankedQueueTicket {
   createdAtMs?: number;
 }
 
+export interface RankedQueueRotationCandidate {
+  playlistId: RankedPlaylistId;
+  mapId: string;
+}
+
 export interface JoinRankedQueueParams {
   uid: string;
   traderHandle: string;
@@ -74,6 +79,8 @@ export interface JoinRankedQueueParams {
   playlistId: RankedPlaylistId;
   mapIdsForTier: readonly string[];
   requiredMapId?: string;
+  /** Optional cross-tier limited-time rotation (e.g. December Medium + Large holiday boards). */
+  rotationCandidates?: readonly RankedQueueRotationCandidate[];
   maxSharesDiff?: number;
   onUpdate?: (ticket: RankedQueueTicket) => void;
   onMatched: (ticket: RankedQueueTicket, role: 'host' | 'guest') => void;
@@ -441,6 +448,47 @@ export async function reportRankedMatchOutcome(
   }
 }
 
+export function findMatchingRotationTickets(
+  tickets: readonly RankedQueueTicket[],
+  myUid: string,
+  myShares: number,
+  maxSharesDiff: number,
+  rotationCandidates: readonly RankedQueueRotationCandidate[]
+): RankedQueueTicket[] {
+  const allowedKeys = new Set(rotationCandidates.map((c) => `${c.playlistId}:${c.mapId}`));
+  return tickets
+    .filter(
+      (t) =>
+        t.status === 'waiting' &&
+        t.hostUid !== '' &&
+        t.hostUid !== myUid &&
+        t.guestUid === '' &&
+        allowedKeys.has(`${t.playlistId}:${t.mapId}`) &&
+        Math.abs(t.hostShares - myShares) <= maxSharesDiff
+    )
+    .sort((a, b) => {
+      const diffA = Math.abs(a.hostShares - myShares);
+      const diffB = Math.abs(b.hostShares - myShares);
+      if (diffA !== diffB) return diffA - diffB;
+      return getTicketCreatedAtMs(a) - getTicketCreatedAtMs(b);
+    });
+}
+
+function pickRandomRotationCandidate(
+  candidates: readonly RankedQueueRotationCandidate[]
+): RankedQueueRotationCandidate {
+  const idx = Math.floor(Math.random() * candidates.length);
+  return candidates[idx] ?? candidates[0];
+}
+
+async function queryWaitingTicketsForRotation(
+  rotationCandidates: readonly RankedQueueRotationCandidate[]
+): Promise<RankedQueueTicket[]> {
+  const distinctPlaylists = Array.from(new Set(rotationCandidates.map((c) => c.playlistId)));
+  const lists = await Promise.all(distinctPlaylists.map((pid) => queryWaitingTickets(pid)));
+  return lists.flat();
+}
+
 export async function joinOrCreateRankedQueue(
   params: JoinRankedQueueParams
 ): Promise<RankedQueueHandle> {
@@ -451,19 +499,23 @@ export async function joinOrCreateRankedQueue(
     playlistId,
     mapIdsForTier,
     requiredMapId,
+    rotationCandidates,
     maxSharesDiff = DEFAULT_MAX_SHARES_DIFF,
     onUpdate,
     onMatched,
     onError,
   } = params;
 
+  const hasRotation = Boolean(rotationCandidates && rotationCandidates.length > 0);
   const safeHandle = sanitizeTraderHandle(traderHandle);
   const safeShares = clampShares(tradingShares);
 
-  // 1. Query currently waiting tickets for the requested playlist (newest first)
+  // 1. Query currently waiting tickets for the requested playlist (or rotation playlists)
   let waitingTickets: RankedQueueTicket[] = [];
   try {
-    waitingTickets = await queryWaitingTickets(playlistId);
+    waitingTickets = hasRotation
+      ? await queryWaitingTicketsForRotation(rotationCandidates!)
+      : await queryWaitingTickets(playlistId);
   } catch (err) {
     if (isFirestorePermissionError(err)) {
       handleFirestoreError(err, OperationType.LIST, RANKED_QUEUE_COLLECTION);
@@ -472,13 +524,9 @@ export async function joinOrCreateRankedQueue(
   }
 
   // 2. Attempt atomic transaction claim on the closest compatible waiting ticket
-  const candidates = findMatchingTickets(
-    waitingTickets,
-    uid,
-    safeShares,
-    maxSharesDiff,
-    requiredMapId
-  );
+  const candidates = hasRotation
+    ? findMatchingRotationTickets(waitingTickets, uid, safeShares, maxSharesDiff, rotationCandidates!)
+    : findMatchingTickets(waitingTickets, uid, safeShares, maxSharesDiff, requiredMapId);
   const initialClaim = await attemptClaimFromCandidates(candidates, uid, safeHandle, safeShares);
   if (initialClaim) {
     onUpdate?.(initialClaim);
@@ -504,10 +552,15 @@ export async function joinOrCreateRankedQueue(
   const docRef = doc(collection(db, RANKED_QUEUE_COLLECTION));
   const ticketId = docRef.id;
   const ticketPath = `${RANKED_QUEUE_COLLECTION}/${ticketId}`;
+  const pickedRotation = hasRotation ? pickRandomRotationCandidate(rotationCandidates!) : null;
+  const ticketPlaylistId: RankedPlaylistId = pickedRotation ? pickedRotation.playlistId : playlistId;
+  const ticketMapId = pickedRotation
+    ? pickedRotation.mapId
+    : requiredMapId || pickRandomMapId(mapIdsForTier);
 
   const baseTicketFields = {
     ticketId,
-    playlistId,
+    playlistId: ticketPlaylistId,
     status: 'waiting' as const,
     hostUid: uid,
     hostHandle: safeHandle,
@@ -516,7 +569,7 @@ export async function joinOrCreateRankedQueue(
     guestHandle: '',
     guestShares: 0,
     roomCode: generateQueueRoomCode(),
-    mapId: requiredMapId || pickRandomMapId(mapIdsForTier),
+    mapId: ticketMapId,
     matchSeed: generateMatchSeed(),
     pendingClaimBy: '',
     pendingWinnerUid: '',
@@ -640,14 +693,13 @@ export async function joinOrCreateRankedQueue(
         return false;
       }
       try {
-        const freshWaiting = await queryWaitingTickets(playlistId);
-        const widerCandidates = findMatchingTickets(
-          freshWaiting.filter((t) => t.ticketId !== ticketId),
-          uid,
-          safeShares,
-          newMaxSharesDiff,
-          requiredMapId
-        );
+        const freshWaiting = hasRotation
+          ? await queryWaitingTicketsForRotation(rotationCandidates!)
+          : await queryWaitingTickets(playlistId);
+        const filtered = freshWaiting.filter((t) => t.ticketId !== ticketId);
+        const widerCandidates = hasRotation
+          ? findMatchingRotationTickets(filtered, uid, safeShares, newMaxSharesDiff, rotationCandidates!)
+          : findMatchingTickets(filtered, uid, safeShares, newMaxSharesDiff, requiredMapId);
         if (widerCandidates.length === 0) return false;
 
         // First cancel our own waiting ticket atomically so we cannot double-match

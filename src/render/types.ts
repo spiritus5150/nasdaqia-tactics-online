@@ -99,8 +99,13 @@ export interface MapThemeEntry {
   blenderPerimeterAssets?: string[];
   weatherAccent: string;
   accentColor?: string;
-  tileSet?: 'production' | 'christmas' | 'newyears';
-  highGroundTheme?: 'hg_office' | 'hg_datacenter' | 'hg_retail';
+  tileSet?: 'production' | 'christmas' | 'newyears' | 'north_pole';
+  highGroundTheme?:
+    | 'hg_office'
+    | 'hg_datacenter'
+    | 'hg_retail'
+    | 'hg_np_workshop'
+    | 'hg_np_ice_tower';
   seasonal?: string;
 }
 

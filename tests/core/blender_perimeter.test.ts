@@ -31,7 +31,7 @@ const ALL_EXPECTED_ASSETS = [
   ...EXPECTED_CHRISTMAS_ASSETS,
 ] as const;
 
-const ALL_TEN_MAP_IDS = [
+const ALL_TWELVE_MAP_IDS = [
   'small_silicon_strip',
   'small_data_center_bridges',
   'small_garage_startup',
@@ -43,6 +43,7 @@ const ALL_TEN_MAP_IDS = [
   'large_wall_street_corridor',
   'large_fab_foundry',
   'large_metaverse_plaza',
+  'large_north_pole',
 ] as const;
 
 interface PerimeterManifest {
@@ -73,7 +74,7 @@ interface MapThemesJson {
   >;
 }
 
-describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 10-board wiring', () => {
+describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 12-board wiring', () => {
   it('installs perimeter_manifest.json and all 30 non-empty WebP assets (15 iso_25d + 15 topdown)', () => {
     const manifestPath = path.join(perimeterDir, 'perimeter_manifest.json');
     expect(fs.existsSync(manifestPath), `Missing manifest: ${manifestPath}`).toBe(true);
@@ -100,7 +101,7 @@ describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 10-board wi
     }
   });
 
-  it('maps valid Blender perimeter assets across all 10 boards in map_themes.json with 100% pack coverage', () => {
+  it('maps valid Blender perimeter assets across all 12 boards in map_themes.json with 100% pack coverage', () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(perimeterDir, 'perimeter_manifest.json'), 'utf-8')
     ) as PerimeterManifest;
@@ -118,7 +119,16 @@ describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 10-board wi
       assets: Record<string, unknown>;
     };
 
-    for (const mapId of ALL_TEN_MAP_IDS) {
+    const northPoleManifestPath = path.join(
+      publicDir,
+      'assets/tiles/north_pole/north_pole_manifest.json'
+    );
+    const northPoleManifest = JSON.parse(fs.readFileSync(northPoleManifestPath, 'utf-8')) as {
+      assets: Array<{ id: string }>;
+    };
+    const northPoleIds = new Set(northPoleManifest.assets.map((a) => a.id));
+
+    for (const mapId of ALL_TWELVE_MAP_IDS) {
       const entry = themes.maps[mapId];
       expect(entry, `Missing map theme: ${mapId}`).toBeDefined();
       expect(Array.isArray(entry.blenderPerimeterAssets)).toBe(true);
@@ -127,13 +137,17 @@ describe('Blender Perimeter Pack (nasdaqia-blender-perimeter-v1.0) & 10-board wi
       expect(assets).toContain('frame_corner');
       if (mapId === 'medium_new_years_2027') {
         expect(assets).toContain('nye_prop_confetti_trim');
+      } else if (mapId === 'large_north_pole') {
+        expect(assets).toContain('np_frame_candy_trim');
       } else {
         expect(assets).toContain('frame_edge_flank');
       }
 
       for (const assetId of assets) {
         const known =
-          Boolean(manifest.assets[assetId]) || Boolean(newYearsManifest.assets[assetId]);
+          Boolean(manifest.assets[assetId]) ||
+          Boolean(newYearsManifest.assets[assetId]) ||
+          northPoleIds.has(assetId);
         expect(known, `Unknown asset "${assetId}" on ${mapId}`).toBe(true);
         usedAssets.add(assetId);
       }

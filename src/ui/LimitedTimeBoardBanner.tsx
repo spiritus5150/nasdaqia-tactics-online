@@ -11,52 +11,56 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { getActiveLimitedTimeBoards } from '../core';
+import { getActiveLimitedTimeBoardGroups, pickRandomLimitedTimeBoard } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { IconSnowflake } from './uiIcons';
 
 export const LimitedTimeBoardBanner: React.FC = () => {
   const { startRankedSkirmish, openRankedPlaylist } = useGameStore();
-  const activeBoards = useMemo(() => getActiveLimitedTimeBoards(), []);
-  const [selectedBoardId, setSelectedBoardId] = useState<string>(() => activeBoards[0]?.id ?? '');
+  const activeGroups = useMemo(() => getActiveLimitedTimeBoardGroups(), []);
+  const [selectedGroupId, setSelectedGroupId] = useState<string>(() => activeGroups[0]?.id ?? '');
 
-  if (activeBoards.length === 0) return null;
+  if (activeGroups.length === 0) return null;
 
-  const board = activeBoards.find((b) => b.id === selectedBoardId) ?? activeBoards[0];
+  const group = activeGroups.find((g) => g.id === selectedGroupId) ?? activeGroups[0];
+  const board = group.primaryBoard;
+  const isRotation = group.boards.length > 1;
   const themeClass =
-    board.bannerTheme === 'new_years'
+    group.bannerTheme === 'new_years'
       ? 'new-years-banner'
-      : board.bannerTheme === 'holiday'
+      : group.bannerTheme === 'holiday'
         ? 'holiday-banner'
         : 'holiday-banner limited-board-banner--event';
 
   return (
     <section
-      className={`limited-board-banner limited-board-banner--${board.bannerTheme} ${themeClass}`}
-      data-testid={board.bannerTestId ?? 'limited-time-board-announcement'}
+      className={`limited-board-banner limited-board-banner--${group.bannerTheme} ${themeClass}`}
+      data-testid={group.bannerTestId ?? 'limited-time-board-announcement'}
       data-board-id={board.id}
+      data-group-id={group.id}
       data-map-id={board.mapId}
-      aria-label={`${board.title} Limited-Time Board Announcement`}
+      data-map-ids={group.boards.map((b) => b.mapId).join(',')}
+      aria-label={`${group.title} Limited-Time Board Announcement`}
     >
       <div className="holiday-banner-copy">
-        {activeBoards.length > 1 && (
+        {activeGroups.length > 1 && (
           <div
             className="limited-board-switcher"
             role="tablist"
             aria-label="Active Limited-Time Boards"
             data-testid="limited-board-switcher"
           >
-            {activeBoards.map((entry) => {
-              const isSelected = entry.id === board.id;
+            {activeGroups.map((entry) => {
+              const isSelected = entry.id === group.id;
               return (
                 <button
                   key={entry.id}
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
-                  data-testid={`limited-board-tab-${entry.id}`}
+                  data-testid={`limited-board-tab-${entry.primaryBoard.id}`}
                   className={`limited-board-switch-pill ${isSelected ? 'is-active' : ''}`}
-                  onClick={() => setSelectedBoardId(entry.id)}
+                  onClick={() => setSelectedGroupId(entry.id)}
                 >
                   {entry.title}
                 </button>
@@ -65,17 +69,17 @@ export const LimitedTimeBoardBanner: React.FC = () => {
           </div>
         )}
         <div className="holiday-banner-pills">
-          {board.icon === 'snowflake' && (
+          {group.icon === 'snowflake' && (
             <span className="holiday-banner-icon" aria-hidden="true">
               <IconSnowflake size={15} />
             </span>
           )}
-          <span className="pill pill-hype">{board.eyebrowBadge}</span>
-          {board.bonusBadge && <span className="pill pill-bull">{board.bonusBadge}</span>}
-          <span className="pill pill-flat">{board.sizeBadge}</span>
+          <span className="pill pill-hype">{group.eyebrowBadge}</span>
+          {group.bonusBadge && <span className="pill pill-bull">{group.bonusBadge}</span>}
+          <span className="pill pill-flat">{group.sizeBadge}</span>
         </div>
-        <div className="holiday-banner-title">{board.title}</div>
-        <div className="holiday-banner-desc">{board.description}</div>
+        <div className="holiday-banner-title">{group.title}</div>
+        <div className="holiday-banner-desc">{group.description}</div>
       </div>
 
       <div className="holiday-banner-actions limited-board-banner-actions">
@@ -83,7 +87,11 @@ export const LimitedTimeBoardBanner: React.FC = () => {
           type="button"
           className="btn btn-cta btn-ranked-paper btn-touch"
           data-testid="btn-limited-board-ranked-skirmish"
-          onClick={() => void startRankedSkirmish(board.tier, board.mapId)}
+          onClick={() => {
+            const picked = pickRandomLimitedTimeBoard(group.boards);
+            if (!picked) return;
+            void startRankedSkirmish(picked.tier, picked.mapId);
+          }}
         >
           RANKED SKIRMISH
         </button>
@@ -91,7 +99,17 @@ export const LimitedTimeBoardBanner: React.FC = () => {
           type="button"
           className="btn btn-hype btn-ranked-online btn-touch"
           data-testid="btn-limited-board-ranked-online"
-          onClick={() => openRankedPlaylist('trading', { featuredMapId: board.mapId })}
+          onClick={() =>
+            openRankedPlaylist(
+              'trading',
+              isRotation
+                ? {
+                    featuredMapId: board.mapId,
+                    featuredMapIds: group.boards.map((b) => b.mapId),
+                  }
+                : { featuredMapId: board.mapId }
+            )
+          }
         >
           RANKED ONLINE
         </button>

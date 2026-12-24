@@ -451,6 +451,49 @@
       "weatherAccent": "glitch_wire_motes",
       "accentColor": "#e879f9",
       "highGroundTheme": "hg_datacenter"
+    },
+    "large_north_pole": {
+      "mapId": "large_north_pole",
+      "name": "North Pole Holiday Arena",
+      "tier": "large",
+      "tileSet": "north_pole",
+      "seasonal": "december",
+      "backdropId": "north_pole_aurora",
+      "dayBackdrop": "assets/maps/large_north_pole_day.webp",
+      "nightBackdrop": "assets/maps/large_north_pole_night.webp",
+      "horizonColor": "#142a40",
+      "horizonColorDay": "#d8ebf7",
+      "horizonColorNight": "#0e1f33",
+      "fogColor": "#102438",
+      "fogColorDay": "#e0effa",
+      "fogColorNight": "#0b1a2d",
+      "ambientDay": "#eef7fc",
+      "ambientNight": "#0c1b2e",
+      "musicKey": "mus_map_north_pole",
+      "dayPlainA": "#eff6fc",
+      "dayPlainB": "#dfedf7",
+      "nightPlainA": "#243b59",
+      "nightPlainB": "#1b304b",
+      "surfaceTexture": "assets/tiles/north_pole/topdown/np_snow_plain.webp",
+      "perimeterProps": [
+        "np_prop_north_pole_sign",
+        "np_prop_sleigh_dock",
+        "np_prop_snowman_trader",
+        "np_prop_aurora_tree",
+        "np_prop_igloo_vault"
+      ],
+      "blenderPerimeterAssets": [
+        "frame_corner",
+        "np_frame_candy_trim",
+        "np_prop_north_pole_sign",
+        "np_prop_sleigh_dock",
+        "np_prop_snowman_trader",
+        "np_prop_aurora_tree",
+        "np_prop_igloo_vault"
+      ],
+      "weatherAccent": "holiday_snow",
+      "accentColor": "#2dd4bf",
+      "highGroundTheme": "hg_np_workshop"
     }
   }
 }

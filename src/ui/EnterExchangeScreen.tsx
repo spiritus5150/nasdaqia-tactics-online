@@ -22,7 +22,7 @@ export const EnterExchangeScreen: React.FC = () => {
   const { data, ready, mapThemes, marketFeed, onlineRoomCode, enterExchange, prefs } = useGameStore();
   const containerRef = useRef<HTMLDivElement>(null);
   const [pendingEntry, setPendingEntry] = useState(false);
-  const [trackCount, setTrackCount] = useState(() => audioEngine.getMusicTracks().length || 16);
+  const [trackCount, setTrackCount] = useState(() => audioEngine.getMusicTracks().length || 17);
 
   const heroBackdrop = assetUrl(mapThemes?.titleBackdrop ?? 'assets/maps/title_exchange_hero.webp');
   const officialLogoWebp = assetUrl('nasdaqia-official-logo-320.webp');

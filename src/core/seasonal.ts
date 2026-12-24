@@ -29,6 +29,8 @@ export interface LimitedTimeBoardDateRange {
 
 export interface LimitedTimeBoardDef {
   id: string;
+  /** Optional shared banner group ID so multiple maps (e.g. Medium + Large December) rotate together under one banner. */
+  bannerGroupId?: string;
   seasonalKey: SeasonalWindow;
   mapId: string;
   tier: MatchTierId;
@@ -49,12 +51,28 @@ export interface LimitedTimeBoardDef {
   playlistChipTestId?: string;
 }
 
+export interface LimitedTimeBoardBannerGroup {
+  id: string;
+  primaryBoard: LimitedTimeBoardDef;
+  boards: LimitedTimeBoardDef[];
+  title: string;
+  description: string;
+  eyebrowBadge: string;
+  bonusBadge?: string;
+  sizeBadge: string;
+  bannerTheme: LimitedTimeBoardTheme;
+  icon?: 'snowflake' | 'none';
+  bannerTestId?: string;
+}
+
 export const HOLIDAY_MAP_ID = 'medium_holiday_exchange';
+export const NORTH_POLE_MAP_ID = 'large_north_pole';
 export const NEW_YEARS_MAP_ID = 'medium_new_years_2027';
 
 export const LIMITED_TIME_BOARDS: readonly LimitedTimeBoardDef[] = [
   {
     id: 'winter_bell_2026',
+    bannerGroupId: 'holiday_december',
     seasonalKey: 'december',
     mapId: HOLIDAY_MAP_ID,
     tier: 'medium_ranked',
@@ -72,6 +90,27 @@ export const LIMITED_TIME_BOARDS: readonly LimitedTimeBoardDef[] = [
     bannerTestId: 'holiday-board-announcement',
     draftBadgeTestId: 'draft-holiday-badge',
     playlistChipTestId: 'ranked-holiday-map-chip',
+  },
+  {
+    id: 'north_pole_2026',
+    bannerGroupId: 'holiday_december',
+    seasonalKey: 'december',
+    mapId: NORTH_POLE_MAP_ID,
+    tier: 'large',
+    title: 'North Pole Holiday Arena',
+    description:
+      'Arctic 24×24 holiday arena with glacial river, peppermint bridges, Toy Workshops & Ice Towers.',
+    eyebrowBadge: 'LIMITED-TIME HOLIDAY BOARD · DEC 1–31',
+    sizeBadge: 'LARGE 24×24',
+    shortBadge: 'HOLIDAY BOARD',
+    playlistEventLabel: 'HOLIDAY EVENT',
+    bannerTheme: 'holiday',
+    icon: 'snowflake',
+    priority: 9,
+    schedule: { startMonth: 12, startDay: 1, endMonth: 12, endDay: 31 },
+    bannerTestId: 'holiday-board-announcement',
+    draftBadgeTestId: 'draft-north-pole-badge',
+    playlistChipTestId: 'ranked-north-pole-map-chip',
   },
   {
     id: 'new_years_2027',
@@ -160,6 +199,74 @@ export function getActiveLimitedTimeBoards(
     .sort((a, b) => b.priority - a.priority);
 }
 
+export function getActiveLimitedTimeBoardGroups(
+  date: Date | string | number = new Date(),
+  registry: readonly LimitedTimeBoardDef[] = LIMITED_TIME_BOARDS
+): LimitedTimeBoardBannerGroup[] {
+  const active = getActiveLimitedTimeBoards(date, registry);
+  const byGroup = new Map<string, LimitedTimeBoardDef[]>();
+  for (const board of active) {
+    const key = board.bannerGroupId ?? board.id;
+    const list = byGroup.get(key);
+    if (list) {
+      list.push(board);
+    } else {
+      byGroup.set(key, [board]);
+    }
+  }
+  const groups: LimitedTimeBoardBannerGroup[] = [];
+  for (const [id, boards] of byGroup.entries()) {
+    const primaryBoard = boards[0];
+    if (boards.length === 1) {
+      groups.push({
+        id,
+        primaryBoard,
+        boards,
+        title: primaryBoard.title,
+        description: primaryBoard.description,
+        eyebrowBadge: primaryBoard.eyebrowBadge,
+        bonusBadge: primaryBoard.bonusBadge,
+        sizeBadge: primaryBoard.sizeBadge,
+        bannerTheme: primaryBoard.bannerTheme,
+        icon: primaryBoard.icon,
+        bannerTestId: primaryBoard.bannerTestId,
+      });
+      continue;
+    }
+    const isDecHoliday = id === 'holiday_december';
+    groups.push({
+      id,
+      primaryBoard,
+      boards,
+      title: isDecHoliday ? 'Winter Bell & North Pole' : boards.map((b) => b.title).join(' & '),
+      description: isDecHoliday
+        ? 'December limited-time holiday rotation — random pick between Winter Bell Plaza (Medium) and North Pole Holiday Arena (Large).'
+        : `Limited-time rotation — random pick across ${boards.map((b) => `${b.title} (${b.sizeBadge})`).join(' and ')}.`,
+      eyebrowBadge: isDecHoliday
+        ? 'LIMITED-TIME HOLIDAY ROTATION · DEC 1–31'
+        : primaryBoard.eyebrowBadge,
+      bonusBadge: primaryBoard.bonusBadge,
+      sizeBadge: boards.map((b) => b.sizeBadge).join(' · '),
+      bannerTheme: primaryBoard.bannerTheme,
+      icon: primaryBoard.icon,
+      bannerTestId: primaryBoard.bannerTestId,
+    });
+  }
+  return groups;
+}
+
+export function pickRandomLimitedTimeBoard(
+  boards: readonly LimitedTimeBoardDef[],
+  rng: () => number = Math.random
+): LimitedTimeBoardDef | null {
+  if (boards.length === 0) return null;
+  if (boards.length === 1) return boards[0];
+  const raw = rng();
+  const clamped = Number.isFinite(raw) ? Math.min(0.999999999, Math.max(0, raw)) : 0;
+  const idx = Math.floor(clamped * boards.length);
+  return boards[idx] ?? boards[0];
+}
+
 export function getFeaturedLimitedTimeBoard(
   date: Date | string | number = new Date(),
   registry: readonly LimitedTimeBoardDef[] = LIMITED_TIME_BOARDS
@@ -227,8 +334,8 @@ export function isMapAvailableNow(
 ): boolean {
   if (!entry.seasonal) return true;
   const matched =
-    getLimitedTimeBoardBySeasonalKey(entry.seasonal) ??
-    (entry.map_id ? getLimitedTimeBoardByMapId(entry.map_id) : undefined);
+    (entry.map_id ? getLimitedTimeBoardByMapId(entry.map_id) : undefined) ??
+    getLimitedTimeBoardBySeasonalKey(entry.seasonal);
   if (matched) return isLimitedTimeBoardActive(matched, date);
   if (entry.seasonal === 'december') return isSnowSeason(date);
   if (entry.seasonal === 'new_years') return isNewYearsSeason(date);

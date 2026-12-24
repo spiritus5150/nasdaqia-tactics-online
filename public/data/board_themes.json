@@ -312,6 +312,30 @@
         "objective_glint": true,
         "ambient_motes": "gold_dust"
       }
+    },
+    "large_north_pole": {
+      "name": "North Pole Holiday Arena",
+      "tier": "large",
+      "has_water": true,
+      "river_tiles": 22,
+      "bridge_tiles": 12,
+      "mood": "Arctic Aurora & Warm Cabin Glow",
+      "css_filter": {
+        "brightness": 0.99,
+        "contrast": 1.07,
+        "saturate": 1.04,
+        "hue_rotate_deg": -6
+      },
+      "ambient_tint": "rgba(14, 116, 144, 0.10)",
+      "rim_highlight": "#2dd4bf",
+      "surface_gloss": 0.48,
+      "particle_mode": "arctic_aurora_snow",
+      "particles": {
+        "river_shimmer": true,
+        "vent_steam": true,
+        "objective_glint": true,
+        "ambient_motes": "cool_mist"
+      }
     }
   }
 }
