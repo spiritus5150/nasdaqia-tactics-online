@@ -1609,3 +1609,40 @@
   overflow: hidden;
   animation: fadeSlideUp 180ms var(--ease-snap);
 }
+
+/* ==========================================================================
+   BOARD POLISH v1.1 — PER-BOARD ATMOSPHERE & VIX OVERLAY
+   Applies grading exclusively to the board canvas so HUD chrome stays crisp.
+   ========================================================================== */
+.board-atmosphere-stage > canvas {
+  filter: var(--nq-board-filter, none);
+  transition: filter 240ms ease;
+}
+
+.board-atmosphere-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    radial-gradient(
+      ellipse 78% 72% at 50% 50%,
+      transparent 48%,
+      var(--nq-ambient-tint, transparent) 100%
+    ),
+    radial-gradient(
+      ellipse 82% 76% at 50% 50%,
+      transparent 54%,
+      var(--nq-vix-tint, transparent) 100%
+    );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nq-rim-highlight, #67e8f9) 24%, transparent);
+}
+
+html.low-fx .board-atmosphere-stage > canvas {
+  transition: none;
+}
+
+html.low-fx .board-atmosphere-overlay {
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nq-rim-highlight, #67e8f9) 14%, transparent);
+}

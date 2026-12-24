@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { assetUrl } from '../core/dataLoader';
 import type { GridPos, VixRegime } from '../core/types';
+import type { ResolvedBoardAtmosphere } from './boardAtmosphere.js';
 import { CameraController } from './CameraController';
 import { FogOverlay } from './FogOverlay';
 import { PostProcessor, type PostFxBiomePreset } from './PostProcessor';
@@ -745,7 +746,14 @@ export class BoardScene {
 
     const resolvedMapId =
       next.mapTheme?.mapId ?? next.map?.def.map_id ?? next.gameState?.mapId ?? 'small_silicon_strip';
-    this.applyLightingAndTheme(next.mapTheme, resolvedMapId, rows, this.isNight, vixRegime);
+    this.applyLightingAndTheme(
+      next.mapTheme,
+      resolvedMapId,
+      rows,
+      this.isNight,
+      vixRegime,
+      next.boardAtmosphere ?? null
+    );
     this.rebuildHorizonIfNeeded(cols, rows);
     this.propsBuilder.rebuildIfNeeded({
       mapId: resolvedMapId,
@@ -755,6 +763,7 @@ export class BoardScene {
       lowFx: next.lowFx,
     });
 
+    this.terrainBuilder.setAtmosphere(next.boardAtmosphere ?? null);
     this.terrainBuilder.rebuildIfNeeded({
       map: next.map,
       mapTheme: next.mapTheme,
@@ -822,7 +831,8 @@ export class BoardScene {
     this.weatherShaders.setState(
       vixRegime,
       this.isNight,
-      next.mapTheme?.weatherAccent ?? 'dust_motes'
+      next.mapTheme?.weatherAccent ?? 'dust_motes',
+      next.boardAtmosphere ?? null
     );
 
     if (!this.readyFired) {
@@ -850,7 +860,8 @@ export class BoardScene {
     mapId: string,
     rows: number,
     isNight: boolean,
-    vixRegime: VixRegime
+    vixRegime: VixRegime,
+    atmosphere: ResolvedBoardAtmosphere | null
   ): void {
     const relPath = theme ? (isNight ? theme.nightBackdrop : theme.dayBackdrop) : '';
     const horizonHex = isNight
@@ -860,13 +871,14 @@ export class BoardScene {
       ? theme?.fogColorNight ?? theme?.fogColor ?? '#111a2c'
       : theme?.fogColorDay ?? theme?.fogColor ?? '#c6d4e0';
 
-    const themeKey = `${mapId}|${rows}|${isNight ? 'N' : 'D'}|${vixRegime}|${horizonHex}|${fogHex}|${relPath}`;
+    const themeKey = `${mapId}|${rows}|${isNight ? 'N' : 'D'}|${vixRegime}|${atmosphere?.mapId ?? ''}|${atmosphere?.vixRegime ?? ''}|${horizonHex}|${fogHex}|${relPath}`;
     if (themeKey === this.lastThemeKey) {
       return;
     }
     this.lastThemeKey = themeKey;
 
     const profile = MAP_ATMOSPHERE_PROFILES[mapId] ?? DEFAULT_ATMOSPHERE;
+    const glossScale = atmosphere ? 0.85 + atmosphere.surfaceGloss * 0.45 : 1.0;
 
     this.bgMat.uniforms.uTopColor.value.set(horizonHex);
     this.bgMat.uniforms.uBottomColor.value.set(isNight ? '#0d1526' : fogHex);
@@ -895,11 +907,13 @@ export class BoardScene {
       this.rimLight.color.set(vixRegime === 'elevated' ? '#fbbf24' : profile.rimDay);
       this.rimLight.intensity = 0.62;
     }
+    if (atmosphere?.rimHighlight && vixRegime !== 'panic') {
+      this.rimLight.color.lerp(new THREE.Color(atmosphere.rimHighlight), 0.45);
+    }
 
     this.accentLight.color.set(profile.accentColor);
-    this.accentLight.intensity = isNight
-      ? profile.accentIntensityNight
-      : profile.accentIntensityDay;
+    this.accentLight.intensity =
+      (isNight ? profile.accentIntensityNight : profile.accentIntensityDay) * glossScale;
     this.accentLight.position.set(0, 6.2, -rows * 0.5 - 2.2);
 
     this.postProcessor?.configure(profile.postFx, isNight, vixRegime);

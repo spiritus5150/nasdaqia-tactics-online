@@ -27,7 +27,7 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
-  "tactical_identity": "Premier Forecast of War scouting map. Dense Grove/Rubble quadrants reward 4-vision scouts, Demmy Zero Privacy, Craigy SkyTag, and Street View Marksman.",
+  "tactical_identity": "Biophilic glass campus framed by stepped West/East reflecting lagoons, wide courtyard bridges, and dense atrium Grove cover.",
   "exchange_points": [
     {
       "id": "XP_CENTER",
@@ -125,10 +125,10 @@
     ".GG.$=..==..=$....",
     ".GG..=RR==GG=..RR.",
     "...GG=RR==GG=..RR.",
-    "...GG=..==..=GG...",
+    "~~.GG=..==..=GG...",
     "~~BB!G.=$$=.G!BB~~",
     "~~BB!G.=$$=.G!BB~~",
-    "...GG=..==..=GG...",
+    "...GG=..==..=GG.~~",
     ".RR..=GG==RR=GG...",
     ".RR..=GG==RR=..GG.",
     "....$=..==..=$.GG.",

@@ -1,0 +1,317 @@
+{
+  "schema_version": "1.1.0",
+  "pack_id": "nasdaqia-board-polish-v1.1",
+  "title": "Nasdaqia Tactics Online \u2014 Per-Board Visual Personality & VIX Atmosphere Presets",
+  "vix_modifiers": {
+    "calm": {
+      "label": "Calm (< 15 VIX)",
+      "brightness_delta": 0.04,
+      "contrast_delta": -0.02,
+      "saturate_delta": 0.02,
+      "overlay_tint": "rgba(186, 230, 253, 0.04)",
+      "weather_fx": "none",
+      "rain_density": 0.0,
+      "fog_opacity": 0.03,
+      "shimmer_speed_mult": 0.85
+    },
+    "normal": {
+      "label": "Normal (15\u201322 VIX)",
+      "brightness_delta": 0.0,
+      "contrast_delta": 0.0,
+      "saturate_delta": 0.0,
+      "overlay_tint": "rgba(15, 23, 42, 0.0)",
+      "weather_fx": "ambient_only",
+      "rain_density": 0.0,
+      "fog_opacity": 0.06,
+      "shimmer_speed_mult": 1.0
+    },
+    "elevated": {
+      "label": "Elevated (22\u201332 VIX)",
+      "brightness_delta": -0.06,
+      "contrast_delta": 0.06,
+      "saturate_delta": -0.06,
+      "overlay_tint": "rgba(217, 119, 6, 0.07)",
+      "weather_fx": "light_rain_haze",
+      "rain_density": 0.35,
+      "fog_opacity": 0.14,
+      "shimmer_speed_mult": 1.35
+    },
+    "panic": {
+      "label": "Panic (> 32 VIX)",
+      "brightness_delta": -0.12,
+      "contrast_delta": 0.12,
+      "saturate_delta": -0.1,
+      "overlay_tint": "rgba(185, 28, 28, 0.11)",
+      "weather_fx": "storm_rain_streaks",
+      "rain_density": 0.78,
+      "fog_opacity": 0.24,
+      "shimmer_speed_mult": 1.85
+    }
+  },
+  "boards": {
+    "large_fab_foundry": {
+      "name": "Fab Foundry",
+      "tier": "large",
+      "has_water": true,
+      "river_tiles": 26,
+      "bridge_tiles": 20,
+      "mood": "Industrial Steel Mist",
+      "css_filter": {
+        "brightness": 0.96,
+        "contrast": 1.08,
+        "saturate": 0.92,
+        "hue_rotate_deg": -6
+      },
+      "ambient_tint": "rgba(56, 89, 110, 0.14)",
+      "rim_highlight": "#67e8f9",
+      "surface_gloss": 0.42,
+      "particle_mode": "steel_mist_steam",
+      "particles": {
+        "river_shimmer": true,
+        "vent_steam": true,
+        "objective_glint": true,
+        "ambient_motes": "cool_mist"
+      }
+    },
+    "medium_antitrust_canyon": {
+      "name": "Antitrust Canyon",
+      "tier": "medium_ranked",
+      "has_water": true,
+      "river_tiles": 14,
+      "bridge_tiles": 8,
+      "mood": "Slate Dusk Civic",
+      "css_filter": {
+        "brightness": 0.95,
+        "contrast": 1.06,
+        "saturate": 0.9,
+        "hue_rotate_deg": 4
+      },
+      "ambient_tint": "rgba(71, 85, 105, 0.15)",
+      "rim_highlight": "#93c5fd",
+      "surface_gloss": 0.34,
+      "particle_mode": "cool_canal_drift",
+      "particles": {
+        "river_shimmer": true,
+        "vent_steam": false,
+        "objective_glint": true,
+        "ambient_motes": "dust_cool"
+      }
+    },
+    "small_data_center_bridges": {
+      "name": "Data Center Bridges",
+      "tier": "small",
+      "has_water": true,
+      "river_tiles": 18,
+      "bridge_tiles": 12,
+      "mood": "Crisp Cryo-Cyan",
+      "css_filter": {
+        "brightness": 0.98,
+        "contrast": 1.09,
+        "saturate": 1.04,
+        "hue_rotate_deg": -10
+      },
+      "ambient_tint": "rgba(14, 116, 144, 0.13)",
+      "rim_highlight": "#22d3ee",
+      "surface_gloss": 0.5,
+      "particle_mode": "cryo_coolant_shimmer",
+      "particles": {
+        "river_shimmer": true,
+        "vent_steam": true,
+        "objective_glint": true,
+        "ambient_motes": "cyan_sparks"
+      }
+    },
+    "large_metaverse_plaza": {
+      "name": "The Metaverse Plaza",
+      "tier": "large",
+      "has_water": true,
+      "river_tiles": 36,
+      "bridge_tiles": 16,
+      "mood": "Deep Neon Slate",
+      "css_filter": {
+        "brightness": 0.93,
+        "contrast": 1.12,
+        "saturate": 1.06,
+        "hue_rotate_deg": 12
+      },
+      "ambient_tint": "rgba(76, 29, 149, 0.14)",
+      "rim_highlight": "#c084fc",
+      "surface_gloss": 0.46,
+      "particle_mode": "neon_horizon_motes",
+      "particles": {
+        "river_shimmer": true,
+        "vent_steam": false,
+        "objective_glint": true,
+        "ambient_motes": "violet_cyan"
+      }
+    },
+    "large_wall_street_corridor": {
+      "name": "Wall Street Corridor",
+      "tier": "large",
+      "has_water": true,
+      "river_tiles": 24,
+      "bridge_tiles": 8,
+      "mood": "Warm Amber Sodium-Light",
+      "css_filter": {
+        "brightness": 0.97,
+        "contrast": 1.07,
+        "saturate": 0.96,
+        "hue_rotate_deg": 8
+      },
+      "ambient_tint": "rgba(180, 83, 9, 0.12)",
+      "rim_highlight": "#f59e0b",
+      "surface_gloss": 0.36,
+      "particle_mode": "sodium_amber_haze",
+      "particles": {
+        "river_shimmer": true,
+        "vent_steam": true,
+        "objective_glint": true,
+        "ambient_motes": "warm_gold"
+      }
+    },
+    "medium_cloud_campus": {
+      "name": "Cloud Campus",
+      "tier": "medium_ranked",
+      "has_water": true,
+      "river_tiles": 12,
+      "bridge_tiles": 8,
+      "mood": "Cool Cyan Glass",
+      "css_filter": {
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturate": 1.02,
+        "hue_rotate_deg": -8
+      },
+      "ambient_tint": "rgba(56, 189, 248, 0.09)",
+      "rim_highlight": "#7dd3fc",
+      "surface_gloss": 0.48,
+      "particle_mode": "glass_daylight_motes",
+      "particles": {
+        "river_shimmer": true,
+        "vent_steam": false,
+        "objective_glint": true,
+        "ambient_motes": "clean_sky"
+      }
+    },
+    "medium_ipo_trading_floor": {
+      "name": "IPO Trading Floor",
+      "tier": "medium_ranked",
+      "has_water": true,
+      "river_tiles": 16,
+      "bridge_tiles": 8,
+      "mood": "Brushed Gold Exchange",
+      "css_filter": {
+        "brightness": 1.01,
+        "contrast": 1.06,
+        "saturate": 0.98,
+        "hue_rotate_deg": 2
+      },
+      "ambient_tint": "rgba(202, 138, 4, 0.09)",
+      "rim_highlight": "#facc15",
+      "surface_gloss": 0.4,
+      "particle_mode": "ticker_gold_glint",
+      "particles": {
+        "river_shimmer": true,
+        "vent_steam": false,
+        "objective_glint": true,
+        "ambient_motes": "gold_dust"
+      }
+    },
+    "small_garage_startup": {
+      "name": "Garage Startup",
+      "tier": "small",
+      "has_water": false,
+      "river_tiles": 0,
+      "bridge_tiles": 0,
+      "mood": "Crisp Clean Daylight",
+      "css_filter": {
+        "brightness": 1.05,
+        "contrast": 1.02,
+        "saturate": 0.95,
+        "hue_rotate_deg": 0
+      },
+      "ambient_tint": "rgba(226, 232, 240, 0.05)",
+      "rim_highlight": "#cbd5e1",
+      "surface_gloss": 0.24,
+      "particle_mode": "clean_daylight",
+      "particles": {
+        "river_shimmer": false,
+        "vent_steam": false,
+        "objective_glint": true,
+        "ambient_motes": "none"
+      }
+    },
+    "small_silicon_strip": {
+      "name": "Silicon Strip",
+      "tier": "small",
+      "has_water": true,
+      "river_tiles": 12,
+      "bridge_tiles": 8,
+      "mood": "California Solar Slate",
+      "css_filter": {
+        "brightness": 1.03,
+        "contrast": 1.05,
+        "saturate": 1.0,
+        "hue_rotate_deg": -2
+      },
+      "ambient_tint": "rgba(56, 189, 248, 0.07)",
+      "rim_highlight": "#38bdf8",
+      "surface_gloss": 0.35,
+      "particle_mode": "solar_breeze",
+      "particles": {
+        "river_shimmer": true,
+        "vent_steam": true,
+        "objective_glint": true,
+        "ambient_motes": "light_dust"
+      }
+    },
+    "medium_holiday_exchange": {
+      "name": "Winter Bell Plaza",
+      "tier": "medium_ranked",
+      "has_water": true,
+      "river_tiles": 16,
+      "bridge_tiles": 8,
+      "mood": "Winter Bell Frost",
+      "css_filter": {
+        "brightness": 1.01,
+        "contrast": 1.05,
+        "saturate": 1.02,
+        "hue_rotate_deg": -4
+      },
+      "ambient_tint": "rgba(147, 197, 253, 0.10)",
+      "rim_highlight": "#93c5fd",
+      "surface_gloss": 0.44,
+      "particle_mode": "winter_frost_glint",
+      "particles": {
+        "river_shimmer": true,
+        "vent_steam": true,
+        "objective_glint": true,
+        "ambient_motes": "cool_mist"
+      }
+    },
+    "medium_new_years_2027": {
+      "name": "Midnight Countdown Plaza",
+      "tier": "medium_ranked",
+      "has_water": false,
+      "river_tiles": 0,
+      "bridge_tiles": 0,
+      "mood": "Midnight Champagne Gold",
+      "css_filter": {
+        "brightness": 0.98,
+        "contrast": 1.09,
+        "saturate": 1.04,
+        "hue_rotate_deg": 3
+      },
+      "ambient_tint": "rgba(247, 196, 104, 0.11)",
+      "rim_highlight": "#f7c468",
+      "surface_gloss": 0.46,
+      "particle_mode": "midnight_champagne_glint",
+      "particles": {
+        "river_shimmer": false,
+        "vent_steam": false,
+        "objective_glint": true,
+        "ambient_motes": "gold_dust"
+      }
+    }
+  }
+}

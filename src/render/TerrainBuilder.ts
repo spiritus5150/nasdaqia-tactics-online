@@ -24,6 +24,10 @@ import type {
   VixRegime,
 } from '../core/types';
 import {
+  getTileAmbientFx,
+  type ResolvedBoardAtmosphere,
+} from './boardAtmosphere.js';
+import {
   RENDER_TEAM_COLORS,
   STANDEE_BASE_COLORS,
   type MapThemeEntry,
@@ -332,7 +336,7 @@ function getBiomeStyle(mapId: string, isNight: boolean): MapBiomeStyle {
         slabBody: isNight ? '#1c120f' : '#3b2b24',
         collarColor: isNight ? '#4a3126' : '#6e4e3e',
         cornerCapColor: '#f97316',
-        basinColor: isNight ? '#2e0d05' : '#471508',
+        basinColor: isNight ? '#0a202c' : '#103445',
         ledAccent: '#fb923c',
         plainRoughness: 0.72,
         plainMetalness: 0.34,
@@ -343,9 +347,9 @@ function getBiomeStyle(mapId: string, isNight: boolean): MapBiomeStyle {
         groveFoliageA: isNight ? '#506138' : '#6b7a4b',
         groveFoliageB: isNight ? '#3a4728' : '#525e39',
         groveHolo: false,
-        riverDeep: isNight ? '#7c1d0a' : '#9a2a0e',
-        riverRipple: '#f97316',
-        riverFiber: '#fde047',
+        riverDeep: '#123e54',
+        riverRipple: '#38bdf8',
+        riverFiber: '#fb923c',
         wallColor: isNight ? '#382822' : '#5c463c',
         wallCapColor: '#fb923c',
         wallStripeColor: '#f97316',
@@ -495,6 +499,11 @@ export class TerrainBuilder {
   private enableV11 = true;
 
   private riverShaderMats: THREE.ShaderMaterial[] = [];
+  private activeRiverBedGeo: THREE.PlaneGeometry | null = null;
+  private activeRiverBedMat: THREE.MeshStandardMaterial | null = null;
+  private activeRiverWaterGeo: THREE.PlaneGeometry | null = null;
+  private activeRiverWaterMat: THREE.ShaderMaterial | null = null;
+  private atmosphere: ResolvedBoardAtmosphere | null = null;
   private exchangeVisuals = new Map<string, ExchangePointVisual>();
   private flankStrips: FlankStripVisual[] = [];
   private ventParticles: VentParticle[] = [];
@@ -625,6 +634,23 @@ export class TerrainBuilder {
     this.lowFx = lowFx;
     for (const vp of this.ventParticles) {
       if (vp.isExtra) vp.mesh.visible = !lowFx;
+    }
+  }
+
+  public setAtmosphere(atmosphere: ResolvedBoardAtmosphere | null): void {
+    this.atmosphere = atmosphere;
+    const riverFx = getTileAmbientFx('river', atmosphere);
+    const shimmerSpeed = riverFx ? riverFx.speed : 0;
+    const shimmerOpacity = riverFx ? riverFx.opacity : 0;
+    const shimmerTint = riverFx?.tint ?? '#7dd3fc';
+    for (const mat of this.riverShaderMats) {
+      if (mat.uniforms.uShimmerSpeed) mat.uniforms.uShimmerSpeed.value = shimmerSpeed;
+      if (mat.uniforms.uShimmerOpacity) mat.uniforms.uShimmerOpacity.value = shimmerOpacity;
+      if (mat.uniforms.uShimmerTint) mat.uniforms.uShimmerTint.value.set(shimmerTint);
+    }
+    const steamFx = getTileAmbientFx('hazard_server_vent', atmosphere);
+    for (const vp of this.ventParticles) {
+      vp.mesh.visible = Boolean(steamFx) && !(vp.isExtra && this.lowFx);
     }
   }
 
@@ -791,6 +817,14 @@ export class TerrainBuilder {
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.anisotropy = this.maxAnisotropy;
+    if (
+      /^assets\/tiles\/production\/topdown\/(?:bridge|exchange_point|hazard_cable_pit|hazard_server_vent)\.webp$/.test(
+        relPath
+      )
+    ) {
+      tex.offset.set(29 / 512, 29 / 512);
+      tex.repeat.set(454 / 512, 454 / 512);
+    }
     this.textureCache.set(cacheKey, tex);
     return tex;
   }
@@ -873,15 +907,15 @@ export class TerrainBuilder {
     this.slabGroup.add(shadowMesh);
     this.sharedResources.push(shadowGeo, shadowMat);
 
-    // Extruded biome-themed slab skirt
-    const bodyGeo = new THREE.BoxGeometry(w, 0.58, d);
+    // Extruded biome-themed slab skirt (top at -0.095 so recessed rivers stay visible!)
+    const bodyGeo = new THREE.BoxGeometry(w, 0.54, d);
     const bodyMat = new THREE.MeshStandardMaterial({
       color: biome.slabBody,
       roughness: 0.68,
       metalness: 0.28,
     });
     const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-    bodyMesh.position.y = -0.34;
+    bodyMesh.position.y = -0.365;
     bodyMesh.receiveShadow = true;
     this.slabGroup.add(bodyMesh);
     this.sharedResources.push(bodyGeo, bodyMat);
@@ -1012,10 +1046,11 @@ export class TerrainBuilder {
     this.sharedResources.push(edgePlateGeo, edgePlateMat);
 
     // Glowing biome perimeter LED inlay strip recessed along outer collar rim (bloom-ready!)
+    const rimAccent = this.atmosphere?.rimHighlight ?? biome.ledAccent;
     const ledMat = new THREE.MeshBasicMaterial({
-      color: biome.ledAccent,
+      color: rimAccent,
       transparent: true,
-      opacity: isNight ? 0.92 : 0.65,
+      opacity: isNight ? 0.92 : 0.68,
       toneMapped: false,
     });
     this.sharedResources.push(ledMat);
@@ -1038,8 +1073,8 @@ export class TerrainBuilder {
       color: biome.cornerCapColor,
       roughness: 0.3,
       metalness: 0.68,
-      emissive: new THREE.Color(biome.ledAccent),
-      emissiveIntensity: isNight ? 0.28 : 0.1,
+      emissive: new THREE.Color(rimAccent),
+      emissiveIntensity: isNight ? 0.32 : 0.14,
     });
     const cornerPlateGeo = createCroppedPlane(0.46, 0.46, 77, 77, 434, 434);
     const cornerPlateMat = new THREE.MeshStandardMaterial({
@@ -1124,8 +1159,8 @@ export class TerrainBuilder {
             ? '#cbd2e0'
             : '#f4f2ec'
           : isNight
-            ? this.tintBlend('#d0dcf0', rawColorA, 0.28)
-            : this.tintBlend('#ffffff', rawColorA, 0.16);
+            ? this.tintBlend('#d0dcf0', rawColorA, 0.4)
+            : this.tintBlend('#ffffff', rawColorA, 0.32);
     const colorB =
       tileSet === 'christmas'
         ? isNight
@@ -1136,8 +1171,8 @@ export class TerrainBuilder {
             ? '#b4bdd0'
             : '#e2dfd6'
           : isNight
-            ? this.tintBlend('#b8c7df', rawColorB, 0.32)
-            : this.tintBlend('#eef2f7', rawColorB, 0.22);
+            ? this.tintBlend('#b8c7df', rawColorB, 0.46)
+            : this.tintBlend('#eef2f7', rawColorB, 0.38);
 
     // Collect positions per tile type
     const plainA: GridPos[] = [];
@@ -1225,6 +1260,9 @@ export class TerrainBuilder {
     }
 
     // 1. Plain Checkerboard (InstancedMesh with Blender Cycles tile texture + subtle biome tint)
+    const gloss = this.atmosphere?.surfaceGloss ?? 0;
+    const plainRoughness = Math.max(0.24, Math.min(0.88, biome.plainRoughness - gloss * 0.28));
+    const plainMetalness = Math.max(0.06, Math.min(0.42, biome.plainMetalness + gloss * 0.14));
     const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
     this.sharedResources.push(tileGeo);
     const makePlainInst = (list: GridPos[], hex: string) => {
@@ -1232,8 +1270,8 @@ export class TerrainBuilder {
       const mat = new THREE.MeshStandardMaterial({
         color: hex,
         map: plainTex,
-        roughness: biome.plainRoughness,
-        metalness: biome.plainMetalness,
+        roughness: plainRoughness,
+        metalness: plainMetalness,
       });
       const inst = new THREE.InstancedMesh(tileGeo, mat, list.length);
       inst.receiveShadow = true;
@@ -1299,7 +1337,7 @@ export class TerrainBuilder {
 
     // 6. Bridge tiles (Blender bridge deck + guardrails / festive holiday garlands)
     if (bridges.length > 0) {
-      this.buildBridgeTiles(bridges, isNight, tileSet);
+      this.buildBridgeTiles(bridges, isNight, biome, tileSet);
     }
 
     // 7. Exchange Points (Blender pad/wreath + owner-colored octagonal rings & holo-beacon)
@@ -1806,17 +1844,44 @@ export class TerrainBuilder {
   ): void {
     const isXmas = tileSet === 'christmas';
     const riverTex = this.resolveTileTexture('river', tileSet);
-    const bedGeo = new THREE.PlaneGeometry(TILE_SIZE + 0.008, TILE_SIZE + 0.008);
-    bedGeo.rotateX(-Math.PI / 2);
+    // Keep strictly above bodyMesh top (-0.095) and recessed below floor (0.000)
+    const RIVER_BED_Y = -0.068;
+    const RIVER_WATER_Y = -0.048;
+
+    const makeRiverBedGeo = (yTop: number, yBot: number): THREE.PlaneGeometry => {
+      const geo = new THREE.PlaneGeometry(TILE_SIZE + 0.008, TILE_SIZE + 0.008);
+      if (!isXmas) {
+        const uv = geo.attributes.uv as THREE.BufferAttribute;
+        const uMin = 30 / 512;
+        const uMax = 482 / 512;
+        const vTop = 1 - yTop / 512;
+        const vBot = 1 - yBot / 512;
+        uv.setXY(0, uMin, vTop);
+        uv.setXY(1, uMax, vTop);
+        uv.setXY(2, uMin, vBot);
+        uv.setXY(3, uMax, vBot);
+        uv.needsUpdate = true;
+      }
+      geo.rotateX(-Math.PI / 2);
+      return geo;
+    };
+
+    const bedGeoBothBanks = makeRiverBedGeo(30, 482);
+    const bedGeoNorthBank = makeRiverBedGeo(30, 404);
+    const bedGeoSouthBank = makeRiverBedGeo(108, 482);
+    const bedGeoPureWater = makeRiverBedGeo(108, 404);
     const bedMat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#b8cde6' : '#ffffff',
+      color: isNight ? '#d8ecfc' : '#ffffff',
       map: riverTex,
-      roughness: 0.48,
-      metalness: 0.14,
+      roughness: 0.16,
+      metalness: 0.22,
     });
 
     const waterGeo = new THREE.PlaneGeometry(TILE_SIZE + 0.01, TILE_SIZE + 0.01, 1, 1);
     waterGeo.rotateX(-Math.PI / 2);
+
+    const riverFx = getTileAmbientFx('river', this.atmosphere);
+    const shimmerTintHex = riverFx?.tint ?? this.atmosphere?.rimHighlight ?? '#7dd3fc';
 
     const mat = new THREE.ShaderMaterial({
       transparent: true,
@@ -1826,7 +1891,10 @@ export class TerrainBuilder {
         uDeepColor: { value: new THREE.Color(biome.riverDeep) },
         uRippleColor: { value: new THREE.Color(biome.riverRipple) },
         uFiberColor: { value: new THREE.Color(biome.riverFiber) },
-        uOpacity: { value: isXmas ? 0.34 : 0.46 },
+        uOpacity: { value: isXmas ? 0.2 : isNight ? 0.22 : 0.17 },
+        uShimmerSpeed: { value: riverFx ? riverFx.speed : 0 },
+        uShimmerOpacity: { value: riverFx ? riverFx.opacity : 0 },
+        uShimmerTint: { value: new THREE.Color(shimmerTintHex) },
       },
       vertexShader: /* glsl */ `
         varying vec3 vWorldPos;
@@ -1842,46 +1910,87 @@ export class TerrainBuilder {
         uniform vec3 uRippleColor;
         uniform vec3 uFiberColor;
         uniform float uOpacity;
+        uniform float uShimmerSpeed;
+        uniform float uShimmerOpacity;
+        uniform vec3 uShimmerTint;
         varying vec3 vWorldPos;
 
         void main() {
           vec2 p = vWorldPos.xz;
-          float w1 = sin(p.x * 4.2 + uTime * 1.15) * cos(p.y * 3.8 - uTime * 0.85);
-          float w2 = sin((p.x + p.y) * 5.6 - uTime * 1.45) * 0.5;
-          float ripple = smoothstep(0.18, 0.92, w1 * 0.65 + w2 * 0.45);
-          vec3 col = mix(uDeepColor, uRippleColor, ripple * 0.58);
+          float t = uTime * max(0.0, uShimmerSpeed);
+          float w1 = sin(p.x * 4.2 + t * 1.15) * cos(p.y * 3.8 - t * 0.85);
+          float w2 = sin((p.x + p.y) * 5.6 - t * 1.45) * 0.5;
+          float ripple = smoothstep(0.14, 0.92, w1 * 0.65 + w2 * 0.45);
+          vec3 col = mix(uDeepColor, uRippleColor, ripple * 0.62);
 
           // Faint sunken fiber-optic conduits crossing beneath the coolant
           float cableA = 1.0 - smoothstep(0.02, 0.055, abs(fract(p.y * 0.72 + 0.15) - 0.5));
-          float cablePulse = 0.55 + 0.45 * sin(p.x * 3.0 - uTime * 2.1);
-          col = mix(col, uFiberColor, cableA * 0.22 * cablePulse);
+          float cablePulse = 0.55 + 0.45 * sin(p.x * 3.0 - t * 2.1);
+          col = mix(col, uFiberColor, cableA * 0.24 * cablePulse);
 
-          gl_FragColor = vec4(col, uOpacity);
+          // Specular caustic sparkle streaks driven by boardAtmosphere riverShimmer
+          float caustic = pow(max(0.0, ripple), 2.6) * uShimmerOpacity;
+          col += uShimmerTint * caustic;
+          float alpha = clamp(uOpacity + caustic * 0.65, 0.0, 0.85);
+
+          gl_FragColor = vec4(col, alpha);
         }
       `,
     });
     this.riverShaderMats.push(mat);
+    this.activeRiverBedGeo = bedGeoPureWater;
+    this.activeRiverBedMat = bedMat;
+    this.activeRiverWaterGeo = waterGeo;
+    this.activeRiverWaterMat = mat;
 
     const wallMat = new THREE.MeshStandardMaterial({
-      color: isXmas ? (isNight ? '#334d6e' : '#8aa2bd') : isNight ? '#2c3a4f' : '#475569',
-      roughness: 0.75,
+      color: isXmas ? (isNight ? '#4d6a8c' : '#94adc7') : isNight ? '#4b6078' : '#788ba3',
+      roughness: 0.62,
+      metalness: 0.22,
     });
-    const wallGeoX = new THREE.BoxGeometry(TILE_SIZE, 0.2, 0.04);
-    const wallGeoZ = new THREE.BoxGeometry(0.04, 0.2, TILE_SIZE);
-    this.sharedResources.push(bedGeo, bedMat, waterGeo, mat, wallMat, wallGeoX, wallGeoZ);
+    const wallGeoX = new THREE.BoxGeometry(TILE_SIZE, 0.072, 0.04);
+    const wallGeoZ = new THREE.BoxGeometry(0.04, 0.072, TILE_SIZE);
+    this.sharedResources.push(
+      bedGeoBothBanks,
+      bedGeoNorthBank,
+      bedGeoSouthBank,
+      bedGeoPureWater,
+      bedMat,
+      waterGeo,
+      mat,
+      wallMat,
+      wallGeoX,
+      wallGeoZ
+    );
+
+    const isWaterOrBridge = (tx: number, ty: number): boolean => {
+      const t = this.effectiveTypes[ty]?.[tx];
+      return t === 'river' || t === 'bridge';
+    };
 
     for (const p of rivers) {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
-      const bed = new THREE.Mesh(bedGeo, bedMat);
-      bed.position.set(wx, RIVER_DEPTH + 0.012, wz);
+      const nWater = isWaterOrBridge(p.x, p.y - 1);
+      const sWater = isWaterOrBridge(p.x, p.y + 1);
+      const chosenBedGeo =
+        nWater && sWater
+          ? bedGeoPureWater
+          : !nWater && sWater
+            ? bedGeoNorthBank
+            : nWater && !sWater
+              ? bedGeoSouthBank
+              : bedGeoBothBanks;
+
+      const bed = new THREE.Mesh(chosenBedGeo, bedMat);
+      bed.position.set(wx, RIVER_BED_Y, wz);
       bed.receiveShadow = true;
       this.terrainGroup.add(bed);
 
       const water = new THREE.Mesh(waterGeo, mat);
-      water.position.set(wx, RIVER_DEPTH + 0.036, wz);
+      water.position.set(wx, RIVER_WATER_Y, wz);
       this.terrainGroup.add(water);
 
-      // Recessed bank walls where moat meets higher land
+      // Recessed bank walls where moat meets higher land (spans -0.072 to 0.000)
       const bankChecks: Array<[number, number, THREE.BufferGeometry, number, number]> = [
         [0, -1, wallGeoX, 0, -0.49],
         [0, 1, wallGeoX, 0, 0.49],
@@ -1892,7 +2001,7 @@ export class TerrainBuilder {
         const nt = this.effectiveTypes[p.y + dy]?.[p.x + dx];
         if (nt && nt !== 'river') {
           const bank = new THREE.Mesh(geo, wallMat);
-          bank.position.set(wx + ox, RIVER_DEPTH + 0.09, wz + oz);
+          bank.position.set(wx + ox, -0.036, wz + oz);
           this.terrainGroup.add(bank);
         }
       }
@@ -1902,16 +2011,18 @@ export class TerrainBuilder {
   private buildBridgeTiles(
     bridges: GridPos[],
     isNight: boolean,
+    biome: MapBiomeStyle,
     tileSet: 'production' | 'christmas' | 'newyears'
   ): void {
     const isXmas = tileSet === 'christmas';
     const bridgeTex = this.resolveTileTexture('bridge', tileSet);
-    const deckGeo = new THREE.BoxGeometry(TILE_SIZE - 0.01, 0.09, TILE_SIZE - 0.01);
+    const deckGeo = new THREE.BoxGeometry(TILE_SIZE - 0.01, 0.036, TILE_SIZE - 0.01);
     const deckMat = new THREE.MeshStandardMaterial({
       color: isNight ? '#ccd9ec' : '#ffffff',
       map: bridgeTex,
-      roughness: 0.54,
-      metalness: isXmas ? 0.28 : 0.45,
+      transparent: false,
+      roughness: 0.34,
+      metalness: isXmas ? 0.32 : 0.56,
     });
     const railGeoX = new THREE.BoxGeometry(TILE_SIZE, 0.045, 0.055);
     const railGeoZ = new THREE.BoxGeometry(0.055, 0.045, TILE_SIZE);
@@ -1930,7 +2041,7 @@ export class TerrainBuilder {
     const braceGeo = new THREE.BoxGeometry(0.032, 0.28, 0.032);
     const beaconCapGeo = new THREE.BoxGeometry(0.068, 0.04, 0.068);
     const beaconCapMat = new THREE.MeshBasicMaterial({
-      color: isXmas ? '#fde047' : isNight ? '#7dd3fc' : '#f59e0b',
+      color: isXmas ? '#fde047' : this.atmosphere?.rimHighlight ?? biome.ledAccent ?? (isNight ? '#7dd3fc' : '#f59e0b'),
       toneMapped: false,
     });
     this.sharedResources.push(
@@ -1996,15 +2107,37 @@ export class TerrainBuilder {
 
     for (const p of bridges) {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
-      const deck = new THREE.Mesh(deckGeo, deckMat);
-      deck.position.set(wx, -0.025, wz);
-      deck.receiveShadow = true;
-      this.terrainGroup.add(deck);
 
       const nRiver = this.effectiveTypes[p.y - 1]?.[p.x] === 'river';
       const sRiver = this.effectiveTypes[p.y + 1]?.[p.x] === 'river';
       const wRiver = this.effectiveTypes[p.y]?.[p.x - 1] === 'river';
       const eRiver = this.effectiveTypes[p.y]?.[p.x + 1] === 'river';
+
+      // Render recessed clear water plane beneath bridge tiles strictly above slab top (-0.095)
+      if (
+        (nRiver || sRiver || wRiver || eRiver) &&
+        this.activeRiverBedGeo &&
+        this.activeRiverBedMat &&
+        this.activeRiverWaterGeo &&
+        this.activeRiverWaterMat
+      ) {
+        const underBed = new THREE.Mesh(this.activeRiverBedGeo, this.activeRiverBedMat);
+        underBed.position.set(wx, -0.068, wz);
+        underBed.receiveShadow = true;
+        this.terrainGroup.add(underBed);
+
+        const underWater = new THREE.Mesh(this.activeRiverWaterGeo, this.activeRiverWaterMat);
+        underWater.position.set(wx, -0.048, wz);
+        this.terrainGroup.add(underWater);
+      }
+
+      const deck = new THREE.Mesh(deckGeo, deckMat);
+      deck.position.set(wx, 0.002, wz);
+      if ((nRiver || sRiver) && !(wRiver || eRiver)) {
+        deck.rotation.y = Math.PI / 2;
+      }
+      deck.receiveShadow = true;
+      this.terrainGroup.add(deck);
 
       if (nRiver) addTrussEdge(wx, wz, 'x', -1);
       if (sRiver) addTrussEdge(wx, wz, 'x', 1);
@@ -2084,10 +2217,10 @@ export class TerrainBuilder {
       // Blender Cycles textured Exchange Point pad (festive golden wreath on Christmas!)
       const inlayGeo = new THREE.BoxGeometry(padSize, 0.036, padSize);
       const inlayMat = new THREE.MeshStandardMaterial({
-        color: isNight ? '#d2ddf0' : '#ffffff',
+        color: isNight ? '#dce6f5' : '#ffffff',
         map: epTex,
-        roughness: 0.46,
-        metalness: 0.35,
+        roughness: 0.26,
+        metalness: 0.52,
       });
       const inlay = new THREE.Mesh(inlayGeo, inlayMat);
       inlay.position.set(wx, -0.012, wz);
@@ -2269,27 +2402,27 @@ export class TerrainBuilder {
     const monolithGeo = new THREE.BoxGeometry(0.92, height, 0.92);
     const wallTint = isXmas
       ? isNight
-        ? '#c8d6eb'
+        ? '#d4e2f2'
         : '#ffffff'
-      : this.tintBlend(isNight ? '#c8d6eb' : '#ffffff', biome.wallColor, 0.22);
+      : this.tintBlend(isNight ? '#d5e0ee' : '#eef2f7', biome.wallColor, 0.15);
     const monolithMat = new THREE.MeshStandardMaterial({
       color: wallTint,
       map: wallTex,
-      roughness: 0.56,
-      metalness: isXmas ? 0.18 : 0.32,
+      roughness: 0.48,
+      metalness: isXmas ? 0.18 : 0.34,
     });
     const capGeo = new THREE.BoxGeometry(0.96, 0.055, 0.96);
     const capMat = new THREE.MeshStandardMaterial({
-      color: isXmas ? (isNight ? '#dce9f8' : '#ffffff') : wallTint,
+      color: isXmas ? (isNight ? '#e4edf8' : '#ffffff') : '#eef2f7',
       map: wallTex,
-      roughness: 0.42,
-      metalness: isXmas ? 0.14 : 0.48,
+      roughness: 0.36,
+      metalness: isXmas ? 0.14 : 0.46,
     });
-    const stripeGeo = new THREE.BoxGeometry(0.945, 0.036, 0.945);
+    const stripeGeo = new THREE.BoxGeometry(0.952, 0.044, 0.952);
     const stripeMat = new THREE.MeshBasicMaterial({
-      color: biome.wallStripeColor,
+      color: this.atmosphere?.rimHighlight ?? biome.wallStripeColor,
       transparent: true,
-      opacity: isNight ? 0.85 : 0.52,
+      opacity: isNight ? 0.9 : 0.68,
       toneMapped: false,
     });
 
@@ -2504,10 +2637,10 @@ export class TerrainBuilder {
     const tex = this.resolveTileTexture('hazard_cable_pit', tileSet);
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.14, TILE_SIZE - 0.015);
     const mat = new THREE.MeshStandardMaterial({
-      color: isNight ? '#c4d2e6' : '#ffffff',
+      color: isNight ? '#d0deef' : '#ffffff',
       map: tex,
-      roughness: 0.68,
-      metalness: 0.35,
+      roughness: 0.44,
+      metalness: 0.42,
     });
     const sparkGeo = new THREE.OctahedronGeometry(0.06, 0);
     const segGeo = new THREE.BoxGeometry(0.022, 0.022, 0.16);
@@ -2558,12 +2691,12 @@ export class TerrainBuilder {
     const tex = this.resolveTileTexture('hazard_server_vent', tileSet);
     const geo = new THREE.BoxGeometry(TILE_SIZE - 0.015, 0.16, TILE_SIZE - 0.015);
     const mat = new THREE.MeshStandardMaterial({
-      color: biome.moltenVents ? '#ffd4b8' : '#e6eef8',
+      color: biome.moltenVents ? '#ffd8be' : '#edf4fc',
       map: tex,
-      roughness: 0.58,
-      metalness: 0.38,
+      roughness: 0.42,
+      metalness: 0.48,
       ...(biome.moltenVents ? { emissive: new THREE.Color('#ea580c') } : {}),
-      emissiveIntensity: biome.moltenVents ? 0.45 : 0,
+      emissiveIntensity: biome.moltenVents ? 0.5 : 0,
     });
     const wispGeo = new THREE.SphereGeometry(0.13, 8, 8);
     this.sharedResources.push(geo, mat, wispGeo);
@@ -3164,20 +3297,28 @@ export class TerrainBuilder {
     }
     const t = this.reducedMotion ? 0 : elapsed;
 
+    const riverFx = getTileAmbientFx('river', this.atmosphere);
     for (const mat of this.riverShaderMats) {
       mat.uniforms.uTime.value = t;
+      if (mat.uniforms.uShimmerSpeed) {
+        mat.uniforms.uShimmerSpeed.value = riverFx ? riverFx.speed : 0;
+      }
+      if (mat.uniforms.uShimmerOpacity) {
+        mat.uniforms.uShimmerOpacity.value = riverFx ? riverFx.opacity : 0;
+      }
     }
 
+    const epFx = getTileAmbientFx('exchange_point', this.atmosphere);
     for (const ev of this.exchangeVisuals.values()) {
-      if (this.reducedMotion) {
+      if (this.reducedMotion || !epFx) {
         ev.pulseMesh.scale.setScalar(1);
-        ev.pulseMat.opacity = 0.28;
+        ev.pulseMat.opacity = epFx ? epFx.opacity * 0.85 : 0.16;
         ev.beaconGroup.position.y = ev.beaconBaseY;
       } else {
-        const wave = 0.5 + 0.5 * Math.sin(elapsed * 2.2);
+        const wave = 0.5 + 0.5 * Math.sin(elapsed * 2.2 * epFx.speed);
         ev.pulseMesh.scale.setScalar(0.92 + wave * 0.16);
-        ev.pulseMat.opacity = 0.18 + wave * 0.28;
-        ev.holoRing.rotation.y = elapsed * 0.48;
+        ev.pulseMat.opacity = 0.16 + wave * epFx.opacity;
+        ev.holoRing.rotation.y = elapsed * 0.48 * epFx.speed;
         ev.holoRing.position.y = (ev.isCenter2x2 ? 0.24 : 0.16) + Math.sin(elapsed * 1.9) * 0.03;
         ev.beaconGroup.position.y = ev.beaconBaseY + Math.sin(elapsed * 2.4) * 0.08;
         ev.beaconGroup.rotation.y = elapsed * 0.95;
@@ -3190,13 +3331,15 @@ export class TerrainBuilder {
       }
     }
 
+    const steamFx = getTileAmbientFx('hazard_server_vent', this.atmosphere);
     for (const vp of this.ventParticles) {
-      if (vp.isExtra && this.lowFx) {
+      if (!steamFx || (vp.isExtra && this.lowFx)) {
         vp.mesh.visible = false;
         continue;
       }
       vp.mesh.visible = true;
-      const cycle = this.reducedMotion ? 0.35 : (elapsed * vp.speed + vp.phase) % 1;
+      const effectiveSpeed = vp.speed * (steamFx.speed / 0.75);
+      const cycle = this.reducedMotion ? 0.35 : (elapsed * effectiveSpeed + vp.phase) % 1;
       vp.mesh.position.set(
         vp.baseX + vp.driftX * cycle,
         0.05 + cycle * 0.68,
@@ -3204,7 +3347,7 @@ export class TerrainBuilder {
       );
       vp.mesh.scale.setScalar(0.58 + cycle * 1.05);
       const m = vp.mesh.material as THREE.MeshBasicMaterial;
-      m.opacity = Math.sin(cycle * Math.PI) * 0.28;
+      m.opacity = Math.sin(cycle * Math.PI) * Math.min(0.4, steamFx.opacity * 1.25);
     }
 
     for (const sp of this.cableSparks) {
@@ -3288,6 +3431,10 @@ export class TerrainBuilder {
     clearGrp(this.pickPlaneGroup);
     this.pickPlane = null;
     this.riverShaderMats = [];
+    this.activeRiverBedGeo = null;
+    this.activeRiverBedMat = null;
+    this.activeRiverWaterGeo = null;
+    this.activeRiverWaterMat = null;
     this.exchangeVisuals.clear();
     this.flankStrips = [];
     this.ventParticles = [];

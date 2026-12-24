@@ -12,9 +12,11 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
+import boardThemesJson from '../../public/data/board_themes.json';
 import { getSquadModelInfo } from '../core/combat';
 import { assetUrl } from '../core/dataLoader';
 import { shouldShowUnitHighGroundBadge } from '../core/highGround';
@@ -24,6 +26,12 @@ import {
   getDecodedBattleImage,
   loadDecodedBattleImage,
 } from '../ui/battle/spritePreload';
+import {
+  applyBoardAtmosphereToElement,
+  getTileAmbientFx,
+  resolveBoardAtmosphere,
+  type BoardThemesFile,
+} from './boardAtmosphere.js';
 import { BoardScene } from './BoardScene';
 import { computeLiveModelCount } from './StandeeManager';
 import {
@@ -37,6 +45,8 @@ import {
   type PrewarmStats,
   type ScreenPoint,
 } from './types';
+
+const BOARD_THEMES = boardThemesJson as BoardThemesFile;
 
 let cachedSpriteIndexPromise: Promise<SpriteIndex | null> | null = null;
 const EMPTY_GRID_POS: GridPos[] = Object.freeze([]) as unknown as GridPos[];
@@ -169,6 +179,25 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
   const effectiveReducedMotion = propReducedMotion ?? prefersReducedMotion();
   const effectiveLowFx = propLowFx ?? docLowFx;
   const effectiveV11 = enableV11Terrain ?? gameState?.rules.enableV11Terrain ?? true;
+  const resolvedMapId =
+    mapTheme?.mapId ?? map?.def.map_id ?? gameState?.mapId ?? 'small_garage_startup';
+  const resolvedVix =
+    vixRegimeOverride ?? gameState?.lockedMarketState?.vix?.regime ?? 'normal';
+
+  const boardAtmosphere = useMemo(
+    () =>
+      resolveBoardAtmosphere({
+        mapId: resolvedMapId,
+        vix: resolvedVix,
+        themes: BOARD_THEMES,
+        fxEnabled: !effectiveLowFx && !effectiveReducedMotion,
+      }),
+    [resolvedMapId, resolvedVix, effectiveLowFx, effectiveReducedMotion]
+  );
+
+  useEffect(() => {
+    applyBoardAtmosphereToElement(containerRef.current, boardAtmosphere);
+  }, [boardAtmosphere]);
 
   // Auto-load sprite_index.json if caller did not supply it
   useEffect(() => {
@@ -206,6 +235,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       showFlankDividers,
       reducedMotion: effectiveReducedMotion,
       lowFx: effectiveLowFx,
+      boardAtmosphere,
     }),
     [
       map,
@@ -230,6 +260,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       showFlankDividers,
       effectiveReducedMotion,
       effectiveLowFx,
+      boardAtmosphere,
     ]
   );
 
@@ -574,12 +605,12 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         if (t === 'road') fill = isNight ? '#314763' : '#8e9bab';
         else if (t === 'grove') fill = isNight ? '#214d3a' : '#4a6b5c';
         else if (t === 'rubble') fill = isNight ? '#3f4759' : '#717987';
-        else if (t === 'river') fill = isNight ? '#114d70' : '#0e4a6d';
-        else if (t === 'bridge') fill = isNight ? '#56677f' : '#64748b';
-        else if (t === 'wall') fill = isNight ? '#2d3748' : '#434c5c';
+        else if (t === 'river') fill = isNight ? '#0e5d7d' : '#0f7694';
+        else if (t === 'bridge') fill = isNight ? '#5c6f8a' : '#6f829c';
+        else if (t === 'wall') fill = isNight ? '#4f5e75' : '#7c8ba1';
         else if (t === 'high_ground') fill = isNight ? '#44546d' : '#8592a4';
         else if (t === 'hazard_cable_pit') fill = '#323238';
-        else if (t === 'hazard_server_vent') fill = '#383230';
+        else if (t === 'hazard_server_vent') fill = '#3d3633';
         else if (t === 'hazard_litigation') fill = '#4d4841';
         else if (t === 'hazard_construction') fill = '#474747';
         else if (t === 'hazard_volatility_rift') fill = '#2b2542';
@@ -616,12 +647,44 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           ctx.fillRect(px + tileW * 0.66, py + tileH * 0.14, tileW * 0.22, tileH * 0.12);
           ctx.fillStyle = '#64748b';
           ctx.fillRect(px + tileW * 0.6, py + tileH * 0.72, tileW * 0.28, Math.max(3, tileH * 0.14));
+        } else if (t === 'river') {
+          // Clear cyan coolant bed conduits + gentle shimmer ripple lines
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.34)';
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(px + 2, py + tileH * 0.32);
+          ctx.lineTo(px + tileW - 2, py + tileH * 0.32);
+          ctx.moveTo(px + 2, py + tileH * 0.68);
+          ctx.lineTo(px + tileW - 2, py + tileH * 0.68);
+          ctx.stroke();
+          const riverFx = getTileAmbientFx('river', boardAtmosphere);
+          if (riverFx) {
+            ctx.save();
+            ctx.globalAlpha = riverFx.opacity;
+            ctx.strokeStyle = riverFx.tint;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(px + tileW * 0.16, py + tileH * 0.5);
+            ctx.quadraticCurveTo(px + tileW * 0.5, py + tileH * 0.36, px + tileW * 0.84, py + tileH * 0.52);
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else if (t === 'wall') {
+          // Bright architectural concrete/glass pillar (no dark void blocks)
+          ctx.strokeStyle = boardAtmosphere.rimHighlight || '#93c5fd';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(px + 2, py + 2, tileW - 4, tileH - 4);
+          ctx.fillStyle = 'rgba(241, 245, 249, 0.22)';
+          ctx.fillRect(px + 4, py + 4, tileW - 8, tileH * 0.38);
         } else if (t === 'bridge') {
-          // Steel truss rails & bridgehead beacon dots
+          // Steel truss rails & bridgehead beacon dots with clear water visible on edges
+          ctx.fillStyle = isNight ? 'rgba(14, 93, 125, 0.65)' : 'rgba(15, 118, 148, 0.55)';
+          ctx.fillRect(px, py, tileW, Math.max(2, tileH * 0.12));
+          ctx.fillRect(px, py + tileH * 0.88, tileW, Math.max(2, tileH * 0.12));
           ctx.strokeStyle = '#334155';
           ctx.lineWidth = 2;
           ctx.strokeRect(px + 1, py + 1, tileW - 2, tileH - 2);
-          ctx.fillStyle = isNight ? '#7dd3fc' : '#f59e0b';
+          ctx.fillStyle = boardAtmosphere.rimHighlight || (isNight ? '#7dd3fc' : '#f59e0b');
           ctx.fillRect(px + 2, py + 2, 3, 3);
           ctx.fillRect(px + tileW - 5, py + 2, 3, 3);
         } else if (t === 'high_ground') {
@@ -653,14 +716,20 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           ctx.lineTo(px + tileW * 0.8, py + tileH * 0.4);
           ctx.stroke();
         } else if (t === 'hazard_server_vent') {
-          ctx.fillStyle = 'rgba(194,65,12,0.55)';
+          ctx.fillStyle = 'rgba(234,88,12,0.62)';
           ctx.fillRect(px + tileW * 0.16, py + tileH * 0.26, tileW * 0.68, Math.max(2, tileH * 0.1));
           ctx.fillRect(px + tileW * 0.16, py + tileH * 0.56, tileW * 0.68, Math.max(2, tileH * 0.1));
-          ctx.fillStyle = 'rgba(226,232,240,0.28)';
-          ctx.beginPath();
-          ctx.arc(px + tileW * 0.36, py + tileH * 0.42, tileW * 0.14, 0, Math.PI * 2);
-          ctx.arc(px + tileW * 0.62, py + tileH * 0.34, tileW * 0.12, 0, Math.PI * 2);
-          ctx.fill();
+          const ventFx = getTileAmbientFx('hazard_server_vent', boardAtmosphere);
+          if (ventFx) {
+            ctx.save();
+            ctx.globalAlpha = ventFx.opacity;
+            ctx.fillStyle = ventFx.tint;
+            ctx.beginPath();
+            ctx.arc(px + tileW * 0.36, py + tileH * 0.42, tileW * 0.14, 0, Math.PI * 2);
+            ctx.arc(px + tileW * 0.62, py + tileH * 0.34, tileW * 0.12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
         } else if (t === 'hazard_litigation') {
           ctx.save();
           ctx.strokeStyle = '#b45309';
@@ -749,12 +818,16 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       ctx.strokeStyle = col;
       ctx.lineWidth = Math.max(2, rad * 0.14);
       ctx.stroke();
-      ctx.save();
-      ctx.globalAlpha = 0.52;
-      ctx.lineWidth = Math.max(1.5, rad * 0.08);
-      drawOctagon(rad * 1.16);
-      ctx.stroke();
-      ctx.restore();
+      const epFx = getTileAmbientFx('exchange_point', boardAtmosphere);
+      if (epFx) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.28, epFx.opacity + 0.16);
+        ctx.strokeStyle = ep.owner ? col : epFx.tint;
+        ctx.lineWidth = Math.max(1.5, rad * 0.08);
+        drawOctagon(rad * 1.16);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.fillStyle = col;
       ctx.font = `800 ${Math.max(10, Math.round(rad * 1.15))}px "Chakra Petch", sans-serif`;
       ctx.textAlign = 'center';
@@ -1092,6 +1165,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     visibilityView,
     effectiveSpriteIndex,
     showFlankDividers,
+    boardAtmosphere,
     getCachedImage,
     publishStandeeStats,
   ]);
@@ -1197,7 +1271,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
   return (
     <div
       ref={containerRef}
-      className={className}
+      className={className ? `board-atmosphere-stage ${className}` : 'board-atmosphere-stage'}
       style={{
         position: 'relative',
         width: '100%',
@@ -1262,6 +1336,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           onPointerLeave={() => onTileHover?.(null, null)}
         />
       )}
+      <div className="board-atmosphere-overlay" aria-hidden="true" />
     </div>
   );
 });

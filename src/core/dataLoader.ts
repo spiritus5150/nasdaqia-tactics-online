@@ -211,6 +211,10 @@ export function loadMapThemes<T = Record<string, unknown>>(options?: LoadOptions
   return fetchJson<T>('data/map_themes.json', options);
 }
 
+export function loadBoardThemes<T = Record<string, unknown>>(options?: LoadOptions): Promise<T> {
+  return fetchJson<T>('data/board_themes.json', options);
+}
+
 export function loadRawMarketState(options?: LoadOptions): Promise<MarketState> {
   return fetchJson<MarketState>('data/market_state.json', {
     ...options,

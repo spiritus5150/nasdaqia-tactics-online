@@ -27,7 +27,7 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
-  "tactical_identity": "Fast Mover and Soldier heaven. Starting on the central highway grants +1 MOV Charge reach straight onto the Center Exchange Pad by Turn 2. Outer Groves shelter Long Distance squads contesting outer Exchange Points.",
+  "tactical_identity": "Sunlit campus boulevard bisected by twin West/East cooling creeks with 2-tile-wide fiber bridges flanking the open Center Exchange.",
   "exchange_points": [
     {
       "id": "XP_CENTER",
@@ -123,10 +123,10 @@
     "...G...==..G....",
     ".GG....==...GG..",
     ".GG$.RR==.....$.",
-    ".....!.==.R!....",
-    "!......$$.......",
-    ".......$$......!",
-    "....!R.==.!.....",
+    "!....!.==.R!....",
+    "~~BB~..$$..~BB~~",
+    "~~BB~..$$..~BB~~",
+    "....!R.==.!....!",
     ".$.....==RR.$GG.",
     "..GG...==....GG.",
     "....G..==...G...",

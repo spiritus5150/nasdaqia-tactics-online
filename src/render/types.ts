@@ -19,6 +19,7 @@ import type {
   VisibilityView,
   VixRegime,
 } from '../core/types';
+import type { ResolvedBoardAtmosphere } from './boardAtmosphere.js';
 
 export type CameraPreset = 'top_down' | 'orbit_2_5d' | 'eye_level';
 
@@ -266,4 +267,5 @@ export interface BoardSceneState {
   showFlankDividers: boolean;
   reducedMotion: boolean;
   lowFx: boolean;
+  boardAtmosphere?: ResolvedBoardAtmosphere | null;
 }

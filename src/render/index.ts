@@ -11,3 +11,21 @@ export { PropsBuilder } from './PropsBuilder';
 export { StandeeManager } from './StandeeManager';
 export { BoardScene } from './BoardScene';
 export { BoardCanvas } from './BoardCanvas';
+export {
+  classifyVixRegime,
+  clamp,
+  resolveBoardAtmosphere,
+  applyBoardAtmosphereToElement,
+  getTileAmbientFx,
+} from './boardAtmosphere.js';
+export type {
+  VixAtmosphereModifier,
+  BoardCssFilter,
+  BoardParticlesConfig,
+  BoardThemePreset,
+  BoardThemesFile,
+  ResolvedBoardParticles,
+  ResolvedBoardAtmosphere,
+  TileAmbientFxDescriptor,
+  ResolveBoardAtmosphereOptions,
+} from './boardAtmosphere.js';

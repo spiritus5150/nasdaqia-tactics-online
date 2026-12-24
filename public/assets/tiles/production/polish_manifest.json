@@ -1,0 +1,115 @@
+{
+  "pack_id": "nasdaqia-board-polish-v1.1",
+  "schema_version": "1.1.0",
+  "title": "Nasdaqia Tactics Online \u2014 Clear Water & Glossy Polish Pack (v1.1)",
+  "engine": "Blender 3.4.1 (Cycles CPU, Filmic Medium High Contrast, 34 samples, transmission_bounces=6)",
+  "format": "webp_rgba_512x512",
+  "blend_source": "blend/nasdaqia_board_polish_v1.1.blend",
+  "themes_file": "board_themes.json",
+  "atmosphere_module": "boardAtmosphere.js",
+  "preview_sheet": "previews/nasdaqia_board_polish_v1_1_sheet.png",
+  "cameras": {
+    "iso_25d": {
+      "type": "ORTHO",
+      "ortho_scale": 3.42,
+      "azimuth_deg": 45.0,
+      "elevation_deg": 34.0,
+      "target": [
+        0.0,
+        0.0,
+        0.08
+      ]
+    },
+    "topdown": {
+      "type": "ORTHO",
+      "ortho_scale": 2.24,
+      "location": [
+        0.0,
+        0.0,
+        12.0
+      ]
+    }
+  },
+  "tiles": [
+    {
+      "tile_id": "river",
+      "replaces_tile_id": "river",
+      "label": "Cooling Moat / River",
+      "iso_25d": "iso_25d/river.webp",
+      "topdown": "topdown/river.webp",
+      "dimensions": [
+        512,
+        512
+      ],
+      "anchor_point": [
+        0.5,
+        0.5
+      ],
+      "polish_notes": "Translucent teal-cyan (roughness 0.065, Transmission 0.80), visible conduits & foam rim"
+    },
+    {
+      "tile_id": "bridge",
+      "replaces_tile_id": "bridge",
+      "label": "Fiber Overpass Bridge",
+      "iso_25d": "iso_25d/bridge.webp",
+      "topdown": "topdown/bridge.webp",
+      "dimensions": [
+        512,
+        512
+      ],
+      "anchor_point": [
+        0.5,
+        0.5
+      ],
+      "polish_notes": "Trimmer steel deck revealing clear water edges, sharper grated-steel sheen"
+    },
+    {
+      "tile_id": "exchange_point",
+      "replaces_tile_id": "exchange_point",
+      "label": "Exchange Objective",
+      "iso_25d": "iso_25d/exchange_point.webp",
+      "topdown": "topdown/exchange_point.webp",
+      "dimensions": [
+        512,
+        512
+      ],
+      "anchor_point": [
+        0.5,
+        0.5
+      ],
+      "polish_notes": "Glossy reflective gold/cyan ring, satin obsidian center plate, chrome pips"
+    },
+    {
+      "tile_id": "hazard_cable_pit",
+      "replaces_tile_id": "hazard_cable_pit",
+      "label": "Hazard Cable Pit",
+      "iso_25d": "iso_25d/hazard_cable_pit.webp",
+      "topdown": "topdown/hazard_cable_pit.webp",
+      "dimensions": [
+        512,
+        512
+      ],
+      "anchor_point": [
+        0.5,
+        0.5
+      ],
+      "polish_notes": "Deeper dark cavity, polished copper/teal conduits, brighter warning rim & sparks"
+    },
+    {
+      "tile_id": "hazard_server_vent",
+      "replaces_tile_id": "hazard_server_vent",
+      "label": "Hazard Server Vent",
+      "iso_25d": "iso_25d/hazard_server_vent.webp",
+      "topdown": "topdown/hazard_server_vent.webp",
+      "dimensions": [
+        512,
+        512
+      ],
+      "anchor_point": [
+        0.5,
+        0.5
+      ],
+      "polish_notes": "Richer amber thermal glow beneath sharper angled metallic louver slats"
+    }
+  ]
+}

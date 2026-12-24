@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import type { VixRegime } from '../core/types';
+import type { ResolvedBoardAtmosphere } from './boardAtmosphere.js';
 
 export class WeatherShaders {
   public readonly group = new THREE.Group();
@@ -17,7 +18,9 @@ export class WeatherShaders {
   private regime: VixRegime = 'normal';
   private isNight = true;
   private weatherAccent = 'dust_motes';
+  private atmosphere: ResolvedBoardAtmosphere | null = null;
   private reducedMotion = false;
+  private readonly rainCount = 96;
 
   private motePoints: THREE.Points | null = null;
   private moteGeo: THREE.BufferGeometry | null = null;
@@ -42,17 +45,28 @@ export class WeatherShaders {
     this.rebuild();
   }
 
-  public setState(regime: VixRegime, isNight: boolean, weatherAccent: string): void {
+  public setState(
+    regime: VixRegime,
+    isNight: boolean,
+    weatherAccent: string,
+    atmosphere: ResolvedBoardAtmosphere | null = null
+  ): void {
     if (
       this.regime === regime &&
       this.isNight === isNight &&
-      this.weatherAccent === weatherAccent
+      this.weatherAccent === weatherAccent &&
+      this.atmosphere?.mapId === atmosphere?.mapId &&
+      this.atmosphere?.vixRegime === atmosphere?.vixRegime &&
+      this.atmosphere?.particles.weatherFx === atmosphere?.particles.weatherFx &&
+      this.atmosphere?.particles.ambientMotes === atmosphere?.particles.ambientMotes &&
+      this.atmosphere?.particles.rainDensity === atmosphere?.particles.rainDensity
     ) {
       return;
     }
     this.regime = regime;
     this.isNight = isNight;
     this.weatherAccent = weatherAccent;
+    this.atmosphere = atmosphere;
     this.applyVisualStyling();
   }
 
@@ -98,8 +112,8 @@ export class WeatherShaders {
     this.motePoints = new THREE.Points(this.moteGeo, this.moteMat);
     this.group.add(this.motePoints);
 
-    // 2. Panic-regime diagonal perimeter rain streaks (outside board grid!)
-    const rainCount = 96;
+    // 2. Panic/elevated-regime diagonal perimeter rain streaks (outside board grid!)
+    const rainCount = this.rainCount;
     const rainPositions = new Float32Array(rainCount * 2 * 3);
     this.rainSeeds = new Float32Array(rainCount * 4);
     for (let i = 0; i < rainCount; i++) {
@@ -202,16 +216,37 @@ export class WeatherShaders {
   }
 
   private applyVisualStyling(): void {
-    if (!this.moteMat || !this.rainLines || !this.rainMat || !this.panicRimMesh || !this.panicRimMat) {
+    if (
+      !this.motePoints ||
+      !this.moteMat ||
+      !this.rainLines ||
+      !this.rainGeo ||
+      !this.rainMat ||
+      !this.panicRimMesh ||
+      !this.panicRimMat
+    ) {
       return;
     }
 
     const isHolidaySnow = this.weatherAccent === 'holiday_snow';
     const isNewYearsConfetti = this.weatherAccent === 'new_years_confetti';
+    const moteMode = this.atmosphere?.particles.ambientMotes;
+    const MOTE_COLORS: Readonly<Record<string, string>> = {
+      cool_mist: '#bae6fd',
+      dust_cool: '#cbd5e1',
+      cyan_sparks: '#22d3ee',
+      violet_cyan: '#c084fc',
+      warm_gold: '#fbbf24',
+      clean_sky: '#7dd3fc',
+      gold_dust: '#facc15',
+      light_dust: '#e2e8f0',
+    };
     const accentTint = isHolidaySnow
       ? '#f8fafc'
       : isNewYearsConfetti
         ? '#f7c468'
+      : moteMode && MOTE_COLORS[moteMode]
+        ? MOTE_COLORS[moteMode]
       : this.weatherAccent.includes('steam') || this.weatherAccent.includes('cooling')
         ? '#bae6fd'
         : this.weatherAccent.includes('confetti') || this.weatherAccent.includes('sun')
@@ -222,15 +257,25 @@ export class WeatherShaders {
         ? '#94a3b8'
         : '#e2e8f0';
 
+    const hideMotesForCleanDaylight =
+      !isHolidaySnow &&
+      !isNewYearsConfetti &&
+      moteMode === 'none' &&
+      (this.regime === 'calm' || this.regime === 'normal');
+    this.motePoints.visible = !hideMotesForCleanDaylight;
+
+    const weatherFx = this.atmosphere?.particles.weatherFx;
+    const rainDensity = this.atmosphere?.particles.rainDensity;
+
     if (this.regime === 'calm') {
       this.moteMat.color.set(accentTint);
-      this.moteMat.opacity = isHolidaySnow ? 0.52 : isNewYearsConfetti ? 0.54 : 0.22;
-      this.moteMat.size = isHolidaySnow ? 0.22 : isNewYearsConfetti ? 0.21 : 0.12;
+      this.moteMat.opacity = isHolidaySnow ? 0.52 : isNewYearsConfetti ? 0.54 : 0.24;
+      this.moteMat.size = isHolidaySnow ? 0.22 : isNewYearsConfetti ? 0.21 : 0.13;
       this.rainLines.visible = false;
       this.panicRimMesh.visible = false;
     } else if (this.regime === 'normal') {
       this.moteMat.color.set(accentTint);
-      this.moteMat.opacity = isHolidaySnow ? 0.58 : isNewYearsConfetti ? 0.6 : 0.34;
+      this.moteMat.opacity = isHolidaySnow ? 0.58 : isNewYearsConfetti ? 0.6 : 0.36;
       this.moteMat.size = isHolidaySnow ? 0.24 : isNewYearsConfetti ? 0.23 : 0.15;
       this.rainLines.visible = false;
       this.panicRimMesh.visible = false;
@@ -238,7 +283,18 @@ export class WeatherShaders {
       this.moteMat.color.set(isHolidaySnow ? '#e0f2fe' : isNewYearsConfetti ? '#fef3c7' : '#f59e0b');
       this.moteMat.opacity = isHolidaySnow ? 0.62 : isNewYearsConfetti ? 0.64 : 0.42;
       this.moteMat.size = isHolidaySnow ? 0.25 : isNewYearsConfetti ? 0.24 : 0.18;
-      this.rainLines.visible = false;
+      if (weatherFx === 'light_rain_haze') {
+        const activeLines = Math.max(
+          1,
+          Math.floor(this.rainCount * Math.max(0.2, rainDensity ?? 0.35))
+        );
+        this.rainGeo.setDrawRange(0, activeLines * 2);
+        this.rainLines.visible = true;
+        this.rainMat.color.set(isHolidaySnow ? '#e0f2fe' : '#cbd5e1');
+        this.rainMat.opacity = 0.2;
+      } else {
+        this.rainLines.visible = false;
+      }
       this.panicRimMesh.visible = true;
       this.panicRimMat.color.set('#f59e0b');
     } else {
@@ -246,9 +302,14 @@ export class WeatherShaders {
       this.moteMat.color.set(isHolidaySnow ? '#bae6fd' : isNewYearsConfetti ? '#fde047' : '#ff5277');
       this.moteMat.opacity = isHolidaySnow ? 0.66 : isNewYearsConfetti ? 0.66 : 0.46;
       this.moteMat.size = isHolidaySnow ? 0.26 : isNewYearsConfetti ? 0.25 : 0.17;
-      this.rainLines.visible = true;
-      this.rainMat.color.set(isHolidaySnow ? '#e0f2fe' : isNewYearsConfetti ? '#fde68a' : '#fca5a5');
-      this.rainMat.opacity = 0.36;
+      if (weatherFx === 'none' || weatherFx === 'ambient_only') {
+        this.rainLines.visible = false;
+      } else {
+        this.rainGeo.setDrawRange(0, this.rainCount * 2);
+        this.rainLines.visible = true;
+        this.rainMat.color.set(isHolidaySnow ? '#e0f2fe' : isNewYearsConfetti ? '#fde68a' : '#fca5a5');
+        this.rainMat.opacity = 0.38;
+      }
       this.panicRimMesh.visible = true;
       this.panicRimMat.color.set('#ff4d6a');
     }
