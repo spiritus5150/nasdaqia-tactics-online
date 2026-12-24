@@ -27,6 +27,39 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
+  "high_ground_overrides": {
+    "14,15": "hg_office",
+    "9,8": "hg_office"
+  },
+  "hazard_overrides": {
+    "20,11": "hazard_server_vent",
+    "20,12": "hazard_server_vent",
+    "3,11": "hazard_server_vent",
+    "3,12": "hazard_server_vent"
+  },
+  "custom_assets": {
+    "road": "ws_road_avenue",
+    "wall": "ws_wall_bank_block",
+    "rubble": "ws_cover_taxi_barricade",
+    "perimeter_hero": "ws_prop_charging_bull",
+    "plain": "ws_floor_sidewalk"
+  },
+  "tile_asset_overrides": {
+    "11,14": "ws_cover_lamp_planter",
+    "11,20": "ws_cover_lamp_planter",
+    "11,3": "ws_cover_lamp_planter",
+    "11,8": "ws_statue_bull",
+    "12,15": "ws_statue_bull",
+    "12,20": "ws_cover_lamp_planter",
+    "12,3": "ws_cover_lamp_planter",
+    "12,9": "ws_cover_lamp_planter",
+    "15,12": "ws_statue_obelisk",
+    "15,19": "ws_statue_obelisk",
+    "2,4": "ws_statue_subway_kiosk",
+    "21,19": "ws_statue_subway_kiosk",
+    "8,11": "ws_statue_obelisk",
+    "8,4": "ws_statue_obelisk"
+  },
   "tactical_identity": "Grand avenue corridor lined with granite facades and East/West Harbour canals crossed by double-wide avenue bridges flanking the central trading pit.",
   "exchange_points": [
     {
@@ -55,44 +88,44 @@
     {
       "id": "XP_NW",
       "name": "NW Exchange",
-      "flank": 0,
+      "flank": 1,
       "tiles": [
         [
-          3,
-          7
+          8,
+          6
         ]
       ]
     },
     {
       "id": "XP_NE",
       "name": "NE Exchange",
-      "flank": 2,
+      "flank": 1,
       "tiles": [
         [
-          20,
-          7
+          15,
+          6
         ]
       ]
     },
     {
       "id": "XP_SW",
       "name": "SW Exchange",
-      "flank": 0,
+      "flank": 1,
       "tiles": [
         [
-          3,
-          16
+          8,
+          17
         ]
       ]
     },
     {
       "id": "XP_SE",
       "name": "SE Exchange",
-      "flank": 2,
+      "flank": 1,
       "tiles": [
         [
-          20,
-          16
+          15,
+          17
         ]
       ]
     }
@@ -119,26 +152,26 @@
   "ascii_grid": [
     "........................",
     "........................",
-    "........................",
-    "...==......==......==...",
-    "...==......==......==...",
-    "...==.GG...==......==...",
+    "..=.......====.......=..",
+    "..=.####..=RR=..####.=..",
+    "..#.#####R====R.####.=..",
     "..====================..",
-    ".!.$=.^....==^.....=$...",
-    "RRR==...RR.==.RR...==...",
-    ".RR==...RR.==.RR.RR==...",
-    "...==.!..!.==!..!RR==...",
-    "~~~BB~~~...$$...~~~BB~~~",
-    "~~~BB~~~...$$...~~~BB~~~",
-    "...==RR!..!==.!..!.==...",
-    "...==RR.RR.==.RR...==RR.",
-    "...==...RR.==.RR...==RRR",
-    "...$=.....^==....^.=$.!.",
+    "..======$======$======..",
+    "..=R.....R====R.....R=..",
+    "..=.####.^=#==..####.=..",
+    "..=.####R.==R=.R####.=..",
+    "..=R####..====..####R=..",
+    "..=!....#.=$$=......!=..",
+    "..=!......=$$=.#....!=..",
+    "..=R####..====..####R=..",
+    "..=.####R.=R==.R####.=..",
+    "..=.####..==#=^.####.=..",
+    "..=R.....R====R.....R=..",
+    "..======$======$======..",
     "..====================..",
-    "...==......==...GG.==...",
-    "...==......==......==...",
-    "...==......==......==...",
-    "........................",
+    "..=.####.R====R#####.#..",
+    "..=.####..=RR=..####.=..",
+    "..=.......====.......=..",
     "........................",
     "........................"
   ]

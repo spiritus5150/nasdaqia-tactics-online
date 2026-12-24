@@ -27,6 +27,28 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
+  "high_ground_overrides": {
+    "10,11": "hg_datacenter",
+    "5,4": "hg_datacenter"
+  },
+  "hazard_overrides": {
+    "10,4": "hazard_cable_pit",
+    "11,10": "hazard_cable_pit",
+    "11,5": "hazard_server_vent",
+    "11,9": "hazard_server_vent",
+    "4,10": "hazard_server_vent",
+    "4,5": "hazard_cable_pit",
+    "4,6": "hazard_server_vent",
+    "5,11": "hazard_cable_pit"
+  },
+  "custom_assets": {
+    "road": "dc_grate_coolant",
+    "bridge": "dc_bridge_led",
+    "perimeter_hero": "dc_prop_cooling_tower",
+    "plain": "dc_floor_raised",
+    "wall": "dc_wall_server_rack",
+    "grove": "dc_cover_rack_pod"
+  },
   "tactical_identity": "Cryo-cooled central canal with symmetrical edge intake bays and four 2-tile-wide steel crossings framing the Center Exchange island.",
   "exchange_points": [
     {
@@ -59,7 +81,7 @@
       "tiles": [
         [
           3,
-          4
+          3
         ]
       ]
     },
@@ -69,8 +91,8 @@
       "flank": 2,
       "tiles": [
         [
-          14,
-          4
+          12,
+          3
         ]
       ]
     },
@@ -80,8 +102,8 @@
       "flank": 0,
       "tiles": [
         [
-          1,
-          11
+          3,
+          12
         ]
       ]
     },
@@ -92,7 +114,7 @@
       "tiles": [
         [
           12,
-          11
+          12
         ]
       ]
     }
@@ -116,21 +138,21 @@
     ]
   },
   "ascii_grid": [
-    "................",
-    "................",
-    "................",
-    "..=....==.......",
-    "..=$.^.==.....$.",
-    "G.=.G.R==R......",
-    "~.=..!.==.!.!...",
-    "~BB~~~B$$B~~~BB~",
-    "~BB~~~B$$B~~~BB~",
-    "...!.!.==.!..=.~",
-    "......R==R.G.=.G",
-    ".$.....==.^.$=..",
-    ".......==....=..",
-    "................",
-    "................",
-    "................"
+    "GG............GG",
+    "G..............G",
+    "..============..",
+    ".#=$R..==..R$=#.",
+    "G.=..^.==.!..=.G",
+    "G#=R!.R==R.!.=.G",
+    "..=.!.~BB~...=..",
+    "~~BB~~~$$~~~BB~~",
+    "~~BB~~~$$~~~BB~~",
+    "..=...~BB~.!.=..",
+    "G.=.!.R==R.!R=#G",
+    "G.=..!.==.^..=.G",
+    ".#=$R..==..R$=#.",
+    "..============..",
+    "G..............G",
+    "GG............GG"
   ]
 }

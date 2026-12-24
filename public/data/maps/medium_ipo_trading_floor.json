@@ -27,6 +27,33 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
+  "hazard_overrides": {
+    "10,11": "hazard_server_vent",
+    "10,8": "hazard_server_vent",
+    "13,16": "hazard_server_vent",
+    "13,3": "hazard_server_vent",
+    "4,16": "hazard_server_vent",
+    "4,3": "hazard_server_vent",
+    "7,11": "hazard_server_vent",
+    "7,8": "hazard_server_vent"
+  },
+  "custom_assets": {
+    "plain": "ipo_floor_parquet_v3",
+    "wall": "ipo_wall_booth",
+    "rubble": "ipo_cover_ticker_desk",
+    "road": "ipo_road_gold_lane",
+    "perimeter_hero": "ipo_prop_bell_podium"
+  },
+  "tile_asset_overrides": {
+    "10,13": "ipo_statue_bell_pillar",
+    "10,6": "ipo_statue_bell_pillar",
+    "15,17": "ipo_prop_bell_arch",
+    "15,2": "ipo_prop_bell_arch",
+    "2,17": "ipo_prop_bell_arch",
+    "2,2": "ipo_prop_bell_arch",
+    "7,13": "ipo_statue_bell_pillar",
+    "7,6": "ipo_statue_bell_pillar"
+  },
   "tactical_identity": "Ranked tournament flagship. Balanced 3-lane architecture with cross-flank trading concourses, twin marble reflecting canals crossed by 2-tile-wide bridges, and two Analyst Podiums overlooking Center.",
   "exchange_points": [
     {
@@ -58,8 +85,8 @@
       "flank": 0,
       "tiles": [
         [
-          3,
-          6
+          5,
+          5
         ]
       ]
     },
@@ -69,8 +96,8 @@
       "flank": 2,
       "tiles": [
         [
-          14,
-          6
+          12,
+          5
         ]
       ]
     },
@@ -80,8 +107,8 @@
       "flank": 0,
       "tiles": [
         [
-          3,
-          13
+          5,
+          14
         ]
       ]
     },
@@ -91,8 +118,8 @@
       "flank": 2,
       "tiles": [
         [
-          14,
-          13
+          12,
+          14
         ]
       ]
     }
@@ -118,22 +145,22 @@
   "ascii_grid": [
     "..................",
     "..................",
-    "..................",
-    "....=...==...=....",
-    "..G.=...==...=....",
-    "....==========....",
-    ".GG$=..^.....=$...",
-    ".GG.=.R....R.=.GG.",
-    "...!=!R....R!=.GG.",
-    "~~~BB~..$$..~BB~~~",
-    "~~~BB~..$$..~BB~~~",
-    ".GG.=!R....R!=!...",
-    ".GG.=.R....R.=.GG.",
-    "...$=.....^..=$GG.",
-    "....==========....",
-    "....=...==...=.G..",
-    "....=...==...=....",
-    "..................",
+    "..R============R..",
+    ".=..!.#.==.#.!..=.",
+    ".=.#R.R.==.R.R#.=.",
+    ".=.#.$.R==R.$.#.=.",
+    ".=..R#.#==#.#R..=.",
+    ".=.RR.#.==.#.RR.=.",
+    ".=.#.RR!==!RR.#.=.",
+    ".=======$$=======.",
+    ".=======$$=======.",
+    ".=.#.RR!==!RR.#.=.",
+    ".=.RR.#.==.#.RR.=.",
+    ".=..R#.#==#.#R..=.",
+    ".=.#.$.R==R.$.#.=.",
+    ".=.#R.R.==.R.R#.=.",
+    ".=..!.#.==.#.!..=.",
+    "..R============R..",
     "..................",
     ".................."
   ]

@@ -27,6 +27,24 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
+  "high_ground_overrides": {
+    "11,12": "hg_office",
+    "6,7": "hg_office"
+  },
+  "custom_assets": {
+    "wall": "ac_wall_canyon_cliff_v3",
+    "rubble": "ac_cover_marble_pillars",
+    "bridge": "ac_bridge_gorge",
+    "perimeter_hero": "ac_prop_courthouse_facade",
+    "plain": "ac_floor_sandstone",
+    "road": "ac_road_marble_steps"
+  },
+  "tile_asset_overrides": {
+    "10,7": "ac_statue_gavel_scales",
+    "12,15": "ac_statue_gavel_scales",
+    "5,4": "ac_statue_gavel_scales",
+    "7,12": "ac_statue_gavel_scales"
+  },
   "tactical_identity": "Diagonal civic canal slicing cleanly from edge to edge through neoclassical slate lanes, crossed by wide steel spans and flanked by Litigation zones.",
   "exchange_points": [
     {
@@ -58,8 +76,8 @@
       "flank": 0,
       "tiles": [
         [
-          3,
-          5
+          2,
+          3
         ]
       ]
     },
@@ -70,7 +88,7 @@
       "tiles": [
         [
           14,
-          5
+          6
         ]
       ]
     },
@@ -81,7 +99,7 @@
       "tiles": [
         [
           3,
-          14
+          13
         ]
       ]
     },
@@ -91,8 +109,8 @@
       "flank": 2,
       "tiles": [
         [
-          14,
-          14
+          15,
+          16
         ]
       ]
     }
@@ -116,26 +134,25 @@
     ]
   },
   "ascii_grid": [
-    "..................",
-    "..................",
-    "..................",
-    "..................",
-    "R.=............=..",
-    ".G=$...=..=...$=..",
-    "GG=...!=.R^..!.=..",
-    "..=....=..=...~BB~",
-    "..=...!=..=.~~~=!~",
-    "..=.R..=$$BB~..=..",
-    "..=..~BB$$=..R.=..",
-    "~!=~~~.=..=!...=..",
-    "~BB~...=..=....=..",
-    "..=.!..^R.=!...=GG",
-    "..=$...=..=...$=G.",
-    "..=............=.R",
-    "..................",
-    "..................",
-    "..................",
-    ".................."
-  ],
-  "symmetry_note": "Generated directly from the Spec's exact coordinate prose for strict 180-deg rotational symmetry (resolving ASCII spacing drift in the Doc)."
+    "GG..............GG",
+    "G................G",
+    "....R.............",
+    "..$....R=...R.....",
+    ".R=.##..=.R..#.=..",
+    "#.=.##.R=...##.=.#",
+    "#.=.###.=..###$..#",
+    "#R=.##^...#.##R=.#",
+    "#.=.###~BB~###.=.#",
+    "~~BB~~~~$$~~~~BB~~",
+    "~~BB~~~~$$~~~~BB~~",
+    "#.=.###~BB~###.=.#",
+    "#.=R##.#...^##.=R#",
+    "#..$###..=.###.=.#",
+    "#.=.##...=R.##.=.#",
+    "..=.#..R.=..##.=R.",
+    ".....R...=R....$..",
+    ".............R....",
+    "G................G",
+    "GG..............GG"
+  ]
 }

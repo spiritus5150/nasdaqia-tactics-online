@@ -27,6 +27,36 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
+  "high_ground_overrides": {
+    "10,5": "hg_office",
+    "5,10": "hg_office"
+  },
+  "hazard_overrides": {
+    "10,11": "hazard_cable_pit",
+    "10,4": "hazard_server_vent",
+    "10,6": "hazard_server_vent",
+    "10,9": "hazard_cable_pit",
+    "5,11": "hazard_server_vent",
+    "5,4": "hazard_cable_pit",
+    "5,6": "hazard_cable_pit",
+    "5,9": "hazard_server_vent"
+  },
+  "custom_assets": {
+    "grove": "ss_grove_palm_planter",
+    "road": "ss_road_crosswalk",
+    "perimeter_hero": "ss_prop_strip_sign",
+    "plain": "ss_floor_sidewalk"
+  },
+  "tile_asset_overrides": {
+    "1,7": "ss_cover_bus_stop",
+    "1,8": "ss_prop_neon_billboard",
+    "11,13": "ss_prop_neon_billboard",
+    "11,2": "ss_prop_neon_billboard",
+    "14,7": "ss_prop_neon_billboard",
+    "14,8": "ss_cover_bus_stop",
+    "4,13": "ss_prop_neon_billboard",
+    "4,2": "ss_prop_neon_billboard"
+  },
   "tactical_identity": "Sunlit campus boulevard bisected by twin West/East cooling creeks with 2-tile-wide fiber bridges flanking the open Center Exchange.",
   "exchange_points": [
     {
@@ -58,8 +88,8 @@
       "flank": 0,
       "tiles": [
         [
-          3,
-          5
+          4,
+          3
         ]
       ]
     },
@@ -69,8 +99,8 @@
       "flank": 2,
       "tiles": [
         [
-          14,
-          5
+          11,
+          3
         ]
       ]
     },
@@ -80,8 +110,8 @@
       "flank": 0,
       "tiles": [
         [
-          1,
-          10
+          4,
+          12
         ]
       ]
     },
@@ -91,8 +121,8 @@
       "flank": 2,
       "tiles": [
         [
-          12,
-          10
+          11,
+          12
         ]
       ]
     }
@@ -117,22 +147,21 @@
     ]
   },
   "ascii_grid": [
-    "................",
-    "................",
-    ".......==.......",
-    "...G...==..G....",
-    ".GG....==...GG..",
-    ".GG$.RR==.....$.",
-    "!....!.==.R!....",
-    "~~BB~..$$..~BB~~",
-    "~~BB~..$$..~BB~~",
-    "....!R.==.!....!",
-    ".$.....==RR.$GG.",
-    "..GG...==....GG.",
-    "....G..==...G...",
-    ".......==.......",
-    "................",
-    "................"
-  ],
-  "symmetry_note": "Row 4 East Grove aligned to (12..13, 4..5) to match prose and exact 180-deg rotational symmetry."
+    "GGG.............",
+    "GGG.............",
+    "GG.=R======R=...",
+    "...=$R.==.R$=...",
+    "GG.=.!.==.!.=...",
+    "GG.=R.R==R^.=...",
+    "GG.=.!.==.!R=...",
+    "GR.====$$====.R.",
+    ".R.====$$====.RG",
+    "...=R!.==.!.=.GG",
+    "...=.^R==R.R=.GG",
+    "...=.!.==.!.=.GG",
+    "...=$R.==.R$=...",
+    "...=R======R=.GG",
+    ".............GGG",
+    ".............GGG"
+  ]
 }

@@ -27,6 +27,29 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
+  "high_ground_overrides": {
+    "15,7": "hg_datacenter",
+    "8,16": "hg_datacenter"
+  },
+  "custom_assets": {
+    "plain": "mp_floor_obsidian_grid",
+    "road": "mp_road_neon_strip",
+    "rubble": "mp_cover_holo_kiosk",
+    "river": "mp_river_data_stream",
+    "bridge": "mp_bridge_hardlight",
+    "perimeter_hero": "mp_prop_holo_arch",
+    "grove": "mp_grove_neon_tree"
+  },
+  "tile_asset_overrides": {
+    "11,5": "mp_statue_voxel_avatar",
+    "12,18": "mp_statue_voxel_avatar",
+    "18,20": "mp_statue_cyber_monolith",
+    "18,3": "mp_statue_cyber_monolith",
+    "19,12": "mp_statue_voxel_avatar",
+    "4,11": "mp_statue_voxel_avatar",
+    "5,20": "mp_statue_cyber_monolith",
+    "5,3": "mp_statue_cyber_monolith"
+  },
   "tactical_identity": "Continuous Outer Ring Road framing a central plaza encircled by a neon coolant moat ring, four double-wide bridges, NW/SE corner reservoirs, and VR Stage Podiums.",
   "exchange_points": [
     {
@@ -58,7 +81,7 @@
       "flank": 0,
       "tiles": [
         [
-          4,
+          6,
           6
         ]
       ]
@@ -69,7 +92,7 @@
       "flank": 2,
       "tiles": [
         [
-          19,
+          17,
           6
         ]
       ]
@@ -80,7 +103,7 @@
       "flank": 0,
       "tiles": [
         [
-          4,
+          6,
           17
         ]
       ]
@@ -91,7 +114,7 @@
       "flank": 2,
       "tiles": [
         [
-          19,
+          17,
           17
         ]
       ]
@@ -118,28 +141,28 @@
   },
   "ascii_grid": [
     "........................",
-    "........................",
-    "........................",
-    "........................",
-    "..====================..",
-    "~~=....R...==........=..",
-    "~~=.$.!....!.......$.=..",
-    "..=.....GGG..RRR.....=..",
-    "..=...R..^.......G...=..",
-    "..=...R.!......!.G...=..",
-    "..=...R!.........G...=..",
-    "~~BB~~~~BB~$$~BB~~~~BB~~",
-    "~~BB~~~~BB~$$~BB~~~~BB~~",
-    "..=...G.........!R...=..",
-    "..=...G.!......!.R...=..",
-    "..=...G.......^..R...=..",
-    "..=.....RRR..GGG.....=..",
-    "..=.$.......!....!.$.=~~",
-    "..=........==...R....=~~",
-    "..====================..",
-    "........................",
-    "........................",
-    "........................",
+    ".GG..................GG.",
+    ".G....................G.",
+    ".....#.....==.....#.....",
+    "..G.=.....====.....=.G..",
+    "..G..=..R=!#=!=R..=..G..",
+    "......$.=..==..=.$......",
+    ".......=.R.==.R^=.......",
+    "..G...=~~..==..~~=......",
+    "..G..=..~~~BB~~~..=.....",
+    "....=..R.~====~.R..=....",
+    "...=#===BB=$$=BB=====...",
+    "...=====BB=$$=BB===#=...",
+    "....=..R.~====~.R..=....",
+    ".....=..~~~BB~~~..=..G..",
+    "......=~~..==..~~=...G..",
+    ".......=^R.==.R.=.......",
+    "......$.=..==..=.$......",
+    "..G..=..R=!=#!=R..=..G..",
+    "..G.=.....====.....=.G..",
+    ".....#.....==.....#.....",
+    ".G....................G.",
+    ".GG..................GG.",
     "........................"
   ]
 }

@@ -17,6 +17,29 @@ import { assetUrl } from '../core/dataLoader';
 
 type Disposable = { dispose: () => void };
 
+export type MasterV3HeroId =
+  | 'dc_prop_cooling_tower'
+  | 'gs_prop_garage_bay'
+  | 'ss_prop_strip_sign'
+  | 'ac_prop_courthouse_facade'
+  | 'cc_prop_clock_tower'
+  | 'ipo_prop_bell_podium'
+  | 'ff_prop_foundry_chimney'
+  | 'mp_prop_holo_arch'
+  | 'ws_prop_charging_bull';
+
+const MASTER_V3_HERO_IDS: ReadonlySet<string> = new Set<MasterV3HeroId>([
+  'dc_prop_cooling_tower',
+  'gs_prop_garage_bay',
+  'ss_prop_strip_sign',
+  'ac_prop_courthouse_facade',
+  'cc_prop_clock_tower',
+  'ipo_prop_bell_podium',
+  'ff_prop_foundry_chimney',
+  'mp_prop_holo_arch',
+  'ws_prop_charging_bull',
+]);
+
 export type BlenderPerimeterAssetId =
   | 'prop_hq_tower_a'
   | 'prop_hq_tower_b'
@@ -40,7 +63,8 @@ export type BlenderPerimeterAssetId =
   | 'np_prop_igloo_vault'
   | 'np_prop_north_pole_sign'
   | 'np_prop_sleigh_dock'
-  | 'np_prop_snowman_trader';
+  | 'np_prop_snowman_trader'
+  | MasterV3HeroId;
 
 interface BlenderPropSpec {
   /** Normalized top opaque Y in 512x512 iso_25d cutout (0 = top) */
@@ -190,6 +214,15 @@ const BLENDER_PERIMETER_SPECS: Readonly<Record<BlenderPerimeterAssetId, BlenderP
     shadowRx: 0.22,
     shadowRz: 0.18,
   },
+  ac_prop_courthouse_facade: { topY: 60 / 512, bottomY: 385 / 512, anchorY: 0.6123, shadowRx: 0.306, shadowRz: 0.223 },
+  cc_prop_clock_tower: { topY: 0, bottomY: 397 / 512, anchorY: 0.6048, shadowRx: 0.345, shadowRz: 0.251 },
+  dc_prop_cooling_tower: { topY: 73 / 512, bottomY: 396 / 512, anchorY: 0.6346, shadowRx: 0.345, shadowRz: 0.251 },
+  ff_prop_foundry_chimney: { topY: 64 / 512, bottomY: 397 / 512, anchorY: 0.6323, shadowRx: 0.345, shadowRz: 0.251 },
+  gs_prop_garage_bay: { topY: 66 / 512, bottomY: 399 / 512, anchorY: 0.6362, shadowRx: 0.352, shadowRz: 0.256 },
+  ipo_prop_bell_podium: { topY: 75 / 512, bottomY: 382 / 512, anchorY: 0.6142, shadowRx: 0.296, shadowRz: 0.215 },
+  mp_prop_holo_arch: { topY: 61 / 512, bottomY: 376 / 512, anchorY: 0.599, shadowRx: 0.273, shadowRz: 0.199 },
+  ss_prop_strip_sign: { topY: 85 / 512, bottomY: 371 / 512, anchorY: 0.6017, shadowRx: 0.256, shadowRz: 0.186 },
+  ws_prop_charging_bull: { topY: 169 / 512, bottomY: 370 / 512, anchorY: 0.6363, shadowRx: 0.261, shadowRz: 0.19 },
 };
 
 interface BlenderPropVisual {
@@ -661,8 +694,9 @@ export class PropsBuilder {
     const cached = this.perimeterTexCache.get(cacheKey);
     if (cached) return cached;
 
+    const relDir = MASTER_V3_HERO_IDS.has(assetId) ? 'assets/tiles/master_v3' : 'assets/perimeter';
     const tex = this.texLoader.load(
-      assetUrl(`assets/perimeter/${view}/${assetId}.webp`),
+      assetUrl(`${relDir}/${view}/${assetId}.webp`),
       (loaded) => {
         if (this.disposed) {
           loaded.dispose();
@@ -1331,9 +1365,7 @@ export class PropsBuilder {
     // North Cryo-UPS Power Consoles flanking the central server rack row
     this.addBlenderProp({ assetId: 'prop_ev_charger', x: -halfW * 0.64, z: -halfD - 1.68, size: 2.15, isNight, flipX: true, dayTint: dt, nightTint: nt });
     this.addBlenderProp({ assetId: 'prop_ev_charger', x: halfW * 0.64, z: -halfD - 1.68, size: 2.15, isNight, dayTint: dt, nightTint: nt });
-    // Outer West & East Cryo-UPS Bays, Safety Barriers & Worklights (cleanly outside blue coolant pipes!)
-    this.addBlenderProp({ assetId: 'prop_ev_charger', x: -halfW - 1.9, z: -2.4, size: 2.1, isNight, flipX: true, dayTint: dt, nightTint: nt });
-    this.addBlenderProp({ assetId: 'prop_ev_charger', x: halfW + 1.9, z: -2.4, size: 2.1, isNight, dayTint: dt, nightTint: nt });
+    // Outer West & East Safety Barriers & Worklights (side bay at z=-3.0 reserved for dc_prop_cooling_tower hero!)
     this.addBlenderProp({ assetId: 'prop_streetlight', x: -halfW - 1.85, z: 0.4, size: 2.55, isNight, dayTint: dt, nightTint: nt });
     this.addBlenderProp({ assetId: 'prop_streetlight', x: halfW + 1.85, z: 0.4, size: 2.55, isNight, flipX: true, dayTint: dt, nightTint: nt });
     this.addBlenderProp({ assetId: 'prop_retaining_wall', x: -halfW - 1.9, z: 3.0, size: 2.0, isNight, dayTint: dt, nightTint: nt });
@@ -1881,9 +1913,7 @@ export class PropsBuilder {
     // Monumental NW & NE Regulatory HQ Monoliths towering behind the marble colonnade
     this.addBlenderProp({ assetId: 'prop_hq_tower_a', x: -halfW - 1.38, z: -halfD - 1.82, size: 5.85, isNight, dayTint: dt, nightTint: nt });
     this.addBlenderProp({ assetId: 'prop_hq_tower_b', x: halfW + 1.38, z: -halfD - 1.82, size: 5.65, isNight, flipX: true, dayTint: dt, nightTint: nt });
-    // Canyon Retaining Balustrades, Regulatory Notice Pylons & Tall Courthouse Lamps
-    this.addBlenderProp({ assetId: 'prop_retaining_wall', x: -halfW - 1.78, z: -4.8, size: 2.15, isNight, dayTint: dt, nightTint: nt });
-    this.addBlenderProp({ assetId: 'prop_retaining_wall', x: halfW + 1.78, z: -4.8, size: 2.15, isNight, flipX: true, dayTint: dt, nightTint: nt });
+    // Canyon Retaining Balustrades, Regulatory Notice Pylons & Tall Courthouse Lamps (mid-upper bay z=-4.9 reserved for ac_prop_courthouse_facade hero!)
     this.addBlenderProp({ assetId: 'prop_ticker_pylon', x: -halfW - 1.82, z: -0.2, size: 2.85, isNight, flipX: true, dayTint: dt, nightTint: nt });
     this.addBlenderProp({ assetId: 'prop_ticker_pylon', x: halfW + 1.82, z: -0.2, size: 2.85, isNight, dayTint: dt, nightTint: nt });
     this.addBlenderProp({ assetId: 'prop_retaining_wall', x: -halfW - 1.78, z: 4.4, size: 2.1, isNight, dayTint: dt, nightTint: nt });
@@ -2255,8 +2285,7 @@ export class PropsBuilder {
     for (const x of [-4.8, 0, 4.8]) {
       addEuvTower(x, -halfD - 1.65, 2.35 + (Math.abs(x) < 1 ? 0.55 : 0));
     }
-    addEuvTower(-halfW - 2.1, -halfD * 0.48, 2.15);
-    addEuvTower(halfW + 2.1, -halfD * 0.48, 2.15);
+    // Side bays (z=-5.6) reserved for Master v3.0 ff_prop_foundry_chimney hero stacks
 
     // Gliding overhead miniature wafer-transport monorail pods along inner side rims!
     const railMat = this.makeStdMat('#64748b', { roughness: 0.32, metalness: 0.78 });
@@ -2606,6 +2635,9 @@ export class PropsBuilder {
           barTop.rotation.y = bx < 0 ? 0.12 : -0.12;
           this.group.add(barTop);
         }
+        // Master v3.0 perimeter hero: Silicon Strip Marquee Sign
+        this.addBlenderProp({ assetId: 'ss_prop_strip_sign', x: -halfW - 1.75, z: 2.6, size: 2.75, isNight, yBase, nightTint: '#9fb4cf' });
+        this.addBlenderProp({ assetId: 'ss_prop_strip_sign', x: halfW + 1.75, z: 2.6, size: 2.75, isNight, yBase, flipX: true, nightTint: '#9fb4cf' });
         break;
       }
 
@@ -2622,6 +2654,9 @@ export class PropsBuilder {
           this.group.add(ring);
           this.ringPulses.push({ mesh: ring, baseY: 0.35, span: 1.75, phase: cx * 0.25 + 0.5, speed: 0.45 });
         }
+        // Master v3.0 perimeter hero: Twin UPS Cooling Towers
+        this.addBlenderProp({ assetId: 'dc_prop_cooling_tower', x: -halfW - 2.0, z: -3.0, size: 2.9, isNight, yBase, nightTint: '#8ba8c7' });
+        this.addBlenderProp({ assetId: 'dc_prop_cooling_tower', x: halfW + 2.0, z: -3.0, size: 2.9, isNight, yBase, flipX: true, nightTint: '#8ba8c7' });
         break;
       }
 
@@ -2657,6 +2692,9 @@ export class PropsBuilder {
         board.position.set(0, 1.95, 0);
         gantry.add(board);
         this.group.add(gantry);
+        // Master v3.0 perimeter hero: Open-Door Garage Bay + Cart
+        this.addBlenderProp({ assetId: 'gs_prop_garage_bay', x: -halfW + 1.6, z: -halfD - 1.75, size: 2.9, isNight, yBase, nightTint: '#9fb0c7' });
+        this.addBlenderProp({ assetId: 'gs_prop_garage_bay', x: halfW - 1.6, z: -halfD - 1.75, size: 2.9, isNight, yBase, flipX: true, nightTint: '#9fb0c7' });
         break;
       }
 
@@ -2669,6 +2707,9 @@ export class PropsBuilder {
         const arch = new THREE.Mesh(archGeo, archMat);
         arch.position.set(0, 1.05, -halfD - 1.65);
         this.group.add(arch);
+        // Master v3.0 perimeter hero: IPO Opening Bell Podium
+        this.addBlenderProp({ assetId: 'ipo_prop_bell_podium', x: -halfW - 1.85, z: -2.2, size: 2.85, isNight, yBase, nightTint: '#c2b99e' });
+        this.addBlenderProp({ assetId: 'ipo_prop_bell_podium', x: halfW + 1.85, z: -2.2, size: 2.85, isNight, yBase, flipX: true, nightTint: '#c2b99e' });
         break;
       }
 
@@ -2699,6 +2740,9 @@ export class PropsBuilder {
           rotSpeedX: 0,
           phase: 0.3,
         });
+        // Master v3.0 perimeter hero: Courthouse Facade + Scales
+        this.addBlenderProp({ assetId: 'ac_prop_courthouse_facade', x: -halfW - 1.75, z: -4.9, size: 2.95, isNight, yBase, nightTint: '#b0aba0' });
+        this.addBlenderProp({ assetId: 'ac_prop_courthouse_facade', x: halfW + 1.75, z: -4.9, size: 2.95, isNight, yBase, flipX: true, nightTint: '#b0aba0' });
         break;
       }
 
@@ -2729,6 +2773,9 @@ export class PropsBuilder {
           }
           this.group.add(dGrp);
         }
+        // Master v3.0 perimeter hero: Red-Brick Clock Tower
+        this.addBlenderProp({ assetId: 'cc_prop_clock_tower', x: -halfW - 1.85, z: -4.2, size: 3.45, isNight, yBase: -0.12, nightTint: '#9fb8ba' });
+        this.addBlenderProp({ assetId: 'cc_prop_clock_tower', x: halfW + 1.85, z: -4.2, size: 3.45, isNight, yBase: -0.12, flipX: true, nightTint: '#9fb8ba' });
         break;
       }
 
@@ -2742,6 +2789,9 @@ export class PropsBuilder {
         );
         bullHalo.position.set(0, 1.25, -halfD - 1.75);
         this.group.add(bullHalo);
+        // Master v3.0 perimeter hero: Bronze Charging Bull
+        this.addBlenderProp({ assetId: 'ws_prop_charging_bull', x: -halfW * 0.45, z: -halfD - 2.05, size: 2.9, isNight, yBase, nightTint: '#c2b99e' });
+        this.addBlenderProp({ assetId: 'ws_prop_charging_bull', x: halfW * 0.45, z: -halfD - 2.05, size: 2.9, isNight, yBase, flipX: true, nightTint: '#c2b99e' });
         break;
       }
 
@@ -2756,6 +2806,9 @@ export class PropsBuilder {
           col.position.set(lx, 1.45, -halfD - 1.85);
           this.group.add(col);
         }
+        // Master v3.0 perimeter hero: Cleanroom Exhaust Stacks
+        this.addBlenderProp({ assetId: 'ff_prop_foundry_chimney', x: -halfW - 2.18, z: -5.6, size: 3.45, isNight, yBase, nightTint: '#9fb0ba' });
+        this.addBlenderProp({ assetId: 'ff_prop_foundry_chimney', x: halfW + 2.18, z: -5.6, size: 3.45, isNight, yBase, flipX: true, nightTint: '#9fb0ba' });
         break;
       }
 
@@ -2791,6 +2844,9 @@ export class PropsBuilder {
             phase: cx > 0 ? 1.5 : 0.2,
           });
         }
+        // Master v3.0 perimeter hero: Neon Portal Arch
+        this.addBlenderProp({ assetId: 'mp_prop_holo_arch', x: -halfW - 2.05, z: 0, size: 3.3, isNight, yBase: -0.08, nightTint: '#b0a8d8' });
+        this.addBlenderProp({ assetId: 'mp_prop_holo_arch', x: halfW + 2.05, z: 0, size: 3.3, isNight, yBase: -0.08, flipX: true, nightTint: '#b0a8d8' });
         break;
       }
 

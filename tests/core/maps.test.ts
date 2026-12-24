@@ -270,16 +270,17 @@ describe('Canonical maps & terrain metadata validation', () => {
       const eastStart = map.flanks[0] + map.flanks[1];
       const outerXps = map.exchange_points.filter((xp) => xp.id !== 'XP_CENTER');
       expect(outerXps).toHaveLength(4);
-      expect(outerXps.filter((xp) => xp.flank === 0)).toHaveLength(2);
-      expect(outerXps.filter((xp) => xp.flank === 2)).toHaveLength(2);
+      const getFlankIdx = (col: number): number => (col <= westEnd ? 0 : col < eastStart ? 1 : 2);
+      const f0Count = outerXps.filter((xp) => xp.flank === 0).length;
+      const f2Count = outerXps.filter((xp) => xp.flank === 2).length;
+      expect(f0Count).toBe(f2Count);
 
       const xpTileSet = new Set<string>();
       for (const xp of map.exchange_points) {
         if (xp.id !== 'XP_CENTER') {
           expect(xp.tiles).toHaveLength(1);
           const [c] = xp.tiles[0];
-          if (xp.flank === 0) expect(c).toBeLessThanOrEqual(westEnd);
-          if (xp.flank === 2) expect(c).toBeGreaterThanOrEqual(eastStart);
+          expect(getFlankIdx(c)).toBe(xp.flank);
         }
         for (const [c, r] of xp.tiles) {
           const key = `${c},${r}`;

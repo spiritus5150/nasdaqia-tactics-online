@@ -27,6 +27,7 @@ import {
   getTileAmbientFx,
   type ResolvedBoardAtmosphere,
 } from './boardAtmosphere.js';
+import { MASTER_V3_ASSETS } from './masterV3Assets';
 import {
   RENDER_TEAM_COLORS,
   STANDEE_BASE_COLORS,
@@ -882,6 +883,14 @@ export class TerrainBuilder {
     } else if (/^assets\/tiles\/north_pole\/topdown\/(?:np_|hg_np_).+\.webp$/.test(relPath)) {
       tex.offset.set(2 / 512, 2 / 512);
       tex.repeat.set(508 / 512, 508 / 512);
+    } else {
+      const m = /^assets\/tiles\/master_v3\/topdown\/([^/]+)\.webp$/.exec(relPath);
+      const spec = m ? MASTER_V3_ASSETS[m[1]] : undefined;
+      if (spec && spec.renderLayer === 'ground_flat') {
+        const [x0, y0, x1, y1] = spec.topCrop;
+        tex.offset.set(x0 / 512, (512 - y1) / 512);
+        tex.repeat.set((x1 - x0) / 512, (y1 - y0) / 512);
+      }
     }
     this.textureCache.set(cacheKey, tex);
     return tex;
@@ -1210,8 +1219,34 @@ export class TerrainBuilder {
           : mapTheme?.tileSet === 'north_pole' || biome.mapId === 'large_north_pole'
             ? 'north_pole'
             : 'production';
-    const plainTex = this.resolveTileTexture('plain', tileSet);
-    const roadTexBase = this.resolveTileTexture('road', tileSet);
+    const customAssets = tileSet === 'production' ? map?.def.custom_assets : undefined;
+    const tileAssetOverrides =
+      tileSet === 'production' ? map?.def.tile_asset_overrides : undefined;
+    const customPlainAsset =
+      customAssets?.plain && MASTER_V3_ASSETS[customAssets.plain] ? customAssets.plain : undefined;
+    const customRoadAsset =
+      customAssets?.road && MASTER_V3_ASSETS[customAssets.road] ? customAssets.road : undefined;
+    const customRiverAsset =
+      customAssets?.river && MASTER_V3_ASSETS[customAssets.river] ? customAssets.river : undefined;
+    const customBridgeAsset =
+      customAssets?.bridge && MASTER_V3_ASSETS[customAssets.bridge]
+        ? customAssets.bridge
+        : undefined;
+    const resolveMasterV3Asset = (x: number, y: number, type: TileType): string | null => {
+      if (tileSet !== 'production') return null;
+      const ov = tileAssetOverrides?.[`${x},${y}`];
+      if (ov && MASTER_V3_ASSETS[ov]) return ov;
+      const ca = customAssets?.[type];
+      if (ca && MASTER_V3_ASSETS[ca]) return ca;
+      return null;
+    };
+
+    const plainTex = customPlainAsset
+      ? this.loadBlenderTileTexture(`assets/tiles/master_v3/topdown/${customPlainAsset}.webp`)
+      : this.resolveTileTexture('plain', tileSet);
+    const roadTexBase = customRoadAsset
+      ? this.loadBlenderTileTexture(`assets/tiles/master_v3/topdown/${customRoadAsset}.webp`)
+      : this.resolveTileTexture('road', tileSet);
 
     const rawColorA = isNight
       ? this.liftNightColor(mapTheme?.nightPlainA ?? '#2a3852', 0.22, 1.35)
@@ -1220,8 +1255,11 @@ export class TerrainBuilder {
       ? this.liftNightColor(mapTheme?.nightPlainB ?? '#1f2b42', 0.165, 1.25)
       : mapTheme?.dayPlainB ?? '#bcc4cf';
 
-    const colorA =
-      tileSet === 'christmas'
+    const colorA = customPlainAsset
+      ? isNight
+        ? '#c2d4ea'
+        : '#ffffff'
+      : tileSet === 'christmas'
         ? isNight
           ? '#cadbf0'
           : '#ffffff'
@@ -1236,8 +1274,11 @@ export class TerrainBuilder {
             : isNight
               ? this.tintBlend('#d0dcf0', rawColorA, 0.4)
               : this.tintBlend('#ffffff', rawColorA, 0.32);
-    const colorB =
-      tileSet === 'christmas'
+    const colorB = customPlainAsset
+      ? isNight
+        ? '#b0c4dc'
+        : '#f3f5f8'
+      : tileSet === 'christmas'
         ? isNight
           ? '#b6cae6'
           : '#eaf3fc'
@@ -1262,6 +1303,7 @@ export class TerrainBuilder {
     const rivers: GridPos[] = [];
     const bridges: GridPos[] = [];
     const walls: GridPos[] = [];
+    const masterUprightTiles: Array<{ x: number; y: number; assetId: string }> = [];
     const cablePits: GridPos[] = [];
     const serverVents: GridPos[] = [];
     const litigations: GridPos[] = [];
@@ -1301,15 +1343,29 @@ export class TerrainBuilder {
         } else if (t === 'road') {
           roads.push(pos);
         } else if (t === 'grove') {
-          groves.push(pos);
-          if (tileSet === 'north_pole') {
-            plainA.push(pos);
+          const mv3 = resolveMasterV3Asset(x, y, t);
+          if (mv3 && MASTER_V3_ASSETS[mv3].renderLayer === 'upright_billboard') {
+            masterUprightTiles.push({ x, y, assetId: mv3 });
+            if ((x + y) % 2 === 0) plainA.push(pos);
+            else plainB.push(pos);
+          } else {
+            groves.push(pos);
+            if (tileSet === 'north_pole') {
+              plainA.push(pos);
+            }
           }
         } else if (t === 'rubble') {
           if (!hgEntryMap.has(highGroundKey(x, y))) {
-            rubbles.push(pos);
-            if (tileSet === 'north_pole') {
-              plainA.push(pos);
+            const mv3 = resolveMasterV3Asset(x, y, t);
+            if (mv3 && MASTER_V3_ASSETS[mv3].renderLayer === 'upright_billboard') {
+              masterUprightTiles.push({ x, y, assetId: mv3 });
+              if ((x + y) % 2 === 0) plainA.push(pos);
+              else plainB.push(pos);
+            } else {
+              rubbles.push(pos);
+              if (tileSet === 'north_pole') {
+                plainA.push(pos);
+              }
             }
           }
         } else if (t === 'river') {
@@ -1317,16 +1373,24 @@ export class TerrainBuilder {
         } else if (t === 'bridge') {
           bridges.push(pos);
         } else if (t === 'wall') {
-          walls.push(pos);
+          const mv3 = resolveMasterV3Asset(x, y, t);
+          if (mv3 && MASTER_V3_ASSETS[mv3].renderLayer === 'upright_billboard') {
+            masterUprightTiles.push({ x, y, assetId: mv3 });
+            if ((x + y) % 2 === 0) plainA.push(pos);
+            else plainB.push(pos);
+          } else {
+            walls.push(pos);
+          }
         } else if (t === 'high_ground') {
           const hk = highGroundKey(x, y);
           if (enableV11 && !hgEntryMap.has(hk)) {
             hgEntryMap.set(hk, { x, y, theme: defaultHgTheme, damageState: 'intact' });
           }
-          if (tileSet === 'north_pole') {
+          if (tileSet === 'north_pole' || customPlainAsset) {
             const hgEntry = hgEntryMap.get(hk);
             if (!hgEntry || hgEntry.damageState !== 'collapsed') {
-              plainA.push(pos);
+              if ((x + y) % 2 === 0) plainA.push(pos);
+              else plainB.push(pos);
             }
           }
         } else if (t === 'hazard_cable_pit') {
@@ -1420,8 +1484,8 @@ export class TerrainBuilder {
       makePlainInst(plainB, colorB);
     }
 
-    // Subtle synthwave neon grid overlay for Metaverse Plaza
-    if (biome.cyberGrid) {
+    // Subtle synthwave neon grid overlay for Metaverse Plaza (suppressed when Master v3 obsidian grid tile is active)
+    if (biome.cyberGrid && customPlainAsset !== 'mp_floor_obsidian_grid') {
       const gridPoints: number[] = [];
       const halfW = this.cols / 2;
       const halfD = this.rows / 2;
@@ -1446,9 +1510,9 @@ export class TerrainBuilder {
       this.sharedResources.push(gGeo, gMat);
     }
 
-    // 2. Road tiles (Blender asphalt/snowbank lane texture + subtle directional markings)
+    // 2. Road tiles (Blender asphalt/snowbank/Master v3 texture + subtle directional markings)
     if (roads.length > 0) {
-      this.buildRoadTiles(roads, roadTexBase, isNight, biome, tileSet);
+      this.buildRoadTiles(roads, roadTexBase, isNight, biome, tileSet, customRoadAsset);
     }
 
     // 3. Grove tiles (Blender foliage base + 3D corner planters / holiday ornaments)
@@ -1461,14 +1525,14 @@ export class TerrainBuilder {
       this.buildRubbleTiles(rubbles, isNight, tileSet);
     }
 
-    // 5. River tiles (Blender riverbed / ice floes + translucent animated GLSL ripples)
+    // 5. River tiles (Blender riverbed / ice floes / Master v3 data stream + translucent animated GLSL ripples)
     if (rivers.length > 0) {
-      this.buildRiverTiles(rivers, isNight, biome, tileSet);
+      this.buildRiverTiles(rivers, isNight, biome, tileSet, customRiverAsset);
     }
 
-    // 6. Bridge tiles (Blender bridge deck + guardrails / festive holiday garlands)
+    // 6. Bridge tiles (Blender bridge deck / Master v3 bridge + guardrails / festive holiday garlands)
     if (bridges.length > 0) {
-      this.buildBridgeTiles(bridges, isNight, biome, tileSet);
+      this.buildBridgeTiles(bridges, isNight, biome, tileSet, customBridgeAsset);
     }
 
     // 7. Exchange Points (Blender pad/wreath + owner-colored octagonal rings & holo-beacon)
@@ -1479,10 +1543,15 @@ export class TerrainBuilder {
       this.buildWallTiles(walls, isNight, enableV11, biome, tileSet);
     }
 
+    // 8B. Master v3.0 dual-view upright billboard tiles (trees, walls, landmarks, cover props)
+    if (masterUprightTiles.length > 0) {
+      this.buildMasterV3UprightTiles(masterUprightTiles, isNight);
+    }
+
     // 9. High Ground v2.1 dual-view Blender buildings (intact, cracked, collapsed rubble)
     const hgEntries = Array.from(hgEntryMap.values());
     if (hgEntries.length > 0 && enableV11) {
-      this.buildHighGroundStructures(hgEntries, isNight, biome, tileSet);
+      this.buildHighGroundStructures(hgEntries, isNight, biome, tileSet, Boolean(customPlainAsset));
     }
 
     // 10. Hazards (Blender Cycles hazard tile art + 3D animated sparks/steam/tape/cones/candles)
@@ -1514,7 +1583,8 @@ export class TerrainBuilder {
     roadTexBase: THREE.Texture,
     isNight: boolean,
     biome: MapBiomeStyle,
-    tileSet: 'production' | 'christmas' | 'newyears' | 'north_pole'
+    tileSet: 'production' | 'christmas' | 'newyears' | 'north_pole',
+    customRoadAsset?: string
   ): void {
     const roadSet = new Set(roads.map((r) => `${r.x},${r.y}`));
     const isRoadOrBridge = (x: number, y: number): boolean => {
@@ -1523,8 +1593,11 @@ export class TerrainBuilder {
     };
 
     const baseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.008, 0.16, TILE_SIZE - 0.008);
-    const roadTint =
-      tileSet === 'christmas' || tileSet === 'north_pole'
+    const roadTint = customRoadAsset
+      ? isNight
+        ? '#c8daf0'
+        : '#ffffff'
+      : tileSet === 'christmas' || tileSet === 'north_pole'
         ? isNight
           ? '#d4e4f7'
           : '#ffffff'
@@ -1563,13 +1636,16 @@ export class TerrainBuilder {
       if (tileSet === 'north_pole') {
         const isNorthSouthAvenue = (n || s) && !(e && w);
         dummy.rotation.set(0, isNorthSouthAvenue ? Math.PI / 2 : 0, 0);
+      } else if (customRoadAsset) {
+        const isEastWest = (e || w) && !(n || s);
+        dummy.rotation.set(0, isEastWest ? Math.PI / 2 : 0, 0);
       } else {
         dummy.rotation.set(0, 0, 0);
       }
       dummy.updateMatrix();
       inst.setMatrixAt(idx, dummy.matrix);
 
-      if (tileSet === 'north_pole') {
+      if (tileSet === 'north_pole' || customRoadAsset) {
         return;
       }
 
@@ -2124,16 +2200,23 @@ export class TerrainBuilder {
     rivers: GridPos[],
     isNight: boolean,
     biome: MapBiomeStyle,
-    tileSet: 'production' | 'christmas' | 'newyears' | 'north_pole'
+    tileSet: 'production' | 'christmas' | 'newyears' | 'north_pole',
+    customRiverAsset?: string
   ): void {
     const isXmas = tileSet === 'christmas';
-    const riverTex = this.resolveTileTexture('river', tileSet);
+    const riverTex = customRiverAsset
+      ? this.loadBlenderTileTexture(`assets/tiles/master_v3/topdown/${customRiverAsset}.webp`)
+      : this.resolveTileTexture('river', tileSet);
     // Keep strictly above bodyMesh top (-0.095) and recessed below floor (0.000)
     const RIVER_BED_Y = -0.068;
     const RIVER_WATER_Y = -0.048;
 
     const makeRiverBedGeo = (yTop: number, yBot: number): THREE.PlaneGeometry => {
       const geo = new THREE.PlaneGeometry(TILE_SIZE + 0.008, TILE_SIZE + 0.008);
+      if (customRiverAsset) {
+        geo.rotateX(-Math.PI / 2);
+        return geo;
+      }
       if (tileSet === 'north_pole') {
         // loadBlenderTileTexture already crops outer 2px margin [2..510]; map inner snow-bank crop inside [0..1]
         const uv = geo.attributes.uv as THREE.BufferAttribute;
@@ -2186,7 +2269,7 @@ export class TerrainBuilder {
         uDeepColor: { value: new THREE.Color(biome.riverDeep) },
         uRippleColor: { value: new THREE.Color(biome.riverRipple) },
         uFiberColor: { value: new THREE.Color(biome.riverFiber) },
-        uOpacity: { value: isXmas ? 0.2 : isNight ? 0.22 : 0.17 },
+        uOpacity: { value: customRiverAsset ? 0.12 : isXmas ? 0.2 : isNight ? 0.22 : 0.17 },
         uShimmerSpeed: { value: riverFx ? riverFx.speed : 0 },
         uShimmerOpacity: { value: riverFx ? riverFx.opacity : 0 },
         uShimmerTint: { value: new THREE.Color(shimmerTintHex) },
@@ -2267,8 +2350,11 @@ export class TerrainBuilder {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
       const nWater = isWaterOrBridge(p.x, p.y - 1);
       const sWater = isWaterOrBridge(p.x, p.y + 1);
-      const chosenBedGeo =
-        nWater && sWater
+      const eWater = isWaterOrBridge(p.x + 1, p.y);
+      const wWater = isWaterOrBridge(p.x - 1, p.y);
+      const chosenBedGeo = customRiverAsset
+        ? bedGeoPureWater
+        : nWater && sWater
           ? bedGeoPureWater
           : !nWater && sWater
             ? bedGeoNorthBank
@@ -2278,6 +2364,9 @@ export class TerrainBuilder {
 
       const bed = new THREE.Mesh(chosenBedGeo, bedMat);
       bed.position.set(wx, RIVER_BED_Y, wz);
+      if (customRiverAsset && (Number(eWater) + Number(wWater)) > (Number(nWater) + Number(sWater))) {
+        bed.rotation.y = Math.PI / 2;
+      }
       bed.receiveShadow = true;
       this.terrainGroup.add(bed);
 
@@ -2307,22 +2396,25 @@ export class TerrainBuilder {
     bridges: GridPos[],
     isNight: boolean,
     biome: MapBiomeStyle,
-    tileSet: 'production' | 'christmas' | 'newyears' | 'north_pole'
+    tileSet: 'production' | 'christmas' | 'newyears' | 'north_pole',
+    customBridgeAsset?: string
   ): void {
     const isNorthPole = tileSet === 'north_pole';
     const isXmas = tileSet === 'christmas' || isNorthPole;
-    const bridgeTex = this.resolveTileTexture('bridge', tileSet);
+    const bridgeTex = customBridgeAsset
+      ? this.loadBlenderTileTexture(`assets/tiles/master_v3/topdown/${customBridgeAsset}.webp`)
+      : this.resolveTileTexture('bridge', tileSet);
     const deckGeo = new THREE.BoxGeometry(
-      TILE_SIZE - 0.01,
-      isNorthPole ? 0.044 : 0.036,
-      TILE_SIZE - 0.01
+      customBridgeAsset ? TILE_SIZE - 0.006 : TILE_SIZE - 0.01,
+      isNorthPole || customBridgeAsset ? 0.044 : 0.036,
+      customBridgeAsset ? TILE_SIZE - 0.006 : TILE_SIZE - 0.01
     );
     const deckMat = new THREE.MeshStandardMaterial({
       color: isNight ? '#ccd9ec' : '#ffffff',
       map: bridgeTex,
       transparent: false,
       roughness: 0.34,
-      metalness: isXmas ? 0.32 : 0.56,
+      metalness: isXmas ? 0.32 : customBridgeAsset ? 0.42 : 0.56,
     });
     const railGeoX = new THREE.BoxGeometry(TILE_SIZE, 0.045, 0.055);
     const railGeoZ = new THREE.BoxGeometry(0.055, 0.045, TILE_SIZE);
@@ -2337,7 +2429,7 @@ export class TerrainBuilder {
     });
     const ochreGeoX = new THREE.BoxGeometry(TILE_SIZE - 0.04, 0.022, 0.065);
     const ochreGeoZ = new THREE.BoxGeometry(0.065, 0.022, TILE_SIZE - 0.04);
-    const postGeo = new THREE.BoxGeometry(0.055, 0.24, 0.055);
+    const postGeo = new THREE.BoxGeometry(0.055, customBridgeAsset ? 0.16 : 0.24, 0.055);
     const braceGeo = new THREE.BoxGeometry(0.032, 0.28, 0.032);
     const beaconCapGeo = new THREE.BoxGeometry(0.068, 0.04, 0.068);
     const beaconCapMat = new THREE.MeshBasicMaterial({
@@ -2509,7 +2601,7 @@ export class TerrainBuilder {
       }
 
       const deck = new THREE.Mesh(deckGeo, deckMat);
-      deck.position.set(wx, isNorthPole ? 0.012 : 0.002, wz);
+      deck.position.set(wx, isNorthPole || customBridgeAsset ? 0.012 : 0.002, wz);
       if ((nRiver || sRiver) && !(wRiver || eRiver)) {
         deck.rotation.y = Math.PI / 2;
       }
@@ -2521,7 +2613,7 @@ export class TerrainBuilder {
         if (sRiver) addNorthPoleRailEdge(wx, wz, 'x', 1);
         if (wRiver) addNorthPoleRailEdge(wx, wz, 'z', -1);
         if (eRiver) addNorthPoleRailEdge(wx, wz, 'z', 1);
-      } else {
+      } else if (!customBridgeAsset) {
         if (nRiver) addTrussEdge(wx, wz, 'x', -1);
         if (sRiver) addTrussEdge(wx, wz, 'x', 1);
         if (wRiver) addTrussEdge(wx, wz, 'z', -1);
@@ -2535,6 +2627,13 @@ export class TerrainBuilder {
           post.position.set(bx, 0.16, bz);
           const cap = new THREE.Mesh(npFinialGeo!, beaconCapMat);
           cap.position.set(bx, 0.34, bz);
+          this.terrainGroup.add(post, cap);
+          this.northPoleBridge3dMeshes.push(post, cap);
+        } else if (customBridgeAsset) {
+          const post = new THREE.Mesh(postGeo, railMat);
+          post.position.set(bx, 0.1, bz);
+          const cap = new THREE.Mesh(beaconCapGeo, beaconCapMat);
+          cap.position.set(bx, 0.2, bz);
           this.terrainGroup.add(post, cap);
           this.northPoleBridge3dMeshes.push(post, cap);
         } else {
@@ -2836,6 +2935,99 @@ export class TerrainBuilder {
     }
   }
 
+  private buildMasterV3UprightTiles(
+    entries: Array<{ x: number; y: number; assetId: string }>,
+    isNight: boolean
+  ): void {
+    const grouped = new Map<string, Array<{ x: number; y: number }>>();
+    for (const e of entries) {
+      let arr = grouped.get(e.assetId);
+      if (!arr) {
+        arr = [];
+        grouped.set(e.assetId, arr);
+      }
+      arr.push({ x: e.x, y: e.y });
+    }
+
+    const topGeo = new THREE.PlaneGeometry(TILE_SIZE - 0.008, TILE_SIZE - 0.008);
+    topGeo.rotateX(-Math.PI / 2);
+    this.sharedResources.push(topGeo);
+
+    const tint = isNight ? '#c8daf0' : '#ffffff';
+
+    for (const [assetId, coords] of grouped.entries()) {
+      const meta = MASTER_V3_ASSETS[assetId];
+      if (!meta) continue;
+      const spec = meta.iso;
+      const effSize = spec.targetWidthTiles / spec.opaqueWFrac;
+      const isoGeo = new THREE.PlaneGeometry(effSize, effSize);
+      isoGeo.translate((0.5 - spec.cx / 512) * effSize, (spec.bottomYFrac - 0.5) * effSize, 0);
+
+      const isoTex = this.loadBlenderTileTexture(`assets/tiles/master_v3/iso_25d/${assetId}.webp`);
+      const isoMat = new THREE.MeshBasicMaterial({
+        map: isoTex,
+        color: tint,
+        alphaTest: 0.22,
+        depthWrite: true,
+        side: THREE.DoubleSide,
+      });
+
+      const topMat = new THREE.MeshBasicMaterial({
+        color: tint,
+        transparent: true,
+        alphaTest: 0.06,
+      });
+
+      const shadowGeo = new THREE.PlaneGeometry(spec.shadowRx * 2, spec.shadowRz * 2);
+      shadowGeo.rotateX(-Math.PI / 2);
+      const shadowMat = new THREE.MeshBasicMaterial({
+        map: this.getNpContactShadowTex(),
+        transparent: true,
+        opacity: isNight ? 0.3 : 0.22,
+        depthWrite: false,
+      });
+      this.sharedResources.push(isoGeo, isoMat, topMat, shadowGeo, shadowMat);
+
+      const topTexPath = `assets/tiles/master_v3/topdown/${assetId}.webp`;
+      for (const p of coords) {
+        const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+        const isoPivot = new THREE.Group();
+        isoPivot.position.set(wx, 0.012, wz - spec.zOffset);
+        const isoMesh = new THREE.Mesh(isoGeo, isoMat);
+        isoMesh.renderOrder = 12 + p.y * 2;
+        isoPivot.add(isoMesh);
+        this.terrainGroup.add(isoPivot);
+
+        const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+        shadowMesh.position.set(wx, 0.002, wz - 0.05);
+        shadowMesh.renderOrder = 1;
+        this.terrainGroup.add(shadowMesh);
+
+        const topMesh = new THREE.Mesh(topGeo, topMat);
+        topMesh.position.set(wx, 0.003, wz);
+        topMesh.renderOrder = 2;
+        topMesh.visible = false;
+        this.terrainGroup.add(topMesh);
+
+        this.uprightTileVisuals.push({
+          gridY: p.y,
+          isoPivot,
+          topMesh,
+          shadowMesh,
+          topMat,
+          topTexPath,
+          topTexBound: false,
+        });
+      }
+    }
+  }
+
+  private getHighGroundFolder(theme: HighGroundThemeId): 'north_pole' | 'master_v3' | 'production' {
+    if (theme.startsWith('hg_np_')) return 'north_pole';
+    if (theme === 'cc_hg_brick_hall') return 'master_v3';
+    return 'production';
+  }
+
   private buildHighGroundStructures(
     entries: Array<{
       x: number;
@@ -2845,7 +3037,8 @@ export class TerrainBuilder {
     }>,
     isNight: boolean,
     biome: MapBiomeStyle,
-    tileSet: 'production' | 'christmas' | 'newyears' | 'north_pole'
+    tileSet: 'production' | 'christmas' | 'newyears' | 'north_pole',
+    skipFoundation = false
   ): void {
     const plainBaseTex = this.resolveTileTexture('plain', tileSet);
     const foundationGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
@@ -2916,6 +3109,10 @@ export class TerrainBuilder {
       bottomYFrac: 0.68945,
       targetWidthTiles: 1.02,
     });
+    const ccHallIntactSpec = MASTER_V3_ASSETS.cc_hg_brick_hall_intact?.iso;
+    const ccHallCrackedSpec = MASTER_V3_ASSETS.cc_hg_brick_hall_cracked?.iso;
+    const ccHallIntactGeo = ccHallIntactSpec ? makeNpHgGeo(ccHallIntactSpec) : activeIsoGeo;
+    const ccHallCrackedGeo = ccHallCrackedSpec ? makeNpHgGeo(ccHallCrackedSpec) : activeIsoGeo;
 
     const collapsedEffSize = 1.02;
     const collapsedIsoGeo = new THREE.PlaneGeometry(collapsedEffSize, collapsedEffSize);
@@ -2928,15 +3125,17 @@ export class TerrainBuilder {
 
     const npHgShadowGeo = new THREE.PlaneGeometry(0.48 * 2, 0.3 * 2);
     npHgShadowGeo.rotateX(-Math.PI / 2);
-    const npHgShadowMat =
-      tileSet === 'north_pole'
-        ? new THREE.MeshBasicMaterial({
-            map: this.getNpContactShadowTex(),
-            transparent: true,
-            opacity: isNight ? 0.34 : 0.24,
-            depthWrite: false,
-          })
-        : null;
+    const hasAlphaCutoutHg = entries.some(
+      (e) => e.theme.startsWith('hg_np_') || e.theme === 'cc_hg_brick_hall'
+    );
+    const npHgShadowMat = hasAlphaCutoutHg
+      ? new THREE.MeshBasicMaterial({
+          map: this.getNpContactShadowTex(),
+          transparent: true,
+          opacity: isNight ? 0.34 : 0.24,
+          depthWrite: false,
+        })
+      : null;
 
     this.sharedResources.push(
       foundationGeo,
@@ -2956,6 +3155,8 @@ export class TerrainBuilder {
       collapsedTopGeo,
       npHgShadowGeo
     );
+    if (ccHallIntactGeo !== activeIsoGeo) this.sharedResources.push(ccHallIntactGeo);
+    if (ccHallCrackedGeo !== activeIsoGeo) this.sharedResources.push(ccHallCrackedGeo);
     if (npHgShadowMat) {
       this.sharedResources.push(npHgShadowMat);
     }
@@ -2967,14 +3168,16 @@ export class TerrainBuilder {
       const isCollapsed = entry.damageState === 'collapsed';
       const spriteBase = `${entry.theme}_${entry.damageState}`;
       const isNpHg = entry.theme.startsWith('hg_np_');
-      const hgFolder = isNpHg ? 'north_pole' : 'production';
+      const isCcHg = entry.theme === 'cc_hg_brick_hall';
+      const isCutoutHg = isNpHg || isCcHg;
+      const hgFolder = this.getHighGroundFolder(entry.theme);
       const isoTex = this.loadBlenderTileTexture(`assets/tiles/${hgFolder}/iso_25d/${spriteBase}.webp`);
       let pedestal: THREE.Mesh | undefined;
       let crackBar: THREE.Mesh | undefined;
       let shadowMesh: THREE.Mesh | undefined;
 
       if (!isCollapsed) {
-        if (tileSet !== 'north_pole') {
+        if (tileSet !== 'north_pole' && !skipFoundation) {
           const foundation = new THREE.Mesh(foundationGeo, foundationMat);
           foundation.position.set(wx, -0.08, wz);
           foundation.receiveShadow = true;
@@ -2986,7 +3189,7 @@ export class TerrainBuilder {
         pedestal.receiveShadow = true;
         this.terrainGroup.add(pedestal);
 
-        if (isNpHg && npHgShadowMat) {
+        if (isCutoutHg && npHgShadowMat) {
           shadowMesh = new THREE.Mesh(npHgShadowGeo, npHgShadowMat);
           shadowMesh.position.set(wx, 0.002, wz - 0.06);
           shadowMesh.renderOrder = 1;
@@ -3009,11 +3212,12 @@ export class TerrainBuilder {
       const isoPivot = new THREE.Group();
       // Keep active isoPivot slightly behind standee center so units on High Ground always draw in front
       isoPivot.position.set(wx, 0.014, wz - 0.14);
-      const isoMat = isNpHg
+      const isoMat = isCutoutHg
         ? new THREE.MeshBasicMaterial({
             map: isoTex,
             color: tint,
             alphaTest: 0.22,
+            depthWrite: true,
             side: THREE.DoubleSide,
           })
         : new THREE.MeshBasicMaterial({
@@ -3032,9 +3236,13 @@ export class TerrainBuilder {
           ? entry.theme === 'hg_np_ice_tower'
             ? npIceTowerIsoGeo
             : npWorkshopIsoGeo
-          : activeIsoGeo;
+          : isCcHg
+            ? entry.damageState === 'cracked'
+              ? ccHallCrackedGeo
+              : ccHallIntactGeo
+            : activeIsoGeo;
       const isoMesh = new THREE.Mesh(hgIsoGeo, isoMat);
-      isoMesh.renderOrder = isNpHg ? 12 + entry.y * 2 : 2;
+      isoMesh.renderOrder = 12 + entry.y * 2;
       isoPivot.add(isoMesh);
       this.terrainGroup.add(isoPivot);
 
@@ -3107,7 +3315,7 @@ export class TerrainBuilder {
         hg.isoPivot.rotation.x = tiltX;
       } else if (!hg.topTexBound) {
         hg.topTexBound = true;
-        const hgFolder = hg.theme.startsWith('hg_np_') ? 'north_pole' : 'production';
+        const hgFolder = this.getHighGroundFolder(hg.theme);
         hg.topMat.map = this.loadBlenderTileTexture(
           `assets/tiles/${hgFolder}/topdown/${hg.theme}_${hg.damageState}.webp`
         );

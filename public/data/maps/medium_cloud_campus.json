@@ -27,6 +27,22 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
+  "high_ground_overrides": {
+    "12,6": "cc_hg_brick_hall",
+    "5,13": "cc_hg_brick_hall"
+  },
+  "custom_assets": {
+    "plain": "cc_quad_grass",
+    "road": "cc_road_brick_walk",
+    "grove": "cc_grove_campus_oak",
+    "rubble": "cc_cover_quad_bench",
+    "wall": "cc_wall_brick_dorm",
+    "perimeter_hero": "cc_prop_clock_tower"
+  },
+  "tile_asset_overrides": {
+    "13,5": "cc_wall_clock_tower",
+    "4,14": "cc_wall_clock_tower"
+  },
   "tactical_identity": "Biophilic glass campus framed by stepped West/East reflecting lagoons, wide courtyard bridges, and dense atrium Grove cover.",
   "exchange_points": [
     {
@@ -53,46 +69,46 @@
       ]
     },
     {
-      "id": "XP_NW",
-      "name": "NW Exchange",
+      "id": "XP_N",
+      "name": "North Exchange",
+      "flank": 1,
+      "tiles": [
+        [
+          8,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "XP_W",
+      "name": "West Exchange",
       "flank": 0,
       "tiles": [
         [
-          4,
-          5
+          1,
+          9
         ]
       ]
     },
     {
-      "id": "XP_NE",
-      "name": "NE Exchange",
+      "id": "XP_E",
+      "name": "East Exchange",
       "flank": 2,
       "tiles": [
         [
-          13,
-          5
+          16,
+          10
         ]
       ]
     },
     {
-      "id": "XP_SW",
-      "name": "SW Exchange",
-      "flank": 0,
+      "id": "XP_S",
+      "name": "South Exchange",
+      "flank": 1,
       "tiles": [
         [
-          4,
-          14
-        ]
-      ]
-    },
-    {
-      "id": "XP_SE",
-      "name": "SE Exchange",
-      "flank": 2,
-      "tiles": [
-        [
-          13,
-          14
+          9,
+          16
         ]
       ]
     }
@@ -117,25 +133,25 @@
     ]
   },
   "ascii_grid": [
-    "..................",
-    "..................",
-    "..................",
-    ".....=..==..=.....",
-    ".....=!.^=..=GG...",
-    ".GG.$=..==..=$....",
-    ".GG..=RR==GG=..RR.",
-    "...GG=RR==GG=..RR.",
-    "~~.GG=..==..=GG...",
-    "~~BB!G.=$$=.G!BB~~",
-    "~~BB!G.=$$=.G!BB~~",
-    "...GG=..==..=GG.~~",
-    ".RR..=GG==RR=GG...",
-    ".RR..=GG==RR=..GG.",
-    "....$=..==..=$.GG.",
-    "...GG=..=^.!=.....",
-    ".....=..==..=.....",
-    "..................",
-    "..................",
-    ".................."
+    "GG..............GG",
+    "G.G............G.G",
+    "GG....======....GG",
+    ".G..===.$.R===..G.",
+    ".##==.G.==R..==...",
+    "..==.GG.==.G.#=#..",
+    ".==..G.R==.G^..#=.",
+    ".=....R.==.R.GG.=.",
+    ".=.~~...==..G~~.=.",
+    ".$=BB===$$===BB=..",
+    "..=BB===$$===BB=$.",
+    ".=.~~G..==...~~.=.",
+    ".=.GG.R.==.R....=.",
+    ".=#..^G.==R.G..==.",
+    "..#=#.G.==.GG.==..",
+    "...==..R==.G.==##.",
+    ".G..===R.$.===..G.",
+    "GG....======....GG",
+    "G.G............G.G",
+    "GG..............GG"
   ]
 }

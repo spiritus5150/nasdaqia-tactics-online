@@ -711,6 +711,8 @@ export interface MapDef {
   limited_time_holiday?: boolean;
   high_ground_overrides?: Record<string, HighGroundThemeId>;
   hazard_overrides?: Record<string, TileType>;
+  custom_assets?: Record<string, string>;
+  tile_asset_overrides?: Record<string, string>;
   tactical_identity: string;
   exchange_points: MapExchangePointDef[];
   art_theme: MapArtTheme;
@@ -1087,6 +1089,7 @@ export type HighGroundThemeId =
   | 'hg_office'
   | 'hg_datacenter'
   | 'hg_retail'
+  | 'cc_hg_brick_hall'
   | 'hg_np_workshop'
   | 'hg_np_ice_tower';
 export type HighGroundDamageState = 'intact' | 'cracked' | 'collapsed';

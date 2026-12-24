@@ -163,6 +163,7 @@ describe('High-Ground v2.1 Installation & Mechanics', () => {
       'hg_office',
       'hg_datacenter',
       'hg_retail',
+      'cc_hg_brick_hall',
       'hg_np_workshop',
       'hg_np_ice_tower',
     ]);

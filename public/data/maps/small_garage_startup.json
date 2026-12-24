@@ -27,6 +27,27 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
+  "custom_assets": {
+    "rubble": "gs_cover_workbench",
+    "grove": "gs_grove_planter",
+    "perimeter_hero": "gs_prop_garage_bay",
+    "plain": "gs_floor_driveway",
+    "road": "gs_road_patio_walk"
+  },
+  "tile_asset_overrides": {
+    "11,13": "gs_cover_whiteboard_table",
+    "11,2": "gs_cover_whiteboard_table",
+    "12,12": "gs_wall_mini_garage",
+    "12,3": "gs_wall_mini_garage",
+    "13,8": "gs_prop_string_pergola",
+    "2,7": "gs_prop_string_pergola",
+    "3,12": "gs_wall_mini_garage",
+    "3,3": "gs_wall_mini_garage",
+    "4,13": "gs_cover_whiteboard_table",
+    "4,2": "gs_cover_whiteboard_table",
+    "7,3": "gs_prop_string_pergola",
+    "8,12": "gs_prop_string_pergola"
+  },
   "tactical_identity": "Inverted geometry: tight Rubble brawl in Center favoring Armor-Piercing Damage Dealers and Special Forces, wide outer Roads for Fast Mover back-caps.",
   "exchange_points": [
     {
@@ -58,8 +79,8 @@
       "flank": 0,
       "tiles": [
         [
-          3,
-          5
+          4,
+          4
         ]
       ]
     },
@@ -69,8 +90,8 @@
       "flank": 2,
       "tiles": [
         [
-          12,
-          5
+          11,
+          4
         ]
       ]
     },
@@ -80,8 +101,8 @@
       "flank": 0,
       "tiles": [
         [
-          3,
-          10
+          4,
+          11
         ]
       ]
     },
@@ -91,8 +112,8 @@
       "flank": 2,
       "tiles": [
         [
-          12,
-          10
+          11,
+          11
         ]
       ]
     }
@@ -117,21 +138,21 @@
     ]
   },
   "ascii_grid": [
-    "................",
-    "................",
-    ".==..........==.",
-    ".==..#.......==.",
-    ".==.!R...RR..==.",
-    ".==$.RR...R.$==.",
-    ".==G.....!.G.==.",
-    "R==..!.$$....==.",
-    ".==....$$.!..==R",
-    ".==.G.!.....G==.",
-    ".==$.R...RR.$==.",
-    ".==..RR...R!.==.",
-    ".==.......#..==.",
-    ".==..........==.",
-    "................",
-    "................"
+    "GGG..........GGG",
+    "GG............GG",
+    "G...R......R...G",
+    "...#...R....#...",
+    "....$======$....",
+    "....=.R..R.=....",
+    "GG.R=R....R=....",
+    "G.R.=..$$..=.R.G",
+    "G.R.=..$$..=.R.G",
+    "....=R....R=R.GG",
+    "....=.R..R.=....",
+    "....$======$....",
+    "...#....R...#...",
+    "G...R......R...G",
+    "GG............GG",
+    "GGG..........GGG"
   ]
 }

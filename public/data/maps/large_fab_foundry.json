@@ -27,6 +27,43 @@
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
   "sig_2x2_verified": true,
+  "high_ground_overrides": {
+    "19,10": "hg_datacenter",
+    "19,13": "hg_datacenter",
+    "4,10": "hg_datacenter",
+    "4,13": "hg_datacenter"
+  },
+  "hazard_overrides": {
+    "19,15": "hazard_server_vent",
+    "19,8": "hazard_server_vent",
+    "20,18": "hazard_server_vent",
+    "20,5": "hazard_server_vent",
+    "3,18": "hazard_server_vent",
+    "3,5": "hazard_server_vent",
+    "4,15": "hazard_server_vent",
+    "4,8": "hazard_server_vent"
+  },
+  "custom_assets": {
+    "plain": "ff_floor_cleanroom",
+    "wall": "ff_wall_lit_bay",
+    "rubble": "ff_cover_wafer_cart",
+    "perimeter_hero": "ff_prop_foundry_chimney",
+    "road": "ff_road_gantry"
+  },
+  "tile_asset_overrides": {
+    "15,2": "ff_cover_robot_arm",
+    "15,21": "ff_cover_robot_arm",
+    "19,2": "ff_statue_litho_tower",
+    "19,21": "ff_statue_litho_tower",
+    "2,14": "ff_cover_robot_arm",
+    "2,9": "ff_cover_robot_arm",
+    "21,14": "ff_cover_robot_arm",
+    "21,9": "ff_cover_robot_arm",
+    "4,2": "ff_statue_litho_tower",
+    "4,21": "ff_statue_litho_tower",
+    "8,2": "ff_cover_robot_arm",
+    "8,21": "ff_cover_robot_arm"
+  },
   "tactical_identity": "Industrial wafer foundry cut by a wide steel-mist cooling canal with intake feeders, broad grated crossings, molten thermal vents, and elevated cleanroom platforms.",
   "exchange_points": [
     {
@@ -55,44 +92,44 @@
     {
       "id": "XP_NW",
       "name": "NW Exchange",
-      "flank": 0,
+      "flank": 1,
       "tiles": [
         [
-          4,
-          6
+          9,
+          4
         ]
       ]
     },
     {
       "id": "XP_NE",
       "name": "NE Exchange",
-      "flank": 2,
+      "flank": 1,
       "tiles": [
         [
-          19,
-          6
+          14,
+          4
         ]
       ]
     },
     {
       "id": "XP_SW",
       "name": "SW Exchange",
-      "flank": 0,
+      "flank": 1,
       "tiles": [
         [
-          4,
-          17
+          9,
+          19
         ]
       ]
     },
     {
       "id": "XP_SE",
       "name": "SE Exchange",
-      "flank": 2,
+      "flank": 1,
       "tiles": [
         [
-          19,
-          17
+          14,
+          19
         ]
       ]
     }
@@ -119,26 +156,26 @@
   "ascii_grid": [
     "........................",
     "........................",
-    "........................",
-    "..==....==..............",
-    "..==....==..............",
-    "..==....==..............",
-    ".G==$...==....GG...$....",
-    ".G==....==....GG........",
-    "..==.RR.==^.....^.......",
-    "R.==.RR.==.RR.....R.....",
-    "~!==.!..==!...!..!...!..",
-    "~~BB~~~~BBB$$BBB~~~~BB~~",
-    "~~BB~~~~BBB$$BBB~~~~BB~~",
-    "..!...!..!...!==..!.==!~",
-    ".....R.....RR.==.RR.==.R",
-    ".......^.....^==.RR.==..",
-    "........GG....==....==G.",
-    "....$...GG....==...$==G.",
-    "..............==....==..",
-    "..............==....==..",
-    "..............==....==..",
-    "........................",
+    "....R...R......R...R....",
+    "...==================...",
+    "....##=..$.==.$..=##....",
+    "...!#.=.R..==..R.=.#!...",
+    "..~~~~BB~~~BB~~~BB~~~~..",
+    "..~~~~BB~~~BB~~~BB~~~~..",
+    "....!.=..R.==.R..=.!....",
+    "..R====##======##====R..",
+    "..#.^.=#.R.==.R.#=.^.#..",
+    "..#..R=....$$....=R..#..",
+    "..#..R=....$$....=R..#..",
+    "..#.^.=#.R.==.R.#=.^.#..",
+    "..R====##======##====R..",
+    "....!.=..R.==.R..=.!....",
+    "..~~~~BB~~~BB~~~BB~~~~..",
+    "..~~~~BB~~~BB~~~BB~~~~..",
+    "...!#.=.R..==..R.=.#!...",
+    "....##=..$.==.$..=##....",
+    "...==================...",
+    "....R...R......R...R....",
     "........................",
     "........................"
   ]

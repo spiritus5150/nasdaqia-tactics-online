@@ -53,8 +53,8 @@
       "name": "Fab Foundry",
       "tier": "large",
       "has_water": true,
-      "river_tiles": 26,
-      "bridge_tiles": 20,
+      "river_tiles": 56,
+      "bridge_tiles": 24,
       "mood": "Industrial Steel Mist",
       "css_filter": {
         "brightness": 0.96,
@@ -77,8 +77,8 @@
       "name": "Antitrust Canyon",
       "tier": "medium_ranked",
       "has_water": true,
-      "river_tiles": 14,
-      "bridge_tiles": 8,
+      "river_tiles": 28,
+      "bridge_tiles": 12,
       "mood": "Slate Dusk Civic",
       "css_filter": {
         "brightness": 0.95,
@@ -101,7 +101,7 @@
       "name": "Data Center Bridges",
       "tier": "small",
       "has_water": true,
-      "river_tiles": 18,
+      "river_tiles": 24,
       "bridge_tiles": 12,
       "mood": "Crisp Cryo-Cyan",
       "css_filter": {
@@ -125,8 +125,8 @@
       "name": "The Metaverse Plaza",
       "tier": "large",
       "has_water": true,
-      "river_tiles": 36,
-      "bridge_tiles": 16,
+      "river_tiles": 24,
+      "bridge_tiles": 12,
       "mood": "Deep Neon Slate",
       "css_filter": {
         "brightness": 0.93,
@@ -148,9 +148,9 @@
     "large_wall_street_corridor": {
       "name": "Wall Street Corridor",
       "tier": "large",
-      "has_water": true,
-      "river_tiles": 24,
-      "bridge_tiles": 8,
+      "has_water": false,
+      "river_tiles": 0,
+      "bridge_tiles": 0,
       "mood": "Warm Amber Sodium-Light",
       "css_filter": {
         "brightness": 0.97,
@@ -163,7 +163,7 @@
       "surface_gloss": 0.36,
       "particle_mode": "sodium_amber_haze",
       "particles": {
-        "river_shimmer": true,
+        "river_shimmer": false,
         "vent_steam": true,
         "objective_glint": true,
         "ambient_motes": "warm_gold"
@@ -173,7 +173,7 @@
       "name": "Cloud Campus",
       "tier": "medium_ranked",
       "has_water": true,
-      "river_tiles": 12,
+      "river_tiles": 8,
       "bridge_tiles": 8,
       "mood": "Cool Cyan Glass",
       "css_filter": {
@@ -196,9 +196,9 @@
     "medium_ipo_trading_floor": {
       "name": "IPO Trading Floor",
       "tier": "medium_ranked",
-      "has_water": true,
-      "river_tiles": 16,
-      "bridge_tiles": 8,
+      "has_water": false,
+      "river_tiles": 0,
+      "bridge_tiles": 0,
       "mood": "Brushed Gold Exchange",
       "css_filter": {
         "brightness": 1.01,
@@ -211,7 +211,7 @@
       "surface_gloss": 0.4,
       "particle_mode": "ticker_gold_glint",
       "particles": {
-        "river_shimmer": true,
+        "river_shimmer": false,
         "vent_steam": false,
         "objective_glint": true,
         "ambient_motes": "gold_dust"
@@ -244,9 +244,9 @@
     "small_silicon_strip": {
       "name": "Silicon Strip",
       "tier": "small",
-      "has_water": true,
-      "river_tiles": 12,
-      "bridge_tiles": 8,
+      "has_water": false,
+      "river_tiles": 0,
+      "bridge_tiles": 0,
       "mood": "California Solar Slate",
       "css_filter": {
         "brightness": 1.03,
@@ -259,7 +259,7 @@
       "surface_gloss": 0.35,
       "particle_mode": "solar_breeze",
       "particles": {
-        "river_shimmer": true,
+        "river_shimmer": false,
         "vent_steam": true,
         "objective_glint": true,
         "ambient_motes": "light_dust"

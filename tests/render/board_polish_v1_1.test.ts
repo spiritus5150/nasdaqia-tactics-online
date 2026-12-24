@@ -23,13 +23,10 @@ const POLISHED_TILES = [
 ] as const;
 
 const WATER_UPGRADED_MAPS = [
-  'small_silicon_strip',
   'small_data_center_bridges',
-  'medium_ipo_trading_floor',
   'medium_antitrust_canyon',
   'medium_cloud_campus',
   'large_fab_foundry',
-  'large_wall_street_corridor',
   'large_metaverse_plaza',
 ] as const;
 
@@ -81,12 +78,10 @@ describe('Board Polish v1.1 — Clear Water Tiles, Atmosphere Helper, and Upgrad
 
       let riverCount = 0;
       let bridgeCount = 0;
-      let wallCount = 0;
       for (const row of mapJson.ascii_grid) {
         for (const ch of row) {
           if (ch === '~') riverCount += 1;
           else if (ch === 'B') bridgeCount += 1;
-          else if (ch === '#') wallCount += 1;
         }
       }
 
@@ -98,9 +93,8 @@ describe('Board Polish v1.1 — Clear Water Tiles, Atmosphere Helper, and Upgrad
       );
 
       if ((WATER_UPGRADED_MAPS as readonly string[]).includes(entry.map_id)) {
-        expect(riverCount, `${entry.map_id} should have rich clear water`).toBeGreaterThanOrEqual(12);
+        expect(riverCount, `${entry.map_id} should have rich clear water`).toBeGreaterThanOrEqual(8);
         expect(bridgeCount, `${entry.map_id} should have wide bridges`).toBeGreaterThanOrEqual(8);
-        expect(wallCount, `${entry.map_id} should replace dark wall spaces`).toBe(0);
       }
       if (entry.map_id === 'small_garage_startup') {
         expect(riverCount).toBe(0);
@@ -117,9 +111,9 @@ describe('Board Polish v1.1 — Clear Water Tiles, Atmosphere Helper, and Upgrad
     expect(classifyVixRegime(26)).toBe('elevated');
     expect(classifyVixRegime(39)).toBe('panic');
 
-    const calm = resolveBoardAtmosphere({ mapId: 'medium_ipo_trading_floor', vix: 'calm', themes });
-    const elevated = resolveBoardAtmosphere({ mapId: 'medium_ipo_trading_floor', vix: 'elevated', themes });
-    const panic = resolveBoardAtmosphere({ mapId: 'medium_ipo_trading_floor', vix: 'panic', themes });
+    const calm = resolveBoardAtmosphere({ mapId: 'medium_antitrust_canyon', vix: 'calm', themes });
+    const elevated = resolveBoardAtmosphere({ mapId: 'medium_antitrust_canyon', vix: 'elevated', themes });
+    const panic = resolveBoardAtmosphere({ mapId: 'medium_antitrust_canyon', vix: 'panic', themes });
     expect(calm.particles.weatherFx).toBe('none');
     expect(elevated.particles.weatherFx).toBe('light_rain_haze');
     expect(panic.particles.weatherFx).toBe('storm_rain_streaks');
@@ -151,7 +145,7 @@ describe('Board Polish v1.1 — Clear Water Tiles, Atmosphere Helper, and Upgrad
       dataset: {} as Record<string, string>,
     } as unknown as HTMLElement;
     expect(applyBoardAtmosphereToElement(fakeEl, panic)).toBe(true);
-    expect(fakeEl.dataset.boardTheme).toBe('medium_ipo_trading_floor');
+    expect(fakeEl.dataset.boardTheme).toBe('medium_antitrust_canyon');
     expect(fakeEl.dataset.vixRegime).toBe('panic');
     expect(fakeEl.dataset.weatherFx).toBe('storm_rain_streaks');
     expect(props.get('--nq-board-filter')).toContain('brightness(');

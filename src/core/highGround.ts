@@ -62,9 +62,9 @@ export type {
 };
 
 const MAP_HIGH_GROUND_THEMES: Readonly<Record<string, HighGroundThemeId>> = {
-  small_silicon_strip: 'hg_datacenter',
+  small_silicon_strip: 'hg_office',
   small_data_center_bridges: 'hg_datacenter',
-  medium_cloud_campus: 'hg_datacenter',
+  medium_cloud_campus: 'cc_hg_brick_hall',
   large_fab_foundry: 'hg_datacenter',
   large_metaverse_plaza: 'hg_datacenter',
   medium_ipo_trading_floor: 'hg_retail',

@@ -1,0 +1,1325 @@
+{
+  "pack_id": "nasdaqia-all-9-maps-master-v3.0",
+  "generated_date": "2026-12-24",
+  "total_maps": 9,
+  "total_custom_assets": 76,
+  "total_webp_sprites": 152,
+  "render_layer_rules": {
+    "ground_flat": "Render flush on the board plane in both Top-Down and tilted 2.5D modes (floors, grass, roads, bridges, data-stream rivers, grates).",
+    "upright_billboard": "In tilted 2.5D mode, render as upright camera-facing/tilted billboards anchored at bottom-center and Y/depth-sorted together with unit standees so trees, buildings, walls, statues, and props stand tall instead of lying flat like stickers."
+  },
+  "exchange_point_rule": {
+    "total_per_map": 5,
+    "ep_center": "Always render ep_center ONCE as a single unified 2x2 scaled sprite spanning its 4 tiles (never 4 separate 1x1 Exchange Point sprites). Treat it as 1 logical Market Monopoly objective."
+  },
+  "maps": [
+    {
+      "id": "small_data_center_bridges",
+      "version": "3.0",
+      "tier": "small",
+      "path": "maps/small/small_data_center_bridges.json",
+      "cols": 16,
+      "rows": 16,
+      "total_tiles": 256,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "custom_assets": {
+        "=": "dc_grate_coolant",
+        "B": "dc_bridge_led",
+        "perimeter_hero": "dc_prop_cooling_tower",
+        ".": "dc_floor_raised",
+        "#": "dc_wall_server_rack",
+        "G": "dc_cover_rack_pod"
+      },
+      "high_ground_buildings": [
+        {
+          "row": 4,
+          "col": 5,
+          "asset_base": "hg_datacenter"
+        },
+        {
+          "row": 11,
+          "col": 10,
+          "asset_base": "hg_datacenter"
+        }
+      ]
+    },
+    {
+      "id": "small_garage_startup",
+      "version": "3.0",
+      "tier": "small",
+      "path": "maps/small/small_garage_startup.json",
+      "cols": 16,
+      "rows": 16,
+      "total_tiles": 256,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "custom_assets": {
+        "R": "gs_cover_workbench",
+        "G": "gs_grove_planter",
+        "perimeter_hero": "gs_prop_garage_bay",
+        ".": "gs_floor_driveway",
+        "=": "gs_road_patio_walk",
+        "S": "gs_wall_mini_garage",
+        "W": "gs_cover_whiteboard_table",
+        "L": "gs_prop_string_pergola"
+      },
+      "high_ground_buildings": []
+    },
+    {
+      "id": "small_silicon_strip",
+      "version": "3.0",
+      "tier": "small",
+      "path": "maps/small/small_silicon_strip.json",
+      "cols": 16,
+      "rows": 16,
+      "total_tiles": 256,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "custom_assets": {
+        "G": "ss_grove_palm_planter",
+        "=": "ss_road_crosswalk",
+        "perimeter_hero": "ss_prop_strip_sign",
+        ".": "ss_floor_sidewalk",
+        "K": "ss_prop_neon_billboard",
+        "S": "ss_cover_bus_stop"
+      },
+      "high_ground_buildings": [
+        {
+          "row": 5,
+          "col": 10,
+          "asset_base": "hg_office"
+        },
+        {
+          "row": 10,
+          "col": 5,
+          "asset_base": "hg_office"
+        }
+      ]
+    },
+    {
+      "id": "medium_antitrust_canyon",
+      "version": "3.0",
+      "tier": "medium",
+      "path": "maps/medium/medium_antitrust_canyon.json",
+      "cols": 18,
+      "rows": 20,
+      "total_tiles": 360,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "custom_assets": {
+        "#": "ac_wall_canyon_cliff_v3",
+        "R": "ac_cover_marble_pillars",
+        "B": "ac_bridge_gorge",
+        "perimeter_hero": "ac_prop_courthouse_facade",
+        ".": "ac_floor_sandstone",
+        "=": "ac_road_marble_steps",
+        "U": "ac_statue_gavel_scales"
+      },
+      "high_ground_buildings": [
+        {
+          "row": 7,
+          "col": 6,
+          "asset_base": "hg_office"
+        },
+        {
+          "row": 12,
+          "col": 11,
+          "asset_base": "hg_office"
+        }
+      ]
+    },
+    {
+      "id": "medium_cloud_campus",
+      "version": "2.3",
+      "tier": "medium",
+      "path": "maps/medium/medium_cloud_campus.json",
+      "cols": 18,
+      "rows": 20,
+      "total_tiles": 360,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "custom_assets": {
+        ".": "cc_quad_grass",
+        "=": "cc_road_brick_walk",
+        "G": "cc_grove_campus_oak",
+        "R": "cc_cover_quad_bench",
+        "H": "cc_hg_brick_hall_intact",
+        "T": "cc_wall_clock_tower",
+        "#": "cc_wall_brick_dorm",
+        "perimeter_hero": "cc_prop_clock_tower"
+      },
+      "high_ground_buildings": [
+        {
+          "row": 6,
+          "col": 12,
+          "asset_base": "cc_hg_brick_hall"
+        },
+        {
+          "row": 13,
+          "col": 5,
+          "asset_base": "cc_hg_brick_hall"
+        }
+      ]
+    },
+    {
+      "id": "medium_ipo_trading_floor",
+      "version": "3.0",
+      "tier": "medium",
+      "path": "maps/medium/medium_ipo_trading_floor.json",
+      "cols": 18,
+      "rows": 20,
+      "total_tiles": 360,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "custom_assets": {
+        ".": "ipo_floor_parquet_v3",
+        "#": "ipo_wall_booth",
+        "R": "ipo_cover_ticker_desk",
+        "=": "ipo_road_gold_lane",
+        "perimeter_hero": "ipo_prop_bell_podium",
+        "A": "ipo_prop_bell_arch",
+        "U": "ipo_statue_bell_pillar"
+      },
+      "high_ground_buildings": []
+    },
+    {
+      "id": "large_fab_foundry",
+      "version": "3.0",
+      "tier": "large",
+      "path": "maps/large/large_fab_foundry.json",
+      "cols": 24,
+      "rows": 24,
+      "total_tiles": 576,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "custom_assets": {
+        ".": "ff_floor_cleanroom",
+        "#": "ff_wall_lit_bay",
+        "R": "ff_cover_wafer_cart",
+        "perimeter_hero": "ff_prop_foundry_chimney",
+        "=": "ff_road_gantry",
+        "T": "ff_statue_litho_tower",
+        "W": "ff_cover_robot_arm"
+      },
+      "high_ground_buildings": [
+        {
+          "row": 10,
+          "col": 4,
+          "asset_base": "hg_datacenter"
+        },
+        {
+          "row": 10,
+          "col": 19,
+          "asset_base": "hg_datacenter"
+        },
+        {
+          "row": 13,
+          "col": 4,
+          "asset_base": "hg_datacenter"
+        },
+        {
+          "row": 13,
+          "col": 19,
+          "asset_base": "hg_datacenter"
+        }
+      ]
+    },
+    {
+      "id": "large_metaverse_plaza",
+      "version": "3.0",
+      "tier": "large",
+      "path": "maps/large/large_metaverse_plaza.json",
+      "cols": 24,
+      "rows": 24,
+      "total_tiles": 576,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "custom_assets": {
+        ".": "mp_floor_obsidian_grid",
+        "=": "mp_road_neon_strip",
+        "R": "mp_cover_holo_kiosk",
+        "~": "mp_river_data_stream",
+        "B": "mp_bridge_hardlight",
+        "perimeter_hero": "mp_prop_holo_arch",
+        "M": "mp_statue_cyber_monolith",
+        "U": "mp_statue_voxel_avatar",
+        "G": "mp_grove_neon_tree"
+      },
+      "high_ground_buildings": [
+        {
+          "row": 7,
+          "col": 15,
+          "asset_base": "hg_datacenter"
+        },
+        {
+          "row": 16,
+          "col": 8,
+          "asset_base": "hg_datacenter"
+        }
+      ]
+    },
+    {
+      "id": "large_wall_street_corridor",
+      "version": "3.0",
+      "tier": "large",
+      "path": "maps/large/large_wall_street_corridor.json",
+      "cols": 24,
+      "rows": 24,
+      "total_tiles": 576,
+      "symmetry": "180_rotational",
+      "exchange_points_total": 5,
+      "ep_center_render_mode": "single_2x2_scaled",
+      "custom_assets": {
+        "=": "ws_road_avenue",
+        "#": "ws_wall_bank_block",
+        "R": "ws_cover_taxi_barricade",
+        "U": "ws_statue_bull",
+        "M": "ws_statue_obelisk",
+        "L": "ws_cover_lamp_planter",
+        "perimeter_hero": "ws_prop_charging_bull",
+        ".": "ws_floor_sidewalk",
+        "K": "ws_statue_subway_kiosk"
+      },
+      "high_ground_buildings": [
+        {
+          "row": 8,
+          "col": 9,
+          "asset_base": "hg_office"
+        },
+        {
+          "row": 15,
+          "col": 14,
+          "asset_base": "hg_office"
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "ac_bridge_gorge",
+      "role": "bridge",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ac_bridge_gorge.webp",
+      "topdown": "assets/topdown/ac_bridge_gorge.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ac_cover_marble_pillars",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ac_cover_marble_pillars.webp",
+      "topdown": "assets/topdown/ac_cover_marble_pillars.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ac_prop_courthouse_facade",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ac_prop_courthouse_facade.webp",
+      "topdown": "assets/topdown/ac_prop_courthouse_facade.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ac_wall_canyon_cliff",
+      "role": "wall",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ac_wall_canyon_cliff.webp",
+      "topdown": "assets/topdown/ac_wall_canyon_cliff.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_cover_quad_bench",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_cover_quad_bench.webp",
+      "topdown": "assets/topdown/cc_cover_quad_bench.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_cover_solar_bench",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_cover_solar_bench.webp",
+      "topdown": "assets/topdown/cc_cover_solar_bench.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_grove_atrium_trees",
+      "role": "grove",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_grove_atrium_trees.webp",
+      "topdown": "assets/topdown/cc_grove_atrium_trees.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_grove_campus_oak",
+      "role": "grove",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_grove_campus_oak.webp",
+      "topdown": "assets/topdown/cc_grove_campus_oak.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_hg_brick_hall_collapsed",
+      "role": "hg",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_hg_brick_hall_collapsed.webp",
+      "topdown": "assets/topdown/cc_hg_brick_hall_collapsed.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_hg_brick_hall_cracked",
+      "role": "hg",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_hg_brick_hall_cracked.webp",
+      "topdown": "assets/topdown/cc_hg_brick_hall_cracked.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_hg_brick_hall_intact",
+      "role": "hg",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_hg_brick_hall_intact.webp",
+      "topdown": "assets/topdown/cc_hg_brick_hall_intact.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_prop_clock_tower",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_prop_clock_tower.webp",
+      "topdown": "assets/topdown/cc_prop_clock_tower.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_prop_cloud_pod",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_prop_cloud_pod.webp",
+      "topdown": "assets/topdown/cc_prop_cloud_pod.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_quad_grass",
+      "role": "quad_grass",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/cc_quad_grass.webp",
+      "topdown": "assets/topdown/cc_quad_grass.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "cc_road_brick_walk",
+      "role": "road",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/cc_road_brick_walk.webp",
+      "topdown": "assets/topdown/cc_road_brick_walk.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "cc_road_glass_walkway",
+      "role": "road",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/cc_road_glass_walkway.webp",
+      "topdown": "assets/topdown/cc_road_glass_walkway.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "cc_wall_brick_dorm",
+      "role": "wall",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_wall_brick_dorm.webp",
+      "topdown": "assets/topdown/cc_wall_brick_dorm.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "cc_wall_clock_tower",
+      "role": "wall",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/cc_wall_clock_tower.webp",
+      "topdown": "assets/topdown/cc_wall_clock_tower.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "dc_bridge_led",
+      "role": "bridge",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/dc_bridge_led.webp",
+      "topdown": "assets/topdown/dc_bridge_led.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "dc_grate_coolant",
+      "role": "grate",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/dc_grate_coolant.webp",
+      "topdown": "assets/topdown/dc_grate_coolant.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "dc_prop_cooling_tower",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/dc_prop_cooling_tower.webp",
+      "topdown": "assets/topdown/dc_prop_cooling_tower.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ff_cover_wafer_cart",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ff_cover_wafer_cart.webp",
+      "topdown": "assets/topdown/ff_cover_wafer_cart.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ff_floor_cleanroom",
+      "role": "floor",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ff_floor_cleanroom.webp",
+      "topdown": "assets/topdown/ff_floor_cleanroom.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ff_prop_foundry_chimney",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ff_prop_foundry_chimney.webp",
+      "topdown": "assets/topdown/ff_prop_foundry_chimney.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ff_wall_lit_bay",
+      "role": "wall",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ff_wall_lit_bay.webp",
+      "topdown": "assets/topdown/ff_wall_lit_bay.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "gs_cover_workbench",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/gs_cover_workbench.webp",
+      "topdown": "assets/topdown/gs_cover_workbench.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "gs_grove_planter",
+      "role": "grove",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/gs_grove_planter.webp",
+      "topdown": "assets/topdown/gs_grove_planter.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "gs_prop_garage_bay",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/gs_prop_garage_bay.webp",
+      "topdown": "assets/topdown/gs_prop_garage_bay.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ipo_cover_ticker_desk",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ipo_cover_ticker_desk.webp",
+      "topdown": "assets/topdown/ipo_cover_ticker_desk.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ipo_floor_parquet",
+      "role": "floor",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ipo_floor_parquet.webp",
+      "topdown": "assets/topdown/ipo_floor_parquet.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ipo_prop_bell_podium",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ipo_prop_bell_podium.webp",
+      "topdown": "assets/topdown/ipo_prop_bell_podium.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ipo_road_gold_lane",
+      "role": "road",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ipo_road_gold_lane.webp",
+      "topdown": "assets/topdown/ipo_road_gold_lane.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ipo_wall_booth",
+      "role": "wall",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ipo_wall_booth.webp",
+      "topdown": "assets/topdown/ipo_wall_booth.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "mp_bridge_hardlight",
+      "role": "bridge",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/mp_bridge_hardlight.webp",
+      "topdown": "assets/topdown/mp_bridge_hardlight.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "mp_cover_holo_kiosk",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/mp_cover_holo_kiosk.webp",
+      "topdown": "assets/topdown/mp_cover_holo_kiosk.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "mp_floor_obsidian_grid",
+      "role": "floor",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/mp_floor_obsidian_grid.webp",
+      "topdown": "assets/topdown/mp_floor_obsidian_grid.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "mp_prop_holo_arch",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/mp_prop_holo_arch.webp",
+      "topdown": "assets/topdown/mp_prop_holo_arch.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "mp_river_data_stream",
+      "role": "river",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/mp_river_data_stream.webp",
+      "topdown": "assets/topdown/mp_river_data_stream.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "mp_road_neon_strip",
+      "role": "road",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/mp_road_neon_strip.webp",
+      "topdown": "assets/topdown/mp_road_neon_strip.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ss_grove_street_tree",
+      "role": "grove",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ss_grove_street_tree.webp",
+      "topdown": "assets/topdown/ss_grove_street_tree.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ss_prop_strip_sign",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ss_prop_strip_sign.webp",
+      "topdown": "assets/topdown/ss_prop_strip_sign.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ss_road_crosswalk",
+      "role": "road",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ss_road_crosswalk.webp",
+      "topdown": "assets/topdown/ss_road_crosswalk.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ws_cover_lamp_planter",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ws_cover_lamp_planter.webp",
+      "topdown": "assets/topdown/ws_cover_lamp_planter.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ws_cover_taxi_barricade",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ws_cover_taxi_barricade.webp",
+      "topdown": "assets/topdown/ws_cover_taxi_barricade.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ws_prop_charging_bull",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ws_prop_charging_bull.webp",
+      "topdown": "assets/topdown/ws_prop_charging_bull.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ws_road_avenue",
+      "role": "road",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ws_road_avenue.webp",
+      "topdown": "assets/topdown/ws_road_avenue.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ws_statue_bull",
+      "role": "statue",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ws_statue_bull.webp",
+      "topdown": "assets/topdown/ws_statue_bull.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ws_statue_obelisk",
+      "role": "statue",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ws_statue_obelisk.webp",
+      "topdown": "assets/topdown/ws_statue_obelisk.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ws_wall_bank_block",
+      "role": "wall",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ws_wall_bank_block.webp",
+      "topdown": "assets/topdown/ws_wall_bank_block.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "gs_floor_driveway",
+      "role": "floor",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/gs_floor_driveway.webp",
+      "topdown": "assets/topdown/gs_floor_driveway.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "gs_road_patio_walk",
+      "role": "road",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/gs_road_patio_walk.webp",
+      "topdown": "assets/topdown/gs_road_patio_walk.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "gs_wall_mini_garage",
+      "role": "wall",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/gs_wall_mini_garage.webp",
+      "topdown": "assets/topdown/gs_wall_mini_garage.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "gs_cover_whiteboard_table",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/gs_cover_whiteboard_table.webp",
+      "topdown": "assets/topdown/gs_cover_whiteboard_table.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "gs_prop_string_pergola",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/gs_prop_string_pergola.webp",
+      "topdown": "assets/topdown/gs_prop_string_pergola.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "dc_floor_raised",
+      "role": "floor",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/dc_floor_raised.webp",
+      "topdown": "assets/topdown/dc_floor_raised.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "dc_wall_server_rack",
+      "role": "wall",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/dc_wall_server_rack.webp",
+      "topdown": "assets/topdown/dc_wall_server_rack.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "dc_cover_rack_pod",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/dc_cover_rack_pod.webp",
+      "topdown": "assets/topdown/dc_cover_rack_pod.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ss_floor_sidewalk",
+      "role": "floor",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ss_floor_sidewalk.webp",
+      "topdown": "assets/topdown/ss_floor_sidewalk.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ss_grove_palm_planter",
+      "role": "grove",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ss_grove_palm_planter.webp",
+      "topdown": "assets/topdown/ss_grove_palm_planter.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ss_prop_neon_billboard",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ss_prop_neon_billboard.webp",
+      "topdown": "assets/topdown/ss_prop_neon_billboard.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ss_cover_bus_stop",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ss_cover_bus_stop.webp",
+      "topdown": "assets/topdown/ss_cover_bus_stop.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ac_floor_sandstone",
+      "role": "floor",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ac_floor_sandstone.webp",
+      "topdown": "assets/topdown/ac_floor_sandstone.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ac_road_marble_steps",
+      "role": "road",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ac_road_marble_steps.webp",
+      "topdown": "assets/topdown/ac_road_marble_steps.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ac_wall_canyon_cliff_v3",
+      "role": "wall",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ac_wall_canyon_cliff_v3.webp",
+      "topdown": "assets/topdown/ac_wall_canyon_cliff_v3.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ac_statue_gavel_scales",
+      "role": "statue",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ac_statue_gavel_scales.webp",
+      "topdown": "assets/topdown/ac_statue_gavel_scales.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ipo_floor_parquet_v3",
+      "role": "floor",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ipo_floor_parquet_v3.webp",
+      "topdown": "assets/topdown/ipo_floor_parquet_v3.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ipo_statue_bell_pillar",
+      "role": "statue",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ipo_statue_bell_pillar.webp",
+      "topdown": "assets/topdown/ipo_statue_bell_pillar.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ipo_prop_bell_arch",
+      "role": "prop",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ipo_prop_bell_arch.webp",
+      "topdown": "assets/topdown/ipo_prop_bell_arch.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ff_road_gantry",
+      "role": "road",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ff_road_gantry.webp",
+      "topdown": "assets/topdown/ff_road_gantry.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ff_statue_litho_tower",
+      "role": "statue",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ff_statue_litho_tower.webp",
+      "topdown": "assets/topdown/ff_statue_litho_tower.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ff_cover_robot_arm",
+      "role": "cover",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ff_cover_robot_arm.webp",
+      "topdown": "assets/topdown/ff_cover_robot_arm.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "mp_statue_cyber_monolith",
+      "role": "statue",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/mp_statue_cyber_monolith.webp",
+      "topdown": "assets/topdown/mp_statue_cyber_monolith.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "mp_grove_neon_tree",
+      "role": "grove",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/mp_grove_neon_tree.webp",
+      "topdown": "assets/topdown/mp_grove_neon_tree.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "mp_statue_voxel_avatar",
+      "role": "statue",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/mp_statue_voxel_avatar.webp",
+      "topdown": "assets/topdown/mp_statue_voxel_avatar.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    },
+    {
+      "id": "ws_floor_sidewalk",
+      "role": "floor",
+      "render_layer": "ground_flat",
+      "iso_25d": "assets/iso_25d/ws_floor_sidewalk.webp",
+      "topdown": "assets/topdown/ws_floor_sidewalk.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent"
+    },
+    {
+      "id": "ws_statue_subway_kiosk",
+      "role": "statue",
+      "render_layer": "upright_billboard",
+      "iso_25d": "assets/iso_25d/ws_statue_subway_kiosk.webp",
+      "topdown": "assets/topdown/ws_statue_subway_kiosk.webp",
+      "size": [
+        512,
+        512
+      ],
+      "format": "webp_rgba_transparent",
+      "depth_sort_with_units": true,
+      "anchor": "bottom_center"
+    }
+  ],
+  "supersedes": "nasdaqia-all-9-maps-master-v2.0"
+}
