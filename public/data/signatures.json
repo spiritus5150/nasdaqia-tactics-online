@@ -140,7 +140,7 @@
       ],
       "passive": {
         "name": "Web Crawling",
-        "description": "Friendly units in Alpha Bot's flank ignore the -3 MOV flank-crossing toll. Enemy units inside Alpha Bot's flank cannot cross out to another flank until Alpha Bot dies or moves to another flank. While Alpha Bot is in the Monetized Flank, any outside unit (friendly or enemy) entering its flank grants Alpha +1 Hype (once per unit per turn, max +4 Hype/turn)."
+        "description": "Friendly units in Alpha Bot's flank ignore the +3 MOV flank-crossing toll. Enemy units inside Alpha Bot's flank cannot cross out to another flank until Alpha Bot dies or moves to another flank. While Alpha Bot is in the Monetized Flank, any outside unit (friendly or enemy) entering its flank grants Alpha +1 Hype (once per unit per turn, max +4 Hype/turn)."
       },
       "active": {
         "name": "Index Handoff (8 Hype, start of turn only)",

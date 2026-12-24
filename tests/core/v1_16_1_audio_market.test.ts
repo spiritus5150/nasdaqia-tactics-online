@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildNeutralMarketState,
+  formatMarketDate,
   formatMarketUpdateTime,
   getGoddessMarketModifier,
   loadMarketState,
@@ -94,7 +95,9 @@ describe('v1.16.1 Audio SW Bypass & Daily Market Feed Regressions', () => {
       })) as unknown as typeof fetch,
     });
 
-    expect(result.statusLabel).toMatch(/^OPEN MARKET LIVE \(2026-12-21 · \d{2}:\d{2}:\d{2}/);
+    expect(result.statusLabel).toMatch(/^OPEN MARKET LIVE \(12\/21\/2026 · \d{2}:\d{2}:\d{2}/);
+    expect(formatMarketDate('2026-12-21')).toBe('12/21/2026');
+    expect(formatMarketDate('bad')).toBe('bad');
   });
 
   it('loadMarketState prefers fresher readPrimary (Firestore) and falls back cleanly on null or error', async () => {

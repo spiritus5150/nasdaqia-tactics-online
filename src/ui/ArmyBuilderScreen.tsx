@@ -5,30 +5,32 @@
  * Base64url share-code import/export.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { FACTION_LIST } from '../core';
 import type { ExecutiveDef, Faction, MatchTierId, SignatureDef, UnitDef } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { ARMY_PRESETS, getPresetsByFaction } from '../state/presets';
 import {
+  MAX_CUSTOM_BUILDS_PER_GODDESS,
   analyzeArmyRoster,
   decodeArmyCode,
   deleteSavedArmy,
   encodeArmyCode,
-  loadSavedArmies,
-  upsertSavedArmy,
+  getSavedArmiesForFaction,
+  saveCustomGoddessBuild,
 } from '../state/savedArmies';
-import type { SavedArmy } from '../state/savedArmies';
 import { TickerRibbon } from './TickerRibbon';
 import { FACTION_META, UnitSwatch, formatCost, resolveSpritePath } from './uiIcons';
+import { useDialogA11y } from './useDialogA11y';
 
 type InspectableUnitDef = UnitDef | ExecutiveDef | SignatureDef;
 type InspectPose = 'idle' | 'attack' | 'reaction';
 
 function formatActiveTiming(timing: string | undefined): string | null {
   if (!timing) return null;
-  if (timing === 'start_of_turn') return 'Start of turn only';
+  if (timing === 'start_of_turn' || timing === 'start_of_turn_only') return 'Start of turn only';
   if (timing === 'any_time_on_owner_turn') return 'Any time on your turn';
+  if (timing === 'triggers_next_enemy_turn') return 'Triggers on next enemy turn';
   return timing.replace(/_/g, ' ');
 }
 
@@ -41,28 +43,30 @@ export const ArmyBuilderScreen: React.FC = () => {
     viewportSize,
     setScreen,
     pushToast,
+    savedArmies,
+    refreshSavedArmies,
     syncSavedArmiesNow,
   } = useGameStore();
-  const [savedList, setSavedList] = useState<SavedArmy[]>(() => loadSavedArmies());
   const [faction, setFaction] = useState<Faction>('Appla');
   const [tier, setTier] = useState<MatchTierId>('medium_ranked');
   const [rosterName, setRosterName] = useState('My Custom Deck');
   const [unitIds, setUnitIds] = useState<string[]>(() => [...ARMY_PRESETS[5].unitIds]);
+  const [editingBuildId, setEditingBuildId] = useState<string | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [allSavedOpen, setAllSavedOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
   const [inspectedUnitId, setInspectedUnitId] = useState<string | null>(null);
   const [inspectPose, setInspectPose] = useState<InspectPose>('idle');
+  const inspectorModalRef = useRef<HTMLDivElement>(null);
 
   const useModalInspector = isMobile || viewportSize.w < 1024 || viewportSize.h < 540;
 
-  useEffect(() => {
-    if (!useModalInspector || inspectedUnitId === null) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setInspectedUnitId(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [useModalInspector, inspectedUnitId]);
+  useDialogA11y({
+    open: Boolean(useModalInspector && inspectedUnitId !== null),
+    onClose: () => setInspectedUnitId(null),
+    containerRef: inspectorModalRef,
+  });
 
   const analytics = useMemo(
     () => (data ? analyzeArmyRoster(unitIds, data) : null),
@@ -303,7 +307,7 @@ export const ArmyBuilderScreen: React.FC = () => {
             <div className="builder-ability-box builder-ability-box--active">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
                 <span className="font-mono text-primary" style={{ fontSize: 'var(--type-micro)', fontWeight: 700 }}>
-                  ACTIVE: {u.active.name}
+                  ACTIVE: {u.active.name.replace(/\s*\(\d+H\)\s*$/i, '')}
                 </span>
                 <span className="pill pill-hype tnum">{u.active.hype_cost}H</span>
               </div>
@@ -361,11 +365,41 @@ export const ArmyBuilderScreen: React.FC = () => {
     );
   };
 
-  const handleSave = () => {
-    const next = upsertSavedArmy({ name: rosterName.trim() || 'Untitled Deck', faction, tier, unitIds });
-    setSavedList(next);
+  const factionBuilds = getSavedArmiesForFaction(savedArmies, faction);
+  const isEditingExisting = Boolean(
+    editingBuildId && factionBuilds.some((b) => b.id === editingBuildId)
+  );
+  const isFactionSlotsFull = factionBuilds.length >= MAX_CUSTOM_BUILDS_PER_GODDESS;
+  const saveDisabled = unitIds.length === 0 || (!isEditingExisting && isFactionSlotsFull);
+  const synergyOkCount = analytics.synergies.filter((s) => s.ok).length;
+
+  const handleSave = (saveAsNew = false) => {
+    const cleanName = rosterName.trim() || `${faction} Custom`;
+    const res = saveCustomGoddessBuild({
+      id: !saveAsNew && isEditingExisting ? editingBuildId! : undefined,
+      name: cleanName,
+      faction,
+      tier,
+      unitIds,
+    });
+    if (!res.ok) {
+      pushToast(res.error ?? 'Could not save custom build.', 'error');
+      return;
+    }
+    setEditingBuildId(res.saved?.id ?? null);
+    refreshSavedArmies();
     void syncSavedArmiesNow();
-    pushToast(`Saved "${rosterName.trim() || 'Untitled Deck'}" (${formatCost(analytics.totalCost)})`, 'bull');
+    pushToast(
+      `${!saveAsNew && isEditingExisting ? 'Updated' : 'Saved'} "${cleanName}" (${formatCost(analytics.totalCost)})`,
+      'bull'
+    );
+  };
+
+  const handleDeleteBuild = (id: string) => {
+    deleteSavedArmy(id);
+    if (editingBuildId === id) setEditingBuildId(null);
+    refreshSavedArmies();
+    void syncSavedArmiesNow();
   };
 
   const handleExport = async () => {
@@ -387,24 +421,43 @@ export const ArmyBuilderScreen: React.FC = () => {
       pushToast('Invalid deck code or JSON.', 'error');
       return;
     }
+    const validIds = decoded.unitIds.filter((id) => {
+      const def = data.unitsById[id] ?? data.executivesById[id] ?? data.signaturesById[id];
+      return Boolean(def && def.faction === decoded.faction);
+    });
     setRosterName(decoded.name);
     setFaction(decoded.faction);
     setTier(decoded.tier);
-    setUnitIds(decoded.unitIds);
-    void syncSavedArmiesNow();
-    pushToast(`Imported "${decoded.name}"!`, 'bull');
+    setUnitIds(validIds);
+    setEditingBuildId(null);
+    setInspectedUnitId(null);
+    setInspectPose('idle');
+    const stripped = decoded.unitIds.length - validIds.length;
+    pushToast(
+      stripped > 0
+        ? `Imported "${decoded.name}" (removed ${stripped} invalid/off-faction entries).`
+        : `Imported "${decoded.name}"! Click Save Build to store it.`,
+      'bull'
+    );
   };
 
   const switchFactionAndPreset = (nextFaction: Faction) => {
+    if (nextFaction === faction) return;
     setFaction(nextFaction);
+    setEditingBuildId(null);
     setInspectedUnitId(null);
     setInspectPose('idle');
     const matchingPreset = getPresetsByFaction(nextFaction).find((p) => p.tier === tier);
-    if (matchingPreset && unitIds.length === 0) {
+    if (matchingPreset) {
       setRosterName(matchingPreset.name);
       setUnitIds([...matchingPreset.unitIds]);
+    } else {
+      setRosterName(`${nextFaction} Custom`);
+      setUnitIds([]);
     }
   };
+
+  const emptySlotCount = Math.max(0, MAX_CUSTOM_BUILDS_PER_GODDESS - factionBuilds.length);
 
   return (
     <div className="screen-overlay">
@@ -418,15 +471,35 @@ export const ArmyBuilderScreen: React.FC = () => {
         <h1 className="screen-title" style={{ fontSize: '1.15rem' }}>
           ARMY BUILDER
         </h1>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {isEditingExisting && !isFactionSlotsFull && (
+            <button
+              type="button"
+              className="btn btn-sm btn-touch"
+              disabled={unitIds.length === 0}
+              data-testid="builder-save-new-btn"
+              onClick={() => handleSave(true)}
+            >
+              Save as New
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-sm btn-primary btn-touch"
-            disabled={unitIds.length === 0}
-            title={unitIds.length === 0 ? 'Add at least 1 unit before saving' : 'Save roster to localStorage'}
-            onClick={handleSave}
+            disabled={saveDisabled}
+            data-testid="builder-save-btn"
+            title={
+              unitIds.length === 0
+                ? 'Add at least 1 unit before saving'
+                : !isEditingExisting && isFactionSlotsFull
+                  ? `All ${MAX_CUSTOM_BUILDS_PER_GODDESS} custom build slots for ${faction} are full. Select an existing slot to overwrite or delete one.`
+                  : isEditingExisting
+                    ? 'Overwrite selected custom build slot'
+                    : `Save custom build for ${faction} (${factionBuilds.length}/${MAX_CUSTOM_BUILDS_PER_GODDESS})`
+            }
+            onClick={() => handleSave(false)}
           >
-            Save Roster
+            {isEditingExisting ? 'Update Build' : 'Save Build'}
           </button>
           <button type="button" className="btn btn-sm btn-touch" onClick={() => setScreen('title')}>
             ← Title
@@ -435,7 +508,7 @@ export const ArmyBuilderScreen: React.FC = () => {
       </div>
 
       <div className="screen-scroll" style={{ alignItems: 'stretch' }}>
-        <div style={{ width: '100%', maxWidth: 1280, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ width: '100%', maxWidth: 1280, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Controls Strip + Instant Cap Badges */}
           <div className="budget-bar tnum">
             <input
@@ -479,8 +552,8 @@ export const ArmyBuilderScreen: React.FC = () => {
               <div className="budget-gauge-track" style={{ minWidth: 80 }}>
                 <div className={`budget-gauge-fill ${isOverBudget ? 'is-over' : ''}`} style={{ width: `${capPct}%` }} />
               </div>
-              <span className={`pill ${counts.squads > tierCfg.max_squads ? 'pill-danger' : 'pill-flat'}`}>
-                Squads {counts.squads}/{tierCfg.max_squads}
+              <span className={`pill ${unitIds.length > tierCfg.max_squads ? 'pill-danger' : 'pill-flat'}`}>
+                Squads {unitIds.length}/{tierCfg.max_squads}
               </span>
               <span className={`pill ${counts.execs > tierCfg.max_executives ? 'pill-danger' : tierCfg.max_executives === 0 ? 'pill-flat' : 'pill-hype'}`}>
                 Exec {counts.execs}/{tierCfg.max_executives}
@@ -497,142 +570,245 @@ export const ArmyBuilderScreen: React.FC = () => {
             </div>
           </div>
 
-          {/* Analytics Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
-            <div style={{ padding: 10, borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1px solid var(--border-default)' }}>
-              <div className="rail-section-title" style={{ marginBottom: 6 }}>Funding Cost Curve ($0–$10+)</div>
-              <div className="cost-curve tnum">
-                {analytics.costBuckets.map((cnt, i) => (
-                  <div key={i} className="cost-bar-col">
-                    <div
-                      className="cost-bar-fill"
-                      style={{ height: `${(cnt / maxBucket) * 100}%`, opacity: cnt > 0 ? 1 : 0.18 }}
-                      title={`$${i}${i === 10 ? '+' : ''}: ${cnt} units`}
-                    />
-                    <span className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)' }}>
-                      {i === 10 ? '10+' : i}
+          {/* 3 Custom Build Slots for Active Goddess */}
+          <div
+            className="builder-slots-bar"
+            data-testid="builder-goddess-slots"
+            data-faction={FACTION_META[faction].key}
+          >
+            <span className="rail-section-title" style={{ paddingTop: 0, marginRight: 4 }}>
+              {faction} Custom Builds ({factionBuilds.length}/{MAX_CUSTOM_BUILDS_PER_GODDESS})
+            </span>
+            {factionBuilds.map((slot) => {
+              const active = editingBuildId === slot.id;
+              return (
+                <div
+                  key={slot.id}
+                  data-faction={FACTION_META[slot.faction].key}
+                  className={`builder-slot-chip ${active ? 'is-active' : ''}`}
+                >
+                  <button
+                    type="button"
+                    className="builder-slot-load"
+                    data-testid={`builder-slot-${slot.id}`}
+                    onClick={() => {
+                      setRosterName(slot.name);
+                      setTier(slot.tier);
+                      setUnitIds([...slot.unitIds]);
+                      setEditingBuildId(slot.id);
+                      setInspectedUnitId(null);
+                      setInspectPose('idle');
+                      pushToast(`Loaded "${slot.name}"`, 'info');
+                    }}
+                  >
+                    <span className="builder-slot-name">{slot.name}</span>
+                    <span className="font-mono text-muted tnum">
+                      {slot.tier === 'small' ? '$24' : slot.tier === 'medium_ranked' ? '$48' : '$72'}
                     </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ padding: 10, borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1px solid var(--border-default)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div className="rail-section-title">Synergy Checklist</div>
-              {analytics.synergies.map((syn) => (
-                <div key={syn.label} style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 'var(--type-micro)' }}>
-                  <span className={syn.ok ? 'text-bull' : 'text-warn'}>
-                    {syn.ok ? 'OK' : 'WARN'} · {syn.label}
-                  </span>
-                  <span className="text-muted">{syn.hint}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost text-danger"
+                    style={{ minHeight: 22, minWidth: 22, padding: '0 4px', fontSize: '0.85rem' }}
+                    aria-label={`Delete ${slot.name}`}
+                    title={`Delete ${slot.name}`}
+                    onClick={() => handleDeleteBuild(slot.id)}
+                  >
+                    ×
+                  </button>
                 </div>
-              ))}
-            </div>
-
-            <div style={{ padding: 10, borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1px solid var(--border-default)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div className="rail-section-title">1-Click {faction} Presets &amp; Share Code</div>
-              <div className="builder-preset-strip">
-                {getPresetsByFaction(faction).map((p) => {
-                  const isActivePreset =
-                    tier === p.tier &&
-                    rosterName === p.name &&
-                    unitIds.length === p.unitIds.length;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className={`btn btn-sm ${isActivePreset ? 'btn-active' : ''}`}
-                      onClick={() => {
-                        setTier(p.tier);
-                        setRosterName(p.name);
-                        setUnitIds([...p.unitIds]);
-                        pushToast(`Loaded preset "${p.name}"`, 'info');
-                      }}
-                    >
-                      {p.name} ({p.tier === 'small' ? '$24' : p.tier === 'medium_ranked' ? '$48' : '$72'})
-                    </button>
-                  );
-                })}
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <input
-                  type="text"
-                  value={importText}
-                  onChange={(e) => setImportText(e.target.value)}
-                  placeholder="Paste deck code or JSON..."
-                  className="input-field font-mono"
-                  style={{ minHeight: 30, fontSize: 'var(--type-micro)' }}
-                />
-                <button
-                  type="button"
-                  className={`btn btn-sm ${copiedCode ? 'btn-copy-ok' : ''}`}
-                  disabled={unitIds.length === 0}
-                  onClick={() => void handleExport()}
-                >
-                  {copiedCode ? 'Copied' : 'Export'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  disabled={!importText.trim()}
-                  title={!importText.trim() ? 'Paste a Base64url deck code or JSON first' : 'Import roster code'}
-                  onClick={handleImport}
-                >
-                  Import
-                </button>
-              </div>
-            </div>
+              );
+            })}
+            {Array.from({ length: emptySlotCount }).map((_, i) => (
+              <span key={`empty-${i}`} className="builder-slot-chip is-empty font-mono">
+                Empty Slot
+              </span>
+            ))}
+            {isEditingExisting && !isFactionSlotsFull && (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                style={{ minHeight: 28, marginLeft: 'auto' }}
+                onClick={() => {
+                  const preset = getPresetsByFaction(faction).find((p) => p.tier === tier);
+                  setEditingBuildId(null);
+                  setRosterName(`${faction} Custom ${factionBuilds.length + 1}`);
+                  setUnitIds(preset ? [...preset.unitIds] : []);
+                }}
+              >
+                + New Slot
+              </button>
+            )}
           </div>
 
-          {/* Saved Rosters */}
-          {savedList.length > 0 && (
-            <div style={{ padding: 10, borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1px solid var(--border-hairline)' }}>
-              <div className="rail-section-title" style={{ marginBottom: 8 }}>
-                Saved Custom Armies ({savedList.length}/20)
-              </div>
-              <div className="builder-saved-grid">
-                {savedList.map((a) => (
-                  <div
-                    key={a.id}
-                    data-faction={FACTION_META[a.faction].key}
-                    className="saved-army-card"
-                  >
-                    <button
-                      type="button"
-                      style={{ flex: 1, minWidth: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 2 }}
-                      onClick={() => {
-                        setRosterName(a.name);
-                        setFaction(a.faction);
-                        setTier(a.tier);
-                        setUnitIds([...a.unitIds]);
-                        setInspectedUnitId(null);
-                        setInspectPose('idle');
-                        pushToast(`Loaded "${a.name}"`, 'info');
-                      }}
-                    >
-                      <strong className="font-display" style={{ fontSize: '0.88rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {a.name}
-                      </strong>
-                      <span className="font-mono text-muted tnum" style={{ fontSize: 'var(--type-micro)' }}>
-                        {a.faction} · {a.tier === 'small' ? '$24' : a.tier === 'medium_ranked' ? '$48' : '$72'} · {a.unitIds.length} units
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost text-danger"
-                      style={{ minHeight: 28, minWidth: 28, padding: '0 6px' }}
-                      aria-label={`Delete ${a.name}`}
-                      title={`Delete ${a.name}`}
-                      onClick={() => {
-                        setSavedList(deleteSavedArmy(a.id));
-                        void syncSavedArmiesNow();
-                      }}
-                    >
-                      ×
-                    </button>
+          {/* Collapsible Build Tools (Curve, Synergy, Presets & Share Code) */}
+          <div className="builder-collapsible">
+            <button
+              type="button"
+              className="builder-collapsible-toggle"
+              data-testid="builder-tools-toggle"
+              aria-expanded={toolsOpen}
+              onClick={() => setToolsOpen((v) => !v)}
+            >
+              <span>Build Tools · Presets, Curve, Synergy &amp; Share</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <span className={`pill tnum ${synergyOkCount === analytics.synergies.length ? 'pill-bull' : 'pill-flat'}`}>
+                  {synergyOkCount}/{analytics.synergies.length} Checks
+                </span>
+                <span>{toolsOpen ? '▴' : '▾'}</span>
+              </span>
+            </button>
+            {toolsOpen && (
+              <div className="builder-collapsible-body">
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
+                  <div style={{ padding: 10, borderRadius: 'var(--radius-md)', background: 'var(--surface-inset)', border: '1px solid var(--border-default)' }}>
+                    <div className="rail-section-title" style={{ marginBottom: 6 }}>Funding Cost Curve ($0–$10+)</div>
+                    <div className="cost-curve tnum">
+                      {analytics.costBuckets.map((cnt, i) => (
+                        <div key={i} className="cost-bar-col">
+                          <div
+                            className="cost-bar-fill"
+                            style={{ height: `${(cnt / maxBucket) * 100}%`, opacity: cnt > 0 ? 1 : 0.18 }}
+                            title={`$${i}${i === 10 ? '+' : ''}: ${cnt} units`}
+                          />
+                          <span className="text-muted font-mono" style={{ fontSize: 'var(--type-micro)' }}>
+                            {i === 10 ? '10+' : i}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
+
+                  <div style={{ padding: 10, borderRadius: 'var(--radius-md)', background: 'var(--surface-inset)', border: '1px solid var(--border-default)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div className="rail-section-title">Synergy Checklist</div>
+                    {analytics.synergies.map((syn) => (
+                      <div key={syn.label} style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 'var(--type-micro)' }}>
+                        <span className={syn.ok ? 'text-bull' : 'text-warn'}>
+                          {syn.ok ? 'OK' : 'WARN'} · {syn.label}
+                        </span>
+                        <span className="text-muted">{syn.hint}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ padding: 10, borderRadius: 'var(--radius-md)', background: 'var(--surface-inset)', border: '1px solid var(--border-default)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div className="rail-section-title">1-Click {faction} Presets &amp; Share Code</div>
+                    <div className="builder-preset-strip">
+                      {getPresetsByFaction(faction).map((p) => {
+                        const isActivePreset =
+                          !isEditingExisting &&
+                          tier === p.tier &&
+                          rosterName === p.name &&
+                          unitIds.length === p.unitIds.length;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            className={`btn btn-sm ${isActivePreset ? 'btn-active' : ''}`}
+                            onClick={() => {
+                              setTier(p.tier);
+                              setRosterName(p.name);
+                              setUnitIds([...p.unitIds]);
+                              setEditingBuildId(null);
+                              pushToast(`Loaded preset "${p.name}"`, 'info');
+                            }}
+                          >
+                            {p.name} ({p.tier === 'small' ? '$24' : p.tier === 'medium_ranked' ? '$48' : '$72'})
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input
+                        type="text"
+                        value={importText}
+                        onChange={(e) => setImportText(e.target.value)}
+                        placeholder="Paste deck code or JSON..."
+                        className="input-field font-mono"
+                        style={{ minHeight: 30, fontSize: 'var(--type-micro)' }}
+                      />
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${copiedCode ? 'btn-copy-ok' : ''}`}
+                        disabled={unitIds.length === 0}
+                        onClick={() => void handleExport()}
+                      >
+                        {copiedCode ? 'Copied' : 'Export'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        disabled={!importText.trim()}
+                        title={!importText.trim() ? 'Paste a Base64url deck code or JSON first' : 'Import roster code'}
+                        onClick={handleImport}
+                      >
+                        Import
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
+            )}
+          </div>
+
+          {/* Collapsible All Saved Builds across all Goddesses */}
+          {savedArmies.length > 0 && (
+            <div className="builder-collapsible">
+              <button
+                type="button"
+                className="builder-collapsible-toggle"
+                data-testid="builder-all-saved-toggle"
+                aria-expanded={allSavedOpen}
+                onClick={() => setAllSavedOpen((v) => !v)}
+              >
+                <span>All Saved Builds ({savedArmies.length}/20)</span>
+                <span>{allSavedOpen ? '▴' : '▾'}</span>
+              </button>
+              {allSavedOpen && (
+                <div className="builder-collapsible-body">
+                  <div className="builder-saved-grid">
+                    {savedArmies.map((a) => (
+                      <div
+                        key={a.id}
+                        data-faction={FACTION_META[a.faction].key}
+                        className="saved-army-card"
+                      >
+                        <button
+                          type="button"
+                          style={{ flex: 1, minWidth: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 2, background: 'transparent', border: 'none', color: 'inherit', padding: 0, cursor: 'pointer' }}
+                          onClick={() => {
+                            setRosterName(a.name);
+                            setFaction(a.faction);
+                            setTier(a.tier);
+                            setUnitIds([...a.unitIds]);
+                            setEditingBuildId(a.id);
+                            setInspectedUnitId(null);
+                            setInspectPose('idle');
+                            pushToast(`Loaded "${a.name}"`, 'info');
+                          }}
+                        >
+                          <strong className="font-display" style={{ fontSize: '0.88rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {a.name}
+                          </strong>
+                          <span className="font-mono text-muted tnum" style={{ fontSize: 'var(--type-micro)' }}>
+                            {a.faction} · {a.tier === 'small' ? '$24' : a.tier === 'medium_ranked' ? '$48' : '$72'} · {a.unitIds.length} units
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-ghost text-danger"
+                          style={{ minHeight: 28, minWidth: 28, padding: '0 6px' }}
+                          aria-label={`Delete ${a.name}`}
+                          title={`Delete ${a.name}`}
+                          onClick={() => handleDeleteBuild(a.id)}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -644,25 +820,32 @@ export const ArmyBuilderScreen: React.FC = () => {
                 const isInspected = inspectedUnitId === u.id;
                 const sprite = resolveSpritePath(spriteIndex, u.id, 'idle');
                 return (
-                  <div
+                  <article
                     key={u.id}
                     data-testid={`army-builder-unit-card-${u.id}`}
                     data-faction={FACTION_META[u.faction].key}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isInspected}
                     className={`draft-unit-card ${cnt > 0 ? 'is-picked' : ''} ${isInspected ? 'is-inspected' : ''}`}
                     style={{ opacity: locked ? 0.62 : 1, cursor: 'pointer' }}
                     onClick={() => inspectUnit(u.id)}
-                    onKeyDown={(e) => {
-                      if (e.target !== e.currentTarget) return;
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        inspectUnit(u.id);
-                      }
-                    }}
                   >
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="draft-unit-inspect-btn"
+                      aria-pressed={isInspected}
+                      style={{
+                        all: 'unset',
+                        display: 'flex',
+                        gap: 8,
+                        alignItems: 'center',
+                        width: '100%',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        inspectUnit(u.id);
+                      }}
+                    >
                       <div className="draft-unit-thumb">
                         {sprite ? <img src={sprite} alt={u.name} loading="lazy" /> : <UnitSwatch unitClass={u.class} />}
                       </div>
@@ -675,7 +858,7 @@ export const ArmyBuilderScreen: React.FC = () => {
                           <span>{u.class} · {formatCost(u.cost)}</span>
                         </div>
                       </div>
-                    </div>
+                    </button>
 
                     <div className="font-mono tnum" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 'var(--type-micro)', color: 'var(--text-secondary)' }}>
                       <span>HP {u.hp}</span>
@@ -719,7 +902,7 @@ export const ArmyBuilderScreen: React.FC = () => {
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
@@ -750,7 +933,7 @@ export const ArmyBuilderScreen: React.FC = () => {
                 <div className="scroll-y" style={{ flex: 1, padding: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {unitIds.length === 0 && (
                     <div className="text-muted" style={{ fontSize: 'var(--type-micro)', padding: 12, textAlign: 'center' }}>
-                      Empty roster — add units or click a 1-click faction preset above.
+                      Empty roster — add units or open Build Tools for a 1-click preset.
                     </div>
                   )}
                   {Array.from(copyMap.entries()).map(([id, cnt]) => {
@@ -758,34 +941,30 @@ export const ArmyBuilderScreen: React.FC = () => {
                     if (!def) return null;
                     const maxCopies = data.executivesById[id] || data.signaturesById[id] ? 1 : 3;
                     return (
-                      <div
+                      <button
                         key={id}
-                        role="button"
-                        tabIndex={0}
+                        type="button"
                         style={{
                           display: 'flex',
                           alignItems: 'center',
                           gap: 6,
+                          width: '100%',
                           padding: '5px 7px',
                           background: inspectedUnitId === id ? 'rgba(129, 140, 248, 0.16)' : 'var(--surface-inset)',
                           border: inspectedUnitId === id ? '1px solid var(--accent-primary)' : '1px solid transparent',
                           borderRadius: 4,
                           fontSize: 'var(--type-micro)',
+                          color: 'inherit',
                           cursor: 'pointer',
+                          textAlign: 'left',
                         }}
                         onClick={() => inspectUnit(id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            inspectUnit(id);
-                          }
-                        }}
                       >
                         <UnitSwatch unitClass={def.class} size="sm" />
                         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{def.name}</span>
                         <span className="font-mono text-hype tnum">{formatCost(def.cost * cnt)}</span>
                         <span className={`pill tnum ${cnt > maxCopies ? 'pill-danger' : 'pill-flat'}`}>{cnt}/{maxCopies}</span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -804,7 +983,11 @@ export const ArmyBuilderScreen: React.FC = () => {
           data-testid="army-builder-inspector-modal"
           onClick={() => setInspectedUnitId(null)}
         >
-          <div className="builder-inspector-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            ref={inspectorModalRef}
+            className="builder-inspector-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
             {renderInspectorContent(inspectedUnit)}
           </div>
         </div>

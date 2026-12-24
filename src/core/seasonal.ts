@@ -60,7 +60,7 @@ export const LIMITED_TIME_BOARDS: readonly LimitedTimeBoardDef[] = [
     tier: 'medium_ranked',
     title: 'Winter Bell Plaza',
     description:
-      'Festive Blender snow arena available through December alongside the holiday snow menu.',
+      'Festive winter snow arena available through December alongside the holiday snow menu.',
     eyebrowBadge: 'LIMITED-TIME HOLIDAY BOARD · DEC 1–31',
     sizeBadge: 'MEDIUM 18×20',
     shortBadge: 'HOLIDAY BOARD',

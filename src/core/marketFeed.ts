@@ -562,12 +562,20 @@ export function formatMarketUpdateTime(
   }
 }
 
+export function formatMarketDate(isoDate: string | null | undefined): string {
+  if (!isoDate) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!m) return isoDate;
+  return `${m[2]}/${m[3]}/${m[1]}`;
+}
+
 function formatStatusLabel(state: MarketState, isStale: boolean, isFallback: boolean): string {
   if (isFallback || isStale) {
     return NEUTRAL_FEED_BADGE;
   }
   const updateTime = formatMarketUpdateTime(state.updated_at_iso);
-  const stamp = updateTime ? `${state.market_date} · ${updateTime}` : state.market_date;
+  const displayDate = formatMarketDate(state.market_date);
+  const stamp = updateTime ? `${displayDate} · ${updateTime}` : displayDate;
   if (state.is_market_holiday) {
     return `HOLIDAY CARRYOVER (${stamp})`;
   }

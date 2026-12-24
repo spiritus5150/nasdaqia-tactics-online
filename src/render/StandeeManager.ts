@@ -51,13 +51,13 @@ export function getStandeePlaneSpec(
   unitClass: UnitClass,
   baseModels: number
 ): { width: number; height: number } {
-  if (unitClass === 'Signature') return { width: 2.38, height: 2.38 };
-  if (unitClass === 'Goddess') return { width: 1.88, height: 1.88 };
-  if (unitClass === 'Executive') return { width: 1.62, height: 1.62 };
-  if (unitClass === 'Siege') return { width: 1.46, height: 1.46 };
-  if (baseModels >= 3) return { width: 1.48, height: 1.48 };
-  if (baseModels === 2) return { width: 1.42, height: 1.42 };
-  return { width: 1.34, height: 1.34 };
+  if (unitClass === 'Signature') return { width: 2.02, height: 2.02 };
+  if (unitClass === 'Goddess') return { width: 1.38, height: 1.38 };
+  if (unitClass === 'Executive') return { width: 1.24, height: 1.24 };
+  if (unitClass === 'Siege') return { width: 1.16, height: 1.16 };
+  if (baseModels >= 3) return { width: 1.16, height: 1.16 };
+  if (baseModels === 2) return { width: 1.12, height: 1.12 };
+  return { width: 1.06, height: 1.06 };
 }
 
 function createRoundedSquareShape(size: number, radius: number): THREE.Shape {
@@ -88,6 +88,7 @@ interface UnitVisual {
   hitCollider: THREE.Mesh;
   badgeSprite: THREE.Sprite;
   hgBadgeSprite: THREE.Sprite;
+  badgeH: number;
   badgeMat: THREE.SpriteMaterial;
   badgeTex: THREE.CanvasTexture;
   bloomMesh: THREE.Mesh | null;
@@ -760,7 +761,7 @@ export class StandeeManager {
       depthTest: false,
     });
     const badgeSprite = new THREE.Sprite(badgeMat);
-    const badgeW = is2x2 ? 1.55 : isGoddess ? 1.15 : 0.96;
+    const badgeW = is2x2 ? 1.38 : isGoddess ? 0.94 : 0.88;
     const badgeH = badgeW * (80 / 256);
     badgeSprite.scale.set(badgeW, badgeH, 1);
     badgeSprite.position.set(0, plinthTopY + (is2x2 ? 0.11 : 0.08), is2x2 ? 0.92 : 0.46);
@@ -776,7 +777,7 @@ export class StandeeManager {
     hgBadgeSprite.scale.set(0.30, 0.30, 1);
     hgBadgeSprite.position.set(
       0,
-      badgeSprite.position.y + badgeH * 0.5 + 0.15 + 0.055,
+      badgeSprite.position.y + badgeH * 0.5 + 0.15 + 0.05,
       badgeSprite.position.z
     );
     hgBadgeSprite.renderOrder = 38;
@@ -834,7 +835,7 @@ export class StandeeManager {
     const ringMat = new THREE.MeshBasicMaterial({
       color: '#f59e0b',
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.65,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -846,12 +847,13 @@ export class StandeeManager {
     root.add(hyperAuraGroup);
 
     // Raycast hit collider encapsulating standee cleanly
+    const colliderH = is2x2 ? 1.85 : isGoddess ? 1.45 : 1.12;
     const hitGeo = is2x2
-      ? new THREE.BoxGeometry(1.88, 1.85, 1.88)
-      : new THREE.CylinderGeometry(0.45, 0.45, isGoddess ? 1.45 : 1.12, 12);
+      ? new THREE.BoxGeometry(1.88, colliderH, 1.88)
+      : new THREE.CylinderGeometry(0.45, 0.45, colliderH, 12);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
     const hitCollider = new THREE.Mesh(hitGeo, hitMat);
-    hitCollider.position.y = is2x2 ? 0.92 : 0.56;
+    hitCollider.position.y = colliderH * 0.5;
     hitCollider.userData = { unitId: unit.instanceId };
     root.add(hitCollider);
 
@@ -869,6 +871,7 @@ export class StandeeManager {
       hitCollider,
       badgeSprite,
       hgBadgeSprite,
+      badgeH,
       badgeMat,
       badgeTex,
       bloomMesh,
@@ -1137,7 +1140,7 @@ export class StandeeManager {
     const spec = getStandeePlaneSpec(unit.unitClass, unit.baseModels);
 
     const geo = new THREE.PlaneGeometry(spec.width, spec.height);
-    geo.translate(0, spec.height * 0.44, 0);
+    geo.translate(0, spec.height * 0.485, 0);
     const mat = new THREE.MeshBasicMaterial({
       map: tex,
       alphaTest: 0.25,
@@ -1501,7 +1504,22 @@ export class StandeeManager {
   }
 
   public triggerHitPopup(x: number, y: number, text: string, color = '#f3f6fb'): void {
-    const { wx, wz } = tileToWorld(x, y, this.cols, this.rows);
+    let baseWX = tileToWorld(x, y, this.cols, this.rows).wx;
+    let baseWZ = tileToWorld(x, y, this.cols, this.rows).wz;
+    let baseElev = this.getElevation(x, y);
+    let is2x2Unit = false;
+    for (const vis of this.visuals.values()) {
+      const span = vis.footprint === '2x2' ? 1 : 0;
+      if (x >= vis.gridX && x <= vis.gridX + span && y >= vis.gridY && y <= vis.gridY + span) {
+        baseWX = vis.worldX;
+        baseWZ = vis.worldZ;
+        baseElev = vis.worldY;
+        is2x2Unit = vis.footprint === '2x2';
+        break;
+      }
+    }
+    const wx = baseWX;
+    const wz = baseWZ;
 
     // Smart horizontal/vertical jitter stacking so simultaneous AoE damage/heal popups never stack unreadably
     const nearbyActive = this.popups.filter(
@@ -1517,7 +1535,7 @@ export class StandeeManager {
     ];
     const [ox, oy] = slotOffsets[nearbyActive % slotOffsets.length];
     const jitterX = (Math.random() - 0.5) * 0.14;
-    const startY = this.getElevation(x, y) + 1.5 + oy;
+    const startY = baseElev + (is2x2Unit ? 2.05 : 1.48) + oy;
 
     const upper = text.toUpperCase();
     const isCrit = upper.includes('CRIT');
@@ -1579,9 +1597,9 @@ export class StandeeManager {
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
     const sprite = new THREE.Sprite(mat);
-    const scaleMult = isCrit ? 1.3 : isMiss ? 0.96 : 1.05;
+    const scaleMult = isCrit ? 1.2 : isMiss ? 0.96 : 1.02;
     sprite.position.set(wx + ox + jitterX, startY, wz);
-    sprite.scale.set(2.05 * scaleMult, 0.62 * scaleMult, 1);
+    sprite.scale.set(1.68 * scaleMult, 0.52 * scaleMult, 1);
     sprite.renderOrder = 60 + Math.min(20, nearbyActive);
     this.fxGroup.add(sprite);
 
@@ -1696,17 +1714,42 @@ export class StandeeManager {
     const tiltX = -Math.max(0, Math.PI / 2 - cameraPitch);
     const sinYaw = Math.sin(cameraYaw);
     const cosYaw = Math.cos(cameraYaw);
+    const sinPitch = Math.sin(cameraPitch);
+    const cosPitch = Math.cos(cameraPitch);
+    const topDownScaleY =
+      cameraPitch < 0.25
+        ? Math.max(0.76, Math.min(1, 0.76 + ((cameraPitch - 0.06) / 0.19) * 0.24))
+        : 1;
 
     // Billboard all cutouts cleanly toward camera yaw + pitch so 1×1 sprites never squish vertically
     for (const vis of this.visuals.values()) {
+      const is2x2 = vis.footprint === '2x2';
       vis.modelGroup.rotation.order = 'YXZ';
       vis.modelGroup.rotation.y = cameraYaw;
       vis.modelGroup.rotation.x = tiltX;
-      const badgeOffset = vis.footprint === '2x2' ? 0.92 : 0.46;
+      vis.modelGroup.scale.y = topDownScaleY;
+
+      const badgeOffset = is2x2 ? 0.92 : 0.46;
+      const depthOrder = 35 + Math.round((vis.worldZ + 20) * 2);
       vis.badgeSprite.position.x = sinYaw * badgeOffset;
       vis.badgeSprite.position.z = cosYaw * badgeOffset;
-      vis.hgBadgeSprite.position.x = sinYaw * badgeOffset;
-      vis.hgBadgeSprite.position.z = cosYaw * badgeOffset;
+      vis.badgeSprite.renderOrder = depthOrder;
+
+      // Offset High-Ground badge along camera screen-up vector so it never overlaps the HP bar
+      const hgGap = vis.badgeH * 0.5 + 0.15 + 0.05;
+      vis.hgBadgeSprite.position.x = vis.badgeSprite.position.x - sinYaw * cosPitch * hgGap;
+      vis.hgBadgeSprite.position.y = vis.badgeSprite.position.y + sinPitch * hgGap;
+      vis.hgBadgeSprite.position.z = vis.badgeSprite.position.z - cosYaw * cosPitch * hgGap;
+      vis.hgBadgeSprite.renderOrder = depthOrder + 1;
+
+      // Rotate status sprite offsets with cameraYaw so orbiting keeps them aligned on the standee
+      const lockSide = is2x2 ? 0.72 : 0.36;
+      vis.lockSprite.position.x = cosYaw * lockSide;
+      vis.lockSprite.position.z = -sinYaw * lockSide;
+      const tdFront = 0.18;
+      vis.twoDriveSprite.position.x = sinYaw * tdFront;
+      vis.twoDriveSprite.position.z = cosYaw * tdFront;
+
       if (vis.bloomMesh && vis.bloomMesh.visible && !this.reducedMotion) {
         const s = 0.96 + 0.08 * Math.sin(elapsed * 4.2);
         vis.bloomMesh.scale.set(s, s, 1);

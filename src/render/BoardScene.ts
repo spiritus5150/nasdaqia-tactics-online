@@ -434,6 +434,7 @@ export class BoardScene {
   private lastStandeeSelectedId: string | null | undefined = undefined;
   private lastStandeeVisView: BoardSceneState['visibilityView'] | undefined = undefined;
   private lastStandeeSpriteIndex: BoardSceneState['spriteIndex'] | undefined = undefined;
+  private lastStandeeEnableV11: boolean | undefined = undefined;
   private readonly tempProjVec = new THREE.Vector3();
   private contextLostHandler: (e: Event) => void;
   private readyFired = false;
@@ -786,7 +787,8 @@ export class BoardScene {
       next.viewerPlayer === this.lastStandeeViewer &&
       next.selectedUnitId === this.lastStandeeSelectedId &&
       next.visibilityView === this.lastStandeeVisView &&
-      next.spriteIndex === this.lastStandeeSpriteIndex;
+      next.spriteIndex === this.lastStandeeSpriteIndex &&
+      next.enableV11Terrain === this.lastStandeeEnableV11;
 
     if (!standeeUnchanged) {
       this.lastStandeeGameState = next.gameState;
@@ -798,6 +800,7 @@ export class BoardScene {
       this.lastStandeeSelectedId = next.selectedUnitId;
       this.lastStandeeVisView = next.visibilityView;
       this.lastStandeeSpriteIndex = next.spriteIndex;
+      this.lastStandeeEnableV11 = next.enableV11Terrain;
 
       const visibleUnitSet = next.visibilityView?.fogOfWarActive
         ? new Set(next.visibilityView.visibleUnitIds)

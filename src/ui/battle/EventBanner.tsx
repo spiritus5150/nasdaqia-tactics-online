@@ -7,7 +7,7 @@ import './battle.css';
 const WIN_REASON_LABELS: Readonly<Record<WinReason, string>> = {
   HOSTILE_TAKEOVER_GODDESS: 'HOSTILE TAKEOVER — GODDESS DEFEATED',
   HOSTILE_TAKEOVER_WIPE: 'HOSTILE TAKEOVER — ARMY WIPED',
-  MARKET_MONOPOLY: 'MARKET MONOPOLY — 5 EXCHANGES HELD',
+  MARKET_MONOPOLY: 'MARKET MONOPOLY — ALL EXCHANGES HELD',
   CLOSING_BELL_FUNDING: 'MARKET CLOSE TIEBREAK — FUNDING VALUE',
   CLOSING_BELL_GODDESS_HP_PCT: 'MARKET CLOSE TIEBREAK — GODDESS HP%',
   CLOSING_BELL_DAMAGE: 'MARKET CLOSE TIEBREAK — DAMAGE DEALT',
@@ -115,7 +115,9 @@ function buildCopy(data: EventBannerData): {
       const side = data.owner === 'p2' ? '▼ P2' : '▲ P1';
       return {
         title: data.title ?? `MARKET MONOPOLY · ${step} / 3`,
-        subtitle: data.subtitle ?? `${side} HOLDS ALL 5 EXCHANGES`,
+        subtitle:
+          data.subtitle ??
+          `${side} HOLDS ${data.exchangeCount ? `ALL ${data.exchangeCount} EXCHANGES` : 'ALL EXCHANGES'}`,
         chips,
       };
     }
@@ -176,7 +178,7 @@ function buildCopy(data: EventBannerData): {
       };
     }
     case 'MONETIZED_FLANK':
-      if (chips.length === 0) chips.push('+$4H ON KO');
+      if (chips.length === 0) chips.push('+4H ON KO');
       return {
         title: data.title ?? `MONETIZED FLANK → ${data.flankLabel ?? 'ROTATED'}`,
         subtitle: data.subtitle,
@@ -493,7 +495,7 @@ export function EventBanner({
 
         {(data.kind === 'MONOPOLY_COUNTDOWN' || data.kind === 'MONOPOLY_BROKEN') && (
           <div className="bt-monopoly-pips" aria-hidden="true">
-            {Array.from({ length: 5 }).map((_, i) => (
+            {Array.from({ length: data.exchangeCount ?? 5 }).map((_, i) => (
               <span
                 key={i}
                 className="bt-monopoly-pip"

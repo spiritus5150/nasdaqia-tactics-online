@@ -730,7 +730,7 @@ export class PropsBuilder {
     this.group.add(isoPivot);
 
     // 2. Overhead Top-Down Cycles cutout (`topdown`, lazily bound only when camera enters Top-Down!)
-    const topSize = effSize * 0.78;
+    const topSize = Math.min(effSize * 0.62, 2.4);
     const topGeo = this.track(new THREE.PlaneGeometry(topSize, topSize));
     topGeo.rotateX(-Math.PI / 2);
     const topMat = this.track(
@@ -985,7 +985,7 @@ export class PropsBuilder {
     laneGeoH.rotateX(-Math.PI / 2);
     const laneGeoV = this.track(new THREE.PlaneGeometry(0.06, 0.55));
     laneGeoV.rotateX(-Math.PI / 2);
-    const loopX = halfW + 0.94;
+    const loopX = halfW + 0.68;
     const loopNorth = -halfD - 0.96;
     const loopSouth = halfD + 0.88;
     for (let x = -halfW; x <= halfW; x += 1.6) {
@@ -2008,7 +2008,7 @@ export class PropsBuilder {
 
     // Sculpted bronze CHARGING BULL monument on North-center plaza pedestal!
     const bullPlaza = new THREE.Group();
-    bullPlaza.position.set(0, -0.075, -halfD - 1.55);
+    bullPlaza.position.set(0, -0.075, -halfD - 2.05);
     const ped1 = new THREE.Mesh(this.track(new THREE.BoxGeometry(3.2, 0.24, 1.8)), trimMat);
     ped1.position.y = 0.12;
     const ped2 = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.5, 0.28, 1.25)), graniteMat);
@@ -2555,6 +2555,7 @@ export class PropsBuilder {
           this.addContactShadow(bx, yBase, -halfD - 1.78, 1.55, 0.62, 0.42);
           const barTop = new THREE.Mesh(haloGeo, haloMat);
           barTop.position.set(bx, 1.9, -halfD - 1.78);
+          barTop.rotation.y = bx < 0 ? 0.12 : -0.12;
           this.group.add(barTop);
         }
         break;
@@ -2629,7 +2630,7 @@ export class PropsBuilder {
         this.addContactShadow(0, yBase, -halfD - 1.65, 2.1, 0.95, 0.48);
         const holoGold = this.makeGlowMat('#fbbf24', isNight ? 0.92 : 0.72);
         const scalesGrp = new THREE.Group();
-        scalesGrp.position.set(0, 2.35, -halfD - 1.65);
+        scalesGrp.position.set(0, 3.2, -halfD - 1.65);
         const beam = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.4, 0.08, 0.08)), holoGold);
         const mast = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.06, 0.1, 1.35, 8)), holoGold);
         mast.position.y = -0.52;
@@ -2643,7 +2644,7 @@ export class PropsBuilder {
         this.group.add(scalesGrp);
         this.bobRotators.push({
           obj: scalesGrp,
-          baseY: 2.35,
+          baseY: 3.2,
           bobAmp: 0.14,
           bobSpeed: 1.5,
           rotSpeedY: 0.45,
@@ -2730,11 +2731,11 @@ export class PropsBuilder {
         for (const [cx, col] of [[-halfW - 1.4, '#38bdf8'], [halfW + 1.4, '#e879f9']] as const) {
           this.addContactShadow(cx, -0.08, -halfD - 1.55, 0.95, 0.95, 0.45);
           const cr = new THREE.Mesh(crysGeo, this.makeGlowMat(col, isNight ? 0.92 : 0.72));
-          cr.position.set(cx, 2.45, -halfD - 1.55);
+          cr.position.set(cx, 3.2, -halfD - 1.55);
           this.group.add(cr);
           this.bobRotators.push({
             obj: cr,
-            baseY: 2.45,
+            baseY: 3.2,
             bobAmp: 0.22,
             bobSpeed: 1.6,
             rotSpeedY: 0.85,
@@ -2826,9 +2827,9 @@ export class PropsBuilder {
 
     // Golden festive wreath & swinging Winter Exchange Bell under the arch
     const wreath = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.62, 0.13, 8, 20)), pineMatA);
-    wreath.position.set(0, yBase + 2.45, archZ + 0.34);
+    wreath.position.set(0, yBase + 3.05, archZ + 0.34);
     const wreathRing = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.62, 0.04, 6, 20)), warmGlow);
-    wreathRing.position.set(0, yBase + 2.45, archZ + 0.42);
+    wreathRing.position.set(0, yBase + 3.05, archZ + 0.42);
     this.group.add(wreath, wreathRing);
 
     const bellPivot = new THREE.Group();

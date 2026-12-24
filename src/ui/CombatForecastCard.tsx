@@ -64,14 +64,14 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
     }
   }, [forecast, attacker.instanceId, defender.instanceId, size.w, size.h]);
 
-  const afterHp = Math.max(0, defender.hp - forecast.expectedDamage);
+  const afterHp = Math.max(0, defender.hp - forecast.baseDamage);
   const currentPct = Math.max(0, Math.min(100, (defender.hp / Math.max(1, defender.maxHp)) * 100));
   const afterPct = Math.max(0, Math.min(100, (afterHp / Math.max(1, defender.maxHp)) * 100));
   const deltaPct = Math.max(0, currentPct - afterPct);
 
   const atkModelInfo = getSquadModelInfo(attacker);
   const defModelBefore = getSquadModelInfo(defender);
-  const defAfterHitHp = Math.max(0, defender.hp - forecast.baseDamage);
+  const defAfterHitHp = afterHp;
   const defModelAfter = getSquadModelInfo({
     hp: defAfterHitHp,
     maxHp: defender.maxHp,
@@ -102,10 +102,10 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
   left = clamp(left, PAD, vw - cardW - PAD);
   top = clamp(top, Math.min(54, vh - cardH - PAD), vh - cardH - PAD);
 
-  const coverBypassed =
-    !forecast.isRanged && !forecast.isSiege
-      ? true
-      : forecast.modifiers.some((m) => m.toLowerCase().includes('ignore') || m.toLowerCase().includes('marksman'));
+  const rangedCoverBypassed =
+    (forecast.isRanged || forecast.isSiege) &&
+    forecast.modifiers.some((m) => m.toLowerCase().includes('ignore') || m.toLowerCase().includes('marksman'));
+  const noHitPenalty = !forecast.isRanged && !forecast.isSiege ? true : rangedCoverBypassed;
 
   const hasApMod = forecast.modifiers.some((m) => m.toLowerCase().includes('armor-piercing'));
   const hasShieldMod = forecast.modifiers.some((m) => m.toLowerCase().includes('shield') || m.toLowerCase().includes('firewall'));
@@ -216,10 +216,10 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
 
       {/* Core Numbers */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, textAlign: 'center' }}>
-        <div className="forecast-stat-box">
+        <div className="forecast-stat-box" title={`Expected avg dmg: ${forecast.expectedDamage}`}>
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>DMG</div>
           <strong style={{ fontSize: '1.08rem', color: forecast.isLethal ? '#ff8ea1' : 'var(--text-primary)' }}>
-            {forecast.expectedDamage}
+            {forecast.baseDamage}
           </strong>
           <div className="text-hype" style={{ fontSize: 'var(--type-micro)' }}>
             CRIT {forecast.critDamage}
@@ -241,7 +241,7 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
             {forecast.hitPct}%
           </strong>
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-            {coverBypassed ? 'NO PEN' : `${forecast.terrainHitPenaltyPct}% CVR`}
+            {noHitPenalty ? 'NO PEN' : `${forecast.terrainHitPenaltyPct}% CVR`}
           </div>
         </div>
         <div className="forecast-stat-box">
@@ -278,8 +278,8 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
             CVR {forecast.terrainDefBonus > 0 ? `+${forecast.terrainDefBonus}` : forecast.terrainDefBonus} DEF
           </span>
         )}
-        {coverBypassed && forecast.terrainDefBonus > 0 && (
-          <span className="pill pill-bull">COVER BYPASSED</span>
+        {rangedCoverBypassed && forecast.terrainHitPenaltyPct !== 0 && (
+          <span className="pill pill-bull">COVER PEN BYPASSED</span>
         )}
         {forecast.highGroundModifierPct !== 0 && (
           <span className="pill pill-warn">

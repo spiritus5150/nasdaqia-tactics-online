@@ -71,7 +71,7 @@ function buildRandomDraft(
       const ep = pickRandom(rng, execPool);
       rng = ep.cursor;
       const c = Math.round(ep.value.cost * 100);
-      if (totalCents + c <= capCents && (counts.get(ep.value.id) ?? 0) < maxCopies) {
+      if (totalCents + c <= capCents && (counts.get(ep.value.id) ?? 0) < 1) {
         unitIds.push(ep.value.id);
         totalCents += c;
         execCount += 1;

@@ -519,6 +519,8 @@ export interface GameStoreValue {
   signOutUser: () => Promise<void>;
   saveTraderHandle: (rawHandle: string) => Promise<{ ok: boolean; error?: string }>;
   refreshLeaderboards: () => Promise<void>;
+  savedArmies: SavedArmy[];
+  refreshSavedArmies: () => void;
   syncSavedArmiesNow: () => Promise<void>;
   rankedQueueState: RankedQueueState;
   startRankedOnlineQueue: (tier: MatchTierId, forcedMapId?: string) => Promise<void>;
@@ -865,6 +867,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [needsHandleSetup, setNeedsHandleSetup] = useState<boolean>(false);
   const [handleLocked, setHandleLocked] = useState<boolean>(false);
   const [careerStats, setCareerStats] = useState<PlayerCareerStats>(() => loadCareerStats());
+  const [savedArmies, setSavedArmies] = useState<SavedArmy[]>(() => loadSavedArmies());
+  const refreshSavedArmies = useCallback(() => {
+    setSavedArmies(loadSavedArmies());
+  }, []);
   const [leaderboardPaper, setLeaderboardPaper] = useState<LeaderboardEntry[]>([]);
   const [leaderboardTrading, setLeaderboardTrading] = useState<LeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState<boolean>(false);
@@ -1920,6 +1926,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
               const cloudArmies = cloud ? parseSavedArmiesJson(cloud.savedArmiesJson) : [];
               const mergedArmies = mergeAndPersistSavedArmies(cloudArmies);
+              setSavedArmies(mergedArmies);
 
               rankStateRef.current = mergedRank;
               setRankState(mergedRank);
@@ -2143,6 +2150,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const syncSavedArmiesNow = useCallback(async (): Promise<void> => {
+    const latest = loadSavedArmies();
+    setSavedArmies(latest);
     const user = authUserRef.current;
     if (!user || !cloudProfileHydratedRef.current) return;
     try {
@@ -2152,7 +2161,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         career: careerStatsRef.current,
         handle: traderHandleRef.current,
         hasCustomHandle: hasCustomHandleRef.current,
-        armies: loadSavedArmies(),
+        armies: latest,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to sync saved armies.';
@@ -2724,6 +2733,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             title: `MARKET MONOPOLY · TURN ${evt.value ?? 1} / 3`,
             subtitle: evt.message,
             owner: evt.player,
+            exchangeCount: nextState.exchangePoints.length,
             monopolyStep: Math.max(1, Math.min(3, Math.round(evt.value ?? 1))) as 1 | 2 | 3,
           });
         } else if (evt.type === 'MONOPOLY_RESET') {
@@ -2731,6 +2741,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             kind: 'MONOPOLY_BROKEN',
             title: 'MONOPOLY BROKEN',
             subtitle: evt.message,
+            exchangeCount: nextState.exchangePoints.length,
           });
         } else if (evt.type === 'HYPERSCALE_TRANSFORM') {
           const g = nextState.units[evt.actorId ?? ''];
@@ -3385,7 +3396,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 : viewerWon
                   ? 'VICTORY — HOSTILE TAKEOVER'
                   : 'DEFEAT — DELISTED',
-            subtitle: `${nextState.winner.reason.replace(/_/g, ' ')} · ${nextState.winner.detail}`,
+            subtitle: nextState.winner.detail,
             winReason: nextState.winner.reason,
             faction: winGoddess?.faction,
             owner: winnerId,
@@ -5607,6 +5618,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       signOutUser,
       saveTraderHandle,
       refreshLeaderboards,
+      savedArmies,
+      refreshSavedArmies,
       syncSavedArmiesNow,
       rankedQueueState,
       startRankedOnlineQueue,
@@ -5753,6 +5766,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       signOutUser,
       saveTraderHandle,
       refreshLeaderboards,
+      savedArmies,
+      refreshSavedArmies,
       syncSavedArmiesNow,
       rankedQueueState,
       startRankedOnlineQueue,

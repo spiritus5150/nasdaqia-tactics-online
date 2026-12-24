@@ -587,7 +587,7 @@
       ],
       "passive": {
         "name": null,
-        "description": "Immune to debuffs roots paralysis & Acquisition Binge"
+        "description": "Immune to debuffs, roots, paralysis, & Acquisition Binge"
       },
       "active": null,
       "keywords": [
@@ -845,7 +845,7 @@
       ],
       "passive": {
         "name": null,
-        "description": "Reduces incoming Siege damage by 25%"
+        "description": "Reduces incoming Siege damage by 50% total (-25% extra on top of Shield)"
       },
       "active": null,
       "keywords": [

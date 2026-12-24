@@ -122,13 +122,13 @@ describe('Standee cutout model count & single-plane rendering', () => {
 
   it('returns proper plane dimensions across all unit classes and squad sizes', () => {
     const classes: Array<[UnitClass, number, number]> = [
-      ['Signature', 1, 2.38],
-      ['Goddess', 1, 1.88],
-      ['Executive', 1, 1.62],
-      ['Siege', 1, 1.46],
-      ['Soldier', 3, 1.48],
-      ['Tank', 2, 1.42],
-      ['Death Fodder Token', 1, 1.34],
+      ['Signature', 1, 2.02],
+      ['Goddess', 1, 1.38],
+      ['Executive', 1, 1.24],
+      ['Siege', 1, 1.16],
+      ['Soldier', 3, 1.16],
+      ['Tank', 2, 1.12],
+      ['Death Fodder Token', 1, 1.06],
     ];
     for (const [cls, baseModels, expected] of classes) {
       const spec = getStandeePlaneSpec(cls, baseModels);

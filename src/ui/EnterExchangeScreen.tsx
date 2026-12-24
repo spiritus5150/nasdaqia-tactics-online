@@ -13,7 +13,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { audioEngine } from '../audio/AudioEngine';
-import { APP_VERSION_LABEL, assetUrl, getAvailableMaps } from '../core';
+import { APP_VERSION_LABEL, assetUrl, getActiveLimitedTimeBoards, getAvailableMaps } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { mountMenuSnow } from './menuSnow';
 import { TickerRibbon } from './TickerRibbon';
@@ -33,7 +33,7 @@ export const EnterExchangeScreen: React.FC = () => {
     if (data?.mapIndex?.maps) {
       return getAvailableMaps(data.mapIndex.maps).length;
     }
-    return 10;
+    return 9 + getActiveLimitedTimeBoards().length;
   }, [data]);
 
   useEffect(() => {
@@ -167,7 +167,7 @@ export const EnterExchangeScreen: React.FC = () => {
                 {marketFeed?.statusLabel ?? 'Ready'}
               </strong>
             </span>
-            <span>{goddessCount} Goddesses · {boardCount} Boards · {trackCount} Original Tracks</span>
+            <span>{goddessCount} Goddesses · {boardCount} Maps · {trackCount} Original Tracks</span>
           </footer>
         </main>
       </div>

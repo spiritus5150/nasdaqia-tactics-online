@@ -43,6 +43,7 @@ import type {
 } from './types';
 
 export const MAX_HYPE = 12;
+const FLANK_LOG_NAMES = ['West', 'Center', 'East'] as const;
 export const HYPERSCALE_COST = 10;
 
 export const SKILL_IDS = {
@@ -1088,7 +1089,7 @@ export function executeSkill(
         actorId: actor.instanceId,
         skillId,
         flank,
-        message: `Appla cast One More Thing on flank ${flank}!`,
+        message: `Appla cast One More Thing on ${FLANK_LOG_NAMES[flank]} flank!`,
       });
       for (const t of targets) {
         const dmg = 20;
@@ -1268,7 +1269,7 @@ export function executeSkill(
         value: 2,
         secondaryValue: player.flankCp[flank],
         skillId,
-        message: `Alpha cast Moonshot (+2 CP in flank ${flank})!`,
+        message: `Alpha cast Moonshot (+2 CP in ${FLANK_LOG_NAMES[flank]} flank)!`,
       });
       return { ok: true };
     }
@@ -1392,7 +1393,7 @@ export function executeSkill(
         actorId: actor.instanceId,
         skillId,
         flank,
-        message: `Metty cast Metaverse Meltdown on flank ${flank}!`,
+        message: `Metty cast Metaverse Meltdown on ${FLANK_LOG_NAMES[flank]} flank!`,
       });
       for (const enemy of getEnemyUnitsInFlank(draft, actor.owner, flank)) {
         const dmg = Math.max(1, Math.round(enemy.maxHp * 0.3));
@@ -1682,7 +1683,7 @@ export function executeSkill(
           targetId: tokId,
           flank,
           pos,
-          message: `Daemon spawned Mini-Daemon in flank ${flank}!`,
+          message: `Daemon spawned Mini-Daemon in ${FLANK_LOG_NAMES[flank]} flank!`,
         });
       }
       emitEvent(draft, batch, {
@@ -2082,7 +2083,7 @@ export function triggerTurnStartSystems(
     emitEvent(draft, batch, {
       type: 'MONETIZED_FLANK_ROTATE',
       flank: draft.monetizedFlank,
-      message: `Monetized Flank rotated to flank ${draft.monetizedFlank}!`,
+      message: `Monetized Flank rotated to ${FLANK_LOG_NAMES[draft.monetizedFlank]} flank!`,
     });
   }
 

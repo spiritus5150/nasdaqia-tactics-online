@@ -8,6 +8,7 @@ import type { CanonicalGameData, Faction, MatchTierId, UnitClass } from '../core
 
 export const SAVED_ARMIES_STORAGE_KEY = 'nasdaqia_saved_armies_v1';
 export const MAX_SAVED_ARMIES = 20;
+export const MAX_CUSTOM_BUILDS_PER_GODDESS = 3;
 export const MAX_ARMY_NAME_LEN = 48;
 export const MAX_ARMY_UNITS = 32;
 export const MAX_UNIT_ID_LEN = 32;
@@ -51,6 +52,13 @@ export interface SavedArmy {
   updatedAtIso: string;
 }
 
+export interface SaveCustomBuildResult {
+  ok: boolean;
+  error?: string;
+  saved?: SavedArmy;
+  armies: SavedArmy[];
+}
+
 function normalizeSavedArmiesArray(raw: unknown): SavedArmy[] {
   if (!Array.isArray(raw)) return [];
   const out: SavedArmy[] = [];
@@ -80,6 +88,21 @@ function normalizeSavedArmiesArray(raw: unknown): SavedArmy[] {
     });
   }
   return out.slice(0, MAX_SAVED_ARMIES);
+}
+
+export function getSavedArmiesForFaction(
+  armies: readonly SavedArmy[],
+  faction: Faction
+): SavedArmy[] {
+  return armies.filter((a) => a.faction === faction).slice(0, MAX_CUSTOM_BUILDS_PER_GODDESS);
+}
+
+export function getSavedArmiesForFactionAndTier(
+  armies: readonly SavedArmy[],
+  faction: Faction,
+  tier: MatchTierId
+): SavedArmy[] {
+  return getSavedArmiesForFaction(armies, faction).filter((a) => a.tier === tier);
 }
 
 export function parseSavedArmiesJson(json: string): SavedArmy[] {
@@ -121,12 +144,29 @@ export function mergeAndPersistSavedArmies(cloudArmies: readonly SavedArmy[]): S
   return merged;
 }
 
-export function upsertSavedArmy(army: Omit<SavedArmy, 'id' | 'updatedAtIso'> & { id?: string }): SavedArmy[] {
-  if (!isValidFaction(army.faction) || !isValidTier(army.tier)) {
-    return loadSavedArmies();
-  }
+export function saveCustomGoddessBuild(
+  army: Omit<SavedArmy, 'id' | 'updatedAtIso'> & { id?: string }
+): SaveCustomBuildResult {
   const existing = loadSavedArmies();
-  const id = (army.id ?? `army_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`).slice(0, 64);
+  if (!isValidFaction(army.faction) || !isValidTier(army.tier)) {
+    return { ok: false, error: 'Invalid faction or match tier.', armies: existing };
+  }
+  const existingMatch = army.id
+    ? existing.find((a) => a.id === army.id && a.faction === army.faction)
+    : undefined;
+  const factionCount = existing.filter((a) => a.faction === army.faction).length;
+  if (!existingMatch && factionCount >= MAX_CUSTOM_BUILDS_PER_GODDESS) {
+    return {
+      ok: false,
+      error: `You can save up to ${MAX_CUSTOM_BUILDS_PER_GODDESS} custom builds per Goddess. Select an existing slot to overwrite or delete one first.`,
+      armies: existing,
+    };
+  }
+  const id = (
+    existingMatch?.id ??
+    army.id ??
+    `army_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+  ).slice(0, 64);
   const entry: SavedArmy = {
     id,
     name: sanitizeArmyName(army.name, army.faction),
@@ -137,7 +177,11 @@ export function upsertSavedArmy(army: Omit<SavedArmy, 'id' | 'updatedAtIso'> & {
   };
   const next = [entry, ...existing.filter((a) => a.id !== id)].slice(0, MAX_SAVED_ARMIES);
   saveArmiesList(next);
-  return next;
+  return { ok: true, saved: entry, armies: next };
+}
+
+export function upsertSavedArmy(army: Omit<SavedArmy, 'id' | 'updatedAtIso'> & { id?: string }): SavedArmy[] {
+  return saveCustomGoddessBuild(army).armies;
 }
 
 export function deleteSavedArmy(id: string): SavedArmy[] {
@@ -251,10 +295,13 @@ export function analyzeArmyRoster(
     } else if (ex) {
       execCount++;
       if (ex.id === 'APP-EXC-2') hasSkyTag = true;
-      if (ex.id === 'APP-EXC-1') hasHealClosingBellRisk = true;
+      if (ex.id === 'APP-EXC-1' || ex.id === 'NIV-EXC-1' || ex.id === 'MIC-EXC-2') {
+        hasHealClosingBellRisk = true;
+      }
     } else if (sig) {
       sigCount++;
       if (sig.id === 'ALP-SIG-1') hasWebCrawl = true;
+      if (sig.id === 'NIV-SIG-1') hasHealClosingBellRisk = true;
     }
 
     if (def.traits.some((t) => /\bap\b|armor[- ]?pierc/i.test(t))) hasArmorPierce = true;
@@ -276,8 +323,8 @@ export function analyzeArmyRoster(
       label: 'Closing Bell Heal Caution',
       ok: !hasHealClosingBellRisk,
       hint: hasHealClosingBellRisk
-        ? 'ApplaCare+ / heals lock during final 4 rounds.'
-        : 'No Closing-Bell-locked Exec heal.',
+        ? 'Heals lock during the final 4 rounds (Closing Bell).'
+        : 'No Closing-Bell-locked Exec/Sig heal.',
     },
   ];
   if (hasSkyTag) {

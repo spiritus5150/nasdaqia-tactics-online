@@ -438,12 +438,12 @@ export const MatchHUD: React.FC = () => {
     selectedUnit && isMyTurn && gameState.phase === 'PLAYING' && demolishableTargets.length > 0 ? (
       <button
         type="button"
-        className={`btn btn-sm ${demolishMode ? 'btn-gold' : 'btn-ghost'}`}
+        className={`btn btn-sm ${demolishMode ? 'btn-hype' : 'btn-ghost'}`}
         onClick={toggleDemolishMode}
         data-testid="demolish-building-btn"
         style={
           demolishMode
-            ? { borderColor: '#f59e0b', color: '#0b1220' }
+            ? undefined
             : { borderColor: 'rgba(245, 158, 11, 0.55)', color: '#fbbf24' }
         }
       >
@@ -456,19 +456,19 @@ export const MatchHUD: React.FC = () => {
     hoveredDemolishForecast.structure &&
     (!showForecastCard || demolishMode) ? (
       <aside
-        className="combat-forecast-card glass-panel"
+        className="forecast-card tnum"
         data-testid="demolish-forecast-card"
         style={{
           position: 'fixed',
           left: hoveredScreenPos ? Math.min(Math.max(12, hoveredScreenPos.x + 18), window.innerWidth - 290) : 20,
           top: hoveredScreenPos ? Math.min(Math.max(58, hoveredScreenPos.y - 20), window.innerHeight - 210) : 96,
           width: 268,
-          zIndex: 80,
+          zIndex: 'var(--z-forecast)',
           padding: 10,
           display: 'flex',
           flexDirection: 'column',
           gap: 6,
-          borderColor: 'rgba(245, 158, 11, 0.55)',
+          border: '1px solid rgba(245, 158, 11, 0.55)',
           pointerEvents: 'none',
         }}
       >
@@ -824,7 +824,7 @@ export const MatchHUD: React.FC = () => {
       );
 
       if (ev.type === 'UNIT_DEPLOYED') {
-        return actorSpotted ? ev.message : 'Enemy deployment detected in Fog.';
+        return actorSpotted ? ev.message : 'Enemy deployment detected in Forecast of War.';
       }
       if (
         ev.type === 'MOVE' ||
@@ -833,7 +833,7 @@ export const MatchHUD: React.FC = () => {
         ev.type === 'TOKEN_SPAWNED' ||
         ev.type === 'SUNSET'
       ) {
-        return actorSpotted ? ev.message : 'Enemy activity detected in Fog.';
+        return actorSpotted ? ev.message : 'Enemy activity detected in Forecast of War.';
       }
       if (
         (ev.type === 'SKILL_CAST' ||
@@ -842,7 +842,7 @@ export const MatchHUD: React.FC = () => {
         !actorSpotted &&
         !targetIsViewer
       ) {
-        return 'Enemy signal detected in Fog.';
+        return 'Enemy signal detected in Forecast of War.';
       }
       return ev.message;
     };
@@ -900,6 +900,7 @@ export const MatchHUD: React.FC = () => {
         <div><strong className="text-secondary">Grove:</strong> +1 DEF / -10% Rng</div>
         <div><strong className="text-secondary">Rubble:</strong> +2 DEF / -15% Rng</div>
         <div><strong className="text-secondary">Road:</strong> 1 MOV / +1 start</div>
+        <div><strong className="text-secondary">High Ground ^:</strong> 2 MOV climb/exit · +1 Rng/+5% Hit · 2-HP demolish</div>
         <div title={exchangePointTooltip}><strong className="text-secondary">Exchange $:</strong> +0 DEF · {exchangePointTooltip}</div>
         <div><strong className="text-secondary">Flank Border:</strong> +3 MOV toll</div>
       </div>
@@ -1463,6 +1464,13 @@ export const MatchHUD: React.FC = () => {
             className="mobile-drawer-backdrop"
             role="dialog"
             aria-modal="true"
+            aria-label={
+              activeDrawer === 'goddess'
+                ? 'Goddess and Skills'
+                : activeDrawer === 'log'
+                  ? 'Battle Log'
+                  : 'Unit and Terrain Legend'
+            }
             onClick={(e) => {
               if (e.target === e.currentTarget) closeAllDrawers();
             }}
@@ -1557,12 +1565,15 @@ export const MatchHUD: React.FC = () => {
           >
             {selectedUnit && (
               <>
-                <div
+                <button
+                  type="button"
                   className="sheet-handle-bar"
+                  style={{ border: 'none', background: 'transparent', width: '100%' }}
+                  aria-label={unitSheetState === 2 ? 'Collapse unit details' : 'Expand unit details'}
                   onClick={() => setUnitSheetState(unitSheetState === 2 ? 1 : 2)}
                 >
-                  <div className="sheet-handle-pill" />
-                </div>
+                  <span className="sheet-handle-pill" />
+                </button>
                 <div className="sheet-summary-row">
                   <UnitSwatch unitClass={selectedUnit.unitClass} colorblind={prefs.colorblindAssist} />
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -1734,6 +1745,13 @@ export const MatchHUD: React.FC = () => {
             className="mobile-drawer-backdrop"
             role="dialog"
             aria-modal="true"
+            aria-label={
+              activeDrawer === 'goddess'
+                ? 'Goddess and Skills'
+                : activeDrawer === 'log'
+                  ? 'Battle Log'
+                  : 'Unit and Terrain Legend'
+            }
             onClick={(e) => {
               if (e.target === e.currentTarget) closeAllDrawers();
             }}
@@ -1918,6 +1936,7 @@ export const MatchHUD: React.FC = () => {
             className="hud-icon-btn"
             onClick={() => openDrawer('settings')}
             aria-label="Settings"
+            title="Settings"
           >
             <IconGear size={15} />
           </button>
@@ -2081,6 +2100,7 @@ export const MatchHUD: React.FC = () => {
                   type="button"
                   className="btn btn-sm btn-ghost"
                   onClick={() => setUnitDockCollapsed(true)}
+                  aria-label="Collapse unit dock"
                   title="Collapse dock"
                 >
                   ▾

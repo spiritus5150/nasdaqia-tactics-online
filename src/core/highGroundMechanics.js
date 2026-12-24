@@ -123,7 +123,7 @@ export function getHighGroundMoveCost({
 /** True if a unit qualifies for High-Ground ranged offense bonuses. */
 export function isRangedQualifier(unit, rules = DEFAULT_HIGH_GROUND_RULES) {
   const role = normalizeUnitType(unit);
-  const baseRange = Number(unit?.range ?? unit?.baseRange ?? 1);
+  const baseRange = Number(unit?.baseRange ?? unit?.range ?? 1);
   return (
     rules.offense_from_high_ground.qualifying_unit_types.includes(role) ||
     baseRange >= rules.offense_from_high_ground.min_base_range_qualifies

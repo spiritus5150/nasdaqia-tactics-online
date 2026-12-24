@@ -1036,7 +1036,14 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.dock-header-row::-webkit-scrollbar,
+.dock-stats-row::-webkit-scrollbar {
+  display: none;
 }
 
 .dock-unit-name {
@@ -1044,8 +1051,7 @@
   font-size: 0.95rem;
   font-weight: 700;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 
 .dock-stats-row {
@@ -1053,7 +1059,9 @@
   align-items: center;
   gap: 8px;
   flex-wrap: nowrap;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   font-family: var(--font-mono);
   font-size: var(--type-micro);
   color: var(--text-secondary);

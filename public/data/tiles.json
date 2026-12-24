@@ -148,7 +148,7 @@
       "cover_def_bonus": 1,
       "cover_note": "+1 DEF vs. lower elevation; melee units must demolish building (2 Structure HP)",
       "ranged_hit_mod_pct": 5,
-      "hit_mod_note": "Ranged/SF/Siege (or range >= 2) firing FROM high ground get +1 Range & +5% Hit; only Long-Range, SF, Siege, or Signatures can directly attack units on active high ground. 2-Hit Demolition: Hit 1 cracked (1 HP), Hit 2 collapses to rubble (35% max HP fall damage + 1 turn Stun/No-Counter).",
+      "hit_mod_note": "Ranged/SF/Siege (or range >= 2) firing FROM high ground get +1 Range & +5% Hit; only Long-Range, SF, Siege, Signatures, or units with base Range 2+ (such as ranged Executives and Goddesses) can directly attack units on active high ground. 2-Hit Demolition: Hit 1 cracked (1 HP), Hit 2 collapses to rubble (35% max HP fall damage + 1 turn Stun/No-Counter).",
       "hp_or_hype_effect": null,
       "line_of_sight": "clear_overlooks_adjacent_cover",
       "fog_interaction": "+1 bonus Manhattan vision radius in Forecast of War.",

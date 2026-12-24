@@ -164,7 +164,7 @@
         "name": "ProPilot",
         "type": "periodic_disruption",
         "trigger_turns": "every_3_turns",
-        "description": "Enemy-only disruption every 3 turns (Turns 3, 6, 9...): prompts 2 random enemy units (including the enemy Goddess) to pay 1 Hype per unit or be locked from moving that turn. Whenever the enemy pays Hype to dismiss ProPilot, Micro siphons that Hype directly (+1 Hype for 1 unit, +2 Hype for both)."
+        "description": "Enemy-only disruption every 3 rounds (Rounds 3, 6, 9...): prompts 2 random enemy units (including the enemy Goddess) to pay 1 Hype per unit or be locked from moving that turn. Whenever the enemy pays Hype to dismiss ProPilot, Micro siphons that Hype directly (+1 Hype for 1 unit, +2 Hype for both)."
       },
       "active_skills": [
         {
@@ -397,7 +397,7 @@
         "bust_condition": "fewer_live_units_than_enemy",
         "bust_penalty_if_hype_gt_0": "lose_all_current_hype",
         "bust_penalty_if_hype_eq_0": "lose_half_current_hp",
-        "description": "AI Boom (Turns 2, 4, 6...): Nivi rolls +2 to +6 bonus Hype on top of standard +2 Hype/turn (capped by Max Hype). The Bust (Turns 4, 8, 12...): If Nivi has fewer live units on the field than the enemy, she loses ALL current Hype (drops to 0); if she already has 0 Hype, she loses half of her current HP instead."
+        "description": "AI Boom (Rounds 2, 4, 6...): Nivi rolls +2 to +6 bonus Hype on top of standard +2 Hype/turn (capped by Max Hype). The Bust (Rounds 4, 8, 12...): If Nivi has fewer live units on the field than the enemy, she loses ALL current Hype (drops to 0); if she already has 0 Hype, she loses half of her current HP instead."
       },
       "active_skills": [
         {

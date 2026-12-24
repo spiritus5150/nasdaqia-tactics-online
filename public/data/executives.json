@@ -127,7 +127,7 @@
       "active_hype_cost": 7,
       "active": {
         "name": "TwoDrive (7 Hype)",
-        "description": "For 2 turns, hides all enemy unit names, cards, and models on the opponent's screen behind two circling sync arrows (units play normally; opponent may pay 1 Hype per hidden unit to reveal it).",
+        "description": "For 2 turns, hides all friendly unit names, cards, and models on the opponent's screen behind two circling sync arrows (units play normally; opponent may pay 1 Hype per hidden unit to reveal it).",
         "hype_cost": 7,
         "timing": "any_time_on_owner_turn"
       },
@@ -357,7 +357,7 @@
       "active_hype_cost": 4,
       "active": {
         "name": "Shadowban (4 Hype)",
-        "description": "Removes 1 enemy non-Elite unit (cannot target Elites, Goddesses, Executives, or Signatures) from the game for 2 turns; returns to its original tile when the 2 turns expire.",
+        "description": "Removes 1 enemy non-Elite unit (cannot target Elites, Goddesses, Executives, or Signatures) from the game for 2 rounds; returns to its original tile when the 2 rounds expire.",
         "hype_cost": 4,
         "timing": "any_time_on_owner_turn"
       },

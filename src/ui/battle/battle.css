@@ -146,7 +146,10 @@
 }
 
 .bt-clash-frame {
+  --bt-lunge-x: 52px;
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: min(860px, 100%);
   max-height: min(440px, calc(100dvh - 28px));
   aspect-ratio: 860 / 390;
@@ -308,11 +311,12 @@
 .bt-clash-arena {
   position: relative;
   z-index: 5;
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: end;
-  height: calc(100% - 116px);
-  min-height: 120px;
   padding: 8px 18px 0;
 }
 
@@ -1984,7 +1988,7 @@
 
 @keyframes bt-attacker-lunge {
   0% { transform: translate3d(-12px, 0, 0); }
-  36% { transform: translate3d(52px, -6px, 0) scale(1.06); }
+  36% { transform: translate3d(var(--bt-lunge-x, 52px), -6px, 0) scale(1.06); }
   100% { transform: translate3d(10px, 0, 0) scale(1); }
 }
 
@@ -2226,6 +2230,7 @@
 
 @media (max-width: 640px) {
   .bt-clash-frame {
+    --bt-lunge-x: 22px;
     aspect-ratio: auto;
     height: min(350px, calc(100dvh - 36px));
     min-height: 268px;
@@ -2243,18 +2248,20 @@
   }
 
   .bt-clash-arena {
-    height: calc(100% - 134px);
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
     padding: 4px 8px 0;
   }
 
   .bt-clash-sprite-img {
-    max-width: 96%;
+    max-width: 84%;
   }
 
   .bt-clash-footer {
     grid-template-columns: 1fr 1fr;
     gap: 6px;
-    padding: 6px 10px 8px;
+    padding: 6px 10px 22px;
   }
 
   .bt-clash-odds {

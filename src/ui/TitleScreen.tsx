@@ -302,7 +302,7 @@ export const TitleScreen: React.FC = () => {
                     Local Hotseat
                   </div>
                   <div className="mode-card-desc" style={{ fontSize: 'var(--type-ui)' }}>
-                    Pass-the-device with Fog privacy curtain.
+                    Pass-the-device with Forecast of War privacy curtain.
                   </div>
                 </div>
               </button>

@@ -462,6 +462,7 @@ export const CodexScreen: React.FC = () => {
                       </div>
                       <div className="stat-mini-cell"><span className="text-muted">LDR</span><strong>{selDef.human_stats.leadership}</strong></div>
                       <div className="stat-mini-cell"><span className="text-muted">BRV</span><strong>{selDef.human_stats.bravery}</strong></div>
+                      <div className="stat-mini-cell"><span className="text-muted">RNG</span><strong>{selDef.range}</strong></div>
                     </div>
                     {marketMod && snap && buff && (
                       <div className={`goddess-market-strip goddess-market-strip--${deltaTone}`}>
@@ -520,7 +521,7 @@ export const CodexScreen: React.FC = () => {
             {'active' in selDef && selDef.active && (
               <div style={{ padding: 8, background: 'var(--surface-inset)', borderRadius: 6, fontSize: 'var(--type-ui)' }}>
                 <div className="font-mono text-hype" style={{ fontSize: 'var(--type-micro)', marginBottom: 2 }}>
-                  ACTIVE: {selDef.active.name} ({selDef.active.hype_cost}H)
+                  ACTIVE: {selDef.active.name.replace(/\s*\([^)]*\)\s*$/, '')} ({selDef.active.hype_cost}H)
                 </div>
                 <div className="text-secondary">{selDef.active.description}</div>
               </div>

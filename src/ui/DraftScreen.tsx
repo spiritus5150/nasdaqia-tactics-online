@@ -7,11 +7,20 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { getGoddessMarketModifier, getLimitedTimeBoardByMapId, validateDraft } from '../core';
-import type { Faction, UnitClass } from '../core';
+import {
+  formatMarketDate,
+  getGoddessMarketModifier,
+  getLimitedTimeBoardByMapId,
+  validateDraft,
+} from '../core';
+import type { Faction, PlayerId, UnitClass } from '../core';
 import { useGameStore } from '../state/gameStore';
 import { getPresetFor } from '../state/presets';
-import { loadSavedArmies } from '../state/savedArmies';
+import {
+  MAX_CUSTOM_BUILDS_PER_GODDESS,
+  getSavedArmiesForFaction,
+  getSavedArmiesForFactionAndTier,
+} from '../state/savedArmies';
 import { TickerRibbon } from './TickerRibbon';
 import {
   FACTION_META,
@@ -44,6 +53,7 @@ export const DraftScreen: React.FC = () => {
     matchMode,
     activeRankedMatchMeta,
     hotseatDraftPlayer,
+    savedArmies,
     submitBlindGoddessPick,
     submitArmyDraft,
     leaveMatchToTitle,
@@ -52,12 +62,19 @@ export const DraftScreen: React.FC = () => {
 
   const [flippedHyper, setFlippedHyper] = useState<Record<string, boolean>>({});
   const [selectedGoddessId, setSelectedGoddessId] = useState<string | null>(null);
+  const [selectedBuildByFaction, setSelectedBuildByFaction] = useState<
+    Partial<Record<Faction, string | null>>
+  >({});
+  const [pendingBuildByPlayer, setPendingBuildByPlayer] = useState<
+    Partial<Record<PlayerId, string | null>>
+  >({});
+  const [blindLoadoutOpen, setBlindLoadoutOpen] = useState(false);
+  const [draftSavedOpen, setDraftSavedOpen] = useState(false);
 
   const [draftIds, setDraftIds] = useState<string[]>([]);
   const [classFilter, setClassFilter] = useState<'ALL' | UnitClass>('ALL');
   const [search, setSearch] = useState('');
   const [mobileTab, setMobileTab] = useState<'catalog' | 'army'>('catalog');
-  const [allFactions, setAllFactions] = useState(false);
 
   const draftPlayer = matchMode === 'hotseat' ? hotseatDraftPlayer : 'p1';
   const draftFaction = gameState?.players[draftPlayer].faction ?? null;
@@ -67,13 +84,20 @@ export const DraftScreen: React.FC = () => {
   useEffect(() => {
     if (draftPhase === 'GODDESS_PICK') {
       setSelectedGoddessId(null);
+      setBlindLoadoutOpen(false);
       return;
     }
     if (draftPhase === 'ARMY_DRAFT' && draftFaction && draftTier) {
-      setDraftIds([...getPresetFor(draftFaction, draftTier).unitIds]);
+      const pendingId = pendingBuildByPlayer[draftPlayer];
+      const match = pendingId
+        ? savedArmies.find(
+            (a) => a.id === pendingId && a.faction === draftFaction && a.tier === draftTier
+          )
+        : undefined;
+      setDraftIds(match ? [...match.unitIds] : [...getPresetFor(draftFaction, draftTier).unitIds]);
       setClassFilter('ALL');
       setSearch('');
-      setAllFactions(false);
+      setDraftSavedOpen(false);
     }
   }, [draftPhase, draftPlayer, draftFaction, draftTier]);
 
@@ -81,8 +105,6 @@ export const DraftScreen: React.FC = () => {
     if (!data || !gameState) return null;
     return data.config.match_tiers[gameState.rules.tier];
   }, [data, gameState]);
-
-  const savedArmies = useMemo(() => loadSavedArmies(), [gameState?.phase, draftPlayer]);
 
   const chosenFaction: Faction = gameState?.players[draftPlayer].faction ?? 'Appla';
 
@@ -95,7 +117,7 @@ export const DraftScreen: React.FC = () => {
     const q = search.trim().toLowerCase();
 
     return combined.filter((u) => {
-      if (!allFactions && u.faction !== chosenFaction) return false;
+      if (u.faction !== chosenFaction) return false;
       if (classFilter !== 'ALL' && u.class !== classFilter) return false;
       if (q) {
         const hay = `${u.name} ${u.id} ${u.class} ${u.traits.join(' ')}`.toLowerCase();
@@ -103,7 +125,7 @@ export const DraftScreen: React.FC = () => {
       }
       return true;
     });
-  }, [allFactions, chosenFaction, classFilter, data, search]);
+  }, [chosenFaction, classFilter, data, search]);
 
   const draftValidation = useMemo(() => {
     if (!data || !gameState) return { ok: false, message: '' };
@@ -226,7 +248,7 @@ export const DraftScreen: React.FC = () => {
                   <span className="goddess-market-legend-title">
                     {isNeutralMode
                       ? 'NEUTRAL MARKET MODE · Stock Modifiers Disabled (0/0)'
-                      : `LIVE STOCK IMPACT · ${gameState.lockedMarketState.market_date}`}
+                      : `LIVE STOCK IMPACT · ${formatMarketDate(gameState.lockedMarketState.market_date)}`}
                   </span>
                   <div className="goddess-market-legend-tiers tnum">
                     <span className="pill pill-bull">≥+3% · +2/+2 +1H</span>
@@ -263,19 +285,39 @@ export const DraftScreen: React.FC = () => {
                       ? `${marketMod.atk} ATK · ${marketMod.def} DEF`
                       : '0 ATK · 0 DEF';
                 const isSelected = selectedGoddessId === g.id;
+                const cardTierBuilds = getSavedArmiesForFactionAndTier(
+                  savedArmies,
+                  g.faction,
+                  gameState.rules.tier
+                );
+                const cardChosenId = selectedBuildByFaction[g.faction] ?? null;
+                const cardChosenBuild = cardTierBuilds.find((b) => b.id === cardChosenId) ?? null;
 
                 return (
                   <article
                     key={g.id}
                     className={`goddess-card ${isSelected ? 'is-selected' : ''}`}
                     data-faction={meta.key}
-                    onClick={() => setSelectedGoddessId(g.id)}
+                    onClick={() => {
+                      if (selectedGoddessId !== g.id) setBlindLoadoutOpen(false);
+                      setSelectedGoddessId(g.id);
+                    }}
                   >
                     <div className="goddess-panel-stripe" />
                     <div className="goddess-card-topstrip">
-                      <span className={`pill ${buff.cls} tnum`}>
-                        {g.ticker} {buff.arrow} {formatSignedPct(snap.daily_change_pct)}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', minWidth: 0 }}>
+                        <span className={`pill ${buff.cls} tnum`}>
+                          {g.ticker} {buff.arrow} {formatSignedPct(snap.daily_change_pct)}
+                        </span>
+                        {cardTierBuilds.length > 0 && (
+                          <span
+                            className="pill pill-indigo goddess-build-pill tnum"
+                            data-testid={`goddess-custom-count-${meta.key}`}
+                          >
+                            {cardTierBuilds.length} Custom
+                          </span>
+                        )}
+                      </div>
                       <button
                         type="button"
                         className="btn btn-sm"
@@ -391,7 +433,15 @@ export const DraftScreen: React.FC = () => {
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedGoddessId(g.id);
-                          setDraftIds([...getPresetFor(g.faction, gameState.rules.tier).unitIds]);
+                          setPendingBuildByPlayer((prev) => ({
+                            ...prev,
+                            [draftPlayer]: cardChosenBuild?.id ?? null,
+                          }));
+                          setDraftIds(
+                            cardChosenBuild
+                              ? [...cardChosenBuild.unitIds]
+                              : [...getPresetFor(g.faction, gameState.rules.tier).unitIds]
+                          );
                           submitBlindGoddessPick(g.id, draftPlayer);
                         }}
                       >
@@ -403,23 +453,114 @@ export const DraftScreen: React.FC = () => {
               })}
             </div>
 
-            {selectedGoddessId && (
-              <div style={{ display: 'flex', justifyContent: 'center' }}>
-                <button
-                  type="button"
-                  className="btn btn-cta btn-lg"
-                  onClick={() => {
-                    const g = data.goddessesById[selectedGoddessId];
-                    if (g) {
-                      setDraftIds([...getPresetFor(g.faction, gameState.rules.tier).unitIds]);
-                      submitBlindGoddessPick(g.id, draftPlayer);
-                    }
-                  }}
-                >
-                  Confirm Blind Pick
-                </button>
-              </div>
-            )}
+            {selectedGoddessId && (() => {
+              const selGoddess = data.goddessesById[selectedGoddessId];
+              if (!selGoddess) return null;
+              const tierBuilds = getSavedArmiesForFactionAndTier(
+                savedArmies,
+                selGoddess.faction,
+                gameState.rules.tier
+              );
+              const allFactionBuilds = getSavedArmiesForFaction(savedArmies, selGoddess.faction);
+              const otherTierCount = Math.max(0, allFactionBuilds.length - tierBuilds.length);
+              const chosenBuildId = selectedBuildByFaction[selGoddess.faction] ?? null;
+              const chosenBuild = tierBuilds.find((b) => b.id === chosenBuildId) ?? null;
+              const facKey = FACTION_META[selGoddess.faction].key;
+
+              const computeBuildCost = (ids: string[]) => {
+                let sum = 0;
+                for (const id of ids) {
+                  const def =
+                    data.unitsById[id] ?? data.executivesById[id] ?? data.signaturesById[id];
+                  if (def) sum += def.cost;
+                }
+                return Math.round(sum * 100) / 100;
+              };
+
+              return (
+                <div className="blind-loadout-wrap" data-faction={facKey}>
+                  <div className="blind-loadout-bar">
+                    <button
+                      type="button"
+                      className={`btn btn-sm btn-touch ${blindLoadoutOpen ? 'btn-active' : ''}`}
+                      data-testid="blind-pick-loadout-toggle"
+                      aria-expanded={blindLoadoutOpen}
+                      onClick={() => setBlindLoadoutOpen((v) => !v)}
+                    >
+                      Loadout: {chosenBuild ? chosenBuild.name : 'Standard Preset'} ({tierBuilds.length}/{MAX_CUSTOM_BUILDS_PER_GODDESS}) {blindLoadoutOpen ? '▴' : '▾'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-cta btn-lg"
+                      data-testid="confirm-blind-pick-btn"
+                      onClick={() => {
+                        setPendingBuildByPlayer((prev) => ({
+                          ...prev,
+                          [draftPlayer]: chosenBuild?.id ?? null,
+                        }));
+                        setDraftIds(
+                          chosenBuild
+                            ? [...chosenBuild.unitIds]
+                            : [...getPresetFor(selGoddess.faction, gameState.rules.tier).unitIds]
+                        );
+                        submitBlindGoddessPick(selGoddess.id, draftPlayer);
+                      }}
+                    >
+                      Confirm Blind Pick
+                    </button>
+                  </div>
+
+                  {blindLoadoutOpen && (
+                    <div className="blind-loadout-drawer" data-testid="blind-pick-loadout-drawer">
+                      <button
+                        type="button"
+                        className={`blind-loadout-option ${!chosenBuild ? 'is-active' : ''}`}
+                        data-testid="blind-loadout-preset"
+                        onClick={() => {
+                          setSelectedBuildByFaction((prev) => ({
+                            ...prev,
+                            [selGoddess.faction]: null,
+                          }));
+                          setBlindLoadoutOpen(false);
+                        }}
+                      >
+                        <strong>Standard {selGoddess.faction} Preset</strong>
+                        <span className="font-mono text-muted tnum">
+                          {gameState.rules.tier.replace('_', ' ').toUpperCase()}
+                        </span>
+                      </button>
+                      {tierBuilds.map((b) => (
+                        <button
+                          key={b.id}
+                          type="button"
+                          className={`blind-loadout-option ${chosenBuild?.id === b.id ? 'is-active' : ''}`}
+                          data-testid={`blind-loadout-build-${b.id}`}
+                          onClick={() => {
+                            setSelectedBuildByFaction((prev) => ({
+                              ...prev,
+                              [selGoddess.faction]: b.id,
+                            }));
+                            setBlindLoadoutOpen(false);
+                          }}
+                        >
+                          <strong>{b.name}</strong>
+                          <span className="font-mono text-hype tnum">
+                            {b.unitIds.length} units · {formatCost(computeBuildCost(b.unitIds))}
+                          </span>
+                        </button>
+                      ))}
+                      {tierBuilds.length === 0 && (
+                        <div className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)', padding: '2px 4px' }}>
+                          {otherTierCount > 0
+                            ? `${otherTierCount} saved ${selGoddess.faction} build${otherTierCount === 1 ? ' is' : 's are'} for a different tier. Save up to ${MAX_CUSTOM_BUILDS_PER_GODDESS} builds per Goddess in Army Builder.`
+                            : `No saved ${selGoddess.faction} builds for this tier yet. Save up to ${MAX_CUSTOM_BUILDS_PER_GODDESS} in Army Builder.`}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -442,20 +583,7 @@ export const DraftScreen: React.FC = () => {
           className="input-field"
           style={{ maxWidth: 200, minHeight: 32 }}
         />
-        <button
-          type="button"
-          className={`btn btn-sm ${!allFactions ? 'btn-active' : ''}`}
-          onClick={() => setAllFactions(false)}
-        >
-          {chosenFaction}
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${allFactions ? 'btn-active' : ''}`}
-          onClick={() => setAllFactions(true)}
-        >
-          All Factions
-        </button>
+        <span className="pill pill-indigo">{chosenFaction}</span>
         <button type="button" className="btn btn-sm" onClick={applyPreset}>
           Load {chosenFaction} Preset
         </button>
@@ -505,10 +633,7 @@ export const DraftScreen: React.FC = () => {
               draftCounts.sigs >= activeTierCfg.max_signatures;
             const isFodderFull =
               u.class === 'Death Fodder' && draftCounts.fodder >= 4;
-            const isSquadsFull =
-              u.class !== 'Executive' &&
-              u.class !== 'Signature' &&
-              draftCounts.squads >= activeTierCfg.max_squads;
+            const isSquadsFull = draftIds.length >= activeTierCfg.max_squads;
             const isMaxCopy = count >= maxCopies;
             const overBudgetNext = draftCounts.spent + u.cost > activeTierCfg.funding_cap_usd + 0.001;
             const locked = isExecLocked || isSigLocked;
@@ -621,7 +746,11 @@ export const DraftScreen: React.FC = () => {
     </div>
   );
 
-  const tierSavedArmies = savedArmies.filter((a) => a.tier === gameState.rules.tier);
+  const factionSavedArmies = getSavedArmiesForFactionAndTier(
+    savedArmies,
+    chosenFaction,
+    gameState.rules.tier
+  );
   const lockDisabledReason = draftIds.length === 0
     ? 'Add at least 1 unit or load a faction preset.'
     : !draftValidation.ok
@@ -639,25 +768,40 @@ export const DraftScreen: React.FC = () => {
         </span>
       </div>
 
-      {/* Saved Custom Armies Quick Load */}
-      {tierSavedArmies.length > 0 && (
-        <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--border-hairline)', display: 'flex', flexDirection: 'column', gap: 5 }}>
-          <div className="rail-section-title" style={{ paddingTop: 0 }}>Saved Armies ({tierSavedArmies.length})</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-            {tierSavedArmies.slice(0, 6).map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                className="btn btn-sm"
-                data-faction={FACTION_META[a.faction].key}
-                style={{ borderLeft: '3px solid var(--fac-primary, var(--accent-primary))' }}
-                onClick={() => setDraftIds([...a.unitIds])}
-                title={`Load ${a.name} (${a.faction} · ${a.unitIds.length} entries)`}
-              >
-                {a.name}
-              </button>
-            ))}
-          </div>
+      {/* Collapsible Saved Custom Builds for Chosen Goddess & Tier */}
+      {factionSavedArmies.length > 0 && (
+        <div style={{ borderBottom: '1px solid var(--border-hairline)' }}>
+          <button
+            type="button"
+            className="builder-collapsible-toggle"
+            style={{ padding: '7px 10px' }}
+            data-testid="draft-custom-builds-toggle"
+            aria-expanded={draftSavedOpen}
+            onClick={() => setDraftSavedOpen((v) => !v)}
+          >
+            <span>{chosenFaction} Custom Builds ({factionSavedArmies.length}/{MAX_CUSTOM_BUILDS_PER_GODDESS})</span>
+            <span>{draftSavedOpen ? '▴' : '▾'}</span>
+          </button>
+          {draftSavedOpen && (
+            <div style={{ padding: '0 10px 8px', display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {factionSavedArmies.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className="btn btn-sm"
+                  data-faction={FACTION_META[a.faction].key}
+                  style={{ borderLeft: '3px solid var(--fac-primary, var(--accent-primary))' }}
+                  onClick={() => {
+                    setDraftIds([...a.unitIds]);
+                    setDraftSavedOpen(false);
+                  }}
+                  title={`Load ${a.name} (${a.faction} · ${a.unitIds.length} entries)`}
+                >
+                  {a.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -782,8 +926,8 @@ export const DraftScreen: React.FC = () => {
             <div className="budget-gauge-track">
               <div className={`budget-gauge-fill ${isOverBudget ? 'is-over' : ''}`} style={{ width: `${capPct}%` }} />
             </div>
-            <span className={`pill ${draftCounts.squads > activeTierCfg.max_squads ? 'pill-danger' : 'pill-flat'}`}>
-              Squads {draftCounts.squads}/{activeTierCfg.max_squads}
+            <span className={`pill ${draftIds.length > activeTierCfg.max_squads ? 'pill-danger' : 'pill-flat'}`}>
+              Squads {draftIds.length}/{activeTierCfg.max_squads}
             </span>
             <span
               className={`pill ${

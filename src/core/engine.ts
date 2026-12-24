@@ -580,10 +580,11 @@ export function validateDraft(
 
     const count = (copyCounts.get(id) ?? 0) + 1;
     copyCounts.set(id, count);
-    if (count > maxCopies) {
+    const unitMaxCopies = execDef || sigDef ? 1 : maxCopies;
+    if (count > unitMaxCopies) {
       return {
         ok: false,
-        message: `Unit ${id} exceeds max ${maxCopies} copies cap.`,
+        message: `Unit ${id} exceeds max ${unitMaxCopies} ${unitMaxCopies === 1 ? 'copy' : 'copies'} cap.`,
         totalCostUsd: totalCents / 100,
         squadCount: unitIds.length,
         execCount,

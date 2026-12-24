@@ -119,9 +119,9 @@ export class FogOverlay {
     });
 
     this.mesh = new THREE.Mesh(geom, this.material);
-    // Elevate slightly above flat ground tiles & interior overlays, below standee tops
-    this.mesh.position.y = 0.095;
-    this.mesh.renderOrder = 22;
+    // Elevate above walls, trees, and High Ground while keeping below standee sprites (renderOrder 25)
+    this.mesh.position.y = 0.56;
+    this.mesh.renderOrder = 24;
     this.mesh.visible = false;
     this.group.add(this.mesh);
   }

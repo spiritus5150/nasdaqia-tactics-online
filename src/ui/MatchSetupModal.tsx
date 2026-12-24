@@ -282,7 +282,7 @@ export const MatchSetupModal: React.FC = () => {
 
             <div>
               <div className="rail-section-title" style={{ marginBottom: 6 }}>
-                Lighting &amp; Fog Mode
+                Lighting &amp; Forecast Mode
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button

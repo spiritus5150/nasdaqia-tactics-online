@@ -131,7 +131,7 @@
       "id": "sfx_flank_cross_toll",
       "category": "movement",
       "label": "Flank Toll",
-      "description": "Metallic turnstile latch click and toll chime (-3 MOV).",
+      "description": "Metallic turnstile latch click and toll chime (+3 MOV).",
       "durationSec": 0.447,
       "ogg": "assets/audio/sfx/sfx_flank_cross_toll.ogg",
       "mp3": "assets/audio/sfx/sfx_flank_cross_toll.mp3"

@@ -221,9 +221,9 @@ def run_audit() -> None:
             enter_btn = page1.locator('[data-testid="enter-exchange-btn"]')
             enter_btn.wait_for(state="visible", timeout=10000)
 
-            # Verify v1.16.9 version label
+            # Verify v1.16.10 version label
             subtag = page1.locator(".enter-exchange-subtag").inner_text()
-            assert "v1.16.9" in subtag.lower(), f"Expected v1.16.9 on EnterExchangeScreen, got {subtag!r}"
+            assert "v1.16.10" in subtag.lower(), f"Expected v1.16.10 on EnterExchangeScreen, got {subtag!r}"
             assert_no_emojis(page1, "EnterExchangeScreen")
 
             # Click Enter Stock Exchange immediately (even while manifests are delayed!)
@@ -338,7 +338,7 @@ def run_audit() -> None:
                 )
                 enter_status_text = enter_status.inner_text()
                 assert "OPEN MARKET LIVE" in enter_status_text, f"[{label}] Unexpected enter status: {enter_status_text!r}"
-                assert "2026-12-21" in enter_status_text, f"[{label}] Missing date in enter status: {enter_status_text!r}"
+                assert "12/21/2026" in enter_status_text, f"[{label}] Missing MM/DD/YYYY date in enter status: {enter_status_text!r}"
                 assert re.search(r"\d{2}:\d{2}:\d{2}", enter_status_text), (
                     f"[{label}] Missing HH:MM:SS in enter status: {enter_status_text!r}"
                 )
@@ -351,7 +351,7 @@ def run_audit() -> None:
                 # Check Market Status HH:MM:SS timestamp & horizontal overflow on TitleScreen
                 title_status_text = page2.locator('[data-testid="market-status-label"]').inner_text()
                 assert "OPEN MARKET LIVE" in title_status_text, f"[{label}] Unexpected title status: {title_status_text!r}"
-                assert "2026-12-21" in title_status_text, f"[{label}] Missing date in title status: {title_status_text!r}"
+                assert "12/21/2026" in title_status_text, f"[{label}] Missing MM/DD/YYYY date in title status: {title_status_text!r}"
                 assert re.search(r"\d{2}:\d{2}:\d{2}", title_status_text), (
                     f"[{label}] Missing HH:MM:SS in title status: {title_status_text!r}"
                 )
@@ -367,7 +367,7 @@ def run_audit() -> None:
                 assert "Goddess Appla" in pop_text, f"Expected Goddess Appla in TickerRibbon popover, got {pop_text!r}"
                 assert "+2 ATK / +2 DEF" in pop_text, f"Expected +2 ATK / +2 DEF in popover, got {pop_text!r}"
                 assert "+1 Starting Hype" in pop_text, f"Expected +1 Starting Hype in popover, got {pop_text!r}"
-                assert "2026-12-21" in pop_text, f"Expected 2026-12-21 in popover, got {pop_text!r}"
+                assert "12/21/2026" in pop_text, f"Expected 12/21/2026 in popover, got {pop_text!r}"
                 assert re.search(r"\d{2}:\d{2}:\d{2}", pop_text), f"Expected HH:MM:SS in popover, got {pop_text!r}"
                 page2.keyboard.press("Escape")
                 print(f"[PASS] Part 2A ({label}): Market Status '{title_status_text}' (overflow={title_overflow_x}px) & TickerRibbon popover verified")
@@ -381,7 +381,7 @@ def run_audit() -> None:
                 page2.wait_for_timeout(250)
 
                 legend_text = page2.locator('[data-testid="goddess-market-legend"]').inner_text()
-                assert "2026-12-21" in legend_text, f"Expected 2026-12-21 in Draft legend, got {legend_text!r}"
+                assert "12/21/2026" in legend_text, f"Expected 12/21/2026 in Draft legend, got {legend_text!r}"
 
                 expected = [
                     ("appla", "+2 ATK · +2 DEF", "+2", True),

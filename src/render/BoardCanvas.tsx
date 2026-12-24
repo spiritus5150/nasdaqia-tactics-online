@@ -17,6 +17,7 @@ import {
 } from 'react';
 import { getSquadModelInfo } from '../core/combat';
 import { assetUrl } from '../core/dataLoader';
+import { shouldShowUnitHighGroundBadge } from '../core/highGround';
 import { isUnitActiveOnBoard } from '../core/movement';
 import type { GridPos, SpriteIndex, TileType, UnitInstance } from '../core/types';
 import {
@@ -850,6 +851,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         )
         .sort((a, b) => a.y - b.y);
 
+      // Pass 1: selection bloom, rimless discs, and cutout sprites sorted by Y
       for (const u of units) {
         const is2x2 = u.footprint === '2x2';
         const cx = originX + (u.x + (is2x2 ? 1.0 : 0.5)) * tileW;
@@ -858,7 +860,6 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         const bevelColor = STANDEE_BEVEL_COLORS[u.unitClass] ?? '#475569';
         const isSel = u.instanceId === selectedUnitId;
 
-        // Soft #fde047 radial ground bloom for selection
         if (isSel) {
           const rg = ctx.createRadialGradient(cx, cy, tileW * 0.1, cx, cy, tileW * (is2x2 ? 1.4 : 0.72));
           rg.addColorStop(0, 'rgba(253,224,71,0.75)');
@@ -880,14 +881,12 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           ctx.beginPath();
           ctx.roundRect(cx - sw / 2, cy - sh / 2, sw, sh, 8);
           ctx.fill();
-          // Gold chamfer trim corners (per maps_terrain_spec.md §6.1)
           ctx.strokeStyle = '#f59e0b';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.roundRect(cx - sw / 2 + 4, cy - sh / 2 + 4, sw - 8, sh - 8, 6);
           ctx.stroke();
         } else {
-          // Rimless solid-fill disc — zero outline strokes!
           const r = tileW * (u.unitClass === 'Goddess' ? 0.44 : u.unitClass === 'Executive' ? 0.41 : 0.37);
           const ry = r * foreshorten;
           ctx.fillStyle = bevelColor;
@@ -900,11 +899,9 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           ctx.fill();
         }
 
-        // Sprite cutout thumbnail if loaded, otherwise crisp class initial silhouette
         const entry = effectiveSpriteIndex?.sprites?.[u.defId];
         const modelInfo = getSquadModelInfo(u);
         const liveModels = modelInfo.models;
-        const atkPct = Math.round(modelInfo.atkMultiplier * 100);
         let spritePath: string | null | undefined;
         if (u.isHyperscale && entry?.hyperscaleIdle) {
           spritePath = entry.hyperscaleIdle;
@@ -915,8 +912,10 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         }
         const img = spritePath ? getCachedImage(spritePath, true) : null;
         const isTwoDriveHidden = u.hiddenByTwoDrive && !u.revealedByPaidHype && u.owner !== viewerPlayer;
+        ctx.save();
+        if (u.hasActivatedThisTurn) ctx.globalAlpha = 0.72;
         if (img && !isTwoDriveHidden) {
-          const sz = tileW * (is2x2 ? 1.75 : 1.06);
+          const sz = tileW * (is2x2 ? 1.66 : 0.96);
           ctx.drawImage(img, cx - sz / 2, cy - sz * 0.85, sz, sz);
         } else {
           if (!isTwoDriveHidden) {
@@ -929,44 +928,55 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           const lbl = isTwoDriveHidden ? '?' : u.unitClass.split(' ').map((s) => s[0]).join('').slice(0, 2);
           ctx.fillText(lbl, cx, cy);
         }
+        ctx.restore();
+      }
 
-        // Non-outline team indicator badge (▲ P1 Cyan / ▼ P2 Rose) + Squad pips / ATK% + HP strip
+      // Pass 2: HP bars, model pips, and High-Ground badges (never covered by South sprites!)
+      for (const u of units) {
+        const is2x2 = u.footprint === '2x2';
+        const cx = originX + (u.x + (is2x2 ? 1.0 : 0.5)) * tileW;
+        const cy = originY + (u.y + (is2x2 ? 1.0 : 0.5)) * tileH;
+        const modelInfo = getSquadModelInfo(u);
+        const liveModels = modelInfo.models;
+        const atkPct = Math.round(modelInfo.atkMultiplier * 100);
+        const isTwoDriveHidden = u.hiddenByTwoDrive && !u.revealedByPaidHype && u.owner !== viewerPlayer;
         const teamHex = u.owner === 'p1' ? RENDER_TEAM_COLORS.p1 : RENDER_TEAM_COLORS.p2;
-        const showModelRow = u.baseModels > 1 && !isTwoDriveHidden;
-        const barW = Math.max(24, tileW * (is2x2 ? 1.4 : 0.94));
-        const barH = showModelRow ? 18 : 9;
+        const showModelRow = u.baseModels > 1 && !isTwoDriveHidden && tileW >= 18;
+        const barW = Math.max(12, Math.min(is2x2 ? tileW * 1.4 : tileW * 0.92, is2x2 ? 78 : 56));
+        const barH = showModelRow ? 16 : 8;
         const barX = cx - barW / 2;
-        const barY = cy + tileH * (is2x2 ? 0.52 : 0.22);
+        const barY = cy + tileH * (is2x2 ? 0.52 : 0.2);
+
         ctx.fillStyle = 'rgba(9,14,26,0.92)';
         ctx.beginPath();
         ctx.roundRect(barX, barY, barW, barH, 3);
         ctx.fill();
 
-        const hpBarY = showModelRow ? barY + 10 : barY + 1;
-        const hpBarH = 6;
+        const hpBarY = showModelRow ? barY + 9 : barY + 1;
+        const hpBarH = 5;
 
         ctx.fillStyle = teamHex;
         ctx.beginPath();
         const ax = barX + 4;
         if (u.owner === 'p1') {
           ctx.moveTo(ax, hpBarY);
-          ctx.lineTo(ax + 3, hpBarY + hpBarH);
-          ctx.lineTo(ax - 3, hpBarY + hpBarH);
+          ctx.lineTo(ax + 2.5, hpBarY + hpBarH);
+          ctx.lineTo(ax - 2.5, hpBarY + hpBarH);
         } else {
-          ctx.moveTo(ax - 3, hpBarY);
-          ctx.lineTo(ax + 3, hpBarY);
+          ctx.moveTo(ax - 2.5, hpBarY);
+          ctx.lineTo(ax + 2.5, hpBarY);
           ctx.lineTo(ax, hpBarY + hpBarH);
         }
         ctx.closePath();
         ctx.fill();
 
-        const trackX = barX + 9;
-        const fillW = Math.max(0, barW - 11);
+        const trackX = barX + 8;
+        const fillW = Math.max(0, barW - 10);
 
         if (showModelRow) {
-          const pipY = barY + 5;
-          const pipR = 2.2;
-          const pipGap = 6;
+          const pipY = barY + 4.5;
+          const pipR = 2;
+          const pipGap = 5.5;
           for (let i = 0; i < u.baseModels; i++) {
             const px = trackX + 2 + i * pipGap;
             ctx.beginPath();
@@ -974,37 +984,56 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
             ctx.fillStyle = i < liveModels ? '#fef08a' : '#334155';
             ctx.fill();
           }
-          const atkColor = atkPct <= 35 ? '#fb7185' : atkPct < 100 ? '#fbbf24' : '#e2e8f0';
-          ctx.fillStyle = atkColor;
-          ctx.font = '700 8px "JetBrains Mono", monospace';
-          ctx.textAlign = 'right';
-          ctx.textBaseline = 'middle';
-          const readout = barW >= 62 ? `${liveModels}/${u.baseModels} ${atkPct}% ATK` : `${atkPct}%`;
-          ctx.fillText(readout, barX + barW - 2, pipY + 0.5);
+          if (barW >= 42) {
+            const atkColor = atkPct <= 35 ? '#fb7185' : atkPct < 100 ? '#fbbf24' : '#e2e8f0';
+            ctx.fillStyle = atkColor;
+            ctx.font = '700 7px "JetBrains Mono", monospace';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            const readout = barW >= 54 ? `${liveModels}/${u.baseModels} ${atkPct}%` : `${atkPct}%`;
+            ctx.fillText(readout, barX + barW - 2, pipY + 0.5);
+          }
         }
 
         ctx.fillStyle = '#1e293b';
-        ctx.fillRect(trackX, hpBarY + 1, fillW, 4);
+        ctx.fillRect(trackX, hpBarY + 0.5, fillW, 4);
 
         if (isTwoDriveHidden) {
           ctx.fillStyle = '#818cf8';
-          ctx.font = '700 7px "JetBrains Mono", monospace';
+          ctx.font = '700 6px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('SYNC ??', trackX + fillW / 2, hpBarY + 3);
+          ctx.fillText('SYNC', trackX + fillW / 2, hpBarY + 2.5);
         } else {
           const hpPct = u.maxHp > 0 ? Math.max(0, Math.min(1, u.hp / u.maxHp)) : 0;
           ctx.fillStyle = u.isHyperscale ? '#fbbf24' : teamHex;
-          ctx.fillRect(trackX, hpBarY + 1, fillW * hpPct, 4);
+          ctx.fillRect(trackX, hpBarY + 0.5, fillW * hpPct, 4);
 
-          // Align threshold ticks with exact getSquadModelInfo breakpoints
           ctx.fillStyle = 'rgba(5, 8, 15, 0.78)';
           if (u.baseModels >= 3) {
-            ctx.fillRect(trackX + fillW * 0.34, hpBarY + 1, 1.2, 4);
-            ctx.fillRect(trackX + fillW * 0.67, hpBarY + 1, 1.2, 4);
+            ctx.fillRect(trackX + fillW * 0.34, hpBarY + 0.5, 1.2, 4);
+            ctx.fillRect(trackX + fillW * 0.67, hpBarY + 0.5, 1.2, 4);
           } else if (u.baseModels === 2) {
-            ctx.fillRect(trackX + fillW * 0.51, hpBarY + 1, 1.2, 4);
+            ctx.fillRect(trackX + fillW * 0.51, hpBarY + 0.5, 1.2, 4);
           }
+        }
+
+        // High-Ground elevation badge when standing on active High Ground
+        if (!isTwoDriveHidden && gameState && shouldShowUnitHighGroundBadge(gameState, u)) {
+          const hgX = cx;
+          const hgY = barY - 6;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.beginPath();
+          ctx.roundRect(hgX - 9, hgY - 4, 18, 8, 3);
+          ctx.fill();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '800 6px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('HG', hgX, hgY + 0.3);
         }
       }
       publishStandeeStats(

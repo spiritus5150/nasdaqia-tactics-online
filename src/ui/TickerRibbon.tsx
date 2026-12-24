@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getBuffTierModifier } from '../core';
-import { formatMarketUpdateTime } from '../core/marketFeed';
+import { formatMarketDate, formatMarketUpdateTime } from '../core/marketFeed';
 import type { FactionKey, MarketState, TickerSymbol } from '../core';
 import { getBuffTierDisplay, getVixDisplay, formatSignedPct } from './uiIcons';
 
@@ -113,7 +113,8 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
   };
 
   const updateTime = formatMarketUpdateTime(marketState.updated_at_iso);
-  const dateWithTime = updateTime ? `${marketState.market_date} · ${updateTime}` : marketState.market_date;
+  const displayDate = formatMarketDate(marketState.market_date);
+  const dateWithTime = updateTime ? `${displayDate} · ${updateTime}` : displayDate;
 
   const renderTrackItems = (dupKey: string) => (
     <div className="ticker-group" aria-hidden={dupKey === 'b' ? true : undefined}>

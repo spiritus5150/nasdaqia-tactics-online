@@ -27,9 +27,9 @@
   "hazard_type": "hazard_server_vent",
   "v11_extensions_enabled_default": true,
   "symmetry": "180_rotational",
-  "symmetry_note": "Strictly 180-degree rotationally symmetrical across (17-c, 19-r) with twin gold-trimmed confetti boulevards, VIP bollard cover stanchions, elevated viewing terraces, and a central 2x2 Midnight Countdown Exchange Pit.",
+  "symmetry_note": "Strictly 180-degree rotationally symmetrical across (17-c, 19-r) with twin gold-trimmed confetti boulevards, VIP bollard cover stanchions, and a central 2x2 Midnight Countdown Exchange Pit.",
   "sig_2x2_verified": true,
-  "tactical_identity": "Limited-time New Year's Eve & Day luxury plaza featuring obsidian-and-gold express boulevards, VIP bollard cover cordons, elevated countdown viewing terraces, and 2x Shares on wins during the New Year's 2027 event.",
+  "tactical_identity": "Limited-time New Year's Eve & Day luxury plaza featuring obsidian-and-gold express boulevards, VIP bollard cover cordons, and 2x Shares on wins during the New Year's 2027 event.",
   "exchange_points": [
     {
       "id": "XP_EAST_N",

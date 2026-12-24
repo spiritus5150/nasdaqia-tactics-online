@@ -94,9 +94,9 @@
         "recommended_tier": "none_or_few",
         "range": [
           0,
-          1
+          2
         ],
-        "notes": "0 for fast brawls; max 1 central/flank building."
+        "notes": "0 for fast brawls; up to 2 symmetric flank/midfield buildings."
       },
       "medium_board": {
         "recommended_tier": "few",

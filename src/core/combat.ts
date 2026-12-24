@@ -409,27 +409,47 @@ export function computeEffectiveStats(
   }
 
   // Global/player/flank effects
+  const formatEffectKind = (kind: string): string => {
+    switch (kind) {
+      case 'WALLED_GARDEN_DEF': return 'Walled Garden';
+      case 'BOOST_POST_ATK': return 'Boost Post';
+      case 'INDEXED_HIT': return 'Indexed';
+      case 'BLACKWELL_ATK': return 'Blackwell Surge';
+      case 'ULTRA_MARGINS': return 'Ultra Margins';
+      case 'GUIDANCE_BEAT': return 'Guidance Beat';
+      case 'GUIDANCE_MISS': return 'Guidance Miss';
+      case 'DONT_BE_EVIL': return 'Dont Be Evil';
+      case 'ANTITRUST_LAWSUIT': return 'Antitrust Lawsuit';
+      case 'PREMIUM_MARGINS_P1': return 'Premium Margins';
+      default:
+        return kind
+          .toLowerCase()
+          .replace(/_/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+  };
   for (const eff of state.globalEffects) {
     if (!effectAppliesToUnit(state, eff, unit)) continue;
+    const label = formatEffectKind(eff.kind);
     if (typeof eff.atkDelta === 'number') {
       flatAtk += eff.atkDelta;
-      modifiers.push(`${eff.kind} (${eff.atkDelta >= 0 ? '+' : ''}${eff.atkDelta} ATK)`);
+      modifiers.push(`${label} (${eff.atkDelta >= 0 ? '+' : ''}${eff.atkDelta} ATK)`);
     }
     if (typeof eff.atkPctDelta === 'number') {
       pctAtkBonus += eff.atkPctDelta;
-      modifiers.push(`${eff.kind} (${eff.atkPctDelta >= 0 ? '+' : ''}${eff.atkPctDelta}% ATK)`);
+      modifiers.push(`${label} (${eff.atkPctDelta >= 0 ? '+' : ''}${eff.atkPctDelta}% ATK)`);
     }
     if (typeof eff.defDelta === 'number') {
       flatDef += eff.defDelta;
-      modifiers.push(`${eff.kind} (${eff.defDelta >= 0 ? '+' : ''}${eff.defDelta} DEF)`);
+      modifiers.push(`${label} (${eff.defDelta >= 0 ? '+' : ''}${eff.defDelta} DEF)`);
     }
     if (typeof eff.hitPctDelta === 'number') {
       hitBonus += eff.hitPctDelta;
-      modifiers.push(`${eff.kind} (${eff.hitPctDelta >= 0 ? '+' : ''}${eff.hitPctDelta}% Hit)`);
+      modifiers.push(`${label} (${eff.hitPctDelta >= 0 ? '+' : ''}${eff.hitPctDelta}% Hit)`);
     }
     if (typeof eff.critPctDelta === 'number') {
       critBonus += eff.critPctDelta;
-      modifiers.push(`${eff.kind} (${eff.critPctDelta >= 0 ? '+' : ''}${eff.critPctDelta}% Crit)`);
+      modifiers.push(`${label} (${eff.critPctDelta >= 0 ? '+' : ''}${eff.critPctDelta}% Crit)`);
     }
   }
 

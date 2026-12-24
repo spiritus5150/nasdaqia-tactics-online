@@ -2090,7 +2090,7 @@ export class TerrainBuilder {
         metalness: 0.35,
       });
       const inlay = new THREE.Mesh(inlayGeo, inlayMat);
-      inlay.position.set(wx, 0.012, wz);
+      inlay.position.set(wx, -0.012, wz);
       inlay.receiveShadow = true;
       this.terrainGroup.add(inlay);
 
@@ -2107,7 +2107,7 @@ export class TerrainBuilder {
         side: THREE.DoubleSide,
       });
       const trim = new THREE.Mesh(trimGeo, trimMat);
-      trim.position.set(wx, 0.033, wz);
+      trim.position.set(wx, 0.009, wz);
       this.terrainGroup.add(trim);
 
       // Centered flat `$` emblem canvas texture
@@ -2136,7 +2136,7 @@ export class TerrainBuilder {
         depthWrite: false,
       });
       const emblem = new THREE.Mesh(emblemGeo, emblemMat);
-      emblem.position.set(wx, 0.036, wz);
+      emblem.position.set(wx, 0.011, wz);
       this.terrainGroup.add(emblem);
 
       // Subtle rising floor pulse ring inside pit
@@ -2151,7 +2151,7 @@ export class TerrainBuilder {
         side: THREE.DoubleSide,
       });
       const pulseMesh = new THREE.Mesh(pulseGeo, pulseMat);
-      pulseMesh.position.set(wx, 0.042, wz);
+      pulseMesh.position.set(wx, 0.013, wz);
       this.terrainGroup.add(pulseMesh);
 
       // Elevated glowing bronze-gold octagonal holo-ring (rotates slowly & shifts on capture!)
@@ -2359,17 +2359,17 @@ export class TerrainBuilder {
       toneMapped: false,
     });
     const HG_ISO_BOTTOM_Y = 0.814;
-    const activeEffSize = 1.66;
+    const activeEffSize = 1.34;
     const activeIsoGeo = new THREE.PlaneGeometry(activeEffSize, activeEffSize);
     // Match PropsBuilder.ts: shift plane up so bottommost opaque pixel (y=0.814) sits at y_local=0
     activeIsoGeo.translate(0, (HG_ISO_BOTTOM_Y - 0.5) * activeEffSize, 0);
-    const activeTopGeo = new THREE.PlaneGeometry(1.04, 1.04);
+    const activeTopGeo = new THREE.PlaneGeometry(1.02, 1.02);
     activeTopGeo.rotateX(-Math.PI / 2);
 
-    const collapsedEffSize = 1.46;
+    const collapsedEffSize = 1.02;
     const collapsedIsoGeo = new THREE.PlaneGeometry(collapsedEffSize, collapsedEffSize);
     collapsedIsoGeo.translate(0, (HG_ISO_BOTTOM_Y - 0.5) * collapsedEffSize, 0);
-    const collapsedTopGeo = new THREE.PlaneGeometry(1.02, 1.02);
+    const collapsedTopGeo = new THREE.PlaneGeometry(1.0, 1.0);
     collapsedTopGeo.rotateX(-Math.PI / 2);
 
     this.sharedResources.push(
@@ -2422,8 +2422,8 @@ export class TerrainBuilder {
       }
 
       const isoPivot = new THREE.Group();
-      const zFrontShift = isCollapsed ? 0.34 : 0.42;
-      isoPivot.position.set(wx, 0.014, wz + zFrontShift);
+      // Keep active isoPivot slightly behind standee center so units on High Ground always draw in front
+      isoPivot.position.set(wx, 0.014, wz - 0.14);
       const isoMat = new THREE.MeshBasicMaterial({
         map: isoTex,
         color: tint,
@@ -2433,7 +2433,7 @@ export class TerrainBuilder {
         side: THREE.DoubleSide,
       });
       const isoMesh = new THREE.Mesh(isCollapsed ? collapsedIsoGeo : activeIsoGeo, isoMat);
-      isoMesh.renderOrder = 6;
+      isoMesh.renderOrder = 2;
       isoPivot.add(isoMesh);
       this.terrainGroup.add(isoPivot);
 
@@ -2444,8 +2444,8 @@ export class TerrainBuilder {
         depthWrite: false,
       });
       const topMesh = new THREE.Mesh(isCollapsed ? collapsedTopGeo : activeTopGeo, topMat);
-      topMesh.position.set(wx, isCollapsed ? 0.014 : HIGH_GROUND_HEIGHT + 0.015, wz);
-      topMesh.renderOrder = 4;
+      topMesh.position.set(wx, isCollapsed ? 0.01 : HIGH_GROUND_HEIGHT + 0.004, wz);
+      topMesh.renderOrder = 2;
       this.terrainGroup.add(topMesh);
 
       this.sharedResources.push(isoMat, topMat);
@@ -2472,15 +2472,17 @@ export class TerrainBuilder {
     const tiltX = -Math.max(0, Math.PI / 2 - cameraPitch);
 
     for (const hg of this.highGroundVisuals) {
-      hg.isoPivot.visible = !useTopDown;
-      hg.topMesh.visible = useTopDown;
+      const isCollapsed = hg.damageState === 'collapsed';
+      const showFlat = useTopDown || isCollapsed;
+      hg.isoPivot.visible = !showFlat;
+      hg.topMesh.visible = showFlat;
       if (hg.pedestal) {
         hg.pedestal.visible = useTopDown;
       }
       if (hg.crackBar) {
         hg.crackBar.position.y = useTopDown ? HIGH_GROUND_HEIGHT + 0.025 : 0.04;
       }
-      if (!useTopDown) {
+      if (!showFlat) {
         hg.isoPivot.rotation.order = 'YXZ';
         hg.isoPivot.rotation.y = cameraYaw;
         hg.isoPivot.rotation.x = tiltX;
@@ -2526,7 +2528,7 @@ export class TerrainBuilder {
     tiles.forEach((p, idx) => {
       const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
       const pit = new THREE.Mesh(geo, mat);
-      pit.position.set(wx, -0.09, wz);
+      pit.position.set(wx, -0.07, wz);
       this.terrainGroup.add(pit);
 
       // Multi-segment jagged electric arc spark assembly
@@ -2876,9 +2878,21 @@ export class TerrainBuilder {
 
   private syncExchangeOwners(gameState: GameState | null, _map: ParsedMap | null): void {
     if (!gameState) return;
+    const occupiedKeys = new Set<string>();
+    for (const u of Object.values(gameState.units)) {
+      if (!isUnitActiveOnBoard(u)) continue;
+      const span = u.footprint === '2x2' ? 1 : 0;
+      for (let dy = 0; dy <= span; dy++) {
+        for (let dx = 0; dx <= span; dx++) {
+          occupiedKeys.add(`${u.x + dx},${u.y + dy}`);
+        }
+      }
+    }
     for (const ep of gameState.exchangePoints) {
       const vis = this.exchangeVisuals.get(ep.id);
       if (!vis) continue;
+      const isOccupied = ep.tiles.some((t) => occupiedKeys.has(`${t.x},${t.y}`));
+      vis.beaconGroup.visible = !isOccupied;
       if (vis.owner === ep.owner) continue;
       vis.owner = ep.owner;
       const color =

@@ -16,6 +16,7 @@
 
 import {
   HYPERSCALE_COST,
+  MAX_HYPE,
   SKILL_IDS,
   applyAction,
   canUnitAttackCheck,
@@ -46,6 +47,8 @@ import {
   isEliteOrLeader,
   isLockdownImmune,
   isNonEliteTargetable,
+  isPlayerHypeFrozen,
+  isRangedQualifier,
   isUnitActiveOnBoard,
   isUnitFrozen,
   isUnitLockedFromMoving,
@@ -53,6 +56,7 @@ import {
   manhattanDistance,
   minPosToUnitDistance,
   minUnitDistance,
+  toHighGroundUnitAdapter,
 } from '../core';
 import type {
   Action,
@@ -346,14 +350,23 @@ function estimateIncomingThreat(
     }
     const eMaxRange = getEffectiveAttackRange(viewState, e).max;
     const effRange = eMaxRange + (e.roleCategory === 'goddess' ? e.mov : Math.min(e.mov, 5));
+    const defenderOnHighGround =
+      viewState.rules.enableV11Terrain &&
+      tiles.some((t) => getEffectiveTileType(viewState, t.x, t.y) === 'high_ground');
+    const enemyBlockedByHighGround =
+      defenderOnHighGround &&
+      e.roleCategory !== 'signature' &&
+      !isRangedQualifier(toHighGroundUnitAdapter(e));
     if (minDist <= eMaxRange) {
-      // Immediate range threat
+      // Immediate range threat (melee non-Signatures must demolish High Ground first)
       const info = getSquadModelInfo(e);
-      threat += Math.max(3, e.atk * info.atkMultiplier * 0.9);
+      const baseImmediate = Math.max(3, e.atk * info.atkMultiplier * 0.9);
+      threat += enemyBlockedByHighGround ? baseImmediate * 0.45 : baseImmediate;
     } else if (minDist <= effRange) {
       // Threat after enemy moves
       const info = getSquadModelInfo(e);
-      threat += Math.max(1.5, e.atk * info.atkMultiplier * 0.45);
+      const baseAfterMove = Math.max(1.5, e.atk * info.atkMultiplier * 0.45);
+      threat += enemyBlockedByHighGround ? baseAfterMove * 0.6 : baseAfterMove;
     }
   }
   // Adjust slightly for tile cover protection
@@ -393,11 +406,7 @@ function getTilePositionBonus(
     } else if (tt === 'grove') {
       bonus += unit.roleCategory === 'goddess' ? 3.5 : 2.0;
     } else if (tt === 'high_ground') {
-      if (
-        unit.unitClass === 'Long Distance' ||
-        unit.unitClass === 'Special Forces' ||
-        unit.unitClass === 'Siege'
-      ) {
+      if (isRangedQualifier(toHighGroundUnitAdapter(unit))) {
         bonus += 4.2;
       } else {
         bonus += 2.0;
@@ -422,6 +431,8 @@ function getTilePositionBonus(
   const enemy = getOpponent(player);
   const enemyMonopoly = state.players[enemy].monopolyTurnsHeld;
   const myOwnedCount = state.exchangePoints.filter((ep) => ep.owner === player).length;
+  const hypeEligibleBase =
+    !isPlayerHypeFrozen(state, player) && state.players[player].hype < MAX_HYPE;
 
   for (const ep of state.exchangePoints) {
     if (ep.owner === player) continue;
@@ -433,6 +444,9 @@ function getTilePositionBonus(
         bonus += 65; // Lock 5/5 for Market Monopoly countdown!
       } else {
         bonus += isEliteDifficulty(difficulty) ? 26 : 16;
+      }
+      if (hypeEligibleBase && ep.lastHypeRoundByPlayer?.[player] !== state.round) {
+        bonus += isEliteDifficulty(difficulty) ? 5.5 : 3.5; // +1 Hype sticky capture bonus
       }
       if (state.rules.fogOfWarActive) {
         bonus += 5; // Permanent reveal zone!
@@ -1610,6 +1624,28 @@ function pickBestActionUnsafe(
         });
       }
     }
+    if (viewState.rules.enableV11Terrain) {
+      for (const dfc of getDemolishableHighGroundTargets(viewState, unit.instanceId)) {
+        if (
+          dfc.willCollapse &&
+          dfc.fallPreview.some((fp) => {
+            const u = viewState.units[fp.unitId ?? ''];
+            return Boolean(u && u.owner !== player && u.roleCategory === 'goddess' && fp.ko);
+          })
+        ) {
+          candidates.push({
+            action: {
+              type: 'DEMOLISH_HIGH_GROUND',
+              player,
+              attackerId: unit.instanceId,
+              targetX: dfc.x,
+              targetY: dfc.y,
+            },
+            score: 50000,
+          });
+        }
+      }
+    }
   }
   if (candidates.length > 0) {
     candidates.sort((a, b) => b.score - a.score);
@@ -1900,13 +1936,10 @@ function pickBestActionUnsafe(
             score -= 6;
           }
 
-          // Quant-Pro safe kiting bonus for Ranged/Siege/SF/Goddess
+          // Quant-Pro safe kiting bonus for ranged qualifiers & Goddesses
           if (
             isEliteDifficulty(difficulty) &&
-            (unit.unitClass === 'Long Distance' ||
-              unit.unitClass === 'Siege' ||
-              unit.unitClass === 'Special Forces' ||
-              unit.roleCategory === 'goddess')
+            (isRangedQualifier(toHighGroundUnitAdapter(unit)) || unit.roleCategory === 'goddess')
           ) {
             const distToTarget = attackEval.best.distance;
             if (distToTarget >= Math.max(2, unit.rangeMax - 1)) {

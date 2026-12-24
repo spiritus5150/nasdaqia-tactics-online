@@ -4,6 +4,7 @@ import {
   createHighGroundTile,
   getHighGroundMoveCost,
   getHighGroundOffenseMods,
+  isRangedQualifier,
   canTargetUnitOnHighGround,
   applyStructureHit,
   computeCollapseFallPenalty,
@@ -59,6 +60,8 @@ test('Offense: melee units get no range/hit bonus but keep +1 vision & overlook'
   assert.equal(mods.bonusHitPct, 0);
   assert.equal(mods.visionBonus, 1);
   assert.equal(mods.clearOverlooksAdjacentCover, true);
+  assert.equal(isRangedQualifier({ type: 'Soldier', baseRange: 1, range: 2 }, rules), false);
+  assert.equal(isRangedQualifier({ type: 'Executive', baseRange: 2, range: 2 }, rules), true);
 });
 
 test('Targeting: only Long-Range, Special Forces, Siege, Signatures, or baseRange >= 2 can directly hit units on HG', () => {
