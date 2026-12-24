@@ -60,6 +60,12 @@ export function getStandeePlaneSpec(
   return { width: 1.06, height: 1.06 };
 }
 
+export function getTopDownStandeeScale(cameraPitch: number): number {
+  if (cameraPitch >= 0.25) return 1;
+  const t = Math.max(0, Math.min(1, (cameraPitch - 0.06) / 0.19));
+  return 0.8 + t * 0.2;
+}
+
 function createRoundedSquareShape(size: number, radius: number): THREE.Shape {
   const half = size * 0.5;
   const r = Math.min(radius, half * 0.8);
@@ -1716,18 +1722,22 @@ export class StandeeManager {
     const cosYaw = Math.cos(cameraYaw);
     const sinPitch = Math.sin(cameraPitch);
     const cosPitch = Math.cos(cameraPitch);
-    const topDownScaleY =
+    const topDownScale = getTopDownStandeeScale(cameraPitch);
+    const topDownBlend =
       cameraPitch < 0.25
-        ? Math.max(0.76, Math.min(1, 0.76 + ((cameraPitch - 0.06) / 0.19) * 0.24))
-        : 1;
+        ? Math.max(0, Math.min(1, 1 - (cameraPitch - 0.06) / 0.19))
+        : 0;
 
-    // Billboard all cutouts cleanly toward camera yaw + pitch so 1×1 sprites never squish vertically
+    // Billboard all cutouts cleanly toward camera yaw + pitch so sprites preserve exact 1:1 proportions
     for (const vis of this.visuals.values()) {
       const is2x2 = vis.footprint === '2x2';
       vis.modelGroup.rotation.order = 'YXZ';
       vis.modelGroup.rotation.y = cameraYaw;
       vis.modelGroup.rotation.x = tiltX;
-      vis.modelGroup.scale.y = topDownScaleY;
+      vis.modelGroup.scale.setScalar(topDownScale);
+      const topDownShift = (is2x2 ? 0.54 : 0.28) * topDownBlend;
+      vis.modelGroup.position.x = sinYaw * topDownShift;
+      vis.modelGroup.position.z = cosYaw * topDownShift;
 
       const badgeOffset = is2x2 ? 0.92 : 0.46;
       const depthOrder = 35 + Math.round((vis.worldZ + 20) * 2);

@@ -6,6 +6,7 @@ import {
   StandeeManager,
   computeLiveModelCount,
   getStandeePlaneSpec,
+  getTopDownStandeeScale,
 } from '../../src/render/StandeeManager';
 
 function makeStubCanvas(): HTMLCanvasElement {
@@ -211,5 +212,52 @@ describe('Standee cutout model count & single-plane rendering', () => {
         expect(fs.existsSync(full), `Missing sprite ${unitId}.${variant}: ${relPath}`).toBe(true);
       }
     }
+  });
+
+  it('scales standees uniformly smaller in top-down camera without squishing aspect ratio', () => {
+    expect(getTopDownStandeeScale(0.06)).toBeCloseTo(0.8, 5);
+    expect(getTopDownStandeeScale(0.56)).toBe(1);
+    expect(getTopDownStandeeScale(1.02)).toBe(1);
+
+    const manager = new StandeeManager(4, () => 0);
+    const units: Record<string, UnitInstance> = {
+      god: makeUnit({ instanceId: 'god', defId: 'APP-GOD-1', unitClass: 'Goddess', x: 2, y: 2 }),
+      sig: makeUnit({ instanceId: 'sig', defId: 'APP-SIG-1', unitClass: 'Signature', footprint: '2x2', x: 4, y: 4 }),
+    };
+    const state = {
+      phase: 'PLAYING',
+      activePlayer: 'p1',
+      units,
+    } as unknown as GameState;
+
+    manager.syncUnits({
+      gameState: state,
+      cols: 12,
+      rows: 14,
+      viewerPlayer: 'p1',
+      selectedUnitId: null,
+    });
+
+    const visuals = (manager as unknown as {
+      visuals: Map<string, { modelGroup: { scale: { x: number; y: number; z: number }; position: { x: number; z: number } } }>;
+    }).visuals;
+
+    manager.update(0.016, 0.5, 0, 0.06);
+    for (const vis of visuals.values()) {
+      expect(vis.modelGroup.scale.x).toBeCloseTo(0.8, 5);
+      expect(vis.modelGroup.scale.y).toBeCloseTo(0.8, 5);
+      expect(vis.modelGroup.scale.z).toBeCloseTo(0.8, 5);
+    }
+
+    manager.update(0.016, 0.5, -0.22, 0.56);
+    for (const vis of visuals.values()) {
+      expect(vis.modelGroup.scale.x).toBe(1);
+      expect(vis.modelGroup.scale.y).toBe(1);
+      expect(vis.modelGroup.scale.z).toBe(1);
+      expect(vis.modelGroup.position.x).toBeCloseTo(0, 5);
+      expect(vis.modelGroup.position.z).toBeCloseTo(0, 5);
+    }
+
+    manager.dispose();
   });
 });

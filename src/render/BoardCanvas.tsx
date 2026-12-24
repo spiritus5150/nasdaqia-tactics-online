@@ -915,8 +915,9 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         ctx.save();
         if (u.hasActivatedThisTurn) ctx.globalAlpha = 0.72;
         if (img && !isTwoDriveHidden) {
-          const sz = tileW * (is2x2 ? 1.66 : 0.96);
-          ctx.drawImage(img, cx - sz / 2, cy - sz * 0.85, sz, sz);
+          const isTopDown = cameraPreset === 'top_down';
+          const sz = tileW * (is2x2 ? (isTopDown ? 1.52 : 1.66) : isTopDown ? 0.86 : 0.96);
+          ctx.drawImage(img, cx - sz / 2, cy - sz * (isTopDown ? 0.62 : 0.85), sz, sz);
         } else {
           if (!isTwoDriveHidden) {
             fallbackPrewarmFallbacksRef.current += 1;
