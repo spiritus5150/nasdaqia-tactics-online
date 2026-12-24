@@ -17,9 +17,10 @@ import {
   getOpponent,
   getUnitPrimaryFlank,
   getUnitSignatureOrExecSkillId,
-  hasUnitOnTile,
   isUnitActiveOnBoard,
+  isUnitFrozen,
   isUnitLockedFromMoving,
+  isUnitStunned,
   isUnitVisibleToPlayer,
   manhattanDistance,
   validateDraft,
@@ -282,57 +283,64 @@ function buildBasicFallbackAI(): AIController {
 
       // 2. Activate Hyperscale Form when affordable (free action, 0 CP)
       const goddess = findPlayerGoddess(state, player);
-      if (goddess && !goddess.isHyperscale && ps.hype >= HYPERSCALE_COST) {
+      if (
+        goddess &&
+        !goddess.isHyperscale &&
+        !isUnitStunned(goddess) &&
+        !isUnitFrozen(goddess) &&
+        ps.hype >= HYPERSCALE_COST
+      ) {
         return { type: 'ACTIVATE_HYPERSCALE', player };
       }
 
       // 3. Cast a simple high-value Goddess active if affordable (standard / quant_pro)
-      if (goddess && difficulty !== 'easy' && !goddess.hasActivatedThisTurn) {
+      if (goddess && difficulty !== 'easy' && !isUnitStunned(goddess) && !isUnitFrozen(goddess)) {
         const gDef = data.goddessesById[goddess.defId];
         if (gDef) {
           const gFlank = getUnitPrimaryFlank(goddess, state.flankColumns);
-          const cpLeft = ps.flankCp[gFlank];
-          if (cpLeft >= 1) {
-            for (const skill of gDef.active_skills) {
-              const cost = getEffectiveGoddessSkillCost(state, player, skill.id, skill);
-              if (skill.disabled_during_closing_bell && state.closingBellActive) continue;
-              if (ps.hype < cost) continue;
-              if (skill.id === 'APP-SKL-1' || skill.id === 'ALP-SKL-1' || skill.id === 'MET-SKL-1') {
-                const alliesInFlank = Object.values(state.units).filter(
-                  (u) =>
-                    u.owner === player &&
-                    isUnitActiveOnBoard(u) &&
-                    getUnitPrimaryFlank(u, state.flankColumns) === gFlank
-                ).length;
-                if (alliesInFlank >= 2 && ps.hype >= cost + 1) {
-                  return {
-                    type: 'USE_SKILL',
-                    player,
-                    actorId: goddess.instanceId,
-                    skillId: skill.id,
-                  };
+          for (const skill of gDef.active_skills) {
+            const alreadyCast = state.events.some(
+              (e) => e.turn === state.turnNumber && e.player === player && e.skillId === skill.id
+            );
+            if (alreadyCast) continue;
+            const cost = getEffectiveGoddessSkillCost(state, player, skill.id, skill);
+            if (skill.disabled_during_closing_bell && state.closingBellActive) continue;
+            if (ps.hype < cost) continue;
+            if (skill.id === 'APP-SKL-1' || skill.id === 'ALP-SKL-1' || skill.id === 'MET-SKL-1') {
+              const alliesInFlank = Object.values(state.units).filter(
+                (u) =>
+                  u.owner === player &&
+                  isUnitActiveOnBoard(u) &&
+                  getUnitPrimaryFlank(u, state.flankColumns) === gFlank
+              ).length;
+              if (alliesInFlank >= 2 && ps.hype >= cost + 1) {
+                return {
+                  type: 'USE_SKILL',
+                  player,
+                  actorId: goddess.instanceId,
+                  skillId: skill.id,
+                };
+              }
+            }
+            if (skill.id === 'APP-SKL-3' || skill.id === 'MET-SKL-3') {
+              const enemy = getOpponent(player);
+              const flankCounts: [number, number, number] = [0, 0, 0];
+              for (const u of Object.values(state.units)) {
+                if (u.owner === enemy && isUnitActiveOnBoard(u)) {
+                  flankCounts[getUnitPrimaryFlank(u, state.flankColumns)]++;
                 }
               }
-              if (skill.id === 'APP-SKL-3' || skill.id === 'MET-SKL-3') {
-                const enemy = getOpponent(player);
-                const flankCounts: [number, number, number] = [0, 0, 0];
-                for (const u of Object.values(state.units)) {
-                  if (u.owner === enemy && isUnitActiveOnBoard(u)) {
-                    flankCounts[getUnitPrimaryFlank(u, state.flankColumns)]++;
-                  }
-                }
-                const bestFlank = ([0, 1, 2] as FlankIndex[]).sort(
-                  (a, b) => flankCounts[b] - flankCounts[a]
-                )[0];
-                if (flankCounts[bestFlank] >= 2) {
-                  return {
-                    type: 'USE_SKILL',
-                    player,
-                    actorId: goddess.instanceId,
-                    skillId: skill.id,
-                    targetFlank: bestFlank,
-                  };
-                }
+              const bestFlank = ([0, 1, 2] as FlankIndex[]).sort(
+                (a, b) => flankCounts[b] - flankCounts[a]
+              )[0];
+              if (flankCounts[bestFlank] >= 2) {
+                return {
+                  type: 'USE_SKILL',
+                  player,
+                  actorId: goddess.instanceId,
+                  skillId: skill.id,
+                  targetFlank: bestFlank,
+                };
               }
             }
           }
@@ -376,32 +384,29 @@ function buildBasicFallbackAI(): AIController {
 
       // 4b. Optional signature/daemon spawn skill if affordable
       for (const unit of myUnits) {
-        const flank = getUnitPrimaryFlank(unit, state.flankColumns);
-        if (ps.flankCp[flank] < 1) continue;
+        if (isUnitStunned(unit) || isUnitFrozen(unit) || unit.hijackedBy) continue;
         const sigSkill = getUnitSignatureOrExecSkillId(unit);
-        if (sigSkill === 'MET-SIG-ACT' && ps.hype >= 2 && difficulty !== 'easy') {
-          const hasFreeAdj = [
-            { x: unit.x - 1, y: unit.y },
-            { x: unit.x + 2, y: unit.y },
-            { x: unit.x, y: unit.y + 2 },
-            { x: unit.x, y: unit.y - 1 },
-          ].find(
-            (p) =>
-              p.x >= 0 &&
-              p.x < state.cols &&
-              p.y >= 0 &&
-              p.y < state.rows &&
-              state.tiles[p.y][p.x] !== 'river' &&
-              state.tiles[p.y][p.x] !== 'wall' &&
-              !hasUnitOnTile(state, p.x, p.y)
+        if (sigSkill === 'MET-SIG-ACT' && ps.hype >= 8 && difficulty !== 'easy') {
+          const alreadyCast = state.events.some(
+            (e) => e.turn === state.turnNumber && e.player === player && e.skillId === sigSkill
           );
-          if (hasFreeAdj) {
+          if (alreadyCast) continue;
+          const missingFlanks = ([0, 1, 2] as FlankIndex[]).filter(
+            (f) =>
+              !Object.values(state.units).some(
+                (u) =>
+                  u.owner === player &&
+                  isUnitActiveOnBoard(u) &&
+                  u.defId === 'MET-TOK-1' &&
+                  getUnitPrimaryFlank(u, state.flankColumns) === f
+              )
+          ).length;
+          if (missingFlanks > 0) {
             return {
               type: 'USE_SKILL',
               player,
               actorId: unit.instanceId,
               skillId: sigSkill,
-              targetPos: hasFreeAdj,
             };
           }
         }

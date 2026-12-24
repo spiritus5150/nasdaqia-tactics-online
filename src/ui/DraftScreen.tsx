@@ -58,6 +58,7 @@ export const DraftScreen: React.FC = () => {
     submitArmyDraft,
     leaveMatchToTitle,
     isMobile,
+    viewerPlayer,
   } = useGameStore();
 
   const [flippedHyper, setFlippedHyper] = useState<Record<string, boolean>>({});
@@ -76,7 +77,12 @@ export const DraftScreen: React.FC = () => {
   const [search, setSearch] = useState('');
   const [mobileTab, setMobileTab] = useState<'catalog' | 'army'>('catalog');
 
-  const draftPlayer = matchMode === 'hotseat' ? hotseatDraftPlayer : 'p1';
+  const draftPlayer =
+    matchMode === 'hotseat'
+      ? hotseatDraftPlayer
+      : matchMode === 'online' || matchMode === 'ranked_online'
+        ? viewerPlayer
+        : 'p1';
   const draftFaction = gameState?.players[draftPlayer].faction ?? null;
   const draftTier = gameState?.rules.tier ?? null;
   const draftPhase = gameState?.phase ?? null;

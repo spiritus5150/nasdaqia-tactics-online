@@ -19,12 +19,16 @@ import {
   getEffectiveAttackRange,
   getEffectiveGoddessSkillCost,
   getEffectiveMov,
+  getEffectiveTerrainStats,
+  getEffectiveTileType,
   getFlankForUnitPos,
   getGoddessMarketModifier,
   getHighGroundStructureAt,
   getLiveUnitCount,
   getSquadModelInfo,
+  getUnitPrimaryFlank,
   getUnitSignatureOrExecSkillId,
+  getUnitTiles,
   getSkillDefLookupInfo,
   hasAlphaInMatch,
   isUnitActiveOnBoard,
@@ -338,9 +342,22 @@ export const MatchHUD: React.FC = () => {
       ? resolveSpritePath(spriteIndex, selectedUnit.defId, selectedUnit.isHyperscale ? 'hyperscaleIdle' : 'idle')
       : null;
 
-  const selectedTileType = selectedUnit
-    ? gameState.tiles[selectedUnit.y]?.[selectedUnit.x] ?? 'plain'
-    : 'plain';
+  const selectedTileType = (() => {
+    if (!selectedUnit) return 'plain';
+    let best = getEffectiveTileType(gameState, selectedUnit.x, selectedUnit.y) ?? 'plain';
+    let bestCoverDef = Number.NEGATIVE_INFINITY;
+    for (const ut of getUnitTiles(selectedUnit)) {
+      const effType = getEffectiveTileType(gameState, ut.x, ut.y);
+      if (!effType) continue;
+      const st = getEffectiveTerrainStats(gameState, ut.x, ut.y);
+      const coverDef = st.isHighGround ? 0 : st.defBonus;
+      if (coverDef > bestCoverDef) {
+        bestCoverDef = coverDef;
+        best = effType;
+      }
+    }
+    return best;
+  })();
   const selectedTileDef = data.tileDefsByType[selectedTileType];
 
   const p1Ex = gameState.exchangePoints.filter((e) => e.owner === 'p1').length;
@@ -348,8 +365,12 @@ export const MatchHUD: React.FC = () => {
   const totalExchangePoints = gameState.exchangePoints.length;
   const exchangePointTooltip = `Sticky Capture: +1 Hype when taken (max once per Exchange Point per player per round). Hold all ${totalExchangePoints} for 3 consecutive turns for Market Monopoly.`;
 
+  const localDeployPlayer =
+    matchMode === 'hotseat' || matchMode === 'online' || matchMode === 'ranked_online'
+      ? viewerPlayer
+      : 'p1';
   const myUnitsForDeploy = Object.values(gameState.units).filter(
-    (u) => u.owner === (matchMode === 'hotseat' ? viewerPlayer : 'p1')
+    (u) => u.owner === localDeployPlayer
   );
 
   const myExecutives = Object.values(gameState.units).filter(
@@ -366,7 +387,13 @@ export const MatchHUD: React.FC = () => {
     commandGoddess && !commandGoddess.isHyperscale && commandPs.hype >= HYPERSCALE_COST
   );
   const canHyperscaleNow = Boolean(
-    isMyTurn && gameState.phase === 'PLAYING' && hypeReady
+    isMyTurn &&
+      gameState.phase === 'PLAYING' &&
+      hypeReady &&
+      !activePs.proPilotPromptPending &&
+      commandGoddess &&
+      !isUnitStunned(commandGoddess) &&
+      !isUnitFrozen(commandGoddess)
   );
   const canUndo = Boolean(gameState.pendingUndo && !gameState.pendingUndo.locked && isMyTurn);
   const undoTooltip = gameState.pendingUndo?.locked
@@ -374,7 +401,37 @@ export const MatchHUD: React.FC = () => {
     : 'Undo last move (U)';
 
   const roundRemainingBell = Math.max(0, gameState.roundCap - gameState.round + 1);
+  const selectedTwoDriveMasked = Boolean(
+    selectedUnit &&
+      selectedUnit.owner !== viewerPlayer &&
+      selectedUnit.hiddenByTwoDrive &&
+      !selectedUnit.revealedByPaidHype
+  );
   const forecastDefender = activeForecast ? gameState.units[activeForecast.targetId] ?? null : null;
+  const forecastDefenderMasked = Boolean(
+    forecastDefender &&
+      forecastDefender.owner !== viewerPlayer &&
+      forecastDefender.hiddenByTwoDrive &&
+      !forecastDefender.revealedByPaidHype
+  );
+  const forecastSaviorWillTrigger = Boolean(
+    !forecastDefenderMasked &&
+      !gameState.closingBellActive &&
+      forecastDefender &&
+      !forecastDefender.saviorTriggered &&
+      activeForecast &&
+      !activeForecast.isLethal &&
+      forecastDefender.hp - activeForecast.baseDamage > 0 &&
+      (forecastDefender.hp - activeForecast.baseDamage) * 10 <= forecastDefender.maxHp &&
+      Object.values(gameState.units).some(
+        (u) =>
+          isUnitActiveOnBoard(u) &&
+          u.owner === forecastDefender.owner &&
+          u.defId === 'MIC-EXC-2' &&
+          getUnitPrimaryFlank(u, gameState.flankColumns) ===
+            getUnitPrimaryFlank(forecastDefender, gameState.flankColumns)
+      )
+  );
   const showForecastCard = Boolean(
     activeForecast &&
       selectedUnit &&
@@ -1329,61 +1386,77 @@ export const MatchHUD: React.FC = () => {
         <aside className="mobile-landscape-rail" aria-label="Command Rail">
           <div className="scroll-y" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {selectedUnit ? (
-              <div style={{ padding: 6, background: 'var(--surface-card)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-default)', display: 'flex', flexDirection: 'column', gap: 5 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <UnitSwatch unitClass={selectedUnit.unitClass} size="sm" />
-                  <strong className="font-display" style={{ fontSize: '0.88rem', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {selectedUnit.name}
-                  </strong>
-                  <TeamBadge owner={selectedUnit.owner} compact />
+              selectedTwoDriveMasked ? (
+                <div style={{ padding: 6, background: 'var(--surface-card)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-default)', display: 'flex', flexDirection: 'column', gap: 5 }} data-testid="unit-inspector-twodrive-masked">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <UnitSwatch unitClass="Soldier" size="sm" />
+                    <strong className="font-display" style={{ fontSize: '0.88rem', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      TwoDrive Syncing...
+                    </strong>
+                    <TeamBadge owner={selectedUnit.owner} compact />
+                  </div>
+                  <div className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
+                    HP ?/? · Stats hidden by TwoDrive
+                  </div>
+                  {revealEnemyBtn}
                 </div>
-                <div
-                  className="font-mono tnum"
-                  style={{ fontSize: 'var(--type-micro)', color: 'var(--text-secondary)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}
-                  title={selectedEffStats?.modifiers.join(' · ') || undefined}
-                >
-                  <span>HP {selectedUnit.hp}/{selectedUnit.maxHp}</span>
-                  <span>ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)}</span>
-                  <span>DEF {renderStatValue(selectedUnit.def, selectedEffStats?.def ?? selectedUnit.def)}</span>
-                  <span>MOV {renderStatValue(selectedUnit.mov, selectedEffMov ?? selectedUnit.mov)}</span>
-                </div>
-                <div
-                  className="text-muted font-mono"
-                  style={{ fontSize: 'var(--type-micro)' }}
-                  title={selectedTileType === 'exchange_point' ? exchangePointTooltip : undefined}
-                >
-                  {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)} · {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
-                </div>
-                {selectedUnit.baseModels > 1 && selectedModelInfo && (
-                  <span
-                    className={`pill tnum ${selectedModelInfo.models < selectedUnit.baseModels ? 'pill-warn' : 'pill-bull'}`}
-                    data-testid="unit-models-pill"
+              ) : (
+                <div style={{ padding: 6, background: 'var(--surface-card)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-default)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <UnitSwatch unitClass={selectedUnit.unitClass} size="sm" />
+                    <strong className="font-display" style={{ fontSize: '0.88rem', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {selectedUnit.name}
+                    </strong>
+                    <TeamBadge owner={selectedUnit.owner} compact />
+                  </div>
+                  <div
+                    className="font-mono tnum"
+                    style={{ fontSize: 'var(--type-micro)', color: 'var(--text-secondary)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}
+                    title={selectedEffStats?.modifiers.join(' · ') || undefined}
                   >
-                    MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
-                  </span>
-                )}
-                {selectedGoddessMarket && (
-                  <span
-                    className={`pill tnum ${selectedGoddessMarket.cls}`}
-                    data-testid="unit-market-pill"
-                    title={selectedGoddessMarket.title}
+                    <span>HP {selectedUnit.hp}/{selectedUnit.maxHp}</span>
+                    <span>ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)}</span>
+                    <span>DEF {renderStatValue(selectedUnit.def, selectedEffStats?.def ?? selectedUnit.def)}</span>
+                    <span>MOV {renderStatValue(selectedUnit.mov, selectedEffMov ?? selectedUnit.mov)}</span>
+                  </div>
+                  <div
+                    className="text-muted font-mono"
+                    style={{ fontSize: 'var(--type-micro)' }}
+                    title={selectedTileType === 'exchange_point' ? exchangePointTooltip : undefined}
                   >
-                    {selectedGoddessMarket.label}
-                  </span>
-                )}
-                {selectedUnit.algorithmAtkStacks > 0 && (
-                  <span className="passive-chip is-active tnum" data-testid="unit-algorithm-badge">
-                    ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
-                  </span>
-                )}
-                {selectedHgChip}
-                {isUnitStunned(selectedUnit) && (
-                  <span className="passive-chip is-warn" data-testid="unit-stunned-badge">STUNNED</span>
-                )}
-                {renderSelectedUnitSkillBtn(selectedUnit)}
-                {demolishBtnEl}
-                {revealEnemyBtn}
-              </div>
+                    {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)} · {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
+                  </div>
+                  {selectedUnit.baseModels > 1 && selectedModelInfo && (
+                    <span
+                      className={`pill tnum ${selectedModelInfo.models < selectedUnit.baseModels ? 'pill-warn' : 'pill-bull'}`}
+                      data-testid="unit-models-pill"
+                    >
+                      MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
+                    </span>
+                  )}
+                  {selectedGoddessMarket && (
+                    <span
+                      className={`pill tnum ${selectedGoddessMarket.cls}`}
+                      data-testid="unit-market-pill"
+                      title={selectedGoddessMarket.title}
+                    >
+                      {selectedGoddessMarket.label}
+                    </span>
+                  )}
+                  {selectedUnit.algorithmAtkStacks > 0 && (
+                    <span className="passive-chip is-active tnum" data-testid="unit-algorithm-badge">
+                      ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
+                    </span>
+                  )}
+                  {selectedHgChip}
+                  {isUnitStunned(selectedUnit) && (
+                    <span className="passive-chip is-warn" data-testid="unit-stunned-badge">STUNNED</span>
+                  )}
+                  {renderSelectedUnitSkillBtn(selectedUnit)}
+                  {demolishBtnEl}
+                  {revealEnemyBtn}
+                </div>
+              )
             ) : (
               <div style={{ padding: 8, background: 'var(--surface-card)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-hairline)', fontSize: 'var(--type-micro)', color: 'var(--text-secondary)' }}>
                 <div className="font-display text-primary" style={{ marginBottom: 4 }}>
@@ -1505,6 +1578,8 @@ export const MatchHUD: React.FC = () => {
             attacker={selectedUnit}
             defender={forecastDefender}
             anchorPos={hoveredScreenPos}
+            saviorWillTrigger={forecastSaviorWillTrigger}
+            defenderMasked={forecastDefenderMasked}
           />
         )}
         {demolishForecastCardEl}
@@ -1575,40 +1650,51 @@ export const MatchHUD: React.FC = () => {
                   <span className="sheet-handle-pill" />
                 </button>
                 <div className="sheet-summary-row">
-                  <UnitSwatch unitClass={selectedUnit.unitClass} colorblind={prefs.colorblindAssist} />
+                  <UnitSwatch
+                    unitClass={selectedTwoDriveMasked ? 'Soldier' : selectedUnit.unitClass}
+                    colorblind={prefs.colorblindAssist}
+                  />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                       <strong className="font-display" style={{ fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {selectedUnit.name}
+                        {selectedTwoDriveMasked ? 'TwoDrive Syncing...' : selectedUnit.name}
                       </strong>
                       <TeamBadge owner={selectedUnit.owner} compact />
                     </div>
-                    <div className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
-                      HP {selectedUnit.hp}/{selectedUnit.maxHp} · ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)} · D{Math.round(selectedEffStats?.def ?? selectedUnit.def)} M{selectedEffMov ?? selectedUnit.mov} R{selectedEffRange?.min ?? selectedUnit.rangeMin}-{selectedEffRange?.max ?? selectedUnit.rangeMax}
-                      {(selectedEffRange?.highGroundBonusRange ?? 0) > 0 && (
-                        <span className="stat-delta-up"> (+{selectedEffRange!.highGroundBonusRange})</span>
-                      )}
-                    </div>
-                    {selectedUnit.baseModels > 1 && selectedModelInfo && (
-                      <div style={{ marginTop: 2 }}>
-                        <span
-                          className={`pill tnum ${selectedModelInfo.models < selectedUnit.baseModels ? 'pill-warn' : 'pill-bull'}`}
-                          data-testid="unit-models-pill"
-                        >
-                          MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
-                        </span>
+                    {selectedTwoDriveMasked ? (
+                      <div className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }} data-testid="unit-inspector-twodrive-masked">
+                        HP ?/? · Stats hidden by TwoDrive
                       </div>
-                    )}
-                    {selectedGoddessMarket && (
-                      <div style={{ marginTop: 2 }}>
-                        <span
-                          className={`pill tnum ${selectedGoddessMarket.cls}`}
-                          data-testid="unit-market-pill"
-                          title={selectedGoddessMarket.title}
-                        >
-                          {selectedGoddessMarket.label}
-                        </span>
-                      </div>
+                    ) : (
+                      <>
+                        <div className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
+                          HP {selectedUnit.hp}/{selectedUnit.maxHp} · ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)} · D{Math.round(selectedEffStats?.def ?? selectedUnit.def)} M{selectedEffMov ?? selectedUnit.mov} R{selectedEffRange?.min ?? selectedUnit.rangeMin}-{selectedEffRange?.max ?? selectedUnit.rangeMax}
+                          {(selectedEffRange?.highGroundBonusRange ?? 0) > 0 && (
+                            <span className="stat-delta-up"> (+{selectedEffRange!.highGroundBonusRange})</span>
+                          )}
+                        </div>
+                        {selectedUnit.baseModels > 1 && selectedModelInfo && (
+                          <div style={{ marginTop: 2 }}>
+                            <span
+                              className={`pill tnum ${selectedModelInfo.models < selectedUnit.baseModels ? 'pill-warn' : 'pill-bull'}`}
+                              data-testid="unit-models-pill"
+                            >
+                              MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
+                            </span>
+                          </div>
+                        )}
+                        {selectedGoddessMarket && (
+                          <div style={{ marginTop: 2 }}>
+                            <span
+                              className={`pill tnum ${selectedGoddessMarket.cls}`}
+                              data-testid="unit-market-pill"
+                              title={selectedGoddessMarket.title}
+                            >
+                              {selectedGoddessMarket.label}
+                            </span>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                   <button
@@ -1636,51 +1722,64 @@ export const MatchHUD: React.FC = () => {
 
                 {unitSheetState === 2 && (
                   <div className="sheet-body-scroll scroll-y" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                      <span className="pill pill-indigo">
-                        {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)}
-                      </span>
-                      <span
-                        className="pill pill-flat"
-                        title={selectedTileType === 'exchange_point' ? exchangePointTooltip : undefined}
-                      >
-                        {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
-                      </span>
-                      {selectedUnit.algorithmAtkStacks > 0 && (
-                        <span className="passive-chip is-active tnum" data-testid="unit-algorithm-badge">
-                          ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
-                        </span>
-                      )}
-                      {selectedHgChip}
-                      {selectedEffStats?.rageBaited && (
-                        <span className="passive-chip is-warn">RAGE BAIT</span>
-                      )}
-                      {isUnitFrozen(selectedUnit) && (
-                        <span className="passive-chip is-warn">FROZEN</span>
-                      )}
-                      {isUnitStunned(selectedUnit) && (
-                        <span className="passive-chip is-warn" data-testid="unit-stunned-badge">STUNNED</span>
-                      )}
-                      {selectedUnit.traits.map((t, i) => (
-                        <span key={i} className="pill pill-hype">{t}</span>
-                      ))}
-                    </div>
-                    {selectedEffStats && selectedEffStats.modifiers.length > 0 && (
-                      <div className="font-mono text-secondary" style={{ fontSize: 10 }}>
-                        Active: {selectedEffStats.modifiers.join(' · ')}
-                      </div>
+                    {selectedTwoDriveMasked ? (
+                      <>
+                        <div className="goddess-passive-desc">
+                          Concealed by Satya&apos;s TwoDrive sync shield. Pay 1 Hype to reveal identity and stats.
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {revealEnemyBtn}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                          <span className="pill pill-indigo">
+                            {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)}
+                          </span>
+                          <span
+                            className="pill pill-flat"
+                            title={selectedTileType === 'exchange_point' ? exchangePointTooltip : undefined}
+                          >
+                            {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
+                          </span>
+                          {selectedUnit.algorithmAtkStacks > 0 && (
+                            <span className="passive-chip is-active tnum" data-testid="unit-algorithm-badge">
+                              ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
+                            </span>
+                          )}
+                          {selectedHgChip}
+                          {selectedEffStats?.rageBaited && (
+                            <span className="passive-chip is-warn">RAGE BAIT</span>
+                          )}
+                          {isUnitFrozen(selectedUnit) && (
+                            <span className="passive-chip is-warn">FROZEN</span>
+                          )}
+                          {isUnitStunned(selectedUnit) && (
+                            <span className="passive-chip is-warn" data-testid="unit-stunned-badge">STUNNED</span>
+                          )}
+                          {selectedUnit.traits.map((t, i) => (
+                            <span key={i} className="pill pill-hype">{t}</span>
+                          ))}
+                        </div>
+                        {selectedEffStats && selectedEffStats.modifiers.length > 0 && (
+                          <div className="font-mono text-secondary" style={{ fontSize: 10 }}>
+                            Active: {selectedEffStats.modifiers.join(' · ')}
+                          </div>
+                        )}
+                        {selectedUnitPassive && (
+                          <div className="goddess-passive-desc">
+                            <strong className="text-primary">{selectedUnitPassive.name}:</strong>{' '}
+                            {selectedUnitPassive.description}
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {renderSelectedUnitSkillBtn(selectedUnit)}
+                          {demolishBtnEl}
+                          {revealEnemyBtn}
+                        </div>
+                      </>
                     )}
-                    {selectedUnitPassive && (
-                      <div className="goddess-passive-desc">
-                        <strong className="text-primary">{selectedUnitPassive.name}:</strong>{' '}
-                        {selectedUnitPassive.description}
-                      </div>
-                    )}
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {renderSelectedUnitSkillBtn(selectedUnit)}
-                      {demolishBtnEl}
-                      {revealEnemyBtn}
-                    </div>
                   </div>
                 )}
               </>
@@ -1786,6 +1885,8 @@ export const MatchHUD: React.FC = () => {
             attacker={selectedUnit}
             defender={forecastDefender}
             anchorPos={hoveredScreenPos}
+            saviorWillTrigger={forecastSaviorWillTrigger}
+            defenderMasked={forecastDefenderMasked}
           />
         )}
         {demolishForecastCardEl}
@@ -1975,13 +2076,23 @@ export const MatchHUD: React.FC = () => {
           {unitDockCollapsed ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minWidth: 0 }}>
               {selectedUnit ? (
-                <>
-                  <UnitSwatch unitClass={selectedUnit.unitClass} size="sm" />
-                  <strong className="font-display" style={{ fontSize: 'var(--type-ui)' }}>{selectedUnit.name}</strong>
-                  <span className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
-                    HP {selectedUnit.hp}/{selectedUnit.maxHp}
-                  </span>
-                </>
+                selectedTwoDriveMasked ? (
+                  <>
+                    <UnitSwatch unitClass="Soldier" size="sm" />
+                    <strong className="font-display" style={{ fontSize: 'var(--type-ui)' }}>TwoDrive Syncing...</strong>
+                    <span className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
+                      HP ?/?
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <UnitSwatch unitClass={selectedUnit.unitClass} size="sm" />
+                    <strong className="font-display" style={{ fontSize: 'var(--type-ui)' }}>{selectedUnit.name}</strong>
+                    <span className="font-mono tnum text-secondary" style={{ fontSize: 'var(--type-micro)' }}>
+                      HP {selectedUnit.hp}/{selectedUnit.maxHp}
+                    </span>
+                  </>
+                )
               ) : (
                 <span className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)' }}>
                   UNIT DOCK — Hover or click any unit to inspect
@@ -1997,116 +2108,149 @@ export const MatchHUD: React.FC = () => {
               </button>
             </div>
           ) : selectedUnit ? (
-            <>
-              <div className="dock-portrait">
-                {selectedPortraitUrl ? (
-                  <img
-                    src={selectedPortraitUrl}
-                    alt={selectedUnit.name}
-                  />
-                ) : (
-                  <UnitSwatch unitClass={selectedUnit.unitClass} size="lg" />
-                )}
-              </div>
-              <div className="dock-main">
-                <div className="dock-header-row">
-                  <UnitSwatch unitClass={selectedUnit.unitClass} size="sm" colorblind={prefs.colorblindAssist} />
-                  <span className="dock-unit-name">{selectedUnit.name}</span>
-                  <TeamBadge owner={selectedUnit.owner} compact />
-                  <span className="pill pill-indigo">
-                    {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)}
-                  </span>
-                  {selectedUnit.baseModels > 1 && selectedModelInfo && (
-                    <span
-                      className={`pill tnum ${selectedModelInfo.models < selectedUnit.baseModels ? 'pill-warn' : 'pill-bull'}`}
-                      data-testid="unit-models-pill"
-                    >
-                      MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
+            selectedTwoDriveMasked ? (
+              <>
+                <div className="dock-portrait">
+                  <UnitSwatch unitClass="Soldier" size="lg" />
+                </div>
+                <div className="dock-main">
+                  <div className="dock-header-row">
+                    <UnitSwatch unitClass="Soldier" size="sm" colorblind={prefs.colorblindAssist} />
+                    <span className="dock-unit-name">TwoDrive Syncing...</span>
+                    <TeamBadge owner={selectedUnit.owner} compact />
+                    <span className="pill pill-hype">ENCRYPTED</span>
+                  </div>
+                  <div className="dock-stats-row tnum">
+                    <span className="dock-stat-chip">
+                      HP ?/? · Stats hidden by TwoDrive (Pay 1 Hype to reveal)
                     </span>
-                  )}
-                  {selectedGoddessMarket && (
-                    <span
-                      className={`pill tnum ${selectedGoddessMarket.cls}`}
-                      data-testid="unit-market-pill"
-                      title={selectedGoddessMarket.title}
-                    >
-                      {selectedGoddessMarket.label}
-                    </span>
-                  )}
-                  <span
-                    className="pill pill-flat"
-                    title={selectedTileType === 'exchange_point' ? exchangePointTooltip : undefined}
+                  </div>
+                </div>
+                <div className="dock-actions">
+                  {revealEnemyBtn}
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => setUnitDockCollapsed(true)}
+                    aria-label="Collapse unit dock"
+                    title="Collapse dock"
                   >
-                    {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
-                  </span>
-                  {selectedUnitPassive && (
-                    <span
-                      className="passive-chip is-hype"
-                      title={`${selectedUnitPassive.name}: ${selectedUnitPassive.description}`}
-                    >
-                      {selectedUnitPassive.name}
-                    </span>
+                    ▾
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="dock-portrait">
+                  {selectedPortraitUrl ? (
+                    <img
+                      src={selectedPortraitUrl}
+                      alt={selectedUnit.name}
+                    />
+                  ) : (
+                    <UnitSwatch unitClass={selectedUnit.unitClass} size="lg" />
                   )}
                 </div>
-                <div
-                  className="dock-stats-row tnum"
-                  title={selectedEffStats?.modifiers.join(' · ') || undefined}
-                >
-                  <span className="dock-stat-chip">
-                    HP <strong className="text-primary">{selectedUnit.hp}/{selectedUnit.maxHp}</strong>
-                  </span>
-                  <span className="dock-stat-chip" data-testid="dock-stat-atk">
-                    ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)}
-                  </span>
-                  <span className="dock-stat-chip" data-testid="dock-stat-def">
-                    DEF {renderStatValue(selectedUnit.def, selectedEffStats?.def ?? selectedUnit.def)}
-                  </span>
-                  <span className="dock-stat-chip" data-testid="dock-stat-mov">
-                    MOV {renderStatValue(selectedUnit.mov, selectedEffMov ?? selectedUnit.mov)}
-                  </span>
-                  <span className="dock-stat-chip">
-                    RNG <strong>{selectedEffRange?.min ?? selectedUnit.rangeMin}-{selectedEffRange?.max ?? selectedUnit.rangeMax}</strong>
-                    {(selectedEffRange?.highGroundBonusRange ?? 0) > 0 && (
-                      <span className="stat-delta-up"> (+{selectedEffRange!.highGroundBonusRange})</span>
+                <div className="dock-main">
+                  <div className="dock-header-row">
+                    <UnitSwatch unitClass={selectedUnit.unitClass} size="sm" colorblind={prefs.colorblindAssist} />
+                    <span className="dock-unit-name">{selectedUnit.name}</span>
+                    <TeamBadge owner={selectedUnit.owner} compact />
+                    <span className="pill pill-indigo">
+                      {normalizeUnitClassLabel(selectedUnit.tier, selectedUnit.unitClass)}
+                    </span>
+                    {selectedUnit.baseModels > 1 && selectedModelInfo && (
+                      <span
+                        className={`pill tnum ${selectedModelInfo.models < selectedUnit.baseModels ? 'pill-warn' : 'pill-bull'}`}
+                        data-testid="unit-models-pill"
+                      >
+                        MODELS {selectedModelInfo.models}/{selectedUnit.baseModels} ({formatSquadAtkPct(selectedModelInfo.atkMultiplier)} ATK)
+                      </span>
                     )}
-                  </span>
-                  {selectedUnit.algorithmAtkStacks > 0 && (
-                    <span className="passive-chip is-active" data-testid="unit-algorithm-badge">
-                      ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
+                    {selectedGoddessMarket && (
+                      <span
+                        className={`pill tnum ${selectedGoddessMarket.cls}`}
+                        data-testid="unit-market-pill"
+                        title={selectedGoddessMarket.title}
+                      >
+                        {selectedGoddessMarket.label}
+                      </span>
+                    )}
+                    <span
+                      className="pill pill-flat"
+                      title={selectedTileType === 'exchange_point' ? exchangePointTooltip : undefined}
+                    >
+                      {selectedTileDef?.in_world_name.split('/')[0] ?? selectedTileType}
                     </span>
-                  )}
-                  {selectedHgChip}
-                  {selectedEffStats?.rageBaited && (
-                    <span className="passive-chip is-warn">RAGE BAIT</span>
-                  )}
-                  {isUnitFrozen(selectedUnit) && (
-                    <span className="passive-chip is-warn">FROZEN</span>
-                  )}
-                  {isUnitStunned(selectedUnit) && (
-                    <span className="passive-chip is-warn" data-testid="unit-stunned-badge">STUNNED</span>
-                  )}
-                  {selectedUnit.traits.slice(0, 2).map((tr, i) => (
-                    <span key={i} className="pill pill-hype">
-                      {tr}
+                    {selectedUnitPassive && (
+                      <span
+                        className="passive-chip is-hype"
+                        title={`${selectedUnitPassive.name}: ${selectedUnitPassive.description}`}
+                      >
+                        {selectedUnitPassive.name}
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className="dock-stats-row tnum"
+                    title={selectedEffStats?.modifiers.join(' · ') || undefined}
+                  >
+                    <span className="dock-stat-chip">
+                      HP <strong className="text-primary">{selectedUnit.hp}/{selectedUnit.maxHp}</strong>
                     </span>
-                  ))}
+                    <span className="dock-stat-chip" data-testid="dock-stat-atk">
+                      ATK {renderStatValue(selectedUnit.atk, selectedEffStats?.atk ?? selectedUnit.atk)}
+                    </span>
+                    <span className="dock-stat-chip" data-testid="dock-stat-def">
+                      DEF {renderStatValue(selectedUnit.def, selectedEffStats?.def ?? selectedUnit.def)}
+                    </span>
+                    <span className="dock-stat-chip" data-testid="dock-stat-mov">
+                      MOV {renderStatValue(selectedUnit.mov, selectedEffMov ?? selectedUnit.mov)}
+                    </span>
+                    <span className="dock-stat-chip">
+                      RNG <strong>{selectedEffRange?.min ?? selectedUnit.rangeMin}-{selectedEffRange?.max ?? selectedUnit.rangeMax}</strong>
+                      {(selectedEffRange?.highGroundBonusRange ?? 0) > 0 && (
+                        <span className="stat-delta-up"> (+{selectedEffRange!.highGroundBonusRange})</span>
+                      )}
+                    </span>
+                    {selectedUnit.algorithmAtkStacks > 0 && (
+                      <span className="passive-chip is-active" data-testid="unit-algorithm-badge">
+                        ALG +{selectedUnit.algorithmAtkStacks}/-{selectedUnit.algorithmDefStacks}
+                      </span>
+                    )}
+                    {selectedHgChip}
+                    {selectedEffStats?.rageBaited && (
+                      <span className="passive-chip is-warn">RAGE BAIT</span>
+                    )}
+                    {isUnitFrozen(selectedUnit) && (
+                      <span className="passive-chip is-warn">FROZEN</span>
+                    )}
+                    {isUnitStunned(selectedUnit) && (
+                      <span className="passive-chip is-warn" data-testid="unit-stunned-badge">STUNNED</span>
+                    )}
+                    {selectedUnit.traits.slice(0, 2).map((tr, i) => (
+                      <span key={i} className="pill pill-hype">
+                        {tr}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <div className="dock-actions">
-                {renderSelectedUnitSkillBtn(selectedUnit)}
-                {demolishBtnEl}
-                {revealEnemyBtn}
-                <button
-                  type="button"
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => setUnitDockCollapsed(true)}
-                  aria-label="Collapse unit dock"
-                  title="Collapse dock"
-                >
-                  ▾
-                </button>
-              </div>
-            </>
+                <div className="dock-actions">
+                  {renderSelectedUnitSkillBtn(selectedUnit)}
+                  {demolishBtnEl}
+                  {revealEnemyBtn}
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => setUnitDockCollapsed(true)}
+                    aria-label="Collapse unit dock"
+                    title="Collapse dock"
+                  >
+                    ▾
+                  </button>
+                </div>
+              </>
+            )
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', minWidth: 0, gap: 8 }}>
               <span className="font-mono text-muted" style={{ fontSize: 'var(--type-micro)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -2117,7 +2261,7 @@ export const MatchHUD: React.FC = () => {
                 className="btn btn-sm btn-ghost"
                 onClick={() => setUnitDockCollapsed(true)}
                 aria-label="Collapse unit dock"
-                title="Collapse unit dock"
+                title="Collapse dock"
               >
                 ▾
               </button>
@@ -2194,6 +2338,8 @@ export const MatchHUD: React.FC = () => {
           attacker={selectedUnit}
           defender={forecastDefender}
           anchorPos={hoveredScreenPos}
+          saviorWillTrigger={forecastSaviorWillTrigger}
+          defenderMasked={forecastDefenderMasked}
         />
       )}
       {demolishForecastCardEl}

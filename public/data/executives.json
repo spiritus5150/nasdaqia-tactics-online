@@ -164,7 +164,7 @@
       ],
       "passive": {
         "name": "Savior",
-        "description": "Friendly units in Asha's flank that survive an attack at <=10% Max HP instantly heal +50% Max HP (disabled during Closing Bell)."
+        "description": "Friendly units in Asha's flank that survive an attack at <=10% Max HP instantly heal +50% Max HP (once per unit per match; disabled during Closing Bell)."
       },
       "active_hype_cost": 6,
       "active": {
@@ -185,6 +185,7 @@
       "mechanics": {
         "savior_trigger_hp_pct_le": 10,
         "savior_heal_max_hp_pct": 50,
+        "savior_once_per_unit_per_match": true,
         "savior_disabled_during_closing_bell": true,
         "hypepass_hype_cost": 6,
         "hypepass_goddess_skill_discount": -2,

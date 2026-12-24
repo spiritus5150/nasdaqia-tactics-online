@@ -221,7 +221,7 @@ function hashPlayerState(h: FastHash64, p: GameState['players']['p1']): void {
 
 function hashUnit(h: FastHash64, u: GameState['units'][string]): void {
   h.updateStr(
-    `${u.instanceId}|${u.defId}|${u.owner}|${u.originalOwner}|${u.x},${u.y}|${u.hp}/${u.maxHp}|${u.atk},${u.def},${u.mov}|${u.hitBonusPct}|${u.isHyperscale ? 1 : 0}|${u.hyperscaleActivatedTurn ?? ''}|${u.hasActivatedThisTurn ? 1 : 0}${u.hasMovedThisTurn ? 1 : 0}${u.hasAttackedThisTurn ? 1 : 0}${u.canMoveThisTurn ? 1 : 0}${u.firstEngagementDamageReduced ? 1 : 0}|${u.tilesMovedThisTurn}|${u.algorithmAtkStacks},${u.algorithmDefStacks}|${u.shadowbanned ? 1 : 0}|${u.shadowbanRemainingRounds}|${u.shadowbanReturnPos ? `${u.shadowbanReturnPos.x},${u.shadowbanReturnPos.y}` : ''}|${u.hijackedBy ?? ''}|${u.hiddenByTwoDrive ? 1 : 0}${u.revealedByPaidHype ? 1 : 0}${u.alive ? 1 : 0}|`
+    `${u.instanceId}|${u.defId}|${u.owner}|${u.originalOwner}|${u.x},${u.y}|${u.hp}/${u.maxHp}|${u.atk},${u.def},${u.mov}|${u.hitBonusPct}|${u.isHyperscale ? 1 : 0}|${u.hyperscaleActivatedTurn ?? ''}|${u.hasActivatedThisTurn ? 1 : 0}${u.hasMovedThisTurn ? 1 : 0}${u.hasAttackedThisTurn ? 1 : 0}${u.canMoveThisTurn ? 1 : 0}${u.firstEngagementDamageReduced ? 1 : 0}${u.saviorTriggered ? 1 : 0}|${u.tilesMovedThisTurn}|${u.algorithmAtkStacks},${u.algorithmDefStacks}|${u.shadowbanned ? 1 : 0}|${u.shadowbanRemainingRounds}|${u.shadowbanReturnPos ? `${u.shadowbanReturnPos.x},${u.shadowbanReturnPos.y}` : ''}|${u.hijackedBy ?? ''}|${u.hiddenByTwoDrive ? 1 : 0}${u.revealedByPaidHype ? 1 : 0}${u.alive ? 1 : 0}|`
   );
   for (let i = 0; i < u.effects.length; i++) {
     hashActiveEffect(h, u.effects[i]);

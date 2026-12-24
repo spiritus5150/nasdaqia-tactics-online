@@ -15,6 +15,8 @@ export interface CombatForecastCardProps {
   attacker: UnitInstance;
   defender: UnitInstance;
   anchorPos?: { x: number; y: number } | null;
+  saviorWillTrigger?: boolean;
+  defenderMasked?: boolean;
 }
 
 const PAD = 12;
@@ -50,6 +52,8 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
   attacker,
   defender,
   anchorPos,
+  saviorWillTrigger = false,
+  defenderMasked = false,
 }) => {
   const cardRef = useRef<HTMLElement | null>(null);
   const [size, setSize] = useState<{ w: number; h: number }>({ w: EST_W, h: EST_H });
@@ -105,22 +109,27 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
   const rangedCoverBypassed =
     (forecast.isRanged || forecast.isSiege) &&
     forecast.modifiers.some((m) => m.toLowerCase().includes('ignore') || m.toLowerCase().includes('marksman'));
-  const noHitPenalty = !forecast.isRanged && !forecast.isSiege ? true : rangedCoverBypassed;
+  const noHitPenalty =
+    (!forecast.isRanged && !forecast.isSiege) ||
+    rangedCoverBypassed ||
+    forecast.terrainHitPenaltyPct === 0;
 
   const hasApMod = forecast.modifiers.some((m) => m.toLowerCase().includes('armor-piercing'));
   const hasShieldMod = forecast.modifiers.some((m) => m.toLowerCase().includes('shield') || m.toLowerCase().includes('firewall'));
   const hasHighGroundMod = forecast.modifiers.some((m) => m.toLowerCase().includes('high ground') || m.toLowerCase().includes('uphill'));
   const hasFlankToll =
     forecast.modifiers.some((m) => m.toLowerCase().includes('flank') || m.toLowerCase().includes('toll')) ||
-    attacker.tilesMovedThisTurn > 0 && attacker.effects.some((e) => e.kind.toLowerCase().includes('toll'));
+    (attacker.tilesMovedThisTurn > 0 && attacker.effects.some((e) => e.kind.toLowerCase().includes('toll')));
 
   const stateClass = !forecast.canAttack
     ? 'is-blocked'
-    : forecast.isLethal
-      ? 'is-lethal'
-      : forecast.critIsLethal
-        ? 'is-crit-lethal'
-        : '';
+    : defenderMasked
+      ? ''
+      : forecast.isLethal
+        ? 'is-lethal'
+        : forecast.critIsLethal
+          ? 'is-crit-lethal'
+          : '';
 
   // Avoid repeating high-ground or cover chips already rendered explicitly
   const extraModifiers = forecast.modifiers.filter((m) => {
@@ -155,74 +164,91 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
             {defender.owner === 'p1' ? '▲' : '▼'}
           </span>
           <strong className="font-display" style={{ fontSize: '0.86rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {defender.name}
+            {defenderMasked ? 'TwoDrive Syncing...' : defender.name}
           </strong>
-          <UnitSwatch unitClass={defender.unitClass} size="sm" />
+          {!defenderMasked && <UnitSwatch unitClass={defender.unitClass} size="sm" />}
         </div>
       </div>
 
       {/* Post-hit HP Bar Preview + Model KO ticks */}
-      <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 'var(--type-micro)', marginBottom: 4 }}>
-          <span className="text-secondary">
-            HP {defender.hp}/{defender.maxHp} →{' '}
-            <strong className={forecast.isLethal ? 'text-danger' : 'text-primary'}>
-              {afterHp}
-            </strong>
-            {defender.baseModels > 1 && (
-              <span className="font-mono text-muted" style={{ marginLeft: 6 }} data-testid="forecast-models-delta">
-                MODELS {defModelBefore.models} -&gt; {defModelAfter.models}
-              </span>
+      {defenderMasked ? (
+        <div data-testid="forecast-twodrive-masked">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 'var(--type-micro)', marginBottom: 4 }}>
+            <span className="text-secondary">HP ?/?</span>
+            <span className="pill pill-indigo">HIDDEN BY TWODRIVE</span>
+          </div>
+          <div className="forecast-hp-track">
+            <div className="forecast-hp-base" style={{ width: '100%', background: 'rgba(148, 163, 184, 0.35)' }} />
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 'var(--type-micro)', marginBottom: 4 }}>
+            <span className="text-secondary">
+              HP {defender.hp}/{defender.maxHp} →{' '}
+              <strong className={forecast.isLethal ? 'text-danger' : 'text-primary'}>
+                {afterHp}
+              </strong>
+              {defender.baseModels > 1 && (
+                <span className="font-mono text-muted" style={{ marginLeft: 6 }} data-testid="forecast-models-delta">
+                  MODELS {defModelBefore.models} -&gt; {defModelAfter.models}
+                </span>
+              )}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+              {defender.baseModels > 1 && !forecast.isLethal && defModelsLost > 0 && (
+                <span className="pill pill-warn" data-testid="forecast-model-ko-pill">
+                  MODEL KO (-{defModelsLost}) · {formatSquadAtkPct(defModelAfter.atkMultiplier)} ATK
+                </span>
+              )}
+              {saviorWillTrigger && (
+                <span className="pill pill-warn" data-testid="forecast-savior-pill">
+                  SAVIOR +50% HP
+                </span>
+              )}
+              {forecast.isLethal ? (
+                <span className="pill pill-danger">LETHAL CHECK</span>
+              ) : forecast.critIsLethal ? (
+                <span className="pill pill-warn">CRIT LETHAL</span>
+              ) : (
+                <span className="pill pill-bull">NO COUNTER</span>
+              )}
+            </div>
+          </div>
+          <div className="forecast-hp-track">
+            <div
+              className="forecast-hp-base"
+              style={{
+                width: `${afterPct}%`,
+                background: defender.owner === 'p1' ? 'var(--p1-primary)' : 'var(--p2-primary)',
+              }}
+            />
+            <div
+              className="forecast-hp-delta"
+              style={{ left: `${afterPct}%`, width: `${deltaPct}%` }}
+            />
+            {defender.baseModels === 3 && (
+              <>
+                <div className="forecast-model-tick" style={{ left: '34%' }} title="1 model remaining" />
+                <div className="forecast-model-tick" style={{ left: '67%' }} title="2 models remaining" />
+              </>
             )}
-          </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-            {defender.baseModels > 1 && !forecast.isLethal && defModelsLost > 0 && (
-              <span className="pill pill-warn" data-testid="forecast-model-ko-pill">
-                MODEL KO (-{defModelsLost}) · {formatSquadAtkPct(defModelAfter.atkMultiplier)} ATK
-              </span>
-            )}
-            {forecast.isLethal ? (
-              <span className="pill pill-danger">LETHAL CHECK</span>
-            ) : forecast.critIsLethal ? (
-              <span className="pill pill-warn">CRIT LETHAL</span>
-            ) : (
-              <span className="pill pill-bull">NO COUNTER</span>
+            {defender.baseModels === 2 && (
+              <div className="forecast-model-tick" style={{ left: '51%' }} title="1 model remaining" />
             )}
           </div>
         </div>
-        <div className="forecast-hp-track">
-          <div
-            className="forecast-hp-base"
-            style={{
-              width: `${afterPct}%`,
-              background: defender.owner === 'p1' ? 'var(--p1-primary)' : 'var(--p2-primary)',
-            }}
-          />
-          <div
-            className="forecast-hp-delta"
-            style={{ left: `${afterPct}%`, width: `${deltaPct}%` }}
-          />
-          {defender.baseModels === 3 && (
-            <>
-              <div className="forecast-model-tick" style={{ left: '34%' }} title="1 model remaining" />
-              <div className="forecast-model-tick" style={{ left: '67%' }} title="2 models remaining" />
-            </>
-          )}
-          {defender.baseModels === 2 && (
-            <div className="forecast-model-tick" style={{ left: '51%' }} title="1 model remaining" />
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Core Numbers */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, textAlign: 'center' }}>
-        <div className="forecast-stat-box" title={`Expected avg dmg: ${forecast.expectedDamage}`}>
+        <div className="forecast-stat-box" title={defenderMasked ? 'Hidden by TwoDrive' : `Expected avg dmg: ${forecast.expectedDamage}`}>
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>DMG</div>
-          <strong style={{ fontSize: '1.08rem', color: forecast.isLethal ? '#ff8ea1' : 'var(--text-primary)' }}>
-            {forecast.baseDamage}
+          <strong style={{ fontSize: '1.08rem', color: !defenderMasked && forecast.isLethal ? '#ff8ea1' : 'var(--text-primary)' }}>
+            {defenderMasked ? '?' : forecast.baseDamage}
           </strong>
           <div className="text-hype" style={{ fontSize: 'var(--type-micro)' }}>
-            CRIT {forecast.critDamage}
+            {defenderMasked ? 'CRIT ?' : `CRIT ${forecast.critDamage}`}
           </div>
         </div>
         <div className="forecast-stat-box">
@@ -230,24 +256,25 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
           <strong
             style={{
               fontSize: '1.08rem',
-              color:
-                forecast.hitPct >= 80
+              color: defenderMasked
+                ? 'var(--text-muted)'
+                : forecast.hitPct >= 80
                   ? 'var(--bull-text)'
                   : forecast.hitPct >= 60
                     ? 'var(--hype-primary)'
                     : 'var(--bear-text)',
             }}
           >
-            {forecast.hitPct}%
+            {defenderMasked ? '?%' : `${forecast.hitPct}%`}
           </strong>
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>
-            {noHitPenalty ? 'NO PEN' : `${forecast.terrainHitPenaltyPct}% CVR`}
+            {defenderMasked ? 'MASKED' : noHitPenalty ? 'NO PEN' : `${forecast.terrainHitPenaltyPct}% CVR`}
           </div>
         </div>
         <div className="forecast-stat-box">
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>CRIT</div>
-          <strong style={{ fontSize: '1.08rem', color: 'var(--hype-primary)' }}>
-            {forecast.critPct}%
+          <strong style={{ fontSize: '1.08rem', color: defenderMasked ? 'var(--text-muted)' : 'var(--hype-primary)' }}>
+            {defenderMasked ? '?%' : `${forecast.critPct}%`}
           </strong>
           <div className="text-muted" style={{ fontSize: 'var(--type-micro)' }}>
             1.5× DMG
@@ -256,53 +283,61 @@ export const CombatForecastCard: React.FC<CombatForecastCardProps> = ({
       </div>
 
       {/* Breakdown Chips */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-        {attacker.baseModels > 1 && atkModelInfo.models < attacker.baseModels && (
-          <span className="pill pill-warn" data-testid="forecast-attacker-squad-chip">
-            SQUAD {atkModelInfo.models}/{attacker.baseModels} · {formatSquadAtkPct(atkModelInfo.atkMultiplier)} ATK
+      {defenderMasked ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          <span className="pill pill-indigo" style={{ whiteSpace: 'normal' }}>
+            TWODRIVE HIDDEN — REVEAL (1H) FOR FORECAST
           </span>
-        )}
-        {(forecast.isLethal || forecast.critIsLethal) && (
-          <span className="pill pill-flat">NO COUNTER</span>
-        )}
-        {forecast.isRanged && <span className="pill pill-flat">RANGED</span>}
-        {forecast.isSiege && <span className="pill pill-warn">SIEGE</span>}
-        {!hasApMod && attacker.traits.some((t) => t.toLowerCase().includes('pierc')) && (
-          <span className="pill pill-danger">AP</span>
-        )}
-        {!hasShieldMod && defender.traits.some((t) => t.toLowerCase().includes('shield')) && (
-          <span className="pill pill-indigo">SHIELD</span>
-        )}
-        {forecast.terrainDefBonus !== 0 && (
-          <span className="pill pill-indigo">
-            CVR {forecast.terrainDefBonus > 0 ? `+${forecast.terrainDefBonus}` : forecast.terrainDefBonus} DEF
-          </span>
-        )}
-        {rangedCoverBypassed && forecast.terrainHitPenaltyPct !== 0 && (
-          <span className="pill pill-bull">COVER PEN BYPASSED</span>
-        )}
-        {forecast.highGroundModifierPct !== 0 && (
-          <span className="pill pill-warn">
-            HG {forecast.highGroundModifierPct > 0 ? `+${forecast.highGroundModifierPct}%` : `${forecast.highGroundModifierPct}%`}
-          </span>
-        )}
-        {(forecast.highGroundRangeBonus ?? 0) > 0 && (
-          <span className="pill pill-warn">
-            HG +{forecast.highGroundRangeBonus} RNG
-          </span>
-        )}
-        {hasFlankToll && (
-          <span className="pill pill-warn">FLANK TOLL</span>
-        )}
-        {extraModifiers.slice(0, 5).map((m, i) => {
-          const chip = classifyModifierChip(m);
-          return (
-            <span key={i} className={`pill ${chip.cls}`}>
-              {chip.label}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {attacker.baseModels > 1 && atkModelInfo.models < attacker.baseModels && (
+            <span className="pill pill-warn" data-testid="forecast-attacker-squad-chip">
+              SQUAD {atkModelInfo.models}/{attacker.baseModels} · {formatSquadAtkPct(atkModelInfo.atkMultiplier)} ATK
             </span>
-          );
-        })}
-      </div>
+          )}
+          {(forecast.isLethal || forecast.critIsLethal) && (
+            <span className="pill pill-flat">NO COUNTER</span>
+          )}
+          {forecast.isRanged && <span className="pill pill-flat">RANGED</span>}
+          {forecast.isSiege && <span className="pill pill-warn">SIEGE</span>}
+          {!hasApMod && attacker.traits.some((t) => t.toLowerCase().includes('pierc')) && (
+            <span className="pill pill-danger">AP</span>
+          )}
+          {!hasShieldMod && defender.traits.some((t) => t.toLowerCase().includes('shield')) && (
+            <span className="pill pill-indigo">SHIELD</span>
+          )}
+          {forecast.terrainDefBonus !== 0 && (
+            <span className="pill pill-indigo">
+              CVR {forecast.terrainDefBonus > 0 ? `+${forecast.terrainDefBonus}` : forecast.terrainDefBonus} DEF
+            </span>
+          )}
+          {rangedCoverBypassed && (
+            <span className="pill pill-bull">COVER PEN BYPASSED</span>
+          )}
+          {forecast.highGroundModifierPct !== 0 && (
+            <span className="pill pill-warn">
+              HG {forecast.highGroundModifierPct > 0 ? `+${forecast.highGroundModifierPct}%` : `${forecast.highGroundModifierPct}%`}
+            </span>
+          )}
+          {(forecast.highGroundRangeBonus ?? 0) > 0 && (
+            <span className="pill pill-warn">
+              HG +{forecast.highGroundRangeBonus} RNG
+            </span>
+          )}
+          {hasFlankToll && (
+            <span className="pill pill-warn">FLANK TOLL</span>
+          )}
+          {extraModifiers.slice(0, 5).map((m, i) => {
+            const chip = classifyModifierChip(m);
+            return (
+              <span key={i} className={`pill ${chip.cls}`}>
+                {chip.label}
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       {!forecast.canAttack && (
         forecast.reason === 'HIGH_GROUND_TARGET_BLOCKED' ? (

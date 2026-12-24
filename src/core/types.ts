@@ -959,6 +959,8 @@ export interface UnitInstance {
   canMoveThisTurn: boolean;
   /** Tracks APP-TNK-3 Ceramic Shieldwall per engagement */
   firstEngagementDamageReduced: boolean;
+  /** Tracks whether Asha's Savior passive has already rescued this unit once this match */
+  saviorTriggered?: boolean;
   /** Metty — The Algorithm permanent +ATK / -DEF stacks */
   algorithmAtkStacks: number;
   algorithmDefStacks: number;

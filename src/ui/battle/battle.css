@@ -561,6 +561,34 @@
   animation: bt-chip-flash 240ms var(--bt-ease-spring) both;
 }
 
+.bt-savior-badge {
+  position: absolute;
+  top: 26%;
+  right: 11%;
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(6, 78, 59, 0.94);
+  border: 1.5px solid #34d399;
+  font-family: var(--bt-font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ecfdf5;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.45), 0 6px 16px rgba(0, 0, 0, 0.5);
+  animation: bt-savior-pop 280ms var(--bt-ease-snap) both;
+}
+
+@keyframes bt-savior-pop {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.86); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
 .bt-clash-sprite-drop-ghost {
   z-index: 3;
   opacity: 0;

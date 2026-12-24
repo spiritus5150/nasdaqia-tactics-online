@@ -43,6 +43,7 @@ import {
   hasAlphaInMatch,
   hasTrait,
   isEliteOrLeader,
+  isLockdownImmune,
   isUnitActiveOnBoard,
   isUnitFrozen,
   isUnitStunned,
@@ -461,7 +462,7 @@ export function computeEffectiveStats(
   }
 
   // Mossi — Rage Bait (+2 ATK, Effective DEF = 0)
-  const rageBaited = hasEnemyMossiInFlank(state, unit);
+  const rageBaited = !isLockdownImmune(unit) && hasEnemyMossiInFlank(state, unit);
   if (rageBaited) {
     flatAtk += 2;
     modifiers.push('Rage Bait (+2 ATK / DEF=0)');

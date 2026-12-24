@@ -426,6 +426,10 @@ export function isUnitStunned(unit: UnitInstance): boolean {
   return unit.effects.some((e) => e.remainingTurns > 0 && e.kind === 'STUNNED');
 }
 
+export function isLockdownImmune(unit: UnitInstance): boolean {
+  return unit.defId === 'APP-SPC-3';
+}
+
 export function hasUnitOnTile(
   state: GameState,
   x: number,
@@ -641,14 +645,16 @@ export function getEffectiveMov(state: GameState, unit: UnitInstance): number {
 
   // Enemy aura: Fairwater Behemoth (Bloatware+: -2 MOV min 1)
   // Enemy aura: Mossi (Rage Bait: -2 MOV min 1)
-  for (const other of Object.values(state.units)) {
-    if (!isUnitActiveOnBoard(other) || other.owner === unit.owner) continue;
-    if (getUnitPrimaryFlank(other, state.flankColumns) !== primaryFlank) continue;
-    if (other.defId === 'MIC-SIG-1') {
-      mov -= 2;
-    }
-    if (other.defId === 'MET-EXC-2') {
-      mov -= 2;
+  if (!isLockdownImmune(unit)) {
+    for (const other of Object.values(state.units)) {
+      if (!isUnitActiveOnBoard(other) || other.owner === unit.owner) continue;
+      if (getUnitPrimaryFlank(other, state.flankColumns) !== primaryFlank) continue;
+      if (other.defId === 'MIC-SIG-1') {
+        mov -= 2;
+      }
+      if (other.defId === 'MET-EXC-2') {
+        mov -= 2;
+      }
     }
   }
 
@@ -1522,10 +1528,23 @@ export function validateMoveAction(
     let totalCost = 0;
     const flanksEntered: FlankIndex[] = [];
     const normalizedPath: GridPos[] = [explicitPath[0]];
+    const visited = new Set<string>([`${start.x},${start.y}`]);
     let i = 1;
     while (i < explicitPath.length) {
       const prev = explicitPath[i - 1];
       const next = explicitPath[i];
+      const nextKey = `${next.x},${next.y}`;
+      if (visited.has(nextKey)) {
+        return {
+          ok: false,
+          error: 'INVALID_ACTION',
+          message: 'Explicit path cannot revisit tiles.',
+          cost: totalCost,
+          path: [],
+          flanksEntered: [],
+          crossesFlank: false,
+        };
+      }
 
       // 2x2 Signature full-commit border crossing: (prev) -> (mid straddling) -> (landing)
       if (
@@ -1544,6 +1563,18 @@ export function validateMoveAction(
           };
         }
         const landing = explicitPath[i + 1];
+        const landingKey = `${landing.x},${landing.y}`;
+        if (visited.has(landingKey)) {
+          return {
+            ok: false,
+            error: 'INVALID_ACTION',
+            message: 'Explicit path cannot revisit tiles.',
+            cost: totalCost,
+            path: [],
+            flanksEntered: [],
+            crossesFlank: false,
+          };
+        }
         const isFinal = i + 1 === explicitPath.length - 1;
         if (
           next.y !== prev.y ||
@@ -1583,6 +1614,8 @@ export function validateMoveAction(
         }
         totalCost += commitStep.cost;
         if (commitStep.crossesFlank) flanksEntered.push(commitStep.toFlank);
+        visited.add(nextKey);
+        visited.add(landingKey);
         normalizedPath.push(next, landing);
         i += 2;
         continue;
@@ -1595,6 +1628,19 @@ export function validateMoveAction(
         Math.abs(next.x - prev.x) === 2 &&
         isFootprintStraddlingFlankBorder(state.flankColumns, (prev.x + next.x) / 2, '2x2')
       ) {
+        const midX = (prev.x + next.x) / 2;
+        const midKey = `${midX},${prev.y}`;
+        if (visited.has(midKey)) {
+          return {
+            ok: false,
+            error: 'INVALID_ACTION',
+            message: 'Explicit path cannot revisit tiles.',
+            cost: totalCost,
+            path: [],
+            flanksEntered: [],
+            crossesFlank: false,
+          };
+        }
         const isFinal = i === explicitPath.length - 1;
         const commitStep = evaluateSignatureBorderCommit(
           state,
@@ -1619,7 +1665,9 @@ export function validateMoveAction(
         }
         totalCost += commitStep.cost;
         if (commitStep.crossesFlank) flanksEntered.push(commitStep.toFlank);
-        normalizedPath.push({ x: (prev.x + next.x) / 2, y: prev.y }, next);
+        visited.add(midKey);
+        visited.add(nextKey);
+        normalizedPath.push({ x: midX, y: prev.y }, next);
         i += 1;
         continue;
       }
@@ -1639,6 +1687,7 @@ export function validateMoveAction(
       }
       totalCost += step.cost;
       if (step.crossesFlank) flanksEntered.push(step.toFlank);
+      visited.add(nextKey);
       normalizedPath.push(next);
       i += 1;
     }

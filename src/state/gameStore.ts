@@ -41,13 +41,18 @@ import {
   getAttackableTargets,
   getCurrentQuarterSeasonId,
   getDemolishableHighGroundTargets,
+  getEffectiveTerrainStats,
+  getEffectiveTileType,
   getFavoriteGoddess,
   getFlankForUnitPos,
   getLegalMoves,
   getRankBadgeMeta,
   getSkillDefLookupInfo,
   getSquadModelInfo,
+  getUnitPrimaryFlank,
+  getUnitTiles,
   hasAlphaInMatch,
+  isActiveEffectPresent,
   isLockdownImmune,
   isMapAvailableNow,
   isNewYearsSeason,
@@ -2511,7 +2516,33 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const damage = isHit ? (dmgEvt.value ?? 0) : 0;
           const nextDef = nextState.units[action.targetId];
           const hpAfter = nextDef ? Math.max(0, nextDef.hp) : 0;
-          const tileType = nextState.tiles[defUnit.y]?.[defUnit.x] ?? 'plain';
+          const hpPostDamage = isHit ? Math.max(0, defUnit.hp - damage) : defUnit.hp;
+          const postHealEvt = isHit
+            ? events.find(
+                (e) => e.type === 'HEAL' && e.targetId === action.targetId && (e.value ?? 0) > 0
+              )
+            : undefined;
+          const postHitHeal =
+            postHealEvt && (postHealEvt.value ?? 0) > 0
+              ? {
+                  amount: postHealEvt.value ?? 0,
+                  hpPostDamage,
+                  label: /asha savior/i.test(postHealEvt.message) ? 'ASHA SAVIOR' : 'POST-HIT HEAL',
+                }
+              : undefined;
+          const defTiles = getUnitTiles(defUnit);
+          let tileType = getEffectiveTileType(nextState, defUnit.x, defUnit.y) ?? 'plain';
+          let bestCoverDef = Number.NEGATIVE_INFINITY;
+          for (const dt of defTiles) {
+            const effType = getEffectiveTileType(nextState, dt.x, dt.y);
+            if (!effType) continue;
+            const stats = getEffectiveTerrainStats(nextState, dt.x, dt.y);
+            const coverDef = stats.isHighGround ? 0 : stats.defBonus;
+            if (coverDef > bestCoverDef) {
+              bestCoverDef = coverDef;
+              tileType = effType;
+            }
+          }
           const tileDef = data.tileDefsByType[tileType];
           const fc = forecastCombat(prevState, atkUnit.instanceId, defUnit.instanceId);
 
@@ -2555,7 +2586,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             const atkModelInfo = getSquadModelInfo(atkUnit);
             const defModelBefore = getSquadModelInfo(defUnit);
             const defModelAfter = getSquadModelInfo({
-              hp: hpAfter,
+              hp: postHitHeal ? hpPostDamage : hpAfter,
               maxHp: defUnit.maxHp,
               baseModels: defUnit.baseModels,
             });
@@ -2670,6 +2701,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               armorPiercing,
               closingBellActive: nextState.closingBellActive,
               modifiers: fc.modifiers,
+              postHitHeal,
             });
           } else {
             if (weaponClass === 'siege') audioEngine.playSfx('sfx_atk_siege');
@@ -2993,6 +3025,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               hypeDelta: evt.value,
               owner: evt.player,
             });
+          } else if (sid === 'MIC-PASSIVE-SAVIOR') {
+            // Already surfaced via the HEAL popup/toast and BattleClashModal Savior badge
           } else {
             pushToast(evt.message, 'bull');
           }
@@ -4534,6 +4568,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       !gameState ||
       !selectedUnit ||
       gameState.phase !== 'PLAYING' ||
+      (matchMode !== 'hotseat' && gameState.activePlayer !== viewerPlayer) ||
       selectedUnit.owner !== gameState.activePlayer ||
       selectedUnit.hasMovedThisTurn ||
       selectedUnit.hasActivatedThisTurn ||
@@ -4541,8 +4576,15 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ) {
       return [];
     }
+    const activeP = gameState.players[gameState.activePlayer];
+    if (activeP.proPilotPromptPending) return [];
+    const startFlank = getUnitPrimaryFlank(selectedUnit, gameState.flankColumns);
+    const antitrustActive = isActiveEffectPresent(gameState, 'ANTITRUST_LAWSUIT');
+    if (antitrustActive ? activeP.hype < 1 : activeP.flankCp[startFlank] < 1) {
+      return [];
+    }
     return getLegalMoves(gameState, selectedUnit.instanceId);
-  }, [gameState, selectedUnit, targetingSkill]);
+  }, [gameState, matchMode, selectedUnit, targetingSkill, viewerPlayer]);
 
   const attackableTargets = useMemo(() => {
     if (
@@ -4550,6 +4592,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       !data ||
       !selectedUnit ||
       gameState.phase !== 'PLAYING' ||
+      (matchMode !== 'hotseat' && gameState.activePlayer !== viewerPlayer) ||
       selectedUnit.owner !== gameState.activePlayer ||
       selectedUnit.hasAttackedThisTurn ||
       selectedUnit.hasActivatedThisTurn ||
@@ -4557,8 +4600,16 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ) {
       return [];
     }
+    const activeP = gameState.players[gameState.activePlayer];
+    if (activeP.proPilotPromptPending) return [];
+    const startFlank = getUnitPrimaryFlank(selectedUnit, gameState.flankColumns);
+    const needsCp =
+      !selectedUnit.hasMovedThisTurn || isActiveEffectPresent(gameState, 'ANTITRUST_LAWSUIT');
+    if (needsCp && activeP.flankCp[startFlank] < 1) {
+      return [];
+    }
     return getAttackableTargets(gameState, selectedUnit.instanceId);
-  }, [gameState, data, selectedUnit, targetingSkill]);
+  }, [gameState, data, matchMode, selectedUnit, targetingSkill, viewerPlayer]);
 
   const attackableTargetIds = useMemo(
     () => new Set(attackableTargets.map((fc) => fc.targetId)),
@@ -4588,6 +4639,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       !gameState ||
       !selectedUnit ||
       gameState.phase !== 'PLAYING' ||
+      (matchMode !== 'hotseat' && gameState.activePlayer !== viewerPlayer) ||
       selectedUnit.owner !== gameState.activePlayer ||
       selectedUnit.hasAttackedThisTurn ||
       selectedUnit.hasActivatedThisTurn ||
@@ -4595,8 +4647,16 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ) {
       return [];
     }
+    const activeP = gameState.players[gameState.activePlayer];
+    if (activeP.proPilotPromptPending) return [];
+    const startFlank = getUnitPrimaryFlank(selectedUnit, gameState.flankColumns);
+    const needsCp =
+      !selectedUnit.hasMovedThisTurn || isActiveEffectPresent(gameState, 'ANTITRUST_LAWSUIT');
+    if (needsCp && activeP.flankCp[startFlank] < 1) {
+      return [];
+    }
     return getDemolishableHighGroundTargets(gameState, selectedUnit.instanceId);
-  }, [gameState, selectedUnit, targetingSkill]);
+  }, [gameState, matchMode, selectedUnit, targetingSkill, viewerPlayer]);
 
   const demolishableTiles = useMemo<GridPos[]>(() => {
     if (!gameState || !selectedUnit || demolishableTargets.length === 0) return [];
@@ -4637,50 +4697,65 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!isUnitActiveOnBoard(u) || !isVisible(u)) continue;
 
       if (targetingSkill.targetType === 'unit_ally') {
-        if (u.owner === actor.owner) pushFootprint(allyTiles, u);
+        if (
+          u.owner === actor.owner &&
+          (targetingSkill.skillId !== 'APP-SKL-2' || u.hp < u.maxHp)
+        ) {
+          pushFootprint(allyTiles, u);
+        }
       } else if (targetingSkill.targetType === 'unit_enemy') {
         if (u.owner === actor.owner) continue;
-        if (targetingSkill.skillId === 'MIC-SKL-2') {
-          if (
-            u.isUnstealable ||
-            u.roleCategory === 'goddess' ||
-            u.roleCategory === 'executive' ||
-            u.roleCategory === 'signature' ||
-            isLockdownImmune(u) ||
-            u.hp * 2 > u.maxHp
-          ) {
-            continue;
+        const isTwoDriveMasked =
+          u.owner !== viewerPlayer && u.hiddenByTwoDrive && !u.revealedByPaidHype;
+        if (!isTwoDriveMasked) {
+          if (targetingSkill.skillId === 'MIC-SKL-2') {
+            if (
+              u.isUnstealable ||
+              u.roleCategory === 'goddess' ||
+              u.roleCategory === 'executive' ||
+              u.roleCategory === 'signature' ||
+              isLockdownImmune(u) ||
+              u.hp * 2 > u.maxHp
+            ) {
+              continue;
+            }
+          } else if (targetingSkill.skillId === 'ALP-SKL-3') {
+            if (
+              u.isUnstealable ||
+              u.roleCategory === 'goddess' ||
+              u.roleCategory === 'executive' ||
+              u.roleCategory === 'signature'
+            ) {
+              continue;
+            }
+          } else if (targetingSkill.skillId === 'NIV-SKL-1') {
+            if (!canCudaLockTarget(u)) continue;
+          } else if (targetingSkill.skillId === 'MET-EXC-2-ACT') {
+            if (!isNonEliteCheck(u) || isLockdownImmune(u)) continue;
           }
-        } else if (targetingSkill.skillId === 'ALP-SKL-3') {
-          if (
-            u.isUnstealable ||
-            u.roleCategory === 'goddess' ||
-            u.roleCategory === 'executive' ||
-            u.roleCategory === 'signature'
-          ) {
-            continue;
-          }
-        } else if (targetingSkill.skillId === 'NIV-SKL-1') {
-          if (!canCudaLockTarget(u)) continue;
-        } else if (targetingSkill.skillId === 'MET-EXC-2-ACT') {
-          if (!isNonEliteCheck(u) || isLockdownImmune(u)) continue;
         }
         pushFootprint(enemyTiles, u);
       } else if (targetingSkill.targetType === 'flank') {
         if (targetingSkill.skillId !== 'ALP-SKL-2' && u.owner !== actor.owner) {
-          if (
-            targetingSkill.skillId === 'MIC-SKL-3' &&
-            (u.roleCategory === 'goddess' || u.roleCategory === 'signature' || isLockdownImmune(u))
-          ) {
-            continue;
-          }
-          if (targetingSkill.skillId === 'MET-SKL-2' && isLockdownImmune(u)) {
-            continue;
+          const isTwoDriveMasked =
+            u.owner !== viewerPlayer && u.hiddenByTwoDrive && !u.revealedByPaidHype;
+          if (!isTwoDriveMasked) {
+            if (
+              targetingSkill.skillId === 'MIC-SKL-3' &&
+              (u.roleCategory === 'goddess' || u.roleCategory === 'signature' || isLockdownImmune(u))
+            ) {
+              continue;
+            }
+            if (targetingSkill.skillId === 'MET-SKL-2' && isLockdownImmune(u)) {
+              continue;
+            }
           }
           pushFootprint(enemyTiles, u);
         }
       } else if (targetingSkill.targetType === 'swap_two') {
-        if (!isNonEliteCheck(u)) continue;
+        const isTwoDriveMasked =
+          u.owner !== viewerPlayer && u.hiddenByTwoDrive && !u.revealedByPaidHype;
+        if (!isTwoDriveMasked && !isNonEliteCheck(u)) continue;
         const uFlank = getFlankForUnitPos(gameState, { x: u.x, y: u.y });
         const step1 = (targetingSkill.selectedTargets ?? []).length === 0;
         if (step1 ? uFlank === actorFlank : uFlank !== actorFlank) {
@@ -4694,7 +4769,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const deployZones = useMemo<GridPos[]>(() => {
     if (!gameState || gameState.phase !== 'DEPLOY') return [];
-    const p = matchMode === 'hotseat' ? viewerPlayer : 'p1';
+    const p =
+      matchMode === 'hotseat' || matchMode === 'online' || matchMode === 'ranked_online'
+        ? viewerPlayer
+        : 'p1';
     const rows = p === 'p2' ? [0, 1, 2] : [gameState.rows - 3, gameState.rows - 2, gameState.rows - 1];
     const out: GridPos[] = [];
     for (const y of rows) {
@@ -4725,6 +4803,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       selectedUnit.hasActivatedThisTurn ||
       !hoveredTile ||
       gameState.phase !== 'PLAYING' ||
+      (matchMode !== 'hotseat' && gameState.activePlayer !== viewerPlayer) ||
+      Boolean(gameState.players[gameState.activePlayer].proPilotPromptPending) ||
       targetingSkill !== null ||
       overlayBusy ||
       privacyCurtainOpen ||
@@ -4763,6 +4843,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     gameState,
     helpOpen,
     hoveredTile,
+    matchMode,
     overlayBusy,
     privacyCurtainOpen,
     selectedUnit,
@@ -4817,7 +4898,11 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!clicked) return;
 
       if (st.phase === 'DEPLOY') {
-        if (clicked.owner === (matchMode === 'hotseat' ? viewerPlayer : 'p1')) {
+        const localDeployPlayer =
+          matchMode === 'hotseat' || matchMode === 'online' || matchMode === 'ranked_online'
+            ? viewerPlayer
+            : 'p1';
+        if (clicked.owner === localDeployPlayer) {
           setPendingDeployUnitId(unitId);
           setSelectedUnitId(unitId);
           audioEngine.playSfx('sfx_unit_select');
@@ -4826,9 +4911,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       if (st.phase !== 'PLAYING') return;
+      const isLocalTurn = matchMode === 'hotseat' || st.activePlayer === viewerPlayer;
 
       // Active skill targeting mode
-      if (targetingSkill) {
+      if (isLocalTurn && targetingSkill) {
         if (!targetingSkill.canCast) {
           audioEngine.playSfx('sfx_ui_invalid');
           if (targetingSkill.disabledReason) {
@@ -4935,7 +5021,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       // Attack enemy if currently selected unit can attack it
-      if (selectedUnitId && attackableTargetIds.has(unitId)) {
+      if (isLocalTurn && selectedUnitId && attackableTargetIds.has(unitId)) {
         const res = dispatchAction({
           type: 'ATTACK',
           player: st.activePlayer,
@@ -4952,7 +5038,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       // Demolish high-ground building when clicking a blocked enemy standing on it
-      if (selectedUnitId && demolishableTargets.length > 0) {
+      if (isLocalTurn && selectedUnitId && demolishableTargets.length > 0) {
         const clickedUnit = st.units[unitId];
         if (clickedUnit && clickedUnit.owner !== st.activePlayer) {
           const hit = demolishableTargets.find((d) => {
@@ -5011,7 +5097,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (st.phase === 'DEPLOY') {
         const activeDeployId = pendingDeployUnitId ?? selectedUnitId;
         if (activeDeployId) {
-          const p = matchMode === 'hotseat' ? viewerPlayer : 'p1';
+          const p =
+            matchMode === 'hotseat' || matchMode === 'online' || matchMode === 'ranked_online'
+              ? viewerPlayer
+              : 'p1';
           const res = dispatchAction({
             type: 'PLACE_UNIT',
             player: p,
@@ -5027,9 +5116,10 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       if (st.phase !== 'PLAYING') return;
+      const isLocalTurn = matchMode === 'hotseat' || st.activePlayer === viewerPlayer;
 
       // Active preview/targeting mode
-      if (targetingSkill) {
+      if (isLocalTurn && targetingSkill) {
         if (!targetingSkill.canCast) {
           audioEngine.playSfx('sfx_ui_invalid');
           if (targetingSkill.disabledReason) {
@@ -5065,7 +5155,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       // Demolish high-ground building when demolishMode is active
-      if (selectedUnitId && demolishMode) {
+      if (isLocalTurn && selectedUnitId && demolishMode) {
         const hit = demolishableTargets.find((d) => d.x === pos.x && d.y === pos.y);
         if (hit) {
           const res = dispatchAction({
@@ -5086,7 +5176,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       // Move selected unit to reachable tile
-      if (selectedUnitId) {
+      if (isLocalTurn && selectedUnitId) {
         const moveMatch = reachableMoves.find((m) => m.x === pos.x && m.y === pos.y);
         if (moveMatch) {
           dispatchAction({
@@ -5117,6 +5207,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const cycleNextReadyUnit = useCallback(() => {
     const st = gameStateRef.current;
     if (!st || st.phase !== 'PLAYING') return;
+    if (matchMode !== 'hotseat' && st.activePlayer !== viewerPlayer) return;
     const readyUnits = Object.values(st.units).filter(
       (u) => u.alive && u.owner === st.activePlayer && !u.hasActivatedThisTurn
     );
@@ -5126,7 +5217,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setSelectedUnitId(next.instanceId);
     audioEngine.playSfx('sfx_unit_select');
     if (isMobile) setUnitSheetState(1);
-  }, [isMobile, selectedUnitId]);
+  }, [isMobile, matchMode, selectedUnitId, viewerPlayer]);
 
   const triggerEndTurn = useCallback(() => {
     const st = gameStateRef.current;
@@ -5144,16 +5235,19 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const triggerUndoMove = useCallback(() => {
     const st = gameStateRef.current;
     if (!st || !st.pendingUndo || st.pendingUndo.locked) return;
+    if (matchMode !== 'hotseat' && st.activePlayer !== viewerPlayer) return;
     clearTransientBanners();
     setHoveredTile(null, null);
     dispatchAction({ type: 'UNDO_MOVE', player: st.activePlayer });
-  }, [clearTransientBanners, dispatchAction, setHoveredTile]);
+  }, [clearTransientBanners, dispatchAction, matchMode, setHoveredTile, viewerPlayer]);
 
   const triggerHyperscale = useCallback(() => {
     const st = gameStateRef.current;
     if (!st || st.phase !== 'PLAYING') return;
+    if (matchMode !== 'hotseat' && st.activePlayer !== viewerPlayer) return;
+    if (st.players[st.activePlayer].proPilotPromptPending) return;
     dispatchAction({ type: 'ACTIVATE_HYPERSCALE', player: st.activePlayer });
-  }, [dispatchAction]);
+  }, [dispatchAction, matchMode, viewerPlayer]);
 
   const triggerSkillButton = useCallback(
     (actor: UnitInstance, skillId: string) => {
@@ -5181,6 +5275,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const confirmPreviewedSkill = useCallback(() => {
     const st = gameStateRef.current;
     if (!st || !targetingSkill) return;
+    if (matchMode !== 'hotseat' && st.activePlayer !== viewerPlayer) return;
     if (!targetingSkill.canCast) {
       audioEngine.playSfx('sfx_ui_invalid');
       if (targetingSkill.disabledReason) {
@@ -5206,59 +5301,67 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       });
       if (res.ok) setTargetingSkill(null);
     }
-  }, [dispatchAction, pushToast, targetingSkill]);
+  }, [dispatchAction, matchMode, pushToast, targetingSkill, viewerPlayer]);
 
   const castFlankSkill = useCallback(
     (flank: FlankIndex) => {
-      if (!targetingSkill || !targetingSkill.canCast || !gameStateRef.current) return;
+      const st = gameStateRef.current;
+      if (!targetingSkill || !targetingSkill.canCast || !st) return;
+      if (matchMode !== 'hotseat' && st.activePlayer !== viewerPlayer) return;
       const res = dispatchAction({
         type: 'USE_SKILL',
-        player: gameStateRef.current.activePlayer,
+        player: st.activePlayer,
         actorId: targetingSkill.actorId,
         skillId: targetingSkill.skillId,
         targetFlank: flank,
       });
       if (res.ok) setTargetingSkill(null);
     },
-    [dispatchAction, targetingSkill]
+    [dispatchAction, matchMode, targetingSkill, viewerPlayer]
   );
 
   const resolveProPilotChoice = useCallback(
     (payUnitIds: string[], bulkBuyout = false) => {
-      if (!gameStateRef.current) return;
+      const st = gameStateRef.current;
+      if (!st) return;
+      if (matchMode !== 'hotseat' && st.activePlayer !== viewerPlayer) return;
       dismissBannersByKind('PROPILOT_ALERT');
       dispatchAction({
         type: 'RESOLVE_PROPILOT',
-        player: gameStateRef.current.activePlayer,
+        player: st.activePlayer,
         payUnitIds,
         bulkBuyout,
       });
     },
-    [dismissBannersByKind, dispatchAction]
+    [dismissBannersByKind, dispatchAction, matchMode, viewerPlayer]
   );
 
   const triggerRevealTwoDrive = useCallback(
     (unitId: string) => {
-      if (!gameStateRef.current) return;
+      const st = gameStateRef.current;
+      if (!st) return;
+      if (matchMode !== 'hotseat' && st.activePlayer !== viewerPlayer) return;
       dispatchAction({
         type: 'REVEAL_TWODRIVE_UNIT',
-        player: gameStateRef.current.activePlayer,
+        player: st.activePlayer,
         unitId,
       });
     },
-    [dispatchAction]
+    [dispatchAction, matchMode, viewerPlayer]
   );
 
   const triggerSunsetUnit = useCallback(
     (unitId: string) => {
-      if (!gameStateRef.current) return;
+      const st = gameStateRef.current;
+      if (!st) return;
+      if (matchMode !== 'hotseat' && st.activePlayer !== viewerPlayer) return;
       dispatchAction({
         type: 'SUNSET_UNIT',
-        player: gameStateRef.current.activePlayer,
+        player: st.activePlayer,
         unitId,
       });
     },
-    [dispatchAction]
+    [dispatchAction, matchMode, viewerPlayer]
   );
 
   const triggerForfeit = useCallback(() => {
@@ -5368,6 +5471,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     aiPostOverlayCooldown,
     screen,
     isMobile,
+    matchMode,
+    viewerPlayer,
     dismissClash,
     dismissCutIn,
     toggleMute,
@@ -5396,6 +5501,8 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     aiPostOverlayCooldown,
     screen,
     isMobile,
+    matchMode,
+    viewerPlayer,
     dismissClash,
     dismissCutIn,
     toggleMute,
@@ -5517,7 +5624,9 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } else if (e.key === 'g' || e.key === 'G') {
         if (s.isMobile) s.openDrawer('goddess');
         else if (gameStateRef.current) {
-          const g = findPlayerGoddess(gameStateRef.current, gameStateRef.current.activePlayer);
+          const targetPlayer =
+            s.matchMode === 'hotseat' ? gameStateRef.current.activePlayer : s.viewerPlayer;
+          const g = findPlayerGoddess(gameStateRef.current, targetPlayer);
           if (g) setSelectedUnitId(g.instanceId);
         }
       } else if (e.key === 'u' || e.key === 'U') {

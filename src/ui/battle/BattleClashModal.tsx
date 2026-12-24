@@ -136,6 +136,7 @@ function BattleClashModalInner({
   const [showLoadingHint, setShowLoadingHint] = useState(false);
   const [displayedHp, setDisplayedHp] = useState<number>(data.defender.hpBefore);
   const [barHp, setBarHp] = useState<number>(data.defender.hpBefore);
+  const [saviorTriggeredUi, setSaviorTriggeredUi] = useState(false);
   const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
   const doneRef = useRef(false);
   const mountedAtRef = useRef<number>(0);
@@ -197,6 +198,7 @@ function BattleClashModalInner({
     setFailedUrls(new Set());
     setDisplayedHp(current.defender.hpBefore);
     setBarHp(current.defender.hpBefore);
+    setSaviorTriggeredUi(false);
     setShowLoadingHint(false);
 
     if (speed === 'skip') {
@@ -225,13 +227,20 @@ function BattleClashModalInner({
       const t = (ms: number) => Math.max(20, Math.round(ms * scale));
 
       const weapon = inferWeaponClass(current);
+      const hasPostHeal = Boolean(
+        current.isHit && current.postHitHeal && current.postHitHeal.amount > 0
+      );
+      const drainTargetHp = hasPostHeal
+        ? current.postHitHeal!.hpPostDamage
+        : current.defender.hpAfter;
+
       const modelsBefore = getSquadModelInfo({
         hp: current.defender.hpBefore,
         maxHp: current.defender.maxHp,
         baseModels: current.defender.baseModels,
       }).models;
       const modelsAfter = getSquadModelInfo({
-        hp: current.defender.hpAfter,
+        hp: drainTargetHp,
         maxHp: current.defender.maxHp,
         baseModels: current.defender.baseModels,
       }).models;
@@ -239,15 +248,42 @@ function BattleClashModalInner({
       const windupAt = t(120);
       const impactAt = t(320);
       const drainAt = t(current.isCrit && current.isHit ? 500 : 440);
-      const holdAt = t(current.isCrit && current.isHit ? 860 : 760);
-      const exitAt = t(current.isCrit && current.isHit ? 1240 : 1000);
-      const endAt = Math.max(exitAt + 60, isReduced ? 360 : t(current.isCrit && current.isHit ? 1380 : 1100));
+      const saviorAt = t(current.isCrit ? 820 : 720);
+      const holdAt = hasPostHeal
+        ? t(current.isCrit ? 1240 : 1140)
+        : t(current.isCrit && current.isHit ? 860 : 760);
+      const exitAt = hasPostHeal
+        ? t(current.isCrit ? 1620 : 1420)
+        : t(current.isCrit && current.isHit ? 1240 : 1000);
+      const endAt = hasPostHeal
+        ? Math.max(exitAt + 60, isReduced ? 420 : t(current.isCrit ? 1760 : 1540))
+        : Math.max(exitAt + 60, isReduced ? 360 : t(current.isCrit && current.isHit ? 1380 : 1100));
 
       setPhase('enter');
       safePlaySfx('sfx_ui_click', 0.45);
 
       const schedule = (delay: number, fn: () => void) => {
         timersRef.current.push(window.setTimeout(fn, delay));
+      };
+
+      const tweenHp = (from: number, to: number, durMs: number) => {
+        if (rafRef.current !== null) {
+          window.cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
+        const duration = Math.max(80, durMs);
+        const start = performance.now();
+        const tick = (now: number) => {
+          const p = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - p, 3);
+          setDisplayedHp(Math.round(from + (to - from) * eased));
+          if (p < 1) {
+            rafRef.current = window.requestAnimationFrame(tick);
+          } else {
+            rafRef.current = null;
+          }
+        };
+        rafRef.current = window.requestAnimationFrame(tick);
       };
 
       schedule(windupAt, () => setPhase('windup'));
@@ -272,28 +308,23 @@ function BattleClashModalInner({
 
       schedule(drainAt, () => {
         setPhase('drain');
-        setBarHp(current.defender.hpAfter);
+        setBarHp(drainTargetHp);
         if (current.isHit && modelsAfter < modelsBefore && !current.isLethal) {
           safePlaySfx('sfx_model_ko');
         }
 
-        // Smooth tabular-nums HP counter tween
-        const from = current.defender.hpBefore;
-        const to = current.defender.hpAfter;
-        const duration = Math.max(80, t(260));
-        const start = performance.now();
-        const tick = (now: number) => {
-          const p = Math.min(1, (now - start) / duration);
-          const eased = 1 - Math.pow(1 - p, 3);
-          setDisplayedHp(Math.round(from + (to - from) * eased));
-          if (p < 1) {
-            rafRef.current = window.requestAnimationFrame(tick);
-          } else {
-            rafRef.current = null;
-          }
-        };
-        rafRef.current = window.requestAnimationFrame(tick);
+        // Smooth tabular-nums HP counter tween downward to post-damage HP first
+        tweenHp(current.defender.hpBefore, drainTargetHp, t(260));
       });
+
+      if (hasPostHeal && current.postHitHeal) {
+        schedule(saviorAt, () => {
+          setSaviorTriggeredUi(true);
+          safePlaySfx('sfx_skill_buff_heal');
+          setBarHp(current.defender.hpAfter);
+          tweenHp(drainTargetHp, current.defender.hpAfter, t(280));
+        });
+      }
 
       schedule(holdAt, () => {
         if (rafRef.current !== null) {
@@ -787,6 +818,11 @@ function BattleClashModalInner({
 
         {showLethalStamp && !isReduced && <div className="bt-lethal-flash" aria-hidden="true" />}
         {showLethalStamp && <div className="bt-lethal-stamp">LETHAL · KO</div>}
+        {saviorTriggeredUi && data.postHitHeal && (
+          <div className="bt-savior-badge bt-tnum" data-testid="bt-savior-badge">
+            {data.postHitHeal.label} +{data.postHitHeal.amount} HP
+          </div>
+        )}
 
         {/* Bottom HP Drain Bars */}
         <div className="bt-clash-footer">

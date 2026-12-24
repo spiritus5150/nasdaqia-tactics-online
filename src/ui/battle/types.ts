@@ -81,6 +81,12 @@ export interface BattleClashData {
   attackLabel?: string;
   /** Optional crit callout override (defaults to `"THE STOCK MARKET ISN'T FAIR!"`). */
   flavorLine?: string;
+  /** Optional post-hit reactive heal (e.g. Asha Savior) animated cleanly after the damage drop. */
+  postHitHeal?: {
+    amount: number;
+    hpPostDamage: number;
+    label: string;
+  };
 }
 
 export interface BattleClashModalProps {

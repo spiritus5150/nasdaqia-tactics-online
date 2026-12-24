@@ -22,8 +22,10 @@ import {
   getUnitPrimaryFlank,
   hasAlphaInMatch,
   isEliteOrLeader,
+  isLockdownImmune,
   isNonEliteTargetable,
   isUnitActiveOnBoard,
+  isUnitFrozen,
   isUnitStunned,
 } from './movement';
 import { nextInt, sampleWithoutReplacement } from './rng';
@@ -281,10 +283,6 @@ export function findPlayerGoddess(state: GameState, player: PlayerId): UnitInsta
   return null;
 }
 
-export function isLockdownImmune(unit: UnitInstance): boolean {
-  return unit.defId === 'APP-SPC-3';
-}
-
 export interface CudaLockTargetCheck {
   ok: boolean;
   error?: ActionErrorCode;
@@ -474,7 +472,7 @@ export function addEarningsCallPing(
     targetScope: 'unit',
     targetUnitId: goddess.instanceId,
     remainingTurns: 1,
-    expiresAt: 'end_of_owner_turn',
+    expiresAt: 'end_of_enemy_turn',
     metadata: { earningsCallPingUnitId: goddess.instanceId },
   });
   emitEvent(draft, batch, {
@@ -746,7 +744,9 @@ export function processSimultaneousDeaths(
 
   const killer = options?.killerId ? draft.units[options.killerId] : undefined;
   if (killer && !options?.isSunset) {
-    draft.players[killer.owner].kills += eliminated.length;
+    draft.players[killer.owner].kills += eliminated.filter(
+      (dead) => dead.owner !== killer.owner
+    ).length;
   }
 
   // Step 2: Check Hostile Takeover Win Condition
@@ -821,7 +821,7 @@ export function processSimultaneousDeaths(
       }
 
       // Timmy — Supply Chain (+1 Hype per friendly Elite kill in Timmy's flank)
-      if (killer && (killer.isElite || killer.tier === 'Elite')) {
+      if (killer && dead.owner !== killer.owner && (killer.isElite || killer.tier === 'Elite')) {
         const killerFlank = getUnitPrimaryFlank(killer, draft.flankColumns);
         const timmyAliveInFlank = Object.values(draft.units).some(
           (u) =>
@@ -836,7 +836,7 @@ export function processSimultaneousDeaths(
       }
 
       // Metty Elite SF: Shadow Profile Op (+1 bonus Hype on kill, stacks w/ Algorithm)
-      if (killer && killer.defId === 'MET-SPC-3') {
+      if (killer && dead.owner !== killer.owner && killer.defId === 'MET-SPC-3') {
         addHype(draft, batch, killer.owner, 1, 'Shadow Profile Op');
       }
     }
@@ -977,6 +977,9 @@ export function executeSkill(
   if (isUnitStunned(actor)) {
     return { ok: false, error: 'STUNNED', message: `${actor.name} is stunned and cannot act.` };
   }
+  if (isUnitFrozen(actor)) {
+    return { ok: false, error: 'FROZEN', message: `${actor.name} is frozen and cannot act.` };
+  }
   const player = draft.players[actor.owner];
   const oppId = getOpponent(actor.owner);
   const skillId = normalizeSkillId(ctx.skillId);
@@ -1032,6 +1035,9 @@ export function executeSkill(
       if (!target || !isUnitActiveOnBoard(target) || target.owner !== actor.owner) {
         return fail('INVALID_TARGET', 'Product Launch requires a valid friendly target.');
       }
+      if (target.hp >= target.maxHp) {
+        return fail('INVALID_TARGET', 'Target ally is already at full HP.');
+      }
       const cost = getEffectiveGoddessSkillCost(draft, actor.owner, skillId);
       if (player.hype < cost) return fail('INSUFFICIENT_HYPE', `Need ${cost} Hype.`);
       spendHype(draft, batch, actor.owner, cost, 'Product Launch');
@@ -1077,7 +1083,13 @@ export function executeSkill(
         }
         targets = resolved;
       } else {
-        targets = flankEnemies.slice(0, 3);
+        const eligible = draft.rules.fogOfWarActive
+          ? flankEnemies.filter((u) => isUnitVisibleToPlayer(draft, actor.owner, u))
+          : flankEnemies;
+        if (draft.rules.fogOfWarActive && eligible.length === 0 && flankEnemies.length > 0) {
+          return fail('TARGET_CONCEALED', 'No visible enemy targets in selected flank.');
+        }
+        targets = eligible.slice(0, 3);
       }
       const cost = getEffectiveGoddessSkillCost(draft, actor.owner, skillId);
       if (player.hype < cost) return fail('INSUFFICIENT_HYPE', `Need ${cost} Hype.`);
@@ -1168,6 +1180,13 @@ export function executeSkill(
       target.owner = actor.owner;
       target.originalOwner = actor.owner;
       target.hijackedBy = null;
+      target.hasActivatedThisTurn = false;
+      target.hasMovedThisTurn = false;
+      target.hasAttackedThisTurn = false;
+      target.tilesMovedThisTurn = 0;
+      target.canMoveThisTurn = true;
+      target.hiddenByTwoDrive = false;
+      target.revealedByPaidHype = false;
       addEarningsCallPing(draft, batch, actor.owner, actor);
       emitEvent(draft, batch, {
         type: 'UNIT_STOLEN',
@@ -1196,7 +1215,10 @@ export function executeSkill(
         u.hasActivatedThisTurn = false;
         u.hasMovedThisTurn = false;
         u.hasAttackedThisTurn = false;
+        u.tilesMovedThisTurn = 0;
         u.canMoveThisTurn = true;
+        u.hiddenByTwoDrive = false;
+        u.revealedByPaidHype = false;
         count += 1;
         emitEvent(draft, batch, {
           type: 'UNIT_HIJACKED',
@@ -1664,6 +1686,7 @@ export function executeSkill(
           tilesMovedThisTurn: 0,
           canMoveThisTurn: true,
           firstEngagementDamageReduced: false,
+          saviorTriggered: false,
           algorithmAtkStacks: 0,
           algorithmDefStacks: 0,
           shadowbanned: false,
@@ -1788,7 +1811,7 @@ export function executeSkill(
       spendHype(draft, batch, actor.owner, 7, 'TwoDrive');
       // Hides Satya's friendly units on opponent's screen behind circling sync arrows
       for (const ally of Object.values(draft.units)) {
-        if (ally.owner === actor.owner && ally.alive) {
+        if (ally.owner === actor.owner && ally.alive && !ally.hijackedBy) {
           ally.hiddenByTwoDrive = true;
           ally.revealedByPaidHype = false;
         }

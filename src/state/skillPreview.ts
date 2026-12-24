@@ -15,6 +15,8 @@ import {
   isLockdownImmune,
   isNonEliteCheck,
   isUnitActiveOnBoard,
+  isUnitFrozen,
+  isUnitStunned,
   isUnitVisibleToPlayer,
 } from '../core';
 import type { CanonicalGameData, Faction, GameState, PlayerId, UnitInstance } from '../core';
@@ -125,6 +127,7 @@ function buildTargetRuleBadges(
   const isVisibleEnemy = (u: UnitInstance): boolean =>
     isUnitActiveOnBoard(u) &&
     u.owner !== actor.owner &&
+    !(u.owner !== viewerPlayer && u.hiddenByTwoDrive && !u.revealedByPaidHype) &&
     (u.owner === viewerPlayer ||
       !state.rules.fogOfWarActive ||
       isUnitVisibleToPlayer(state, viewerPlayer, u));
@@ -200,7 +203,10 @@ function countValidTargets(
 
   if (targetType === 'unit_ally') {
     return Object.values(state.units).filter(
-      (u) => isUnitActiveOnBoard(u) && u.owner === actor.owner
+      (u) =>
+        isUnitActiveOnBoard(u) &&
+        u.owner === actor.owner &&
+        (skillId !== 'APP-SKL-2' || u.hp < u.maxHp)
     ).length;
   }
 
@@ -353,6 +359,12 @@ export function buildSkillPreview(
     disabledReason = 'Wait for your turn';
   } else if (player.proPilotPromptPending) {
     disabledReason = 'Resolve ProPilot prompt first';
+  } else if (actor.hijackedBy) {
+    disabledReason = 'Hijacked units cannot cast active skills';
+  } else if (isUnitStunned(actor)) {
+    disabledReason = `${actor.name} is stunned and cannot cast skills`;
+  } else if (isUnitFrozen(actor)) {
+    disabledReason = `${actor.name} is frozen and cannot cast skills`;
   } else if (skillId === ALPHA_ACTIVE_SUNSET_ID) {
     if (player.faction !== 'Alpha') {
       disabledReason = 'Only Alpha can use Active Sunset';

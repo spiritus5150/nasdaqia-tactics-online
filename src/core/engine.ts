@@ -34,7 +34,10 @@ import {
   hasTrait,
   hasUnitOnTile,
   isFootprintStraddlingFlankBorder,
+  isLockdownImmune,
   isUnitActiveOnBoard,
+  isUnitFrozen,
+  isUnitStunned,
   validateMoveAction,
 } from './movement';
 import { computeStateHash } from './packets';
@@ -53,7 +56,6 @@ import {
   executeSkill,
   findPlayerGoddess,
   isActiveEffectPresent,
-  isLockdownImmune,
   isPlayerHypeFrozen,
   processSimultaneousDeaths,
   spendHype,
@@ -162,6 +164,7 @@ export function createGoddessInstance(
     tilesMovedThisTurn: 0,
     canMoveThisTurn: true,
     firstEngagementDamageReduced: false,
+    saviorTriggered: false,
     algorithmAtkStacks: 0,
     algorithmDefStacks: 0,
     shadowbanned: false,
@@ -228,6 +231,7 @@ export function instantiateDraftedUnit(
       tilesMovedThisTurn: 0,
       canMoveThisTurn: true,
       firstEngagementDamageReduced: false,
+      saviorTriggered: false,
       algorithmAtkStacks: 0,
       algorithmDefStacks: 0,
       shadowbanned: false,
@@ -281,6 +285,7 @@ export function instantiateDraftedUnit(
       tilesMovedThisTurn: 0,
       canMoveThisTurn: true,
       firstEngagementDamageReduced: false,
+      saviorTriggered: false,
       algorithmAtkStacks: 0,
       algorithmDefStacks: 0,
       shadowbanned: false,
@@ -334,6 +339,7 @@ export function instantiateDraftedUnit(
       tilesMovedThisTurn: 0,
       canMoveThisTurn: true,
       firstEngagementDamageReduced: false,
+      saviorTriggered: false,
       algorithmAtkStacks: 0,
       algorithmDefStacks: 0,
       shadowbanned: false,
@@ -387,6 +393,7 @@ export function instantiateDraftedUnit(
       tilesMovedThisTurn: 0,
       canMoveThisTurn: true,
       firstEngagementDamageReduced: false,
+      saviorTriggered: false,
       algorithmAtkStacks: 0,
       algorithmDefStacks: 0,
       shadowbanned: false,
@@ -1253,7 +1260,6 @@ export function applyAction(
       }
 
       pState.proPilotPromptPending = null;
-      pState.hasActedThisTurn = true;
       lockPendingUndo(draft, 'UNDO_LOCKED_AFTER_ACTION');
       return commit(draft, batch);
     }
@@ -1381,6 +1387,7 @@ export function applyAction(
         const alphaBots = Object.values(draft.units)
           .filter(
             (u) =>
+              u.instanceId !== draftUnit.instanceId &&
               isUnitActiveOnBoard(u) &&
               u.defId === 'ALP-SIG-1' &&
               getUnitPrimaryFlank(u, draft.flankColumns) === draft.monetizedFlank
@@ -1605,24 +1612,42 @@ export function applyAction(
           });
         }
 
-        // Asha — Savior Passive (survives at <=10% Max HP -> instant +50% Max HP heal; disabled CB)
-        if (!draft.closingBellActive && draftTarget.hp * 10 <= draftTarget.maxHp) {
+        // Asha — Savior Passive (survives at <=10% Max HP -> instant +50% Max HP heal, once per unit per match; disabled CB)
+        if (
+          !draft.closingBellActive &&
+          !draftTarget.saviorTriggered &&
+          draftTarget.hp * 10 <= draftTarget.maxHp
+        ) {
           const targetFlank = getUnitPrimaryFlank(draftTarget, draft.flankColumns);
-          const ashaAlive = Object.values(draft.units).some(
+          const ashaUnit = Object.values(draft.units).find(
             (u) =>
               isUnitActiveOnBoard(u) &&
               u.owner === draftTarget.owner &&
               u.defId === 'MIC-EXC-2' &&
               getUnitPrimaryFlank(u, draft.flankColumns) === targetFlank
           );
-          if (ashaAlive) {
-            applyHeal(
+          if (ashaUnit) {
+            const healed = applyHeal(
               draft,
               batch,
               draftTarget,
               Math.round(draftTarget.maxHp * 0.5),
               'Asha Savior'
             );
+            if (healed > 0) {
+              draftTarget.saviorTriggered = true;
+              emitEvent(draft, batch, {
+                type: 'PASSIVE_TRIGGER',
+                player: draftTarget.owner,
+                actorId: ashaUnit.instanceId,
+                targetId: draftTarget.instanceId,
+                flank: targetFlank,
+                pos: { x: draftTarget.x, y: draftTarget.y },
+                skillId: 'MIC-PASSIVE-SAVIOR',
+                value: healed,
+                message: `Asha's Savior rescued ${draftTarget.name} for +${healed} HP (once per unit)!`,
+              });
+            }
           }
         }
       } else {
@@ -1797,6 +1822,12 @@ export function applyAction(
       if (goddess.isHyperscale) {
         return failAction(prevState, 'INVALID_ACTION', 'Goddess is already in Hyperscale Form.');
       }
+      if (isUnitStunned(goddess)) {
+        return failAction(prevState, 'STUNNED', `${goddess.name} is stunned and cannot transform.`);
+      }
+      if (isUnitFrozen(goddess)) {
+        return failAction(prevState, 'FROZEN', `${goddess.name} is frozen and cannot transform.`);
+      }
       if (prevState.players[actorPlayer].hype < HYPERSCALE_COST) {
         return failAction(prevState, 'INSUFFICIENT_HYPE', `Need ${HYPERSCALE_COST} Hype to transform.`);
       }
@@ -1835,6 +1866,9 @@ export function applyAction(
       const actor = prevState.units[action.actorId];
       if (!actor || !isUnitActiveOnBoard(actor) || actor.owner !== actorPlayer) {
         return failAction(prevState, 'INVALID_UNIT', 'Skill actor invalid or not owned by active player.');
+      }
+      if (actor.hijackedBy) {
+        return failAction(prevState, 'INVALID_ACTION', 'Hijacked units cannot cast active skills.');
       }
 
       const draft = cloneGameState(prevState);
@@ -1980,6 +2014,32 @@ export function applyAction(
         pState.proPilotPromptPending = null;
       }
 
+      // Return any surviving Hostile Takeover hijacked units to originalOwner BEFORE end-of-turn hazards
+      for (const u of Object.values(draft.units)) {
+        if (u.alive && u.hijackedBy === actorPlayer) {
+          u.owner = u.originalOwner;
+          u.hijackedBy = null;
+          u.hasActivatedThisTurn = false;
+          u.hasMovedThisTurn = false;
+          u.hasAttackedThisTurn = false;
+          u.tilesMovedThisTurn = 0;
+          const origStillHidden = draft.globalEffects.some(
+            (e) =>
+              e.kind === 'TWODRIVE_HIDE' &&
+              e.targetPlayer === u.originalOwner &&
+              e.remainingTurns > 0
+          );
+          u.hiddenByTwoDrive = origStillHidden;
+          u.revealedByPaidHype = false;
+          emitEvent(draft, batch, {
+            type: 'UNIT_HIJACK_RETURN',
+            player: u.originalOwner,
+            targetId: u.instanceId,
+            message: `${u.name} returned to ${u.originalOwner.toUpperCase()} after Hostile Takeover.`,
+          });
+        }
+      }
+
       // End-of-turn v1.1+ Hazard triggers for active player's units
       const pendingLitigationUnitIds: string[] = [];
       if (draft.rules.enableV11Terrain) {
@@ -2064,23 +2124,6 @@ export function applyAction(
           if (draft.phase === 'FINISHED') {
             return commit(draft, batch);
           }
-        }
-      }
-
-      // Return any surviving Hostile Takeover hijacked units to originalOwner
-      for (const u of Object.values(draft.units)) {
-        if (u.alive && u.hijackedBy === actorPlayer) {
-          u.owner = u.originalOwner;
-          u.hijackedBy = null;
-          u.hasActivatedThisTurn = false;
-          u.hasMovedThisTurn = false;
-          u.hasAttackedThisTurn = false;
-          emitEvent(draft, batch, {
-            type: 'UNIT_HIJACK_RETURN',
-            player: u.originalOwner,
-            targetId: u.instanceId,
-            message: `${u.name} returned to ${u.originalOwner.toUpperCase()} after Hostile Takeover.`,
-          });
         }
       }
 

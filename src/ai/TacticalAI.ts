@@ -604,6 +604,7 @@ function scoreAttackForecast(
     // 4. Asha Savior trap: if enemy has Asha in flank & !closingBellActive, don't leave <=10% HP!
     if (
       !viewState.closingBellActive &&
+      !target.saviorTriggered &&
       !fc.isLethal &&
       hasEnemyDefInFlank(viewState, player, 'MIC-EXC-2', targetFlank)
     ) {
@@ -780,11 +781,21 @@ function chooseSkillOrTransformAction(
 
   // --- EASY: Very light skill usage ---
   if (difficulty === 'easy') {
-    if (goddess && !goddess.isHyperscale && ps.hype >= 12) {
+    if (
+      goddess &&
+      isUnitActiveOnBoard(goddess) &&
+      !goddess.isHyperscale &&
+      !isUnitStunned(goddess) &&
+      !isUnitFrozen(goddess) &&
+      ps.hype >= 12
+    ) {
       return { type: 'ACTIVATE_HYPERSCALE', player };
     }
     if (
       goddess &&
+      isUnitActiveOnBoard(goddess) &&
+      !isUnitStunned(goddess) &&
+      !isUnitFrozen(goddess) &&
       ps.hype >= 8 &&
       hashNum(state.matchSeed + state.turnNumber) % 4 === 0
     ) {
@@ -836,6 +847,8 @@ function chooseSkillOrTransformAction(
     goddess &&
     isUnitActiveOnBoard(goddess) &&
     !goddess.isHyperscale &&
+    !isUnitStunned(goddess) &&
+    !isUnitFrozen(goddess) &&
     ps.hype >= HYPERSCALE_COST &&
     !deferHyperscaleForBigSkill
   ) {
@@ -864,6 +877,7 @@ function chooseSkillOrTransformAction(
   // --- 2. QUANT-PRO START-OF-TURN ONLY SKILLS (must check BEFORE any move/attack!) ---
   if (canStartOfTurn) {
     for (const unit of myUnits) {
+      if (isUnitStunned(unit) || isUnitFrozen(unit) || unit.hijackedBy) continue;
       const skillId = getUnitSignatureOrExecSkillId(unit);
       if (!skillId || hasCastSkillThisTurn(state, player, skillId)) continue;
       const flank = getUnitPrimaryFlank(unit, state.flankColumns);
@@ -930,6 +944,7 @@ function chooseSkillOrTransformAction(
 
   // --- 3. HIGH-PRIORITY EXECUTIVES & SIGNATURES ---
   for (const unit of myUnits) {
+    if (isUnitStunned(unit) || isUnitFrozen(unit) || unit.hijackedBy) continue;
     const skillId = getUnitSignatureOrExecSkillId(unit);
     if (!skillId || hasCastSkillThisTurn(state, player, skillId)) continue;
     const flank = getUnitPrimaryFlank(unit, state.flankColumns);
@@ -967,7 +982,7 @@ function chooseSkillOrTransformAction(
     // Mossi — Shadowban (4H, remove 1 non-Elite enemy for 2 rounds)
     if (skillId === SKILL_IDS.SHADOWBAN) {
       const candidates = enemies
-        .filter((e) => isNonEliteTargetable(e) && !isLockdownImmune(e) && e.roleCategory !== 'token')
+        .filter((e) => e.defId !== 'HIDDEN_TWODRIVE' && isNonEliteTargetable(e) && !isLockdownImmune(e) && e.roleCategory !== 'token')
         .sort((a, b) => getUnitValue(b) - getUnitValue(a));
       if (
         candidates.length > 0 &&
@@ -1055,6 +1070,7 @@ function chooseSkillOrTransformAction(
       const enemyInside = enemies
         .filter(
           (e) =>
+            e.defId !== 'HIDDEN_TWODRIVE' &&
             isNonEliteTargetable(e) &&
             getUnitPrimaryFlank(e, state.flankColumns) === flank &&
             (e.unitClass === 'Tank' || e.unitClass === 'Soldier')
@@ -1063,6 +1079,7 @@ function chooseSkillOrTransformAction(
       const enemyOutside = enemies
         .filter(
           (e) =>
+            e.defId !== 'HIDDEN_TWODRIVE' &&
             isNonEliteTargetable(e) &&
             getUnitPrimaryFlank(e, state.flankColumns) !== flank &&
             (e.unitClass === 'Long Distance' || e.unitClass === 'Siege' || e.unitClass === 'Damage Dealer')
@@ -1093,7 +1110,7 @@ function chooseSkillOrTransformAction(
   }
 
   // --- 4. ALL 15 GODDESS ACTIVE SKILLS ---
-  if (goddess && isUnitActiveOnBoard(goddess)) {
+  if (goddess && isUnitActiveOnBoard(goddess) && !isUnitStunned(goddess) && !isUnitFrozen(goddess)) {
     const gDef = data.goddessesById[goddess.defId];
     const gFlank = getUnitPrimaryFlank(goddess, state.flankColumns);
     const alliesInGFlank = myUnits.filter(
@@ -1215,6 +1232,7 @@ function chooseSkillOrTransformAction(
             const stealable = enemies
               .filter(
                 (e) =>
+                  e.defId !== 'HIDDEN_TWODRIVE' &&
                   !e.isUnstealable &&
                   e.roleCategory !== 'goddess' &&
                   e.roleCategory !== 'executive' &&
@@ -1256,6 +1274,7 @@ function chooseSkillOrTransformAction(
             const targets = enemies
               .filter(
                 (e) =>
+                  e.defId !== 'HIDDEN_TWODRIVE' &&
                   !e.isUnstealable &&
                   e.roleCategory !== 'goddess' &&
                   e.roleCategory !== 'executive' &&
@@ -1428,7 +1447,7 @@ function chooseSkillOrTransformAction(
           }
           case SKILL_IDS.CUDA_LOCK: {
             const target = enemies
-              .filter((e) => canCudaLockTarget(e) && !isUnitFrozen(e))
+              .filter((e) => e.defId !== 'HIDDEN_TWODRIVE' && canCudaLockTarget(e) && !isUnitFrozen(e))
               .sort((a, b) => getUnitValue(b) - getUnitValue(a))[0];
             if (
               target &&

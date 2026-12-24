@@ -599,6 +599,15 @@ export function getVisibleState(state: GameState, viewer: PlayerId): GameState {
           prevExchangePointCapturedAtTurn: state.pendingUndo.prevExchangePointCapturedAtTurn
             ? { ...state.pendingUndo.prevExchangePointCapturedAtTurn }
             : undefined,
+          prevExchangePointLastHypeRoundByPlayer: state.pendingUndo
+            .prevExchangePointLastHypeRoundByPlayer
+            ? Object.fromEntries(
+                Object.entries(state.pendingUndo.prevExchangePointLastHypeRoundByPlayer).map(
+                  ([k, v]) => [k, { p1: v?.p1 ?? null, p2: v?.p2 ?? null }]
+                )
+              )
+            : undefined,
+          exchangeCaptureHypeGranted: state.pendingUndo.exchangeCaptureHypeGranted,
           prevMonopolyTurnsHeld: state.pendingUndo.prevMonopolyTurnsHeld
             ? { ...state.pendingUndo.prevMonopolyTurnsHeld }
             : undefined,
@@ -616,6 +625,11 @@ export function getVisibleState(state: GameState, viewer: PlayerId): GameState {
       [...state.flankColumns[2]] as [number, number],
     ],
     tiles: state.tiles.map((row) => [...row]),
+    highGroundStructures: state.highGroundStructures
+      ? Object.fromEntries(
+          Object.entries(state.highGroundStructures).map(([k, v]) => [k, { ...v }])
+        )
+      : undefined,
     players: {
       p1: {
         ...state.players.p1,
