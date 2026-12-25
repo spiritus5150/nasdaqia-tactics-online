@@ -28,6 +28,7 @@ import {
   applyAction,
   assetUrl,
   canCudaLockTarget,
+  canDoomscrollTarget,
   computeEffectiveStats,
   computeStateHash,
   createEmptyCareerStats,
@@ -4797,7 +4798,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             ) {
               continue;
             }
-            if (targetingSkill.skillId === 'MET-SKL-2' && isLockdownImmune(u)) {
+            if (targetingSkill.skillId === 'MET-SKL-2' && !canDoomscrollTarget(u)) {
               continue;
             }
           }

@@ -31,6 +31,7 @@ import {
   getUnitPrimaryFlank,
   getUnitSignatureOrExecSkillId,
   getUnitTiles,
+  getSkillCooldownRemaining,
   getSkillDefLookupInfo,
   hasAlphaInMatch,
   isUnitActiveOnBoard,
@@ -820,10 +821,12 @@ export const MatchHUD: React.FC = () => {
           {commandGoddessDef.active_skills.map((sk) => {
             const effCost = getEffectiveGoddessSkillCost(gameState, commandPs.id, sk.id, sk);
             const bellLocked = sk.disabled_during_closing_bell && gameState.closingBellActive;
+            const cdTurns = getSkillCooldownRemaining(gameState, commandPs.id, sk.id);
             const unready =
               !isMyTurn ||
               gameState.phase !== 'PLAYING' ||
               bellLocked ||
+              cdTurns > 0 ||
               commandPs.hype < effCost;
             const isTargeting = targetingSkill?.skillId === sk.id;
 
@@ -838,8 +841,8 @@ export const MatchHUD: React.FC = () => {
               >
                 <div className="skill-btn-top">
                   <span>{sk.name}</span>
-                  <span className={`pill ${bellLocked ? 'pill-danger' : 'pill-hype'} tnum`}>
-                    {bellLocked ? 'BELL LOCK' : `${effCost}H`}
+                  <span className={`pill ${bellLocked || cdTurns > 0 ? 'pill-danger' : 'pill-hype'} tnum`}>
+                    {bellLocked ? 'BELL LOCK' : cdTurns > 0 ? `CD ${cdTurns}T` : `${effCost}H`}
                   </span>
                 </div>
                 <div className="skill-btn-desc">{sk.description}</div>

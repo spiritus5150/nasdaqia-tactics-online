@@ -29,6 +29,7 @@ import {
   getDemolishableHighGroundTargets,
   getEffectiveAttackRange,
   getEffectiveGoddessSkillCost,
+  getSkillCooldownRemaining,
   getEffectiveTileType,
   getFlankForX,
   getFootprintTiles,
@@ -43,6 +44,7 @@ import {
   hasTrait,
   hasUnitOnTile,
   canCudaLockTarget,
+  canDoomscrollTarget,
   isActiveEffectPresent,
   isEliteOrLeader,
   isLockdownImmune,
@@ -1122,6 +1124,7 @@ function chooseSkillOrTransformAction(
       for (const skill of gDef.active_skills) {
         if (skill.disabled_during_closing_bell && state.closingBellActive) continue;
         if (hasCastSkillThisTurn(state, player, skill.id)) continue;
+        if (getSkillCooldownRemaining(state, player, skill.id) > 0) continue;
         const cost = getEffectiveGoddessSkillCost(state, player, skill.id, skill);
         if (ps.hype < cost) continue;
 
@@ -1375,7 +1378,7 @@ function chooseSkillOrTransformAction(
             const best = getBestFlankByEnemyValue(
               viewState,
               player,
-              (u) => !isLockdownImmune(u) && !isUnitFrozen(u)
+              (u) => canDoomscrollTarget(u) && !isUnitFrozen(u)
             );
             if (best.count >= 2 && canSpendHypeSafely(state, player, cost, false)) {
               return {

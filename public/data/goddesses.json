@@ -336,8 +336,9 @@
           "tier": "mid",
           "hype_cost": 6,
           "hyperscale_hype_cost": 5,
+          "cooldown_turns": 1,
           "disabled_during_closing_bell": false,
-          "description": "Freezes all enemy units in a target flank for 1 turn (Lockdown Mode immune)."
+          "description": "Freezes all enemy non-Goddess, non-Executive, non-Signature squads in a target flank for 1 turn (Lockdown Mode immune). 1-turn cooldown."
         },
         {
           "id": "MET-SKL-3",

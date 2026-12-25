@@ -319,6 +319,7 @@ export interface GoddessSkillDef {
   tier: 'basic' | 'mid' | 'ultimate';
   hype_cost: number;
   hyperscale_hype_cost: number;
+  cooldown_turns?: number;
   disabled_during_closing_bell: boolean;
   description: string;
 }
@@ -1022,6 +1023,10 @@ export interface PlayerState {
   webCrawlingHypeGainedThisTurn: number;
   volatilityRiftHypeGainedThisTurn: boolean;
   premiumMarginsPhase1Active: boolean;
+  /** Per-skill remaining cooldown turns (normalized skillId -> turns remaining). */
+  skillCooldowns?: Record<string, number>;
+  /** Turn number on which a skill's cooldown was set (prevents decrement on cast turn). */
+  skillLastCastTurn?: Record<string, number>;
 }
 
 export interface UndoSnapshot {
@@ -1257,6 +1262,7 @@ export type ActionErrorCode =
   | 'SUNSET_OUTSIDE_MONETIZED_FLANK'
   | 'UNSTEALABLE'
   | 'LOCKDOWN_IMMUNE'
+  | 'SKILL_ON_COOLDOWN'
   | 'UNDO_LOCKED_NO_MOVE'
   | 'UNDO_LOCKED_AFTER_ACTION'
   | 'UNDO_LOCKED_REVEAL_OCCURRED'

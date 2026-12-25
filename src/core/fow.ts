@@ -672,6 +672,12 @@ export function getVisibleState(state: GameState, viewer: PlayerId): GameState {
             ? [...state.players.p1.draftUnitIds]
             : [],
         webCrawlingEnteredUnitIds: [...state.players.p1.webCrawlingEnteredUnitIds],
+        skillCooldowns: state.players.p1.skillCooldowns
+          ? { ...state.players.p1.skillCooldowns }
+          : {},
+        skillLastCastTurn: state.players.p1.skillLastCastTurn
+          ? { ...state.players.p1.skillLastCastTurn }
+          : {},
         proPilotPromptPending: state.players.p1.proPilotPromptPending
           ? {
               ...state.players.p1.proPilotPromptPending,
@@ -689,6 +695,12 @@ export function getVisibleState(state: GameState, viewer: PlayerId): GameState {
             ? [...state.players.p2.draftUnitIds]
             : [],
         webCrawlingEnteredUnitIds: [...state.players.p2.webCrawlingEnteredUnitIds],
+        skillCooldowns: state.players.p2.skillCooldowns
+          ? { ...state.players.p2.skillCooldowns }
+          : {},
+        skillLastCastTurn: state.players.p2.skillLastCastTurn
+          ? { ...state.players.p2.skillLastCastTurn }
+          : {},
         proPilotPromptPending: state.players.p2.proPilotPromptPending
           ? {
               ...state.players.p2.proPilotPromptPending,

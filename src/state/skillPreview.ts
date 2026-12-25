@@ -9,8 +9,11 @@
 
 import {
   canCudaLockTarget,
+  canDoomscrollTarget,
   getEffectiveGoddessSkillCost,
   getFlankForUnitPos,
+  getSkillCooldownRemaining,
+  getSkillCooldownTurns,
   getSkillDefLookupInfo,
   isLockdownImmune,
   isNonEliteCheck,
@@ -138,6 +141,14 @@ function buildTargetRuleBadges(
     const immuneEnemyCount = visibleEnemies.filter((u) => !canCudaLockTarget(u)).length;
     return {
       canTarget: 'Basic, Advanced & non-immune Elite enemy squads',
+      cannotTarget: 'Goddesses, Signatures, Executives & immune Elites (Lockdown Mode)',
+      immuneEnemyCount,
+    };
+  }
+  if (skillId === 'MET-SKL-2') {
+    const immuneEnemyCount = visibleEnemies.filter((u) => !canDoomscrollTarget(u)).length;
+    return {
+      canTarget: 'Basic, Advanced & non-immune Elite enemy squads in target flank',
       cannotTarget: 'Goddesses, Signatures, Executives & immune Elites (Lockdown Mode)',
       immuneEnemyCount,
     };
@@ -311,9 +322,15 @@ export function buildSkillPreview(
     if (discounts.length > 0 && hypeCost < baseHypeCost) {
       discountNote = `${discounts.join(' · ')} (Base ${baseHypeCost}H)`;
     }
-    if (disabledDuringClosingBell) {
-      timingNote = 'Disabled during Closing Bell';
+    const notes: string[] = [];
+    const cooldownTurns = getSkillCooldownTurns(skillId, skDef);
+    if (cooldownTurns > 0) {
+      notes.push(`${cooldownTurns}-turn cooldown`);
     }
+    if (disabledDuringClosingBell) {
+      notes.push('Disabled during Closing Bell');
+    }
+    timingNote = notes.length > 0 ? notes.join(' · ') : null;
   } else if (actor.roleCategory === 'executive') {
     const exDef = data.executivesById[actor.defId];
     const fallback = getSkillDefLookupInfo(skillId);
@@ -351,6 +368,7 @@ export function buildSkillPreview(
 
   const validTargetCount = countValidTargets(state, actor, skillId, targetType, viewerPlayer);
   const targetRuleBadges = buildTargetRuleBadges(state, actor, skillId, viewerPlayer);
+  const cooldownRemaining = getSkillCooldownRemaining(state, actor.owner, skillId);
 
   let disabledReason: string | null = null;
   if (state.phase !== 'PLAYING') {
@@ -377,6 +395,8 @@ export function buildSkillPreview(
     disabledReason = 'Disabled during Closing Bell';
   } else if (startOfTurnOnly && player.hasActedThisTurn) {
     disabledReason = 'Start of turn only (already acted this turn)';
+  } else if (cooldownRemaining > 0) {
+    disabledReason = `${skillName} is on cooldown (${cooldownRemaining} turn${cooldownRemaining === 1 ? '' : 's'} remaining)`;
   } else if (player.hype < hypeCost) {
     disabledReason = `Need ${hypeCost} Hype (have ${player.hype})`;
   } else if (validTargetCount !== undefined && validTargetCount === 0) {

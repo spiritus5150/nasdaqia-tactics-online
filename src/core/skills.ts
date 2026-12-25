@@ -88,7 +88,9 @@ export const SKILL_IDS = {
   PARALLEL_COMPUTE: 'NIV-EXC-2-ACT',
 } as const;
 
-const GODDESS_BASE_SKILL_COSTS: Readonly<Record<string, { cost: number; disabledCB: boolean; name: string }>> = {
+const GODDESS_BASE_SKILL_COSTS: Readonly<
+  Record<string, { cost: number; disabledCB: boolean; name: string; cooldownTurns?: number }>
+> = {
   'APP-SKL-1': { cost: 3, disabledCB: false, name: 'Walled Garden' },
   'APP-SKL-2': { cost: 5, disabledCB: true, name: 'Product Launch' },
   'APP-SKL-3': { cost: 8, disabledCB: false, name: 'One More Thing' },
@@ -99,7 +101,7 @@ const GODDESS_BASE_SKILL_COSTS: Readonly<Record<string, { cost: number; disabled
   'ALP-SKL-2': { cost: 5, disabledCB: false, name: 'Moonshot' },
   'ALP-SKL-3': { cost: 8, disabledCB: false, name: 'Page Two Banishment' },
   'MET-SKL-1': { cost: 3, disabledCB: false, name: 'Boost Post' },
-  'MET-SKL-2': { cost: 6, disabledCB: false, name: 'Doomscroll' },
+  'MET-SKL-2': { cost: 6, disabledCB: false, name: 'Doomscroll', cooldownTurns: 1 },
   'MET-SKL-3': { cost: 8, disabledCB: false, name: 'Metaverse Meltdown' },
   'NIV-SKL-1': { cost: 3, disabledCB: false, name: 'CUDA Lock' },
   'NIV-SKL-2': { cost: 6, disabledCB: false, name: 'Gold Rush' },
@@ -192,6 +194,12 @@ export function cloneGameState(state: GameState): GameState {
         nextTurnSiphonedCp: [...state.players.p1.nextTurnSiphonedCp] as [number, number, number],
         draftUnitIds: [...state.players.p1.draftUnitIds],
         webCrawlingEnteredUnitIds: [...state.players.p1.webCrawlingEnteredUnitIds],
+        skillCooldowns: state.players.p1.skillCooldowns
+          ? { ...state.players.p1.skillCooldowns }
+          : {},
+        skillLastCastTurn: state.players.p1.skillLastCastTurn
+          ? { ...state.players.p1.skillLastCastTurn }
+          : {},
         proPilotPromptPending: state.players.p1.proPilotPromptPending
           ? {
               ...state.players.p1.proPilotPromptPending,
@@ -206,6 +214,12 @@ export function cloneGameState(state: GameState): GameState {
         nextTurnSiphonedCp: [...state.players.p2.nextTurnSiphonedCp] as [number, number, number],
         draftUnitIds: [...state.players.p2.draftUnitIds],
         webCrawlingEnteredUnitIds: [...state.players.p2.webCrawlingEnteredUnitIds],
+        skillCooldowns: state.players.p2.skillCooldowns
+          ? { ...state.players.p2.skillCooldowns }
+          : {},
+        skillLastCastTurn: state.players.p2.skillLastCastTurn
+          ? { ...state.players.p2.skillLastCastTurn }
+          : {},
         proPilotPromptPending: state.players.p2.proPilotPromptPending
           ? {
               ...state.players.p2.proPilotPromptPending,
@@ -327,6 +341,52 @@ export function checkCudaLockTarget(unit: UnitInstance): CudaLockTargetCheck {
 
 export function canCudaLockTarget(unit: UnitInstance): boolean {
   return checkCudaLockTarget(unit).ok;
+}
+
+export type DoomscrollImmuneReason = 'goddess' | 'signature' | 'executive' | 'lockdown_mode';
+
+/**
+ * Canonical targeting eligibility for Metty's `Doomscroll` (`MET-SKL-2`).
+ * Only standard enemy squads can be frozen; Goddesses, Signatures, Executives,
+ * and Lockdown Mode units are exempt.
+ */
+export function checkDoomscrollTarget(unit: UnitInstance): {
+  ok: boolean;
+  reason?: DoomscrollImmuneReason;
+} {
+  if (unit.roleCategory === 'goddess' || unit.unitClass === 'Goddess') {
+    return { ok: false, reason: 'goddess' };
+  }
+  if (unit.roleCategory === 'signature' || unit.unitClass === 'Signature') {
+    return { ok: false, reason: 'signature' };
+  }
+  if (unit.roleCategory === 'executive' || unit.unitClass === 'Executive') {
+    return { ok: false, reason: 'executive' };
+  }
+  if (isLockdownImmune(unit)) {
+    return { ok: false, reason: 'lockdown_mode' };
+  }
+  return { ok: true };
+}
+
+export function canDoomscrollTarget(unit: UnitInstance): boolean {
+  return checkDoomscrollTarget(unit).ok;
+}
+
+export function getSkillCooldownTurns(skillId: string, goddessSkillDef?: GoddessSkillDef): number {
+  const norm = normalizeSkillId(skillId);
+  return goddessSkillDef?.cooldown_turns ?? GODDESS_BASE_SKILL_COSTS[norm]?.cooldownTurns ?? 0;
+}
+
+export function getSkillCooldownRemaining(
+  state: GameState | null | undefined,
+  playerId: PlayerId,
+  skillId: string
+): number {
+  if (!state) return 0;
+  const norm = normalizeSkillId(skillId);
+  const raw = state.players?.[playerId]?.skillCooldowns?.[norm] ?? 0;
+  return raw > 0 ? raw : 0;
 }
 
 export function isActiveEffectPresent(state: GameState, kind: ActiveEffect['kind']): boolean {
@@ -1369,13 +1429,31 @@ export function executeSkill(
 
     case SKILL_IDS.DOOMSCROLL: {
       if (actor.defId !== 'MET-GOD-1') return fail('INVALID_SKILL', 'Only Metty can cast Doomscroll.');
+      const cdRemaining = getSkillCooldownRemaining(draft, actor.owner, skillId);
+      if (cdRemaining > 0) {
+        return fail(
+          'SKILL_ON_COOLDOWN',
+          `Doomscroll is on cooldown (${cdRemaining} turn${cdRemaining === 1 ? '' : 's'} remaining).`
+        );
+      }
       const flank = ctx.targetFlank ?? actorFlank;
       const cost = getEffectiveGoddessSkillCost(draft, actor.owner, skillId);
       if (player.hype < cost) return fail('INSUFFICIENT_HYPE', `Need ${cost} Hype.`);
       spendHype(draft, batch, actor.owner, cost, 'Doomscroll');
+      const cdTurns = getSkillCooldownTurns(skillId);
+      if (cdTurns > 0) {
+        if (!player.skillCooldowns) player.skillCooldowns = {};
+        if (!player.skillLastCastTurn) player.skillLastCastTurn = {};
+        player.skillCooldowns[skillId] = cdTurns;
+        player.skillLastCastTurn[skillId] = draft.turnNumber;
+      }
       let frozenCount = 0;
+      let immuneCount = 0;
       for (const enemy of getEnemyUnitsInFlank(draft, actor.owner, flank)) {
-        if (isLockdownImmune(enemy)) continue;
+        if (!canDoomscrollTarget(enemy)) {
+          immuneCount += 1;
+          continue;
+        }
         enemy.effects.push({
           id: `eff_ds_${draft.actionSeq}_${enemy.instanceId}`,
           kind: 'FROZEN',
@@ -1390,6 +1468,8 @@ export function executeSkill(
         frozenCount += 1;
       }
       addEarningsCallPing(draft, batch, actor.owner, actor);
+      const squadLabel = frozenCount === 1 ? 'squad' : 'squads';
+      const immuneSuffix = immuneCount > 0 ? `, ${immuneCount} immune` : '';
       emitEvent(draft, batch, {
         type: 'SKILL_CAST',
         player: actor.owner,
@@ -1397,7 +1477,7 @@ export function executeSkill(
         skillId,
         flank,
         value: frozenCount,
-        message: `Metty cast Doomscroll (${frozenCount} enemies frozen)!`,
+        message: `Metty cast Doomscroll on ${FLANK_LOG_NAMES[flank]} flank (${frozenCount} ${squadLabel} frozen${immuneSuffix})!`,
       });
       return { ok: true };
     }

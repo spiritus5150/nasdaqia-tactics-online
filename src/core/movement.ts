@@ -427,7 +427,7 @@ export function isUnitStunned(unit: UnitInstance): boolean {
 }
 
 export function isLockdownImmune(unit: UnitInstance): boolean {
-  return unit.defId === 'APP-SPC-3';
+  return unit.defId === 'APP-SPC-3' || hasTrait(unit, 'Lockdown Mode');
 }
 
 export function hasUnitOnTile(

@@ -116,6 +116,8 @@ function makeEmptyPlayerState(id: PlayerId): PlayerState {
     webCrawlingHypeGainedThisTurn: 0,
     volatilityRiftHypeGainedThisTurn: false,
     premiumMarginsPhase1Active: false,
+    skillCooldowns: {},
+    skillLastCastTurn: {},
   };
 }
 
@@ -2131,6 +2133,19 @@ export function applyAction(
       // Decrement Asha HypePass+ counter at END of Micro's turn (TC-ASHA-01)
       if (pState.hypepassActiveTurns > 0) {
         pState.hypepassActiveTurns -= 1;
+      }
+
+      // Decrement per-skill cooldowns at END of owner's turn (skipping the cast turn)
+      if (pState.skillCooldowns) {
+        for (const [sid, rem] of Object.entries(pState.skillCooldowns)) {
+          if (pState.skillLastCastTurn?.[sid] === draft.turnNumber) continue;
+          if (rem <= 1) {
+            delete pState.skillCooldowns[sid];
+            if (pState.skillLastCastTurn) delete pState.skillLastCastTurn[sid];
+          } else {
+            pState.skillCooldowns[sid] = rem - 1;
+          }
+        }
       }
 
       // Expire end_of_owner_turn / end_of_enemy_turn global effects

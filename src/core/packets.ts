@@ -216,6 +216,14 @@ function hashPlayerState(h: FastHash64, p: GameState['players']['p1']): void {
   h.updateStr(p.webCrawlingEnteredUnitIds.join(','));
   h.updateStr('|');
   h.updateStr(p.draftUnitIds.join(','));
+  if (p.skillCooldowns) {
+    const cdEntries = Object.entries(p.skillCooldowns)
+      .filter(([, v]) => v > 0)
+      .sort(([a], [b]) => a.localeCompare(b));
+    if (cdEntries.length > 0) {
+      h.updateStr(`|CD:${cdEntries.map(([k, v]) => `${k}=${v}@${p.skillLastCastTurn?.[k] ?? ''}`).join(',')}`);
+    }
+  }
   h.updateStr(';');
 }
 
