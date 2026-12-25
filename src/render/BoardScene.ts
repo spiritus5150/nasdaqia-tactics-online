@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { assetUrl } from '../core/dataLoader';
+import type { UnitCoverStatus } from '../core/fow';
 import { normalizeMapId } from '../core/seasonal';
 import type { GridPos, VixRegime } from '../core/types';
 import type { ResolvedBoardAtmosphere } from './boardAtmosphere.js';
@@ -773,9 +774,19 @@ export class BoardScene {
             const pt = this.cameraController.projectWorldToScreen(
               new THREE.Vector3(u.worldX, u.worldY, u.worldZ)
             );
+            const hpBadgePt = this.cameraController.projectWorldToScreen(
+              new THREE.Vector3(u.hpBadgeWorld.x, u.hpBadgeWorld.y, u.hpBadgeWorld.z)
+            );
+            const coverBadgePt = this.cameraController.projectWorldToScreen(
+              new THREE.Vector3(u.coverBadgeWorld.x, u.coverBadgeWorld.y, u.coverBadgeWorld.z)
+            );
             return {
               ...u,
               clientPos: pt ? { x: rect.left + pt.x, y: rect.top + pt.y } : null,
+              hpBadgeClient: hpBadgePt ? { x: rect.left + hpBadgePt.x, y: rect.top + hpBadgePt.y } : null,
+              coverBadgeClient: coverBadgePt
+                ? { x: rect.left + coverBadgePt.x, y: rect.top + coverBadgePt.y }
+                : null,
             };
           });
         },
@@ -948,6 +959,9 @@ export class BoardScene {
     baseModels: number;
     liveModels: number;
     meshCount: number;
+    highGroundBadgeVisible: boolean;
+    coverStatus: UnitCoverStatus;
+    coverBadgeVisible: boolean;
   }> {
     return this.standeeManager.getStandeeStats();
   }

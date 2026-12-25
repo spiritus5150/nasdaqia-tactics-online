@@ -19,6 +19,7 @@ import {
 import boardThemesJson from '../../public/data/board_themes.json';
 import { getSquadModelInfo } from '../core/combat';
 import { assetUrl } from '../core/dataLoader';
+import { getUnitCoverStatus, type UnitCoverStatus } from '../core/fow';
 import { shouldShowUnitHighGroundBadge } from '../core/highGround';
 import { isUnitActiveOnBoard } from '../core/movement';
 import type { FactionKey, GridPos, PlayerId, SpriteIndex, TileType, UnitInstance } from '../core/types';
@@ -357,6 +358,9 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         baseModels: number;
         liveModels: number;
         meshCount: number;
+        highGroundBadgeVisible?: boolean;
+        coverStatus?: UnitCoverStatus;
+        coverBadgeVisible?: boolean;
       }>
     ) => {
       const container = containerRef.current;
@@ -1228,9 +1232,12 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           }
         }
 
-        // High-Ground elevation badge when standing on active High Ground
-        if (!isTwoDriveHidden && gameState && shouldShowUnitHighGroundBadge(gameState, u)) {
-          const hgX = cx;
+        // High-Ground & Cover/Hidden status badges floating 6px above HP bar
+        const hasHg = Boolean(!isTwoDriveHidden && gameState && shouldShowUnitHighGroundBadge(gameState, u));
+        const coverStatus: UnitCoverStatus =
+          !isTwoDriveHidden && gameState ? getUnitCoverStatus(gameState, u) : 'none';
+        if (hasHg) {
+          const hgX = coverStatus !== 'none' ? cx - 10 : cx;
           const hgY = barY - 6;
           ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
           ctx.beginPath();
@@ -1245,15 +1252,51 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           ctx.textBaseline = 'middle';
           ctx.fillText('HG', hgX, hgY + 0.3);
         }
+        if (coverStatus !== 'none') {
+          const badgeSize = 14;
+          const badgeCx = hasHg ? cx + 11 : cx;
+          const badgeCy = barY - 6 - badgeSize * 0.5;
+          const relIcon =
+            coverStatus === 'hidden'
+              ? 'assets/tiles/production/icons/hidden_cover_badge.webp'
+              : 'assets/tiles/production/icons/cover_shield_badge.webp';
+          const iconImg = getCachedImage(relIcon);
+          if (iconImg && iconImg.complete && iconImg.naturalWidth > 0) {
+            ctx.drawImage(iconImg, badgeCx - badgeSize * 0.5, badgeCy - badgeSize * 0.5, badgeSize, badgeSize);
+          } else {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+            ctx.beginPath();
+            ctx.arc(badgeCx, badgeCy, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#d4af37';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.fillStyle = '#d4af37';
+            ctx.font = '800 6px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(coverStatus === 'hidden' ? 'H' : 'C', badgeCx, badgeCy + 0.3);
+          }
+        }
       }
       publishStandeeStats(
-        units.map((u) => ({
-          instanceId: u.instanceId,
-          defId: u.defId,
-          baseModels: u.baseModels,
-          liveModels: computeLiveModelCount(u),
-          meshCount: 1,
-        }))
+        units.map((u) => {
+          const isTwoDriveHidden =
+            u.hiddenByTwoDrive && !u.revealedByPaidHype && u.owner !== viewerPlayer;
+          const hasHg = Boolean(!isTwoDriveHidden && gameState && shouldShowUnitHighGroundBadge(gameState, u));
+          const coverStatus: UnitCoverStatus =
+            !isTwoDriveHidden && gameState ? getUnitCoverStatus(gameState, u) : 'none';
+          return {
+            instanceId: u.instanceId,
+            defId: u.defId,
+            baseModels: u.baseModels,
+            liveModels: computeLiveModelCount(u),
+            meshCount: 1,
+            highGroundBadgeVisible: hasHg,
+            coverStatus,
+            coverBadgeVisible: coverStatus !== 'none',
+          };
+        })
       );
     } else {
       publishStandeeStats([]);

@@ -27,6 +27,7 @@ import {
   getHighGroundStructureAt,
   getLiveUnitCount,
   getSquadModelInfo,
+  getUnitCoverStatus,
   getUnitPrimaryFlank,
   getUnitSignatureOrExecSkillId,
   getUnitTiles,
@@ -307,6 +308,16 @@ export const MatchHUD: React.FC = () => {
   const selectedEffRange = selectedUnit ? getEffectiveAttackRange(gameState, selectedUnit) : null;
   const selectedOnActiveHg = selectedUnit ? shouldShowUnitHighGroundBadge(gameState, selectedUnit) : false;
   const selectedHgStruct = selectedUnit ? getHighGroundStructureAt(gameState, selectedUnit.x, selectedUnit.y) : null;
+  const selectedIsTwoDriveHidden = Boolean(
+    selectedUnit &&
+      selectedUnit.hiddenByTwoDrive &&
+      !selectedUnit.revealedByPaidHype &&
+      selectedUnit.owner !== viewerPlayer
+  );
+  const selectedCoverStatus =
+    selectedUnit && !selectedIsTwoDriveHidden
+      ? getUnitCoverStatus(gameState, selectedUnit)
+      : 'none';
   const selectedModelInfo = selectedUnit ? getSquadModelInfo(selectedUnit) : null;
   const selectedGoddessMarket = (() => {
     if (!selectedUnit || selectedUnit.unitClass !== 'Goddess') return null;
@@ -489,6 +500,35 @@ export const MatchHUD: React.FC = () => {
         {selectedHgStruct?.damageState === 'cracked'
           ? `HIGH GROUND · CRACKED ${selectedHgStruct.structureHp}/${selectedHgStruct.maxStructureHp} HP`
           : 'HIGH GROUND'}
+      </span>
+    ) : null;
+
+  const selectedCoverChip =
+    selectedUnit && selectedCoverStatus !== 'none' ? (
+      <span
+        className="passive-chip is-active"
+        data-testid="unit-cover-status-badge"
+        data-cover-status={selectedCoverStatus}
+        title={
+          selectedCoverStatus === 'hidden'
+            ? 'Hidden in cover (Forecast of War): concealed until an enemy moves adjacent (1 tile).'
+            : 'In Cover: defense & ranged evasion cover active from trees or rubble.'
+        }
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+      >
+        <img
+          src={assetUrl(
+            selectedCoverStatus === 'hidden'
+              ? 'assets/tiles/production/icons/hidden_cover_badge.webp'
+              : 'assets/tiles/production/icons/cover_shield_badge.webp'
+          )}
+          alt=""
+          aria-hidden="true"
+          width={14}
+          height={14}
+          style={{ width: 14, height: 14, objectFit: 'contain', flexShrink: 0 }}
+        />
+        <span>{selectedCoverStatus === 'hidden' ? 'Hidden (Cover)' : 'In Cover'}</span>
       </span>
     ) : null;
 
@@ -1450,6 +1490,7 @@ export const MatchHUD: React.FC = () => {
                     </span>
                   )}
                   {selectedHgChip}
+                  {selectedCoverChip}
                   {isUnitStunned(selectedUnit) && (
                     <span className="passive-chip is-warn" data-testid="unit-stunned-badge">STUNNED</span>
                   )}
@@ -1750,6 +1791,7 @@ export const MatchHUD: React.FC = () => {
                             </span>
                           )}
                           {selectedHgChip}
+                          {selectedCoverChip}
                           {selectedEffStats?.rageBaited && (
                             <span className="passive-chip is-warn">RAGE BAIT</span>
                           )}
@@ -2220,6 +2262,7 @@ export const MatchHUD: React.FC = () => {
                       </span>
                     )}
                     {selectedHgChip}
+                    {selectedCoverChip}
                     {selectedEffStats?.rageBaited && (
                       <span className="passive-chip is-warn">RAGE BAIT</span>
                     )}

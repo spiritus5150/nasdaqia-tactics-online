@@ -291,6 +291,37 @@ export function isUnitVisibleToPlayer(
   return false;
 }
 
+export type UnitCoverStatus = 'none' | 'cover' | 'hidden';
+
+/**
+ * Determines the diegetic cover/stealth status of a living unit on the board:
+ * - `'none'` if unit is absent/dead or occupies neither `grove` nor `rubble`
+ *   (including collapsed High-Ground rubble tiles via `getEffectiveTileType`).
+ * - `'cover'` during Open Market (`fogOfWarActive === false`) when occupying
+ *   `grove` or `rubble`.
+ * - During Forecast of War (`fogOfWarActive === true`) when occupying `grove`
+ *   or `rubble`: `'hidden'` while concealed from the opposing player
+ *   (`!isUnitVisibleToPlayer(state, opponent, unit)`), or `'cover'` once
+ *   spotted (e.g. an enemy moves adjacent at Manhattan distance <= 1, or a
+ *   canonical reveal effect / EP reveal zone pierces stealth).
+ */
+export function getUnitCoverStatus(
+  state: GameState | null | undefined,
+  unit: UnitInstance | null | undefined
+): UnitCoverStatus {
+  if (!state || !Array.isArray(state.tiles) || !state.rules || !unit || !isUnitActiveOnBoard(unit)) {
+    return 'none';
+  }
+  const inCover = getUnitTiles(unit).some((t) => {
+    const tile = getEffectiveTileType(state, t.x, t.y);
+    return tile === 'grove' || tile === 'rubble';
+  });
+  if (!inCover) return 'none';
+  if (!state.rules.fogOfWarActive) return 'cover';
+  const opponent: PlayerId = unit.owner === 'p1' ? 'p2' : 'p1';
+  return isUnitVisibleToPlayer(state, opponent, unit) ? 'cover' : 'hidden';
+}
+
 export function getVisibleEnemyIds(state: GameState, viewer: PlayerId): string[] {
   const allUnits = Object.values(state.units);
   if (!state.rules.fogOfWarActive) {

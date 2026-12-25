@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { getSquadModelInfo } from '../core/combat';
 import { assetUrl } from '../core/dataLoader';
+import { getUnitCoverStatus, type UnitCoverStatus } from '../core/fow';
 import { shouldShowUnitHighGroundBadge } from '../core/highGround';
 import { isUnitActiveOnBoard } from '../core/movement';
 import type {
@@ -98,6 +99,9 @@ interface UnitVisual {
   hitCollider: THREE.Mesh;
   badgeSprite: THREE.Sprite;
   hgBadgeSprite: THREE.Sprite;
+  coverBadgeSprite: THREE.Sprite;
+  coverBadgeMat: THREE.SpriteMaterial;
+  coverStatus: UnitCoverStatus;
   badgeH: number;
   badgeMat: THREE.SpriteMaterial;
   badgeTex: THREE.CanvasTexture;
@@ -250,6 +254,8 @@ export class StandeeManager {
   private readonly hiddenCutoutTex: THREE.CanvasTexture;
   private readonly starburstTex: THREE.CanvasTexture;
   private readonly hgBadgeTex: THREE.Texture | null;
+  private readonly hiddenCoverBadgeTex: THREE.Texture | null;
+  private readonly coverShieldBadgeTex: THREE.Texture | null;
   private readonly discShadowGeo = new THREE.PlaneGeometry(0.98, 0.98);
   private readonly sigShadowGeo = new THREE.PlaneGeometry(2.1, 2.1);
   private readonly bloomGeo = new THREE.PlaneGeometry(1.38, 1.38);
@@ -304,25 +310,26 @@ export class StandeeManager {
     this.twoDriveTex = this.makeTwoDriveTex();
     this.hiddenCutoutTex = this.makeHiddenSilhouetteTex();
     this.starburstTex = this.makeStarburstTex();
-    if (typeof document !== 'undefined' && typeof document.createElementNS === 'function') {
-      const tex = this.texLoader.load(
-        assetUrl('assets/tiles/production/icons/high_ground_badge.webp'),
-        (loaded) => {
-          if (this.disposed) {
-            loaded.dispose();
-            return;
-          }
-          loaded.needsUpdate = true;
-          this.onTextureReady?.(loaded);
+    const loadIconTex = (relPath: string): THREE.Texture | null => {
+      if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') {
+        return null;
+      }
+      const tex = this.texLoader.load(assetUrl(relPath), (loaded) => {
+        if (this.disposed) {
+          loaded.dispose();
+          return;
         }
-      );
+        loaded.needsUpdate = true;
+        this.onTextureReady?.(loaded);
+      });
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
-      this.hgBadgeTex = tex;
-    } else {
-      this.hgBadgeTex = null;
-    }
+      return tex;
+    };
+    this.hgBadgeTex = loadIconTex('assets/tiles/production/icons/high_ground_badge.webp');
+    this.hiddenCoverBadgeTex = loadIconTex('assets/tiles/production/icons/hidden_cover_badge.webp');
+    this.coverShieldBadgeTex = loadIconTex('assets/tiles/production/icons/cover_shield_badge.webp');
 
     this.group.add(this.fxGroup);
   }
@@ -443,6 +450,8 @@ export class StandeeManager {
     liveModels: number;
     meshCount: number;
     highGroundBadgeVisible: boolean;
+    coverStatus: UnitCoverStatus;
+    coverBadgeVisible: boolean;
   }> {
     const out: Array<{
       instanceId: string;
@@ -451,6 +460,8 @@ export class StandeeManager {
       liveModels: number;
       meshCount: number;
       highGroundBadgeVisible: boolean;
+      coverStatus: UnitCoverStatus;
+      coverBadgeVisible: boolean;
     }> = [];
     for (const v of this.visuals.values()) {
       out.push({
@@ -460,6 +471,8 @@ export class StandeeManager {
         liveModels: v.liveModels,
         meshCount: v.modelMeshes.length,
         highGroundBadgeVisible: v.hgBadgeSprite.visible,
+        coverStatus: v.coverStatus,
+        coverBadgeVisible: v.coverBadgeSprite.visible,
       });
     }
     return out;
@@ -475,6 +488,11 @@ export class StandeeManager {
     worldY: number;
     worldZ: number;
     modelRenderOrder: number;
+    highGroundBadgeVisible: boolean;
+    coverStatus: UnitCoverStatus;
+    coverBadgeVisible: boolean;
+    hpBadgeWorld: { x: number; y: number; z: number };
+    coverBadgeWorld: { x: number; y: number; z: number };
   }> {
     const out: Array<{
       instanceId: string;
@@ -486,6 +504,11 @@ export class StandeeManager {
       worldY: number;
       worldZ: number;
       modelRenderOrder: number;
+      highGroundBadgeVisible: boolean;
+      coverStatus: UnitCoverStatus;
+      coverBadgeVisible: boolean;
+      hpBadgeWorld: { x: number; y: number; z: number };
+      coverBadgeWorld: { x: number; y: number; z: number };
     }> = [];
     for (const v of this.visuals.values()) {
       out.push({
@@ -498,6 +521,19 @@ export class StandeeManager {
         worldY: v.root.position.y,
         worldZ: v.root.position.z,
         modelRenderOrder: v.modelMeshes[0]?.renderOrder ?? 0,
+        highGroundBadgeVisible: v.hgBadgeSprite.visible,
+        coverStatus: v.coverStatus,
+        coverBadgeVisible: v.coverBadgeSprite.visible,
+        hpBadgeWorld: {
+          x: v.root.position.x + v.badgeSprite.position.x,
+          y: v.root.position.y + v.badgeSprite.position.y,
+          z: v.root.position.z + v.badgeSprite.position.z,
+        },
+        coverBadgeWorld: {
+          x: v.root.position.x + v.coverBadgeSprite.position.x,
+          y: v.root.position.y + v.coverBadgeSprite.position.y,
+          z: v.root.position.z + v.coverBadgeSprite.position.z,
+        },
       });
     }
     return out;
@@ -640,6 +676,21 @@ export class StandeeManager {
       vis.hgBadgeSprite.visible = Boolean(
         shouldShowUnitHighGroundBadge(gameState, unit) && !isHiddenEnemy
       );
+      const coverStatus: UnitCoverStatus = isHiddenEnemy
+        ? 'none'
+        : getUnitCoverStatus(gameState, unit);
+      vis.coverStatus = coverStatus;
+      if (coverStatus === 'none') {
+        vis.coverBadgeSprite.visible = false;
+      } else {
+        const desiredCoverTex =
+          coverStatus === 'hidden' ? this.hiddenCoverBadgeTex : this.coverShieldBadgeTex;
+        if (vis.coverBadgeMat.map !== (desiredCoverTex ?? null)) {
+          vis.coverBadgeMat.map = desiredCoverTex ?? null;
+          vis.coverBadgeMat.needsUpdate = true;
+        }
+        vis.coverBadgeSprite.visible = true;
+      }
     }
 
     // Remove defeated / shadowbanned / fogged units (with KO pop if alive list lost them)
@@ -832,6 +883,22 @@ export class StandeeManager {
     hgBadgeSprite.visible = false;
     root.add(hgBadgeSprite);
 
+    const coverBadgeMat = new THREE.SpriteMaterial({
+      map: this.coverShieldBadgeTex ?? undefined,
+      transparent: true,
+      depthTest: false,
+    });
+    const coverBadgeSprite = new THREE.Sprite(coverBadgeMat);
+    coverBadgeSprite.scale.set(0.30, 0.30, 1);
+    coverBadgeSprite.position.set(
+      0,
+      badgeSprite.position.y + badgeH * 0.5 + 0.15 + 0.05,
+      badgeSprite.position.z
+    );
+    coverBadgeSprite.renderOrder = 38;
+    coverBadgeSprite.visible = false;
+    root.add(coverBadgeSprite);
+
     // Status: Frozen cyan icicles
     const frozenGroup = new THREE.Group();
     const iceMat = new THREE.MeshStandardMaterial({
@@ -919,6 +986,9 @@ export class StandeeManager {
       hitCollider,
       badgeSprite,
       hgBadgeSprite,
+      coverBadgeSprite,
+      coverBadgeMat,
+      coverStatus: 'none',
       badgeH,
       badgeMat,
       badgeTex,
@@ -1795,12 +1865,25 @@ export class StandeeManager {
       vis.badgeSprite.position.z = cosYaw * badgeOffset;
       vis.badgeSprite.renderOrder = depthOrder;
 
-      // Offset High-Ground badge along camera screen-up vector so it never overlaps the HP bar
-      const hgGap = vis.badgeH * 0.5 + 0.15 + 0.05;
-      vis.hgBadgeSprite.position.x = vis.badgeSprite.position.x - sinYaw * cosPitch * hgGap;
-      vis.hgBadgeSprite.position.y = vis.badgeSprite.position.y + sinPitch * hgGap;
-      vis.hgBadgeSprite.position.z = vis.badgeSprite.position.z - cosYaw * cosPitch * hgGap;
+      // Offset High-Ground & Cover/Hidden badges along camera screen-up vector so they never overlap the HP bar
+      const badgeGap = vis.badgeH * 0.5 + 0.15 + 0.05;
+      const upBaseX = vis.badgeSprite.position.x - sinYaw * cosPitch * badgeGap;
+      const upBaseY = vis.badgeSprite.position.y + sinPitch * badgeGap;
+      const upBaseZ = vis.badgeSprite.position.z - cosYaw * cosPitch * badgeGap;
+      const bothTopBadges = vis.hgBadgeSprite.visible && vis.coverBadgeSprite.visible;
+      const sideSplit = bothTopBadges ? 0.17 : 0;
+      vis.hgBadgeSprite.position.set(
+        upBaseX - cosYaw * sideSplit,
+        upBaseY,
+        upBaseZ + sinYaw * sideSplit
+      );
       vis.hgBadgeSprite.renderOrder = depthOrder + 1;
+      vis.coverBadgeSprite.position.set(
+        upBaseX + cosYaw * sideSplit,
+        upBaseY,
+        upBaseZ - sinYaw * sideSplit
+      );
+      vis.coverBadgeSprite.renderOrder = depthOrder + 1;
 
       // Rotate status sprite offsets with cameraYaw so orbiting keeps them aligned on the standee
       const lockSide = is2x2 ? 0.72 : 0.36;
@@ -2252,6 +2335,8 @@ export class StandeeManager {
     this.hiddenCutoutTex.dispose();
     this.starburstTex.dispose();
     this.hgBadgeTex?.dispose();
+    this.hiddenCoverBadgeTex?.dispose();
+    this.coverShieldBadgeTex?.dispose();
     this.discShadowGeo.dispose();
     this.sigShadowGeo.dispose();
     this.bloomGeo.dispose();
