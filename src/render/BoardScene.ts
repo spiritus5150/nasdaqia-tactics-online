@@ -779,6 +779,7 @@ export class BoardScene {
             };
           });
         },
+        getPropGroundTelemetry: () => this.terrainBuilder.getPropGroundTelemetry(),
       };
     }
 

@@ -36,6 +36,7 @@ import {
   drawReachablePerimeterToContext,
   resolveMovementHighlightColor,
 } from './movementHighlight';
+import { ProceduralPropFactory, hasProceduralProp3D } from './ProceduralProps3D';
 import {
   RENDER_TEAM_COLORS,
   STANDEE_BASE_COLORS,
@@ -593,17 +594,22 @@ export class TerrainBuilder {
   private highGroundPickMeshes: THREE.Object3D[] = [];
   private hgWallTexCache = new Map<string, THREE.CanvasTexture>();
   private uprightTileVisuals: Array<{
+    gridX?: number;
     gridY: number;
     worldX: number;
     worldZ: number;
+    assetId?: string;
+    role?: string;
+    isStationary3d?: boolean;
     isoPivot: THREE.Group;
-    isoMesh: THREE.Mesh;
+    isoMesh: THREE.Object3D;
     topMesh: THREE.Mesh;
     shadowMesh?: THREE.Mesh;
     topMat: THREE.MeshBasicMaterial;
     topTexPath: string;
     topTexBound: boolean;
   }> = [];
+  private propFactory: ProceduralPropFactory | null = null;
   private northPoleBridge3dMeshes: THREE.Object3D[] = [];
   private npContactShadowTex: THREE.CanvasTexture | null = null;
   private reachableOverlayMats: THREE.MeshBasicMaterial[] = [];
@@ -782,6 +788,100 @@ export class TerrainBuilder {
         roofY: active ? HIGH_GROUND_HEIGHT : 0.012,
       };
     });
+  }
+
+  public getPropGroundTelemetry(): {
+    stationaryProps: Array<{
+      x: number;
+      y: number;
+      worldX: number;
+      worldZ: number;
+      assetId: string;
+      role: string;
+      posY: number;
+      rotX: number;
+      rotY: number;
+      rotZ: number;
+      renderOrder: number;
+      visible: boolean;
+      hasShadow: boolean;
+    }>;
+    billboardProps: Array<{
+      x: number;
+      y: number;
+      worldX: number;
+      worldZ: number;
+      assetId: string;
+      posY: number;
+      renderOrder: number;
+      visible: boolean;
+      hasShadow: boolean;
+    }>;
+  } {
+    const stationaryProps: Array<{
+      x: number;
+      y: number;
+      worldX: number;
+      worldZ: number;
+      assetId: string;
+      role: string;
+      posY: number;
+      rotX: number;
+      rotY: number;
+      rotZ: number;
+      renderOrder: number;
+      visible: boolean;
+      hasShadow: boolean;
+    }> = [];
+    const billboardProps: Array<{
+      x: number;
+      y: number;
+      worldX: number;
+      worldZ: number;
+      assetId: string;
+      posY: number;
+      renderOrder: number;
+      visible: boolean;
+      hasShadow: boolean;
+    }> = [];
+
+    for (const u of this.uprightTileVisuals) {
+      let order = u.isoMesh.renderOrder;
+      if (u.isStationary3d) {
+        u.isoPivot.traverse((o) => {
+          if (o instanceof THREE.Mesh) order = o.renderOrder;
+        });
+        stationaryProps.push({
+          x: u.gridX ?? 0,
+          y: u.gridY,
+          worldX: u.worldX,
+          worldZ: u.worldZ,
+          assetId: u.assetId ?? '',
+          role: u.role ?? '',
+          posY: u.isoPivot.position.y,
+          rotX: u.isoPivot.rotation.x,
+          rotY: u.isoPivot.rotation.y,
+          rotZ: u.isoPivot.rotation.z,
+          renderOrder: order,
+          visible: u.isoPivot.visible,
+          hasShadow: Boolean(u.shadowMesh),
+        });
+      } else {
+        billboardProps.push({
+          x: u.gridX ?? 0,
+          y: u.gridY,
+          worldX: u.worldX,
+          worldZ: u.worldZ,
+          assetId: u.assetId ?? u.topTexPath,
+          posY: u.isoPivot.position.y,
+          renderOrder: order,
+          visible: u.isoPivot.visible,
+          hasShadow: Boolean(u.shadowMesh),
+        });
+      }
+    }
+
+    return { stationaryProps, billboardProps };
   }
 
   public getTileElevation(x: number, y: number): number {
@@ -1863,7 +1963,7 @@ export class TerrainBuilder {
       const shadowMat = new THREE.MeshBasicMaterial({
         map: this.getNpContactShadowTex(),
         transparent: true,
-        opacity: isNight ? 0.3 : 0.22,
+        opacity: isNight ? 0.34 : 0.26,
         depthWrite: false,
       });
       this.sharedResources.push(isoGeo, isoMat, topGeo, topMat, shadowGeo, shadowMat);
@@ -1871,15 +1971,15 @@ export class TerrainBuilder {
       for (const p of groves) {
         const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
         const isoPivot = new THREE.Group();
-        isoPivot.position.set(wx, 0.012, wz);
+        isoPivot.position.set(wx, 0.0, wz);
         const isoMesh = new THREE.Mesh(isoGeo, isoMat);
         isoMesh.renderOrder = computeEntityRenderOrder(wx, wz, this.lastCameraYaw, 0);
         isoPivot.add(isoMesh);
         this.terrainGroup.add(isoPivot);
 
         const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-        shadowMesh.position.set(wx, 0.002, wz);
-        shadowMesh.renderOrder = 1;
+        shadowMesh.position.set(wx, 0.004, wz);
+        shadowMesh.renderOrder = 2;
         this.terrainGroup.add(shadowMesh);
 
         const topMesh = new THREE.Mesh(topGeo, topMat);
@@ -2121,7 +2221,7 @@ export class TerrainBuilder {
       const shadowMat = new THREE.MeshBasicMaterial({
         map: this.getNpContactShadowTex(),
         transparent: true,
-        opacity: isNight ? 0.3 : 0.22,
+        opacity: isNight ? 0.34 : 0.26,
         depthWrite: false,
       });
       this.sharedResources.push(isoGeo, isoMat, topGeo, topMat, shadowGeo, shadowMat);
@@ -2129,15 +2229,15 @@ export class TerrainBuilder {
       for (const p of rubbles) {
         const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
         const isoPivot = new THREE.Group();
-        isoPivot.position.set(wx, 0.012, wz);
+        isoPivot.position.set(wx, 0.0, wz);
         const isoMesh = new THREE.Mesh(isoGeo, isoMat);
         isoMesh.renderOrder = computeEntityRenderOrder(wx, wz, this.lastCameraYaw, 0);
         isoPivot.add(isoMesh);
         this.terrainGroup.add(isoPivot);
 
         const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-        shadowMesh.position.set(wx, 0.002, wz);
-        shadowMesh.renderOrder = 1;
+        shadowMesh.position.set(wx, 0.004, wz);
+        shadowMesh.renderOrder = 2;
         this.terrainGroup.add(shadowMesh);
 
         const topMesh = new THREE.Mesh(topGeo, topMat);
@@ -3101,6 +3201,9 @@ export class TerrainBuilder {
     entries: Array<{ x: number; y: number; assetId: string }>,
     isNight: boolean
   ): void {
+    if (!this.propFactory) {
+      this.propFactory = new ProceduralPropFactory();
+    }
     const grouped = new Map<string, Array<{ x: number; y: number }>>();
     for (const e of entries) {
       let arr = grouped.get(e.assetId);
@@ -3121,7 +3224,77 @@ export class TerrainBuilder {
       const resolved = resolveCustomTileAsset(assetId);
       if (!resolved) continue;
       const { dir, spec: meta } = resolved;
+      const use3d = hasProceduralProp3D(assetId);
       const spec = meta.iso;
+      const topTexPath = `assets/tiles/${dir}/topdown/${assetId}.webp`;
+
+      const topMat = new THREE.MeshBasicMaterial({
+        color: tint,
+        transparent: true,
+        alphaTest: 0.06,
+      });
+
+      const sr = use3d
+        ? this.propFactory.getShadowRadii(assetId)
+        : { rx: spec.shadowRx, rz: spec.shadowRz };
+      const shadowGeo = new THREE.PlaneGeometry(sr.rx * 2, sr.rz * 2);
+      shadowGeo.rotateX(-Math.PI / 2);
+      const shadowMat = new THREE.MeshBasicMaterial({
+        map: this.getNpContactShadowTex(),
+        transparent: true,
+        opacity: isNight ? 0.36 : 0.28,
+        depthWrite: false,
+      });
+      this.sharedResources.push(topMat, shadowGeo, shadowMat);
+
+      if (use3d) {
+        for (const p of coords) {
+          const propGroup = this.propFactory.build(assetId, isNight);
+          if (!propGroup) continue;
+          const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
+          const isoPivot = new THREE.Group();
+          isoPivot.position.set(wx, 0.0, wz);
+          isoPivot.rotation.set(0, 0, 0);
+          const order = computeEntityRenderOrder(wx, wz, this.lastCameraYaw, 0);
+          propGroup.traverse((o) => {
+            if (o instanceof THREE.Mesh) {
+              o.renderOrder = order;
+            }
+          });
+          isoPivot.add(propGroup);
+          this.terrainGroup.add(isoPivot);
+
+          const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+          shadowMesh.position.set(wx, 0.004, wz);
+          shadowMesh.renderOrder = 2;
+          this.terrainGroup.add(shadowMesh);
+
+          const topMesh = new THREE.Mesh(topGeo, topMat);
+          topMesh.position.set(wx, 0.003, wz);
+          topMesh.renderOrder = 2;
+          topMesh.visible = false;
+          this.terrainGroup.add(topMesh);
+
+          this.uprightTileVisuals.push({
+            gridX: p.x,
+            gridY: p.y,
+            worldX: wx,
+            worldZ: wz,
+            assetId,
+            role: meta.role,
+            isStationary3d: true,
+            isoPivot,
+            isoMesh: propGroup,
+            topMesh,
+            shadowMesh,
+            topMat,
+            topTexPath,
+            topTexBound: false,
+          });
+        }
+        continue;
+      }
+
       const effSize = spec.targetWidthTiles / spec.opaqueWFrac;
       const isoGeo = new THREE.PlaneGeometry(effSize, effSize);
       isoGeo.translate((0.5 - spec.cx / 512) * effSize, (spec.bottomYFrac - 0.5) * effSize, 0);
@@ -3134,36 +3307,20 @@ export class TerrainBuilder {
         depthWrite: true,
         side: THREE.DoubleSide,
       });
+      this.sharedResources.push(isoGeo, isoMat);
 
-      const topMat = new THREE.MeshBasicMaterial({
-        color: tint,
-        transparent: true,
-        alphaTest: 0.06,
-      });
-
-      const shadowGeo = new THREE.PlaneGeometry(spec.shadowRx * 2, spec.shadowRz * 2);
-      shadowGeo.rotateX(-Math.PI / 2);
-      const shadowMat = new THREE.MeshBasicMaterial({
-        map: this.getNpContactShadowTex(),
-        transparent: true,
-        opacity: isNight ? 0.3 : 0.22,
-        depthWrite: false,
-      });
-      this.sharedResources.push(isoGeo, isoMat, topMat, shadowGeo, shadowMat);
-
-      const topTexPath = `assets/tiles/${dir}/topdown/${assetId}.webp`;
       for (const p of coords) {
         const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
         const isoPivot = new THREE.Group();
-        isoPivot.position.set(wx, 0.012, wz);
+        isoPivot.position.set(wx, 0.0, wz);
         const isoMesh = new THREE.Mesh(isoGeo, isoMat);
         isoMesh.renderOrder = computeEntityRenderOrder(wx, wz, this.lastCameraYaw, 0);
         isoPivot.add(isoMesh);
         this.terrainGroup.add(isoPivot);
 
         const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-        shadowMesh.position.set(wx, 0.002, wz);
-        shadowMesh.renderOrder = 1;
+        shadowMesh.position.set(wx, 0.004, wz);
+        shadowMesh.renderOrder = 2;
         this.terrainGroup.add(shadowMesh);
 
         const topMesh = new THREE.Mesh(topGeo, topMat);
@@ -3173,9 +3330,13 @@ export class TerrainBuilder {
         this.terrainGroup.add(topMesh);
 
         this.uprightTileVisuals.push({
+          gridX: p.x,
           gridY: p.y,
           worldX: wx,
           worldZ: wz,
+          assetId,
+          role: meta.role,
+          isStationary3d: false,
           isoPivot,
           isoMesh,
           topMesh,
@@ -3664,7 +3825,7 @@ export class TerrainBuilder {
       }
     }
 
-    // Upright terrain props (pines, gift crates, trees) stay camera-facing billboards
+    // Upright terrain props: stationary 3D models stay board-locked; clean billboards face camera
     for (const u of this.uprightTileVisuals) {
       u.isoPivot.visible = !useTopDown;
       u.topMesh.visible = useTopDown;
@@ -3672,12 +3833,22 @@ export class TerrainBuilder {
         u.shadowMesh.visible = !useTopDown;
       }
       const order = computeEntityRenderOrder(u.worldX, u.worldZ, cameraYaw, 0);
-      u.isoMesh.renderOrder = order;
-      if (!useTopDown) {
-        u.isoPivot.rotation.order = 'YXZ';
-        u.isoPivot.rotation.y = cameraYaw;
-        u.isoPivot.rotation.x = tiltX;
-      } else if (!u.topTexBound) {
+      if (u.isStationary3d) {
+        u.isoPivot.rotation.set(0, 0, 0);
+        u.isoPivot.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.renderOrder = order;
+          }
+        });
+      } else {
+        u.isoMesh.renderOrder = order;
+        if (!useTopDown) {
+          u.isoPivot.rotation.order = 'YXZ';
+          u.isoPivot.rotation.y = cameraYaw;
+          u.isoPivot.rotation.x = tiltX;
+        }
+      }
+      if (useTopDown && !u.topTexBound) {
         u.topTexBound = true;
         if (!u.topMat.map) {
           u.topMat.map = this.loadBlenderTileTexture(u.topTexPath);
@@ -4672,6 +4843,8 @@ export class TerrainBuilder {
     this.highGroundVisuals = [];
     this.highGroundPickMeshes = [];
     this.uprightTileVisuals = [];
+    this.propFactory?.dispose();
+    this.propFactory = null;
     this.northPoleBridge3dMeshes = [];
     this.npContactShadowTex = null;
 

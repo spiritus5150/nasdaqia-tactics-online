@@ -17,6 +17,7 @@ import { assetUrl } from '../core/dataLoader';
 import { normalizeMapId } from '../core/seasonal';
 import { computeEntityRenderOrder } from './depthSort';
 import { HOLIDAY_V11_HERO_IDS } from './holidayV11Assets';
+import { ProceduralPropFactory, hasProceduralProp3D } from './ProceduralProps3D';
 
 type Disposable = { dispose: () => void };
 
@@ -251,8 +252,9 @@ interface BlenderPropVisual {
   assetId: BlenderPerimeterAssetId;
   worldX: number;
   worldZ: number;
+  isStationary3d?: boolean;
   isoPivot: THREE.Group;
-  isoMesh: THREE.Mesh;
+  isoMesh: THREE.Object3D;
   haloMesh?: THREE.Mesh;
   topMesh: THREE.Mesh;
   topMat: THREE.MeshBasicMaterial;
@@ -358,6 +360,7 @@ export class PropsBuilder {
   private resources: Disposable[] = [];
   private fxOnlyObjects: THREE.Object3D[] = [];
   private blenderProps: BlenderPropVisual[] = [];
+  private propFactory = new ProceduralPropFactory();
   private movers: TrackMover[] = [];
   private shuttles: LinearShuttle[] = [];
   private sways: SwayItem[] = [];
@@ -768,8 +771,76 @@ export class PropsBuilder {
     southCapY?: number;
     topSize?: number;
   }): void {
-    const spec = BLENDER_PERIMETER_SPECS[opts.assetId];
     const yBase = opts.yBase ?? -0.075;
+    // Board-stationary 3D model for diamond-padded master_v3 & holiday_v1_1 hero props
+    if (hasProceduralProp3D(opts.assetId)) {
+      const prop3d = this.propFactory.build(opts.assetId, opts.isNight);
+      if (prop3d) {
+        const sr = this.propFactory.getShadowRadii(opts.assetId);
+        let scale3d = opts.size * 0.62;
+        if (opts.southCapY !== undefined) {
+          const maxH = Math.max(0.45, opts.southCapY - yBase);
+          scale3d = Math.min(scale3d, maxH);
+        }
+        prop3d.scale.setScalar(scale3d);
+
+        this.addContactShadow(
+          opts.x,
+          yBase,
+          opts.z,
+          sr.rx * scale3d * 1.15,
+          sr.rz * scale3d * 1.15,
+          opts.isNight ? 0.44 : 0.32
+        );
+
+        const drawOrder = Math.min(13, Math.max(2, Math.round(7 + opts.z * 0.25)));
+        prop3d.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.renderOrder = drawOrder;
+          }
+        });
+
+        const isoPivot = new THREE.Group();
+        isoPivot.position.set(opts.x, yBase, opts.z);
+        isoPivot.rotation.set(0, opts.flipX ? Math.PI : 0, 0);
+        isoPivot.add(prop3d);
+        this.group.add(isoPivot);
+
+        const topSize = opts.topSize ?? Math.min(opts.size * 0.62, 2.4);
+        const topGeo = this.track(new THREE.PlaneGeometry(topSize, topSize));
+        topGeo.rotateX(-Math.PI / 2);
+        const topTint = opts.isNight ? opts.nightTint ?? '#5f7596' : opts.dayTint ?? '#ffffff';
+        const topMat = this.track(
+          new THREE.MeshBasicMaterial({
+            color: topTint,
+            transparent: true,
+            alphaTest: 0.14,
+            depthWrite: true,
+          })
+        );
+        const topMesh = new THREE.Mesh(topGeo, topMat);
+        topMesh.position.set(opts.x, yBase + 0.028, opts.z);
+        topMesh.rotation.y = opts.topRotY ?? (opts.flipX ? Math.PI : 0);
+        topMesh.renderOrder = drawOrder;
+        topMesh.visible = false;
+        this.group.add(topMesh);
+
+        this.blenderProps.push({
+          assetId: opts.assetId,
+          worldX: opts.x,
+          worldZ: opts.z,
+          isStationary3d: true,
+          isoPivot,
+          isoMesh: prop3d,
+          topMesh,
+          topMat,
+          topTexBound: false,
+        });
+        return;
+      }
+    }
+
+    const spec = BLENDER_PERIMETER_SPECS[opts.assetId];
     let effSize = opts.size;
 
     // Enforce South-rim height guardrail (worst-case eye_level pitch=1.02 -> sin(1.02) ≈ 0.855)
@@ -817,7 +888,7 @@ export class PropsBuilder {
     isoMesh.renderOrder = drawOrder;
 
     const isoPivot = new THREE.Group();
-    isoPivot.position.set(opts.x, yBase + 0.014, opts.z);
+    isoPivot.position.set(opts.x, yBase + 0.002, opts.z);
     isoPivot.add(isoMesh);
 
     // Subtle Night-mode bloom accent glow (lamp head / ticker screen / star topper; hidden in lowFx)
@@ -868,6 +939,7 @@ export class PropsBuilder {
       assetId: opts.assetId,
       worldX: opts.x,
       worldZ: opts.z,
+      isStationary3d: false,
       isoPivot,
       isoMesh,
       haloMesh,
@@ -886,16 +958,23 @@ export class PropsBuilder {
       bp.isoPivot.visible = !useTopDown;
       bp.topMesh.visible = useTopDown;
       const dynOrder = computeEntityRenderOrder(bp.worldX, bp.worldZ, cameraYaw, -1);
-      bp.isoMesh.renderOrder = dynOrder;
-      if (bp.haloMesh) {
-        bp.haloMesh.renderOrder = dynOrder + 1;
+      if (bp.isStationary3d) {
+        bp.isoPivot.traverse((o) => {
+          if (o instanceof THREE.Mesh) o.renderOrder = dynOrder;
+        });
+      } else {
+        bp.isoMesh.renderOrder = dynOrder;
+        if (bp.haloMesh) {
+          bp.haloMesh.renderOrder = dynOrder + 1;
+        }
+        if (!useTopDown) {
+          bp.isoPivot.rotation.order = 'YXZ';
+          bp.isoPivot.rotation.y = cameraYaw;
+          bp.isoPivot.rotation.x = tiltX;
+        }
       }
       bp.topMesh.renderOrder = dynOrder;
-      if (!useTopDown) {
-        bp.isoPivot.rotation.order = 'YXZ';
-        bp.isoPivot.rotation.y = cameraYaw;
-        bp.isoPivot.rotation.x = tiltX;
-      } else if (!bp.topTexBound) {
+      if (useTopDown && !bp.topTexBound) {
         bp.topTexBound = true;
         bp.topMat.map = this.loadPerimeterTex('topdown', bp.assetId);
         bp.topMat.needsUpdate = true;
@@ -3462,6 +3541,7 @@ export class PropsBuilder {
   public dispose(): void {
     this.disposed = true;
     this.clear();
+    this.propFactory.dispose();
     for (const tex of this.perimeterTexCache.values()) {
       tex.dispose();
     }
