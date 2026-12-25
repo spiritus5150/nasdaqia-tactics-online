@@ -9,10 +9,12 @@ import { useDialogA11y } from './useDialogA11y';
 
 const SHORTCUTS: ReadonlyArray<{ keys: string[]; desc: string }> = [
   { keys: ['1', '2', '3'], desc: 'Switch camera: Top-Down / 2.5D Orbit / Eye-Level' },
+  { keys: ['Q', 'E'], desc: 'Rotate 2.5D camera smoothly (Right/Mid/Shift-drag or 2-finger twist)' },
+  { keys: ['R'], desc: 'Reset 2.5D camera rotation back to 0° North' },
   { keys: ['L'], desc: 'Toggle Right Intel Rail Legend tab / drawer' },
   { keys: ['G'], desc: 'Select active Goddess / open Goddess drawer' },
   { keys: ['Tab'], desc: 'Cycle to next unacted ready unit' },
-  { keys: ['Space', 'E'], desc: 'End Turn (when not inside a modal/input)' },
+  { keys: ['Space'], desc: 'End Turn (when not inside a modal/input)' },
   { keys: ['U'], desc: 'Undo last Move (if unlocked)' },
   { keys: ['M'], desc: 'Mute / Unmute all audio' },
   { keys: ['Esc'], desc: 'Deselect unit, cancel skill target, or close overlay' },

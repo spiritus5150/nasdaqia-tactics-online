@@ -740,6 +740,48 @@ export class BoardScene {
 
     this.applyState(initialState, true);
 
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __NASDAQIA_CAMERA__?: unknown }).__NASDAQIA_CAMERA__ = {
+        getYawDeg: () => this.getCameraYawDegrees(),
+        setYawDeg: (deg: number, immediate = true) => this.setCameraYawDegrees(deg, immediate),
+        resetYaw: () => this.resetCameraYaw(),
+        getPreset: () => this.cameraController.getPreset(),
+        projectTileToClient: (x: number, y: number) => this.projectTileToClient(x, y),
+        getHighGroundTelemetry: () => {
+          const cols = this.state.map?.def.cols ?? this.state.gameState?.cols ?? 12;
+          const rows = this.state.map?.def.rows ?? this.state.gameState?.rows ?? 14;
+          const rect = this.container.getBoundingClientRect();
+          const hg = this.terrainBuilder.getHighGroundTelemetry().map((entry) => {
+            const roofPt = this.cameraController.projectWorldToScreen(
+              new THREE.Vector3(entry.worldX, entry.roofY, entry.worldZ)
+            );
+            const basePt = this.cameraController.projectWorldToScreen(
+              new THREE.Vector3(entry.worldX, 0, entry.worldZ)
+            );
+            return {
+              ...entry,
+              roofClient: roofPt ? { x: rect.left + roofPt.x, y: rect.top + roofPt.y } : null,
+              baseClient: basePt ? { x: rect.left + basePt.x, y: rect.top + basePt.y } : null,
+            };
+          });
+          const standeeStats = this.standeeManager.getStandeeStats();
+          return { cols, rows, yawDeg: this.getCameraYawDegrees(), structures: hg, standeeCount: standeeStats.length };
+        },
+        getUnitTelemetry: () => {
+          const rect = this.container.getBoundingClientRect();
+          return this.standeeManager.getUnitTelemetry().map((u) => {
+            const pt = this.cameraController.projectWorldToScreen(
+              new THREE.Vector3(u.worldX, u.worldY, u.worldZ)
+            );
+            return {
+              ...u,
+              clientPos: pt ? { x: rect.left + pt.x, y: rect.top + pt.y } : null,
+            };
+          });
+        },
+      };
+    }
+
     this.resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
@@ -840,6 +882,8 @@ export class BoardScene {
       previewPath: next.previewPath,
       pendingDeployUnit: next.pendingDeployUnit,
       viewerPlayer: next.viewerPlayer,
+      activeFaction: next.activeFaction ?? null,
+      activeOwner: next.activeOwner ?? null,
     });
 
     this.standeeManager.setSpriteIndex(next.spriteIndex);
@@ -1064,7 +1108,16 @@ export class BoardScene {
       }
     }
 
-    // 2. Fallback to terrain grid plane
+    // 2. Check board-stationary 3D high-ground blocks so roof/wall clicks hit exact tile at any yaw
+    const hgHits = ray.intersectObjects(this.terrainBuilder.getHighGroundPickMeshes(), false);
+    if (hgHits.length > 0) {
+      const tp = hgHits[0].object.userData?.tilePos as GridPos | undefined;
+      if (tp && tp.x >= 0 && tp.y >= 0 && tp.x < cols && tp.y < rows) {
+        return { unitId: null, pos: { x: tp.x, y: tp.y } };
+      }
+    }
+
+    // 3. Fallback to terrain grid plane (exact 3D inverse projection at any camera yaw)
     const planeHits = ray.intersectObjects(this.terrainBuilder.getPickMeshes(), false);
     if (planeHits.length > 0) {
       const pt = planeHits[0].point;
@@ -1106,6 +1159,26 @@ export class BoardScene {
     this.cameraController.resetCamera();
   }
 
+  public getCameraYawDegrees(): number {
+    return this.cameraController.getYawDegrees();
+  }
+
+  public setCameraYawDegrees(deg: number, immediate = false): void {
+    this.cameraController.setYawDegrees(deg, immediate);
+  }
+
+  public resetCameraYaw(): void {
+    this.cameraController.resetYaw(0);
+  }
+
+  public setCameraRotateInput(dir: -1 | 0 | 1): void {
+    this.cameraController.setKeyRotateDir(dir);
+  }
+
+  public setOnCameraYawChange(cb: ((deg: number) => void) | undefined): void {
+    this.cameraController.setOnYawChange(cb);
+  }
+
   public focusTile(x: number, y: number): void {
     this.cameraController.focusTile(x, y);
   }
@@ -1135,6 +1208,17 @@ export class BoardScene {
     return this.cameraController.projectWorldToScreen(this.tempProjVec.set(wx, wy, wz));
   }
 
+  public projectTileToClient(x: number, y: number): ScreenPoint | null {
+    const cols = this.state.map?.def.cols ?? this.state.gameState?.cols ?? 12;
+    const rows = this.state.map?.def.rows ?? this.state.gameState?.rows ?? 14;
+    const { wx, wz } = tileToWorld(x, y, cols, rows);
+    const wy = this.terrainBuilder.getTileElevation(x, y);
+    const local = this.cameraController.projectWorldToScreen(this.tempProjVec.set(wx, wy, wz));
+    if (!local) return null;
+    const rect = this.container.getBoundingClientRect();
+    return { x: rect.left + local.x, y: rect.top + local.y };
+  }
+
   private loop = (now: number): void => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.loop);
@@ -1147,9 +1231,11 @@ export class BoardScene {
     const yaw = this.cameraController.getYaw();
     const pitch = this.cameraController.getPitch();
 
-    this.bgMat.uniforms.uParallaxX.value = yaw;
-    this.horizonMat.uniforms.uParallaxX.value = yaw;
-    // Smoothly fade in the Eye-Level horizon parallax wall above Row 0 as pitch tilts low
+    const wrappedParallax = Math.sin(yaw);
+    this.bgMat.uniforms.uParallaxX.value = wrappedParallax;
+    this.horizonMat.uniforms.uParallaxX.value = wrappedParallax;
+    // Keep Eye-Level horizon wall behind the far side of the board across all 360° yaw
+    this.horizonGroup.rotation.y = yaw;
     const horizonAlpha = THREE.MathUtils.smoothstep(pitch, 0.58, 0.96);
     this.horizonMat.uniforms.uOpacity.value = horizonAlpha;
     if (this.horizonMesh) {
@@ -1204,6 +1290,9 @@ export class BoardScene {
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
     this.canvas.removeEventListener('webglcontextlost', this.contextLostHandler);
+    if (typeof window !== 'undefined') {
+      delete (window as unknown as { __NASDAQIA_CAMERA__?: unknown }).__NASDAQIA_CAMERA__;
+    }
 
     this.postProcessor?.dispose();
     this.postProcessor = null;

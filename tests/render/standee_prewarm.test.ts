@@ -20,6 +20,8 @@ function makeStubCanvas(): HTMLCanvasElement {
     moveTo: vi.fn(),
     lineTo: vi.fn(),
     roundRect: vi.fn(),
+    rect: vi.fn(),
+    clip: vi.fn(),
     fill: vi.fn(),
     stroke: vi.fn(),
     fillText: vi.fn(),
@@ -519,7 +521,7 @@ describe('StandeeManager eager prewarm & Forecast of War zero-placeholder reveal
     });
 
     const canvasesAfterFirstHover = canvasCreateCount;
-    expect(canvasesAfterFirstHover).toBe(1);
+    expect(canvasesAfterFirstHover).toBe(2);
 
     // Move mouse across 15 different tiles: must create ZERO additional canvas textures!
     for (let i = 0; i < 15; i++) {

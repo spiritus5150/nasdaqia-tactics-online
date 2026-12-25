@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { assetUrl } from '../core/dataLoader';
 import { normalizeMapId } from '../core/seasonal';
+import { computeEntityRenderOrder } from './depthSort';
 import { HOLIDAY_V11_HERO_IDS } from './holidayV11Assets';
 
 type Disposable = { dispose: () => void };
@@ -248,7 +249,11 @@ const BLENDER_PERIMETER_SPECS: Readonly<Record<BlenderPerimeterAssetId, BlenderP
 
 interface BlenderPropVisual {
   assetId: BlenderPerimeterAssetId;
+  worldX: number;
+  worldZ: number;
   isoPivot: THREE.Group;
+  isoMesh: THREE.Mesh;
+  haloMesh?: THREE.Mesh;
   topMesh: THREE.Mesh;
   topMat: THREE.MeshBasicMaterial;
   topTexBound: boolean;
@@ -812,12 +817,11 @@ export class PropsBuilder {
     isoMesh.renderOrder = drawOrder;
 
     const isoPivot = new THREE.Group();
-    // Offset pivot slightly forward along +Z so anchorY footprint center projects right onto (x, yBase, z)
-    const zFrontShift = (spec.bottomY - spec.anchorY) * effSize * 0.42;
-    isoPivot.position.set(opts.x, yBase + 0.014, opts.z + zFrontShift);
+    isoPivot.position.set(opts.x, yBase + 0.014, opts.z);
     isoPivot.add(isoMesh);
 
     // Subtle Night-mode bloom accent glow (lamp head / ticker screen / star topper; hidden in lowFx)
+    let haloMesh: THREE.Mesh | undefined;
     if (opts.isNight && spec.nightGlow) {
       const ng = spec.nightGlow;
       const haloGeo = this.track(new THREE.PlaneGeometry(effSize * ng.radius * 2, effSize * ng.radius * 2));
@@ -834,6 +838,7 @@ export class PropsBuilder {
       const localY = (spec.bottomY - ng.ny) * effSize;
       halo.position.set(localX, localY, 0.03);
       halo.renderOrder = drawOrder + 1;
+      haloMesh = halo;
       this.addFxOnly(halo);
       isoPivot.add(halo);
     }
@@ -861,7 +866,11 @@ export class PropsBuilder {
 
     this.blenderProps.push({
       assetId: opts.assetId,
+      worldX: opts.x,
+      worldZ: opts.z,
       isoPivot,
+      isoMesh,
+      haloMesh,
       topMesh,
       topMat,
       topTexBound: false,
@@ -876,6 +885,12 @@ export class PropsBuilder {
     for (const bp of this.blenderProps) {
       bp.isoPivot.visible = !useTopDown;
       bp.topMesh.visible = useTopDown;
+      const dynOrder = computeEntityRenderOrder(bp.worldX, bp.worldZ, cameraYaw, -1);
+      bp.isoMesh.renderOrder = dynOrder;
+      if (bp.haloMesh) {
+        bp.haloMesh.renderOrder = dynOrder + 1;
+      }
+      bp.topMesh.renderOrder = dynOrder;
       if (!useTopDown) {
         bp.isoPivot.rotation.order = 'YXZ';
         bp.isoPivot.rotation.y = cameraYaw;

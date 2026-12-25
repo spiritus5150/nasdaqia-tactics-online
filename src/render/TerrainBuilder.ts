@@ -14,6 +14,7 @@ import { getHighGroundThemeForMap, highGroundKey } from '../core/highGround';
 import { getUnitPrimaryFlank, hasAlphaInMatch, isUnitActiveOnBoard } from '../core/movement';
 import { normalizeMapId } from '../core/seasonal';
 import type {
+  FactionKey,
   FlankIndex,
   GameState,
   GridPos,
@@ -28,7 +29,13 @@ import {
   getTileAmbientFx,
   type ResolvedBoardAtmosphere,
 } from './boardAtmosphere.js';
-import { HOLIDAY_V11_ASSETS, resolveCustomTileAsset } from './holidayV11Assets';
+import { computeEntityRenderOrder } from './depthSort';
+import { resolveCustomTileAsset } from './holidayV11Assets';
+import {
+  computeReachablePerimeterEdges,
+  drawReachablePerimeterToContext,
+  resolveMovementHighlightColor,
+} from './movementHighlight';
 import {
   RENDER_TEAM_COLORS,
   STANDEE_BASE_COLORS,
@@ -571,21 +578,26 @@ export class TerrainBuilder {
   private rubbleLeds: BlinkLedVisual[] = [];
   private highGroundVisuals: Array<{
     key: string;
+    gridX: number;
     gridY: number;
-    isoPivot: THREE.Group;
-    topMesh: THREE.Mesh;
-    shadowMesh?: THREE.Mesh;
-    pedestal?: THREE.Mesh;
-    crackBar?: THREE.Mesh;
-    isoMat: THREE.MeshBasicMaterial;
-    topMat: THREE.MeshBasicMaterial;
+    worldX: number;
+    worldZ: number;
+    footprintW: number;
+    footprintH: number;
+    buildingGroup?: THREE.Group;
+    rubbleMesh?: THREE.Mesh;
+    roofMesh?: THREE.Mesh;
     theme: HighGroundThemeId;
     damageState: HighGroundDamageState;
-    topTexBound: boolean;
   }> = [];
+  private highGroundPickMeshes: THREE.Object3D[] = [];
+  private hgWallTexCache = new Map<string, THREE.CanvasTexture>();
   private uprightTileVisuals: Array<{
     gridY: number;
+    worldX: number;
+    worldZ: number;
     isoPivot: THREE.Group;
+    isoMesh: THREE.Mesh;
     topMesh: THREE.Mesh;
     shadowMesh?: THREE.Mesh;
     topMat: THREE.MeshBasicMaterial;
@@ -594,7 +606,8 @@ export class TerrainBuilder {
   }> = [];
   private northPoleBridge3dMeshes: THREE.Object3D[] = [];
   private npContactShadowTex: THREE.CanvasTexture | null = null;
-  private lastCameraYaw = -0.22;
+  private reachableOverlayMats: THREE.MeshBasicMaterial[] = [];
+  private lastCameraYaw = 0;
   private lastCameraPitch = 0.56;
   private pickPlane: THREE.Mesh | null = null;
   private reducedMotion = false;
@@ -726,6 +739,49 @@ export class TerrainBuilder {
 
   public getPickMeshes(): THREE.Object3D[] {
     return this.pickPlane ? [this.pickPlane] : [];
+  }
+
+  public getHighGroundPickMeshes(): THREE.Object3D[] {
+    return this.highGroundPickMeshes;
+  }
+
+  public getHighGroundTelemetry(): Array<{
+    key: string;
+    x: number;
+    y: number;
+    worldX: number;
+    worldZ: number;
+    footprintW: number;
+    footprintH: number;
+    damageState: HighGroundDamageState;
+    rotationX: number;
+    rotationY: number;
+    rotationZ: number;
+    renderOrder: number;
+    visible: boolean;
+    roofY: number;
+  }> {
+    return this.highGroundVisuals.map((hg) => {
+      const grp = hg.buildingGroup;
+      const rub = hg.rubbleMesh;
+      const active = hg.damageState !== 'collapsed';
+      return {
+        key: hg.key,
+        x: hg.gridX,
+        y: hg.gridY,
+        worldX: hg.worldX,
+        worldZ: hg.worldZ,
+        footprintW: hg.footprintW,
+        footprintH: hg.footprintH,
+        damageState: hg.damageState,
+        rotationX: grp ? grp.rotation.x : 0,
+        rotationY: grp ? grp.rotation.y : 0,
+        rotationZ: grp ? grp.rotation.z : 0,
+        renderOrder: active ? (hg.roofMesh?.renderOrder ?? grp?.renderOrder ?? 0) : (rub?.renderOrder ?? 0),
+        visible: active ? Boolean(grp?.visible) : Boolean(rub?.visible),
+        roofY: active ? HIGH_GROUND_HEIGHT : 0.012,
+      };
+    });
   }
 
   public getTileElevation(x: number, y: number): number {
@@ -1815,14 +1871,14 @@ export class TerrainBuilder {
       for (const p of groves) {
         const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
         const isoPivot = new THREE.Group();
-        isoPivot.position.set(wx, 0.012, wz - 0.14);
+        isoPivot.position.set(wx, 0.012, wz);
         const isoMesh = new THREE.Mesh(isoGeo, isoMat);
-        isoMesh.renderOrder = 12 + p.y * 2;
+        isoMesh.renderOrder = computeEntityRenderOrder(wx, wz, this.lastCameraYaw, 0);
         isoPivot.add(isoMesh);
         this.terrainGroup.add(isoPivot);
 
         const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-        shadowMesh.position.set(wx, 0.002, wz - 0.06);
+        shadowMesh.position.set(wx, 0.002, wz);
         shadowMesh.renderOrder = 1;
         this.terrainGroup.add(shadowMesh);
 
@@ -1834,7 +1890,10 @@ export class TerrainBuilder {
 
         this.uprightTileVisuals.push({
           gridY: p.y,
+          worldX: wx,
+          worldZ: wz,
           isoPivot,
+          isoMesh,
           topMesh,
           shadowMesh,
           topMat,
@@ -2070,14 +2129,14 @@ export class TerrainBuilder {
       for (const p of rubbles) {
         const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
         const isoPivot = new THREE.Group();
-        isoPivot.position.set(wx, 0.012, wz - 0.14);
+        isoPivot.position.set(wx, 0.012, wz);
         const isoMesh = new THREE.Mesh(isoGeo, isoMat);
-        isoMesh.renderOrder = 12 + p.y * 2;
+        isoMesh.renderOrder = computeEntityRenderOrder(wx, wz, this.lastCameraYaw, 0);
         isoPivot.add(isoMesh);
         this.terrainGroup.add(isoPivot);
 
         const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-        shadowMesh.position.set(wx, 0.002, wz - 0.06);
+        shadowMesh.position.set(wx, 0.002, wz);
         shadowMesh.renderOrder = 1;
         this.terrainGroup.add(shadowMesh);
 
@@ -2089,7 +2148,10 @@ export class TerrainBuilder {
 
         this.uprightTileVisuals.push({
           gridY: p.y,
+          worldX: wx,
+          worldZ: wz,
           isoPivot,
+          isoMesh,
           topMesh,
           shadowMesh,
           topMat,
@@ -3093,14 +3155,14 @@ export class TerrainBuilder {
       for (const p of coords) {
         const { wx, wz } = tileToWorld(p.x, p.y, this.cols, this.rows);
         const isoPivot = new THREE.Group();
-        isoPivot.position.set(wx, 0.012, wz - spec.zOffset);
+        isoPivot.position.set(wx, 0.012, wz);
         const isoMesh = new THREE.Mesh(isoGeo, isoMat);
-        isoMesh.renderOrder = 12 + p.y * 2;
+        isoMesh.renderOrder = computeEntityRenderOrder(wx, wz, this.lastCameraYaw, 0);
         isoPivot.add(isoMesh);
         this.terrainGroup.add(isoPivot);
 
         const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-        shadowMesh.position.set(wx, 0.002, wz - 0.05);
+        shadowMesh.position.set(wx, 0.002, wz);
         shadowMesh.renderOrder = 1;
         this.terrainGroup.add(shadowMesh);
 
@@ -3112,7 +3174,10 @@ export class TerrainBuilder {
 
         this.uprightTileVisuals.push({
           gridY: p.y,
+          worldX: wx,
+          worldZ: wz,
           isoPivot,
+          isoMesh,
           topMesh,
           shadowMesh,
           topMat,
@@ -3132,12 +3197,204 @@ export class TerrainBuilder {
     return 'production';
   }
 
+  private getHighGroundWallTexture(
+    theme: HighGroundThemeId,
+    damageState: 'intact' | 'cracked',
+    isNight: boolean
+  ): THREE.CanvasTexture {
+    const cacheKey = `${theme}|${damageState}|${isNight ? 'N' : 'D'}`;
+    const existing = this.hgWallTexCache.get(cacheKey);
+    if (existing) return existing;
+
+    const palette: Record<
+      HighGroundThemeId,
+      { wallTop: string; wallBot: string; trim: string; win: string; winFrame: string; accent: string }
+    > = {
+      hg_np_workshop: {
+        wallTop: isNight ? '#7f1d32' : '#a83249',
+        wallBot: isNight ? '#5c1424' : '#852438',
+        trim: isNight ? '#cbd5e1' : '#f1f5f9',
+        win: isNight ? '#fde047' : '#fef08a',
+        winFrame: '#451a03',
+        accent: '#d97706',
+      },
+      hg_np_ice_tower: {
+        wallTop: isNight ? '#38bdf8' : '#bae6fd',
+        wallBot: isNight ? '#0369a1' : '#38bdf8',
+        trim: isNight ? '#e0f2fe' : '#f8fafc',
+        win: isNight ? '#67e8f9' : '#e0f2fe',
+        winFrame: '#075985',
+        accent: '#7dd3fc',
+      },
+      hg_cv_chalet: {
+        wallTop: isNight ? '#5c341d' : '#7c4a2d',
+        wallBot: isNight ? '#3f2213' : '#5e351e',
+        trim: isNight ? '#cbd5e1' : '#f8fafc',
+        win: isNight ? '#fcd34d' : '#fef08a',
+        winFrame: '#2d160b',
+        accent: '#b45309',
+      },
+      hg_pe_station: {
+        wallTop: isNight ? '#57534e' : '#78716c',
+        wallBot: isNight ? '#44403c' : '#57534e',
+        trim: isNight ? '#94a3b8' : '#d6d3d1',
+        win: isNight ? '#fde68a' : '#fef3c7',
+        winFrame: '#292524',
+        accent: '#f59e0b',
+      },
+      cc_hg_brick_hall: {
+        wallTop: isNight ? '#7c2d23' : '#9a3c2f',
+        wallBot: isNight ? '#581f18' : '#782c22',
+        trim: isNight ? '#cbd5e1' : '#e7e5e4',
+        win: isNight ? '#93c5fd' : '#bae6fd',
+        winFrame: '#3b1d17',
+        accent: '#d6d3d1',
+      },
+      hg_office: {
+        wallTop: isNight ? '#475569' : '#64748b',
+        wallBot: isNight ? '#334155' : '#475569',
+        trim: isNight ? '#94a3b8' : '#cbd5e1',
+        win: isNight ? '#67e8f9' : '#bae6fd',
+        winFrame: '#1e293b',
+        accent: '#38bdf8',
+      },
+      hg_datacenter: {
+        wallTop: isNight ? '#1e293b' : '#334155',
+        wallBot: isNight ? '#0f172a' : '#1e293b',
+        trim: isNight ? '#475569' : '#64748b',
+        win: isNight ? '#22d3ee' : '#38bdf8',
+        winFrame: '#090d16',
+        accent: '#10b981',
+      },
+      hg_retail: {
+        wallTop: isNight ? '#6b5344' : '#9c7a62',
+        wallBot: isNight ? '#4c3a30' : '#785c49',
+        trim: isNight ? '#cbd5e1' : '#f5f0e6',
+        win: isNight ? '#fde68a' : '#fef3c7',
+        winFrame: '#2c1e16',
+        accent: '#f59e0b',
+      },
+    };
+    const pal = palette[theme] ?? palette.hg_office;
+
+    const tex = this.createCanvasTexture(256, 96, (ctx, w, h) => {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, pal.wallTop);
+      grad.addColorStop(1, pal.wallBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Horizontal cladding/masonry lines
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+      ctx.lineWidth = 2;
+      for (let y = 24; y < h; y += 18) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Parapet / snow cornice band at top
+      ctx.fillStyle = pal.trim;
+      ctx.fillRect(0, 0, w, 12);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.fillRect(0, 12, w, 3);
+
+      // Base stone plinth
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.fillRect(0, h - 14, w, 14);
+
+      // Architectural windows / vents across facade
+      const cols = theme === 'hg_datacenter' ? 5 : 4;
+      const gap = w / cols;
+      for (let i = 0; i < cols; i++) {
+        const cx = i * gap + gap * 0.5;
+        if (theme === 'hg_datacenter') {
+          ctx.fillStyle = pal.winFrame;
+          ctx.fillRect(cx - 18, 26, 36, 46);
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          for (let ly = 32; ly <= 62; ly += 8) {
+            ctx.fillRect(cx - 13, ly, 26, 3);
+          }
+          ctx.fillStyle = i % 2 === 0 ? pal.win : pal.accent;
+          ctx.fillRect(cx - 12, 29, 8, 4);
+        } else {
+          const ww = theme === 'hg_office' || theme === 'cc_hg_brick_hall' ? 30 : 28;
+          const wh = theme === 'hg_pe_station' ? 38 : 34;
+          const wx0 = cx - ww * 0.5;
+          const wy0 = 28;
+          ctx.fillStyle = pal.winFrame;
+          ctx.fillRect(wx0 - 3, wy0 - 3, ww + 6, wh + 6);
+          ctx.fillStyle = pal.win;
+          ctx.globalAlpha = isNight ? 0.92 : 0.72;
+          ctx.fillRect(wx0, wy0, ww, wh);
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = pal.winFrame;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, wy0);
+          ctx.lineTo(cx, wy0 + wh);
+          ctx.moveTo(wx0, wy0 + wh * 0.5);
+          ctx.lineTo(wx0 + ww, wy0 + wh * 0.5);
+          ctx.stroke();
+          // Window sill
+          ctx.fillStyle = pal.trim;
+          ctx.fillRect(wx0 - 4, wy0 + wh + 2, ww + 8, 4);
+        }
+      }
+
+      // Corner pilasters for crisp 3D edge separation at 0°/90°/180°/270°
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.fillRect(0, 12, 8, h - 12);
+      ctx.fillRect(w - 8, 12, 8, h - 12);
+
+      // Cracked damage state fissures + glowing amber warning band
+      if (damageState === 'cracked') {
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(0, 15, w, 5);
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 6;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(46, 0);
+        ctx.lineTo(62, 28);
+        ctx.lineTo(48, 52);
+        ctx.lineTo(70, 96);
+        ctx.moveTo(192, 0);
+        ctx.lineTo(176, 36);
+        ctx.lineTo(198, 62);
+        ctx.lineTo(182, 96);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(46, 0);
+        ctx.lineTo(62, 28);
+        ctx.lineTo(48, 52);
+        ctx.lineTo(70, 96);
+        ctx.moveTo(192, 0);
+        ctx.lineTo(176, 36);
+        ctx.lineTo(198, 62);
+        ctx.lineTo(182, 96);
+        ctx.stroke();
+      }
+    });
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    this.hgWallTexCache.set(cacheKey, tex);
+    return tex;
+  }
+
   private buildHighGroundStructures(
     entries: Array<{
       x: number;
       y: number;
       theme: HighGroundThemeId;
       damageState: HighGroundDamageState;
+      footprintW?: number;
+      footprintH?: number;
     }>,
     isNight: boolean,
     biome: MapBiomeStyle,
@@ -3157,16 +3414,6 @@ export class TerrainBuilder {
       roughness: biome.plainRoughness,
       metalness: biome.plainMetalness,
     });
-    const pedestalGeo = new THREE.BoxGeometry(
-      TILE_SIZE - 0.04,
-      HIGH_GROUND_HEIGHT + 0.12,
-      TILE_SIZE - 0.04
-    );
-    const pedestalMat = new THREE.MeshStandardMaterial({
-      color: this.tintBlend(isNight ? '#1b2638' : '#334155', biome.highGroundDeck, 0.25),
-      roughness: 0.62,
-      metalness: 0.26,
-    });
     const collapsedBaseGeo = new THREE.BoxGeometry(TILE_SIZE - 0.014, 0.16, TILE_SIZE - 0.014);
     const collapsedBaseMat = new THREE.MeshStandardMaterial({
       color: this.tintBlend(
@@ -3178,231 +3425,200 @@ export class TerrainBuilder {
       roughness: 0.88,
       metalness: 0.1,
     });
-    const crackBarGeo = new THREE.BoxGeometry(TILE_SIZE - 0.14, 0.04, 0.05);
-    const crackBarMat = new THREE.MeshBasicMaterial({
+    const basePlinthMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#1e293b' : '#475569',
+      roughness: 0.72,
+      metalness: 0.18,
+    });
+    const corniceMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#475569' : '#cbd5e1',
+      roughness: 0.56,
+      metalness: 0.15,
+    });
+    const crackCollarMat = new THREE.MeshBasicMaterial({
       color: '#f59e0b',
       toneMapped: false,
     });
-    const HG_ISO_BOTTOM_Y = 0.814;
-    const activeEffSize = 1.34;
-    const activeIsoGeo = new THREE.PlaneGeometry(activeEffSize, activeEffSize);
-    // Match PropsBuilder.ts: shift plane up so bottommost opaque pixel (y=0.814) sits at y_local=0
-    activeIsoGeo.translate(0, (HG_ISO_BOTTOM_Y - 0.5) * activeEffSize, 0);
-    const activeTopGeo = new THREE.PlaneGeometry(1.02, 1.02);
-    activeTopGeo.rotateX(-Math.PI / 2);
-
-    const makeNpHgGeo = (spec: {
-      cx: number;
-      opaqueWFrac: number;
-      bottomYFrac: number;
-      targetWidthTiles: number;
-    }) => {
-      const effSize = spec.targetWidthTiles / spec.opaqueWFrac;
-      const geo = new THREE.PlaneGeometry(effSize, effSize);
-      geo.translate((0.5 - spec.cx / 512) * effSize, (spec.bottomYFrac - 0.5) * effSize, 0);
-      return geo;
-    };
-    const npWorkshopIsoGeo = makeNpHgGeo({
-      cx: 270.5,
-      opaqueWFrac: 0.69922,
-      bottomYFrac: 0.67383,
-      targetWidthTiles: 1.04,
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: this.getNpContactShadowTex(),
+      transparent: true,
+      opacity: isNight ? 0.36 : 0.26,
+      depthWrite: false,
     });
-    const npIceTowerIsoGeo = makeNpHgGeo({
-      cx: 282.0,
-      opaqueWFrac: 0.69727,
-      bottomYFrac: 0.68945,
-      targetWidthTiles: 1.02,
-    });
-    const ccHallIntactSpec = resolveCustomTileAsset('cc_hg_brick_hall_intact')?.spec.iso;
-    const ccHallCrackedSpec = resolveCustomTileAsset('cc_hg_brick_hall_cracked')?.spec.iso;
-    const ccHallIntactGeo = ccHallIntactSpec ? makeNpHgGeo(ccHallIntactSpec) : activeIsoGeo;
-    const ccHallCrackedGeo = ccHallCrackedSpec ? makeNpHgGeo(ccHallCrackedSpec) : activeIsoGeo;
-    const cvChaletIntactSpec = HOLIDAY_V11_ASSETS.hg_cv_chalet_intact?.iso;
-    const cvChaletCrackedSpec = HOLIDAY_V11_ASSETS.hg_cv_chalet_cracked?.iso;
-    const cvChaletIntactGeo = cvChaletIntactSpec ? makeNpHgGeo(cvChaletIntactSpec) : activeIsoGeo;
-    const cvChaletCrackedGeo = cvChaletCrackedSpec ? makeNpHgGeo(cvChaletCrackedSpec) : activeIsoGeo;
-    const peStationIntactSpec = HOLIDAY_V11_ASSETS.hg_pe_station_intact?.iso;
-    const peStationCrackedSpec = HOLIDAY_V11_ASSETS.hg_pe_station_cracked?.iso;
-    const peStationIntactGeo = peStationIntactSpec ? makeNpHgGeo(peStationIntactSpec) : activeIsoGeo;
-    const peStationCrackedGeo = peStationCrackedSpec ? makeNpHgGeo(peStationCrackedSpec) : activeIsoGeo;
-
-    const collapsedEffSize = 1.02;
-    const collapsedIsoGeo = new THREE.PlaneGeometry(collapsedEffSize, collapsedEffSize);
-    collapsedIsoGeo.translate(0, (HG_ISO_BOTTOM_Y - 0.5) * collapsedEffSize, 0);
-    const HG_NP_COLLAPSED_BOTTOM_Y = 428 / 512;
-    const npCollapsedIsoGeo = new THREE.PlaneGeometry(collapsedEffSize, collapsedEffSize);
-    npCollapsedIsoGeo.translate(0, (HG_NP_COLLAPSED_BOTTOM_Y - 0.5) * collapsedEffSize, 0);
-    const collapsedTopGeo = new THREE.PlaneGeometry(1.0, 1.0);
-    collapsedTopGeo.rotateX(-Math.PI / 2);
-
-    const npHgShadowGeo = new THREE.PlaneGeometry(0.48 * 2, 0.3 * 2);
-    npHgShadowGeo.rotateX(-Math.PI / 2);
-    const hasAlphaCutoutHg = entries.some(
-      (e) =>
-        e.theme.startsWith('hg_np_') ||
-        e.theme === 'cc_hg_brick_hall' ||
-        e.theme === 'hg_cv_chalet' ||
-        e.theme === 'hg_pe_station'
-    );
-    const npHgShadowMat = hasAlphaCutoutHg
-      ? new THREE.MeshBasicMaterial({
-          map: this.getNpContactShadowTex(),
-          transparent: true,
-          opacity: isNight ? 0.34 : 0.24,
-          depthWrite: false,
-        })
-      : null;
 
     this.sharedResources.push(
       foundationGeo,
       foundationMat,
-      pedestalGeo,
-      pedestalMat,
       collapsedBaseGeo,
       collapsedBaseMat,
-      crackBarGeo,
-      crackBarMat,
-      activeIsoGeo,
-      npWorkshopIsoGeo,
-      npIceTowerIsoGeo,
-      activeTopGeo,
-      collapsedIsoGeo,
-      npCollapsedIsoGeo,
-      collapsedTopGeo,
-      npHgShadowGeo
+      basePlinthMat,
+      corniceMat,
+      crackCollarMat,
+      shadowMat
     );
-    if (ccHallIntactGeo !== activeIsoGeo) this.sharedResources.push(ccHallIntactGeo);
-    if (ccHallCrackedGeo !== activeIsoGeo) this.sharedResources.push(ccHallCrackedGeo);
-    if (cvChaletIntactGeo !== activeIsoGeo) this.sharedResources.push(cvChaletIntactGeo);
-    if (cvChaletCrackedGeo !== activeIsoGeo) this.sharedResources.push(cvChaletCrackedGeo);
-    if (peStationIntactGeo !== activeIsoGeo) this.sharedResources.push(peStationIntactGeo);
-    if (peStationCrackedGeo !== activeIsoGeo) this.sharedResources.push(peStationCrackedGeo);
-    if (npHgShadowMat) {
-      this.sharedResources.push(npHgShadowMat);
-    }
 
-    const tint = isNight ? '#d4e0f2' : '#ffffff';
+    const roofTint = isNight ? '#c8daf0' : '#ffffff';
 
     for (const entry of entries) {
-      const { wx, wz } = tileToWorld(entry.x, entry.y, this.cols, this.rows);
+      const fw = Math.max(1, entry.footprintW ?? 1);
+      const fh = Math.max(1, entry.footprintH ?? 1);
+      const { wx, wz } = tileToWorld(
+        entry.x + (fw - 1) * 0.5,
+        entry.y + (fh - 1) * 0.5,
+        this.cols,
+        this.rows
+      );
       const isCollapsed = entry.damageState === 'collapsed';
-      const spriteBase = `${entry.theme}_${entry.damageState}`;
-      const isNpHg = entry.theme.startsWith('hg_np_');
-      const isCcHg = entry.theme === 'cc_hg_brick_hall';
-      const isCvHg = entry.theme === 'hg_cv_chalet';
-      const isPeHg = entry.theme === 'hg_pe_station';
-      const isCutoutHg = isNpHg || isCcHg || isCvHg || isPeHg;
       const hgFolder = this.getHighGroundFolder(entry.theme);
-      const isoTex = this.loadBlenderTileTexture(`assets/tiles/${hgFolder}/iso_25d/${spriteBase}.webp`);
-      let pedestal: THREE.Mesh | undefined;
-      let crackBar: THREE.Mesh | undefined;
-      let shadowMesh: THREE.Mesh | undefined;
+      const topTex = this.loadBlenderTileTexture(
+        `assets/tiles/${hgFolder}/topdown/${entry.theme}_${entry.damageState}.webp`
+      );
 
-      if (!isCollapsed) {
-        if (tileSet !== 'north_pole' && !skipFoundation) {
-          const foundation = new THREE.Mesh(foundationGeo, foundationMat);
-          foundation.position.set(wx, -0.08, wz);
-          foundation.receiveShadow = true;
-          this.terrainGroup.add(foundation);
-        }
-
-        pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
-        pedestal.position.set(wx, HIGH_GROUND_HEIGHT * 0.5 - 0.06, wz);
-        pedestal.receiveShadow = true;
-        this.terrainGroup.add(pedestal);
-
-        if (isCutoutHg && npHgShadowMat) {
-          shadowMesh = new THREE.Mesh(npHgShadowGeo, npHgShadowMat);
-          shadowMesh.position.set(wx, 0.002, wz - 0.06);
-          shadowMesh.renderOrder = 1;
-          this.terrainGroup.add(shadowMesh);
-        }
-
-        if (entry.damageState === 'cracked') {
-          crackBar = new THREE.Mesh(crackBarGeo, crackBarMat);
-          crackBar.position.set(wx, 0.04, wz + 0.45);
-          crackBar.renderOrder = 7;
-          this.terrainGroup.add(crackBar);
-        }
-      } else {
+      if (isCollapsed) {
         const base = new THREE.Mesh(collapsedBaseGeo, collapsedBaseMat);
         base.position.set(wx, -0.08, wz);
         base.receiveShadow = true;
         this.terrainGroup.add(base);
+
+        // Strictly ground_flat rubble flush with board plane at every camera angle
+        const rubbleGeo = new THREE.PlaneGeometry(fw * TILE_SIZE - 0.02, fh * TILE_SIZE - 0.02);
+        rubbleGeo.rotateX(-Math.PI / 2);
+        const rubbleMat = new THREE.MeshBasicMaterial({
+          map: topTex,
+          color: roofTint,
+          transparent: true,
+          alphaTest: 0.06,
+          depthWrite: false,
+        });
+        const rubbleMesh = new THREE.Mesh(rubbleGeo, rubbleMat);
+        rubbleMesh.position.set(wx, 0.012, wz);
+        rubbleMesh.renderOrder = 3;
+        this.terrainGroup.add(rubbleMesh);
+        this.sharedResources.push(rubbleGeo, rubbleMat);
+
+        this.highGroundVisuals.push({
+          key: highGroundKey(entry.x, entry.y),
+          gridX: entry.x,
+          gridY: entry.y,
+          worldX: wx,
+          worldZ: wz,
+          footprintW: fw,
+          footprintH: fh,
+          rubbleMesh,
+          theme: entry.theme,
+          damageState: entry.damageState,
+        });
+        continue;
       }
 
-      const isoPivot = new THREE.Group();
-      // Keep active isoPivot slightly behind standee center so units on High Ground always draw in front
-      isoPivot.position.set(wx, 0.014, wz - 0.14);
-      const isoMat = isCutoutHg
-        ? new THREE.MeshBasicMaterial({
-            map: isoTex,
-            color: tint,
-            alphaTest: 0.22,
-            depthWrite: true,
-            side: THREE.DoubleSide,
-          })
-        : new THREE.MeshBasicMaterial({
-            map: isoTex,
-            color: tint,
-            transparent: true,
-            alphaTest: 0.06,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-          });
-      const hgIsoGeo = isCollapsed
-        ? isNpHg || isCvHg || isPeHg
-          ? npCollapsedIsoGeo
-          : collapsedIsoGeo
-        : isNpHg
-          ? entry.theme === 'hg_np_ice_tower'
-            ? npIceTowerIsoGeo
-            : npWorkshopIsoGeo
-          : isCcHg
-            ? entry.damageState === 'cracked'
-              ? ccHallCrackedGeo
-              : ccHallIntactGeo
-            : isCvHg
-              ? entry.damageState === 'cracked'
-                ? cvChaletCrackedGeo
-                : cvChaletIntactGeo
-              : isPeHg
-                ? entry.damageState === 'cracked'
-                  ? peStationCrackedGeo
-                  : peStationIntactGeo
-                : activeIsoGeo;
-      const isoMesh = new THREE.Mesh(hgIsoGeo, isoMat);
-      isoMesh.renderOrder = 12 + entry.y * 2;
-      isoPivot.add(isoMesh);
-      this.terrainGroup.add(isoPivot);
+      if (tileSet !== 'north_pole' && !skipFoundation) {
+        const foundation = new THREE.Mesh(foundationGeo, foundationMat);
+        foundation.position.set(wx, -0.08, wz);
+        foundation.receiveShadow = true;
+        this.terrainGroup.add(foundation);
+      }
 
-      const topMat = new THREE.MeshBasicMaterial({
-        color: tint,
-        transparent: true,
-        alphaTest: 0.06,
-        depthWrite: false,
+      // Part C: Board-stationary 3D architectural tile-locked block (ZERO yaw billboarding!)
+      const buildingGroup = new THREE.Group();
+      buildingGroup.position.set(wx, 0, wz);
+      buildingGroup.rotation.set(0, 0, 0);
+
+      const boxW = fw * TILE_SIZE - 0.06;
+      const boxD = fh * TILE_SIZE - 0.06;
+      const bodyGeo = new THREE.BoxGeometry(boxW, HIGH_GROUND_HEIGHT, boxD);
+      const wallTex = this.getHighGroundWallTexture(
+        entry.theme,
+        entry.damageState === 'cracked' ? 'cracked' : 'intact',
+        isNight
+      );
+      const wallMat = new THREE.MeshStandardMaterial({
+        map: wallTex,
+        roughness: entry.theme === 'hg_np_ice_tower' ? 0.34 : 0.68,
+        metalness: entry.theme === 'hg_datacenter' || entry.theme === 'hg_office' ? 0.28 : 0.1,
       });
-      const topMesh = new THREE.Mesh(isCollapsed ? collapsedTopGeo : activeTopGeo, topMat);
-      topMesh.position.set(wx, isCollapsed ? 0.01 : HIGH_GROUND_HEIGHT + 0.004, wz);
-      topMesh.renderOrder = 2;
-      this.terrainGroup.add(topMesh);
+      const roofMat = new THREE.MeshStandardMaterial({
+        map: topTex,
+        color: roofTint,
+        roughness: 0.62,
+        metalness: 0.08,
+      });
+      const bottomMat = new THREE.MeshStandardMaterial({
+        color: '#0f172a',
+        roughness: 0.9,
+      });
 
-      this.sharedResources.push(isoMat, topMat);
+      const bodyMesh = new THREE.Mesh(bodyGeo, [
+        wallMat,
+        wallMat,
+        roofMat,
+        bottomMat,
+        wallMat,
+        wallMat,
+      ]);
+      bodyMesh.position.set(0, HIGH_GROUND_HEIGHT * 0.5, 0);
+      bodyMesh.castShadow = true;
+      bodyMesh.receiveShadow = true;
+      bodyMesh.userData.tilePos = { x: entry.x, y: entry.y };
+      buildingGroup.add(bodyMesh);
+      this.highGroundPickMeshes.push(bodyMesh);
+
+      // Subtle anchor plinth collar strictly inside tile footprint
+      const plinthGeo = new THREE.BoxGeometry(fw * TILE_SIZE - 0.04, 0.036, fh * TILE_SIZE - 0.04);
+      const plinthMesh = new THREE.Mesh(plinthGeo, basePlinthMat);
+      plinthMesh.position.set(0, 0.018, 0);
+      plinthMesh.receiveShadow = true;
+      buildingGroup.add(plinthMesh);
+
+      // Subtle rooftop parapet rim strictly inside footprint (< 1.0 tile, zero overhang)
+      const rimH = 0.026;
+      const rimT = 0.032;
+      const rimOuterW = fw * TILE_SIZE - 0.036;
+      const rimOuterD = fh * TILE_SIZE - 0.036;
+      const rimNSGeo = new THREE.BoxGeometry(rimOuterW, rimH, rimT);
+      const rimEWGeo = new THREE.BoxGeometry(rimT, rimH, rimOuterD - rimT * 2);
+      const rimY = HIGH_GROUND_HEIGHT - rimH * 0.45;
+      const rimN = new THREE.Mesh(rimNSGeo, entry.damageState === 'cracked' ? crackCollarMat : corniceMat);
+      rimN.position.set(0, rimY, -(rimOuterD * 0.5 - rimT * 0.5));
+      const rimS = new THREE.Mesh(rimNSGeo, entry.damageState === 'cracked' ? crackCollarMat : corniceMat);
+      rimS.position.set(0, rimY, rimOuterD * 0.5 - rimT * 0.5);
+      const rimW = new THREE.Mesh(rimEWGeo, entry.damageState === 'cracked' ? crackCollarMat : corniceMat);
+      rimW.position.set(-(rimOuterW * 0.5 - rimT * 0.5), rimY, 0);
+      const rimE = new THREE.Mesh(rimEWGeo, entry.damageState === 'cracked' ? crackCollarMat : corniceMat);
+      rimE.position.set(rimOuterW * 0.5 - rimT * 0.5, rimY, 0);
+      buildingGroup.add(rimN, rimS, rimW, rimE);
+
+      // Ground contact AO shadow flush inside tile
+      const aoGeo = new THREE.PlaneGeometry(fw * TILE_SIZE - 0.006, fh * TILE_SIZE - 0.006);
+      aoGeo.rotateX(-Math.PI / 2);
+      const aoMesh = new THREE.Mesh(aoGeo, shadowMat);
+      aoMesh.position.set(0, 0.004, 0);
+      aoMesh.renderOrder = 1;
+      buildingGroup.add(aoMesh);
+
+      this.terrainGroup.add(buildingGroup);
+      this.sharedResources.push(
+        bodyGeo,
+        wallMat,
+        roofMat,
+        bottomMat,
+        plinthGeo,
+        rimNSGeo,
+        rimEWGeo,
+        aoGeo
+      );
 
       this.highGroundVisuals.push({
         key: highGroundKey(entry.x, entry.y),
+        gridX: entry.x,
         gridY: entry.y,
-        isoPivot,
-        topMesh,
-        shadowMesh,
-        pedestal,
-        crackBar,
-        isoMat,
-        topMat,
+        worldX: wx,
+        worldZ: wz,
+        footprintW: fw,
+        footprintH: fh,
+        buildingGroup,
+        roofMesh: bodyMesh,
         theme: entry.theme,
         damageState: entry.damageState,
-        topTexBound: false,
       });
     }
 
@@ -3426,40 +3642,37 @@ export class TerrainBuilder {
     const useTopDown = cameraPitch < 0.22;
     const tiltX = -Math.max(0, Math.PI / 2 - cameraPitch);
 
+    // Part C: High-Ground structures NEVER billboard-rotate; they lock to board axes
+    // and participate in the unified dynamic camera-space depth sort.
     for (const hg of this.highGroundVisuals) {
-      const isCollapsed = hg.damageState === 'collapsed';
-      const showFlat = useTopDown || isCollapsed;
-      hg.isoPivot.visible = !showFlat;
-      hg.topMesh.visible = showFlat;
-      if (hg.shadowMesh) {
-        hg.shadowMesh.visible = !showFlat;
+      if (hg.damageState === 'collapsed') {
+        if (hg.rubbleMesh) {
+          hg.rubbleMesh.visible = true;
+          hg.rubbleMesh.renderOrder = 3;
+        }
+        continue;
       }
-      if (hg.pedestal) {
-        hg.pedestal.visible = useTopDown;
-      }
-      if (hg.crackBar) {
-        hg.crackBar.position.y = useTopDown ? HIGH_GROUND_HEIGHT + 0.025 : 0.04;
-      }
-      if (!showFlat) {
-        hg.isoPivot.rotation.order = 'YXZ';
-        hg.isoPivot.rotation.y = cameraYaw;
-        hg.isoPivot.rotation.x = tiltX;
-      } else if (!hg.topTexBound) {
-        hg.topTexBound = true;
-        const hgFolder = this.getHighGroundFolder(hg.theme);
-        hg.topMat.map = this.loadBlenderTileTexture(
-          `assets/tiles/${hgFolder}/topdown/${hg.theme}_${hg.damageState}.webp`
-        );
-        hg.topMat.needsUpdate = true;
+      if (hg.buildingGroup) {
+        hg.buildingGroup.visible = true;
+        hg.buildingGroup.rotation.set(0, 0, 0);
+        const order = computeEntityRenderOrder(hg.worldX, hg.worldZ, cameraYaw, 0);
+        for (const child of hg.buildingGroup.children) {
+          if (child instanceof THREE.Mesh && child.renderOrder !== 1) {
+            child.renderOrder = order;
+          }
+        }
       }
     }
 
+    // Upright terrain props (pines, gift crates, trees) stay camera-facing billboards
     for (const u of this.uprightTileVisuals) {
       u.isoPivot.visible = !useTopDown;
       u.topMesh.visible = useTopDown;
       if (u.shadowMesh) {
         u.shadowMesh.visible = !useTopDown;
       }
+      const order = computeEntityRenderOrder(u.worldX, u.worldZ, cameraYaw, 0);
+      u.isoMesh.renderOrder = order;
       if (!useTopDown) {
         u.isoPivot.rotation.order = 'YXZ';
         u.isoPivot.rotation.y = cameraYaw;
@@ -4020,6 +4233,8 @@ export class TerrainBuilder {
     previewPath: readonly GridPos[];
     pendingDeployUnit: PendingDeployUnit | null;
     viewerPlayer: PlayerId | 'spectator';
+    activeFaction?: FactionKey | null;
+    activeOwner?: PlayerId | null;
   }): void {
     const {
       reachableTiles,
@@ -4030,10 +4245,12 @@ export class TerrainBuilder {
       previewPath,
       pendingDeployUnit,
       viewerPlayer,
+      activeFaction = null,
+      activeOwner = null,
     } = params;
 
     // 1. Tile highlight pads (deploy / reachable / attackable / demolish) — only rebuild when these change!
-    let tileSig = `${this.builtKey}|${viewerPlayer}|D:${deployZones.length}`;
+    let tileSig = `${this.builtKey}|${viewerPlayer}|F:${activeFaction ?? 'none'}:${activeOwner ?? 'p1'}|D:${deployZones.length}`;
     for (let i = 0; i < deployZones.length; i++) {
       tileSig += `;${deployZones[i].x},${deployZones[i].y}`;
     }
@@ -4054,45 +4271,111 @@ export class TerrainBuilder {
     if (tileSig !== this.lastTileOverlaysSig) {
       this.lastTileOverlaysSig = tileSig;
       this.clearGroupMeshes(this.tileOverlaysGroup);
+      this.reachableOverlayMats = [];
 
       const addInteriorPad = (
         x: number,
         y: number,
         mat: THREE.MeshBasicMaterial,
         scale: number,
-        yBias: number
+        yBias: number,
+        renderOrder: number
       ) => {
         const mesh = new THREE.Mesh(this.overlayPadGeo, mat);
         mesh.scale.set(scale, 1, scale);
         const { wx, wz } = tileToWorld(x, y, this.cols, this.rows);
         mesh.position.set(wx, this.getTileElevation(x, y) + yBias, wz);
-        mesh.renderOrder = 10;
+        mesh.renderOrder = renderOrder;
         this.tileOverlaysGroup.add(mesh);
       };
 
       const deployMat =
         viewerPlayer === 'p2' ? this.overlayDeployP2Mat : this.overlayDeployP1Mat;
       for (const dt of deployZones) {
-        addInteriorPad(dt.x, dt.y, deployMat, 0.82, 0.02);
+        addInteriorPad(dt.x, dt.y, deployMat, 0.82, 0.02, 9);
       }
 
-      for (const rt of reachableTiles) {
-        const crosses = 'crossesFlank' in rt && Boolean(rt.crossesFlank);
-        addInteriorPad(
-          rt.x,
-          rt.y,
-          crosses ? this.overlayReachFlankMat : this.overlayReachMat,
-          0.76,
-          0.028
-        );
+      // Part A: Continuous faction-outlined movement perimeter grouped by elevation tier
+      if (reachableTiles.length > 0 && typeof document !== 'undefined') {
+        const buckets = new Map<
+          number,
+          Array<GridPos & { crossesFlank?: boolean }>
+        >();
+        for (const rt of reachableTiles) {
+          const elev = Math.round(this.getTileElevation(rt.x, rt.y) * 100) / 100;
+          let list = buckets.get(elev);
+          if (!list) {
+            list = [];
+            buckets.set(elev, list);
+          }
+          list.push({
+            x: rt.x,
+            y: rt.y,
+            crossesFlank: 'crossesFlank' in rt && Boolean(rt.crossesFlank),
+          });
+        }
+
+        const factionColor = resolveMovementHighlightColor(activeFaction, activeOwner);
+        const PX_PER_TILE = 64;
+
+        for (const [elev, bucketTiles] of buckets.entries()) {
+          const geom = computeReachablePerimeterEdges(bucketTiles);
+          const spanCols = geom.maxX - geom.minX + 3; // 1-tile outer margin each side for rounded stroke/glow
+          const spanRows = geom.maxY - geom.minY + 3;
+          const canvas = document.createElement('canvas');
+          canvas.width = spanCols * PX_PER_TILE;
+          canvas.height = spanRows * PX_PER_TILE;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) continue;
+
+          drawReachablePerimeterToContext(ctx, {
+            tiles: bucketTiles,
+            geometry: geom,
+            factionColor,
+            originX: (1 - geom.minX) * PX_PER_TILE,
+            originY: (1 - geom.minY) * PX_PER_TILE,
+            tileW: PX_PER_TILE,
+            tileH: PX_PER_TILE,
+            canvasW: canvas.width,
+            canvasH: canvas.height,
+          });
+
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.generateMipmaps = false;
+          tex.needsUpdate = true;
+
+          const geo = new THREE.PlaneGeometry(spanCols * TILE_SIZE, spanRows * TILE_SIZE);
+          geo.rotateX(-Math.PI / 2);
+          const mat = new THREE.MeshBasicMaterial({
+            map: tex,
+            transparent: true,
+            opacity: this.reducedMotion ? 0.96 : 0.9,
+            depthWrite: false,
+            depthTest: true,
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          const centerGridX = (geom.minX + geom.maxX) * 0.5;
+          const centerGridY = (geom.minY + geom.maxY) * 0.5;
+          const { wx, wz } = tileToWorld(centerGridX, centerGridY, this.cols, this.rows);
+          mesh.position.set(wx, elev + 0.026, wz);
+          mesh.renderOrder = 10;
+          mesh.userData.disposeGeo = true;
+          mesh.userData.disposeMat = true;
+          mesh.userData.disposeMap = true;
+          this.tileOverlaysGroup.add(mesh);
+          this.reachableOverlayMats.push(mat);
+        }
       }
 
       for (const at of attackableTiles) {
-        addInteriorPad(at.x, at.y, this.overlayAttackMat, 0.8, 0.032);
+        addInteriorPad(at.x, at.y, this.overlayAttackMat, 0.8, 0.032, 11);
       }
 
       for (const dm of demolishableTiles) {
-        addInteriorPad(dm.x, dm.y, this.overlayDemolishMat, 0.82, 0.036);
+        addInteriorPad(dm.x, dm.y, this.overlayDemolishMat, 0.82, 0.036, 12);
       }
     }
 
@@ -4229,6 +4512,16 @@ export class TerrainBuilder {
     }
     const t = this.reducedMotion ? 0 : elapsed;
 
+    if (this.reachableOverlayMats.length > 0) {
+      // Subtle ~2.0s sine pulse on the continuous movement perimeter highlight
+      const pulse = this.reducedMotion
+        ? 0.96
+        : 0.78 + 0.22 * (0.5 + 0.5 * Math.sin(elapsed * Math.PI));
+      for (const m of this.reachableOverlayMats) {
+        m.opacity = pulse;
+      }
+    }
+
     const riverFx = getTileAmbientFx('river', this.atmosphere);
     for (const mat of this.riverShaderMats) {
       mat.uniforms.uTime.value = t;
@@ -4337,6 +4630,7 @@ export class TerrainBuilder {
   private clearOverlays(): void {
     this.clearGroupMeshes(this.tileOverlaysGroup);
     this.clearGroupMeshes(this.pathOverlayGroup);
+    this.reachableOverlayMats = [];
     if (this.hoverBracketMesh) this.hoverBracketMesh.visible = false;
     this.deployGhost1x1Mesh.visible = false;
     this.deployGhost2x2Mesh.visible = false;
@@ -4376,6 +4670,7 @@ export class TerrainBuilder {
     this.swayTrees = [];
     this.rubbleLeds = [];
     this.highGroundVisuals = [];
+    this.highGroundPickMeshes = [];
     this.uprightTileVisuals = [];
     this.northPoleBridge3dMeshes = [];
     this.npContactShadowTex = null;
@@ -4408,6 +4703,10 @@ export class TerrainBuilder {
     this.deployGhost1x1Geo.dispose();
     this.deployGhost2x2Geo.dispose();
     this.deployGhostMat.dispose();
+    for (const tex of this.hgWallTexCache.values()) {
+      tex.dispose();
+    }
+    this.hgWallTexCache.clear();
     for (const tex of this.textureCache.values()) {
       tex.dispose();
     }

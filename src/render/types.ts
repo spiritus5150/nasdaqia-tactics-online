@@ -8,6 +8,7 @@
  */
 
 import type {
+  FactionKey,
   Footprint,
   GameState,
   GridPos,
@@ -42,7 +43,7 @@ export interface CameraPresetConfig {
   paddingFactor: number;
 }
 
-/** Exact camera presets locked in `maps_terrain_spec.md` §6.2 */
+/** Exact camera presets locked in `maps_terrain_spec.md` §6.2 (default 0° North-up in v1.20.0) */
 export const CAMERA_PRESETS: Readonly<Record<CameraPreset, CameraPresetConfig>> = {
   top_down: {
     id: 'top_down',
@@ -57,7 +58,7 @@ export const CAMERA_PRESETS: Readonly<Record<CameraPreset, CameraPresetConfig>> 
     id: 'orbit_2_5d',
     label: '2.5D Orbit',
     hotkey: '2',
-    yaw: -0.22,
+    yaw: 0.0,
     pitch: 0.56,
     zoom: 1.0,
     paddingFactor: 0.9,
@@ -274,4 +275,6 @@ export interface BoardSceneState {
   reducedMotion: boolean;
   lowFx: boolean;
   boardAtmosphere?: ResolvedBoardAtmosphere | null;
+  activeFaction?: FactionKey | null;
+  activeOwner?: PlayerId | null;
 }

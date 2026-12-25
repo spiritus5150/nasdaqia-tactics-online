@@ -296,9 +296,12 @@ describe('North Pole Holiday Large Board (v1.17.1 / pack v1.3)', () => {
       stroke: vi.fn(),
       fillText: vi.fn(),
       createRadialGradient: vi.fn(() => fakeGrad),
+      createLinearGradient: vi.fn(() => fakeGrad),
       fillStyle: '',
       strokeStyle: '',
       lineWidth: 1,
+      lineJoin: 'miter',
+      globalAlpha: 1,
       font: '',
       textAlign: '',
       textBaseline: '',
@@ -352,26 +355,32 @@ describe('North Pole Holiday Large Board (v1.17.1 / pack v1.3)', () => {
       const priv = builder as unknown as {
         uprightTileVisuals: Array<{
           gridY: number;
+          worldX: number;
+          worldZ: number;
           isoPivot: import('three').Group;
+          isoMesh: import('three').Mesh;
           topMesh: import('three').Mesh;
           shadowMesh?: import('three').Mesh;
         }>;
         highGroundVisuals: Array<{
           key: string;
           gridY: number;
+          worldX: number;
+          worldZ: number;
           damageState: string;
-          isoPivot: import('three').Group;
-          topMesh: import('three').Mesh;
-          shadowMesh?: import('three').Mesh;
+          buildingGroup?: import('three').Group;
+          rubbleMesh?: import('three').Mesh;
+          roofMesh?: import('three').Mesh;
         }>;
         northPoleBridge3dMeshes: Array<import('three').Object3D>;
       };
+      const { computeEntityRenderOrder } = await import('../../src/render/depthSort');
 
       expect(priv.uprightTileVisuals).toHaveLength(86); // 62 groves + 24 gifts
       expect(priv.highGroundVisuals).toHaveLength(4);
       expect(priv.northPoleBridge3dMeshes.length).toBeGreaterThan(0);
 
-      // 2.5D Orbit (pitch 0.56)
+      // 2.5D Orbit (pitch 0.56, yaw -0.22)
       builder.update(0, -0.22, 0.56);
       const expectedTilt25d = -(Math.PI / 2 - 0.56);
       for (const u of priv.uprightTileVisuals) {
@@ -379,25 +388,38 @@ describe('North Pole Holiday Large Board (v1.17.1 / pack v1.3)', () => {
         expect(u.topMesh.visible).toBe(false);
         expect(u.shadowMesh?.visible).toBe(true);
         expect(u.isoPivot.rotation.x).toBeCloseTo(expectedTilt25d, 5);
-        expect(u.isoPivot.children[0].renderOrder).toBe(12 + u.gridY * 2);
+        expect(u.isoMesh.renderOrder).toBe(computeEntityRenderOrder(u.worldX, u.worldZ, -0.22, 0));
       }
       for (const hg of priv.highGroundVisuals) {
         if (hg.damageState === 'collapsed') {
-          expect(hg.isoPivot.visible).toBe(false);
-          expect(hg.topMesh.visible).toBe(true);
+          expect(hg.buildingGroup).toBeUndefined();
+          expect(hg.rubbleMesh?.visible).toBe(true);
+          expect(hg.rubbleMesh?.position.y).toBeCloseTo(0.012, 4);
         } else {
-          expect(hg.isoPivot.visible).toBe(true);
-          expect(hg.topMesh.visible).toBe(false);
-          expect(hg.isoPivot.rotation.x).toBeCloseTo(expectedTilt25d, 5);
-          expect(hg.isoPivot.children[0].renderOrder).toBe(12 + hg.gridY * 2);
+          expect(hg.buildingGroup?.visible).toBe(true);
+          expect(hg.buildingGroup?.rotation.x).toBe(0);
+          expect(hg.buildingGroup?.rotation.y).toBe(0);
+          expect(hg.buildingGroup?.rotation.z).toBe(0);
+          expect(hg.roofMesh?.renderOrder).toBe(
+            computeEntityRenderOrder(hg.worldX, hg.worldZ, -0.22, 0)
+          );
         }
       }
       expect(priv.northPoleBridge3dMeshes.every((o) => o.visible)).toBe(true);
 
-      // Eye-Level (pitch 1.02)
-      builder.update(0, 0, 1.02);
+      // Eye-Level (pitch 1.02, yaw PI/2) — HG stays strictly board-locked while billboards rotate
+      builder.update(0, Math.PI / 2, 1.02);
       const expectedTiltEye = -(Math.PI / 2 - 1.02);
       expect(priv.uprightTileVisuals[0].isoPivot.rotation.x).toBeCloseTo(expectedTiltEye, 5);
+      expect(priv.uprightTileVisuals[0].isoPivot.rotation.y).toBeCloseTo(Math.PI / 2, 5);
+      for (const hg of priv.highGroundVisuals) {
+        if (hg.damageState !== 'collapsed') {
+          expect(hg.buildingGroup?.rotation.y).toBe(0);
+          expect(hg.roofMesh?.renderOrder).toBe(
+            computeEntityRenderOrder(hg.worldX, hg.worldZ, Math.PI / 2, 0)
+          );
+        }
+      }
       expect(priv.northPoleBridge3dMeshes.every((o) => o.visible)).toBe(true);
 
       // Straight Top-Down (pitch 0.06)
@@ -408,8 +430,12 @@ describe('North Pole Holiday Large Board (v1.17.1 / pack v1.3)', () => {
         expect(u.shadowMesh?.visible).toBe(false);
       }
       for (const hg of priv.highGroundVisuals) {
-        expect(hg.isoPivot.visible).toBe(false);
-        expect(hg.topMesh.visible).toBe(true);
+        if (hg.damageState === 'collapsed') {
+          expect(hg.rubbleMesh?.visible).toBe(true);
+        } else {
+          expect(hg.buildingGroup?.visible).toBe(true);
+          expect(hg.buildingGroup?.rotation.y).toBe(0);
+        }
       }
       expect(priv.northPoleBridge3dMeshes.every((o) => !o.visible)).toBe(true);
 

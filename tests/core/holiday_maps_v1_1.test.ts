@@ -250,9 +250,12 @@ describe('Nasdaqia Holiday Maps Master v1.1 (v1.19.0)', () => {
       stroke: vi.fn(),
       fillText: vi.fn(),
       createRadialGradient: vi.fn(() => fakeGrad),
+      createLinearGradient: vi.fn(() => fakeGrad),
       fillStyle: '',
       strokeStyle: '',
       lineWidth: 1,
+      lineJoin: 'miter',
+      globalAlpha: 1,
       font: '',
       textAlign: '',
       textBaseline: '',
@@ -302,26 +305,26 @@ describe('Nasdaqia Holiday Maps Master v1.1 (v1.19.0)', () => {
           }>;
           highGroundVisuals: Array<{
             damageState: string;
-            isoPivot: THREE.Group;
-            topMesh: THREE.Mesh;
+            buildingGroup?: THREE.Group;
+            rubbleMesh?: THREE.Mesh;
           }>;
         };
         expect(priv.uprightTileVisuals.length).toBeGreaterThan(20);
         expect(priv.uprightTileVisuals.every((u) => u.topTexPath.includes('holiday_v1_1'))).toBe(true);
         expect(priv.highGroundVisuals).toHaveLength(2);
 
-        // 2.5D mode
-        builder.update(0, -0.22, 0.56);
+        // 2.5D mode (rotated 135° — HG stays board-locked, upright props stay camera-facing)
+        builder.update(0, (135 * Math.PI) / 180, 0.56);
         expect(priv.uprightTileVisuals.every((u) => u.isoPivot.visible && !u.topMesh.visible)).toBe(
           true
         );
         for (const hg of priv.highGroundVisuals) {
           if (hg.damageState === 'collapsed') {
-            expect(hg.isoPivot.visible).toBe(false);
-            expect(hg.topMesh.visible).toBe(true);
+            expect(hg.buildingGroup).toBeUndefined();
+            expect(hg.rubbleMesh?.visible).toBe(true);
           } else {
-            expect(hg.isoPivot.visible).toBe(true);
-            expect(hg.topMesh.visible).toBe(false);
+            expect(hg.buildingGroup?.visible).toBe(true);
+            expect(hg.buildingGroup?.rotation.y).toBe(0);
           }
         }
 
@@ -330,9 +333,14 @@ describe('Nasdaqia Holiday Maps Master v1.1 (v1.19.0)', () => {
         expect(priv.uprightTileVisuals.every((u) => !u.isoPivot.visible && u.topMesh.visible)).toBe(
           true
         );
-        expect(priv.highGroundVisuals.every((hg) => !hg.isoPivot.visible && hg.topMesh.visible)).toBe(
-          true
-        );
+        for (const hg of priv.highGroundVisuals) {
+          if (hg.damageState === 'collapsed') {
+            expect(hg.rubbleMesh?.visible).toBe(true);
+          } else {
+            expect(hg.buildingGroup?.visible).toBe(true);
+            expect(hg.buildingGroup?.rotation.y).toBe(0);
+          }
+        }
 
         builder.dispose();
       }

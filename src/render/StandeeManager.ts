@@ -32,6 +32,10 @@ import {
   getDecodedBattleImage,
   loadDecodedBattleImage,
 } from '../ui/battle/spritePreload';
+import {
+  computeBadgeRenderOrder,
+  computeEntityRenderOrder,
+} from './depthSort';
 import { tileToWorld } from './TerrainBuilder';
 import {
   RENDER_TEAM_COLORS,
@@ -456,6 +460,44 @@ export class StandeeManager {
         liveModels: v.liveModels,
         meshCount: v.modelMeshes.length,
         highGroundBadgeVisible: v.hgBadgeSprite.visible,
+      });
+    }
+    return out;
+  }
+
+  public getUnitTelemetry(): Array<{
+    instanceId: string;
+    defId: string;
+    owner: PlayerId;
+    x: number;
+    y: number;
+    worldX: number;
+    worldY: number;
+    worldZ: number;
+    modelRenderOrder: number;
+  }> {
+    const out: Array<{
+      instanceId: string;
+      defId: string;
+      owner: PlayerId;
+      x: number;
+      y: number;
+      worldX: number;
+      worldY: number;
+      worldZ: number;
+      modelRenderOrder: number;
+    }> = [];
+    for (const v of this.visuals.values()) {
+      out.push({
+        instanceId: v.instanceId,
+        defId: v.defId,
+        owner: v.owner,
+        x: v.gridX,
+        y: v.gridY,
+        worldX: v.root.position.x,
+        worldY: v.root.position.y,
+        worldZ: v.root.position.z,
+        modelRenderOrder: v.modelMeshes[0]?.renderOrder ?? 0,
       });
     }
     return out;
@@ -1739,14 +1781,16 @@ export class StandeeManager {
       vis.modelGroup.position.x = sinYaw * topDownShift;
       vis.modelGroup.position.z = cosYaw * topDownShift;
 
-      const rowIdx = Math.max(0, Math.round(vis.root.position.z + this.rows / 2 - 0.5));
-      const unitModelOrder = 12 + rowIdx * 2 + 1;
+      const wx = vis.root.position.x;
+      const wz = vis.root.position.z;
+      const onHighGroundBonus = vis.root.position.y > 0.1 ? 3 : 2;
+      const unitModelOrder = computeEntityRenderOrder(wx, wz, cameraYaw, onHighGroundBonus);
       for (let i = 0; i < vis.modelMeshes.length; i++) {
         vis.modelMeshes[i].renderOrder = unitModelOrder;
       }
 
       const badgeOffset = is2x2 ? 0.92 : 0.46;
-      const depthOrder = 70 + Math.round((vis.worldZ + 20) * 2);
+      const depthOrder = computeBadgeRenderOrder(wx, wz, cameraYaw, 0);
       vis.badgeSprite.position.x = sinYaw * badgeOffset;
       vis.badgeSprite.position.z = cosYaw * badgeOffset;
       vis.badgeSprite.renderOrder = depthOrder;
@@ -1762,11 +1806,11 @@ export class StandeeManager {
       const lockSide = is2x2 ? 0.72 : 0.36;
       vis.lockSprite.position.x = cosYaw * lockSide;
       vis.lockSprite.position.z = -sinYaw * lockSide;
-      vis.lockSprite.renderOrder = 136;
+      vis.lockSprite.renderOrder = depthOrder + 2;
       const tdFront = 0.18;
       vis.twoDriveSprite.position.x = sinYaw * tdFront;
       vis.twoDriveSprite.position.z = cosYaw * tdFront;
-      vis.twoDriveSprite.renderOrder = 137;
+      vis.twoDriveSprite.renderOrder = depthOrder + 3;
 
       if (vis.bloomMesh && vis.bloomMesh.visible && !this.reducedMotion) {
         const s = 0.96 + 0.08 * Math.sin(elapsed * 4.2);

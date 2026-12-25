@@ -21,7 +21,7 @@ import { getSquadModelInfo } from '../core/combat';
 import { assetUrl } from '../core/dataLoader';
 import { shouldShowUnitHighGroundBadge } from '../core/highGround';
 import { isUnitActiveOnBoard } from '../core/movement';
-import type { GridPos, SpriteIndex, TileType, UnitInstance } from '../core/types';
+import type { FactionKey, GridPos, PlayerId, SpriteIndex, TileType, UnitInstance } from '../core/types';
 import {
   getDecodedBattleImage,
   loadDecodedBattleImage,
@@ -33,6 +33,12 @@ import {
   type BoardThemesFile,
 } from './boardAtmosphere.js';
 import { BoardScene } from './BoardScene';
+import { getCompassCardinalLabel } from './depthSort';
+import {
+  computeReachablePerimeterEdges,
+  drawReachablePerimeterToContext,
+  resolveMovementHighlightColor,
+} from './movementHighlight';
 import { computeLiveModelCount } from './StandeeManager';
 import {
   CAMERA_PRESETS,
@@ -45,6 +51,15 @@ import {
   type PrewarmStats,
   type ScreenPoint,
 } from './types';
+
+function normalizeFactionKey(raw?: string | null): FactionKey | null {
+  if (!raw) return null;
+  const low = raw.toLowerCase();
+  if (low === 'appla' || low === 'micro' || low === 'alpha' || low === 'metty' || low === 'nivi') {
+    return low;
+  }
+  return null;
+}
 
 const BOARD_THEMES = boardThemesJson as BoardThemesFile;
 
@@ -160,8 +175,35 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
 
   const [autoSpriteIndex, setAutoSpriteIndex] = useState<SpriteIndex | null>(null);
   const [useFallback2D, setUseFallback2D] = useState(false);
+  const [cameraYawDeg, setCameraYawDeg] = useState(0);
+  const qDownRef = useRef(false);
+  const eDownRef = useRef(false);
   const [docLowFx, setDocLowFx] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('low-fx') : false
+  );
+
+  const activeUnitIdentity = useMemo((): {
+    faction: FactionKey | null;
+    owner: PlayerId | null;
+  } => {
+    const selUnit = selectedUnitId ? gameState?.units?.[selectedUnitId] : undefined;
+    if (selUnit) {
+      return {
+        faction: normalizeFactionKey(selUnit.faction),
+        owner: selUnit.owner,
+      };
+    }
+    const activePlayer = gameState?.activePlayer ?? null;
+    const pState = activePlayer ? gameState?.players?.[activePlayer] : undefined;
+    return {
+      faction: normalizeFactionKey(pState?.faction),
+      owner: activePlayer,
+    };
+  }, [selectedUnitId, gameState]);
+
+  const reachablePerimeterGeom = useMemo(
+    () => computeReachablePerimeterEdges(reachableTiles),
+    [reachableTiles]
   );
 
   useEffect(() => {
@@ -236,6 +278,8 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       reducedMotion: effectiveReducedMotion,
       lowFx: effectiveLowFx,
       boardAtmosphere,
+      activeFaction: activeUnitIdentity.faction,
+      activeOwner: activeUnitIdentity.owner,
     }),
     [
       map,
@@ -261,6 +305,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       effectiveReducedMotion,
       effectiveLowFx,
       boardAtmosphere,
+      activeUnitIdentity,
     ]
   );
 
@@ -346,6 +391,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
         },
       });
       sceneRef.current = instance;
+      instance.setOnCameraYawChange((deg) => setCameraYawDeg(deg));
       publishStandeeStats(instance.getStandeeStats());
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
@@ -355,6 +401,7 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
 
     return () => {
       if (instance) {
+        instance.setOnCameraYawChange(undefined);
         instance.dispose();
         sceneRef.current = null;
       }
@@ -366,6 +413,80 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     // Mount once per fallback mode transition; state updates sync below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useFallback2D]);
+
+  // Q / E hold-to-rotate and R shortest-arc reset in tilted 2.5D modes (disabled in top_down)
+  useEffect(() => {
+    if (useFallback2D || cameraPreset === 'top_down') {
+      qDownRef.current = false;
+      eDownRef.current = false;
+      sceneRef.current?.setCameraRotateInput(0);
+      return;
+    }
+
+    const isBlocked = (target: EventTarget | null): boolean => {
+      if (typeof document === 'undefined') return true;
+      if (document.querySelector('[role="dialog"]')) return true;
+      const el = target instanceof HTMLElement ? target : document.activeElement;
+      if (el instanceof HTMLElement) {
+        const tag = el.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const syncDir = () => {
+      const dir: -1 | 0 | 1 =
+        qDownRef.current && !eDownRef.current
+          ? 1
+          : eDownRef.current && !qDownRef.current
+            ? -1
+            : 0;
+      sceneRef.current?.setCameraRotateInput(dir);
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || isBlocked(e.target)) return;
+      if (e.key === 'q' || e.key === 'Q') {
+        qDownRef.current = true;
+        syncDir();
+      } else if (e.key === 'e' || e.key === 'E') {
+        eDownRef.current = true;
+        syncDir();
+      } else if ((e.key === 'r' || e.key === 'R') && !e.repeat) {
+        sceneRef.current?.resetCameraYaw();
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'q' || e.key === 'Q') {
+        qDownRef.current = false;
+        syncDir();
+      } else if (e.key === 'e' || e.key === 'E') {
+        eDownRef.current = false;
+        syncDir();
+      }
+    };
+
+    const onBlur = () => {
+      qDownRef.current = false;
+      eDownRef.current = false;
+      sceneRef.current?.setCameraRotateInput(0);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      qDownRef.current = false;
+      eDownRef.current = false;
+      sceneRef.current?.setCameraRotateInput(0);
+    };
+  }, [useFallback2D, cameraPreset]);
 
   // Push reactive state updates into running WebGL scene
   useEffect(() => {
@@ -867,7 +988,22 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
       }
     };
     fillInterior(deployZones, viewerPlayer === 'p2' ? 'rgba(251,113,133,0.22)' : 'rgba(56,189,248,0.22)');
-    fillInterior(reachableTiles, 'rgba(56,189,248,0.28)');
+    if (reachableTiles.length > 0) {
+      drawReachablePerimeterToContext(ctx, {
+        tiles: reachableTiles,
+        geometry: reachablePerimeterGeom,
+        factionColor: resolveMovementHighlightColor(
+          activeUnitIdentity.faction,
+          activeUnitIdentity.owner
+        ),
+        originX,
+        originY,
+        tileW,
+        tileH,
+        canvasW: w,
+        canvasH: h,
+      });
+    }
     fillInterior(attackableTiles, 'rgba(255,77,106,0.34)');
     fillInterior(demolishableTiles, 'rgba(245,158,11,0.36)');
 
@@ -1158,6 +1294,8 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
     selectedUnitId,
     hoveredTile,
     reachableTiles,
+    reachablePerimeterGeom,
+    activeUnitIdentity,
     attackableTiles,
     demolishableTiles,
     deployZones,
@@ -1335,6 +1473,36 @@ export const BoardCanvas = forwardRef<BoardCanvasHandle, BoardCanvasProps>(funct
           }}
           onPointerLeave={() => onTileHover?.(null, null)}
         />
+      )}
+      {!useFallback2D && cameraPreset !== 'top_down' && (
+        <button
+          type="button"
+          data-testid="camera-compass-btn"
+          className={`board-compass-btn${cameraYawDeg !== 0 ? ' is-rotated' : ''}`}
+          onClick={() => sceneRef.current?.resetCameraYaw()}
+          aria-label="Reset camera rotation to 0 degrees"
+          title="Reset camera angle (R) — Q/E or Right-drag to rotate"
+        >
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+            style={{ transform: `rotate(${-cameraYawDeg}deg)` }}
+          >
+            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.5" />
+            <polygon points="12,3.5 15.2,12 12,10.4 8.8,12" fill="#fb7185" />
+            <polygon points="12,20.5 15.2,12 12,13.6 8.8,12" fill="#94a3b8" />
+            <circle cx="12" cy="12" r="1.4" fill="#f8fafc" />
+          </svg>
+          <span className="board-compass-label">
+            <span>{getCompassCardinalLabel(cameraYawDeg)}</span>
+            {cameraYawDeg !== 0 && (
+              <span className="board-compass-deg">{cameraYawDeg}°</span>
+            )}
+          </span>
+        </button>
       )}
       <div className="board-atmosphere-overlay" aria-hidden="true" />
     </div>

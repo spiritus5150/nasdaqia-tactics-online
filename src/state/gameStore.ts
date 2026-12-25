@@ -5686,7 +5686,7 @@ export const GameStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } else if (e.key === 'Tab') {
         e.preventDefault();
         s.cycleNextReadyUnit();
-      } else if (e.key === ' ' || e.key === 'e' || e.key === 'E') {
+      } else if (e.key === ' ') {
         const curSt = gameStateRef.current;
         const hasProPilot = Boolean(
           curSt && curSt.players[curSt.activePlayer]?.proPilotPromptPending

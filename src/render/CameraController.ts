@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three';
+import { normalizeYawDegrees, shortestAngularDelta } from './depthSort';
 import { CAMERA_PRESETS, type CameraPreset, type ScreenPoint } from './types';
 
 export interface CameraInputCallbacks {
@@ -19,11 +20,14 @@ export interface CameraInputCallbacks {
 }
 
 const TAP_SLOP_PX = 9;
-const MIN_PITCH = 0.04;
-const MAX_PITCH = 1.2;
+const MIN_TILT_PITCH = 0.34;
+const MAX_TILT_PITCH = 1.15;
 const MIN_ZOOM = 0.62;
 const MAX_ZOOM = 2.8;
 const SLAB_MARGIN = 0.42;
+const KEY_ROTATE_SPEED = 1.75; // rad/s
+const YAW_DAMPING_RATE = 9.5;
+const TWIST_ACTIVATION_RAD = 0.035;
 
 export class CameraController {
   public readonly camera: THREE.PerspectiveCamera;
@@ -48,6 +52,12 @@ export class CameraController {
   private desiredPitch = this.pitch;
   private desiredZoom = this.zoom;
   private desiredTarget = new THREE.Vector3(0, 0, 0);
+
+  private yawVelocity = 0;
+  private keyRotateDir: -1 | 0 | 1 = 0;
+  private lastOrbitTime = 0;
+  private onYawChange?: (yawDeg: number) => void;
+  private lastReportedYawDeg = Number.NaN;
 
   private baseFitDistance = 18;
   private shakeIntensity = 0;
@@ -78,6 +88,8 @@ export class CameraController {
   private primaryPointerId: number | null = null;
   private lastPinchDist = 0;
   private lastPinchCenter: ScreenPoint | null = null;
+  private lastPinchAngle: number | null = null;
+  private pinchTwistAccum = 0;
   private userGestureCancelledTap = false;
   private wasHoveringDomElement = false;
 
@@ -151,10 +163,65 @@ export class CameraController {
     this.syncCameraTransform(true);
   }
 
+  public isYawRotationAllowed(): boolean {
+    return this.preset !== 'top_down';
+  }
+
+  public setOnYawChange(cb: ((yawDeg: number) => void) | undefined): void {
+    this.onYawChange = cb;
+    if (cb) {
+      const deg = Math.round(normalizeYawDegrees(this.yaw)) % 360;
+      this.lastReportedYawDeg = deg;
+      cb(deg);
+    }
+  }
+
+  public setKeyRotateDir(dir: -1 | 0 | 1): void {
+    this.keyRotateDir = this.isYawRotationAllowed() ? dir : 0;
+  }
+
+  public resetYaw(targetRad = 0): void {
+    this.yawVelocity = 0;
+    this.keyRotateDir = 0;
+    this.desiredYaw = this.yaw + shortestAngularDelta(this.yaw, targetRad);
+    if (this.reducedMotion) {
+      this.yaw = this.desiredYaw;
+      this.syncCameraTransform(false);
+      this.emitYawChangeIfNeeded();
+    } else {
+      this.transformDirty = true;
+    }
+  }
+
+  public setYawDegrees(deg: number, immediate = false): void {
+    if (!this.isYawRotationAllowed()) return;
+    const targetRad = (deg * Math.PI) / 180;
+    this.yawVelocity = 0;
+    if (immediate || this.reducedMotion) {
+      this.yaw = targetRad;
+      this.desiredYaw = targetRad;
+      this.recomputeFitDistance(this.yaw, this.pitch);
+      this.syncCameraTransform(false);
+      this.emitYawChangeIfNeeded();
+    } else {
+      this.desiredYaw = this.yaw + shortestAngularDelta(this.yaw, targetRad);
+      this.transformDirty = true;
+    }
+  }
+
+  public getYawDegrees(): number {
+    return normalizeYawDegrees(this.yaw);
+  }
+
   public setPreset(preset: CameraPreset, snap = false): void {
     this.preset = preset;
     const cfg = CAMERA_PRESETS[preset];
-    this.desiredYaw = cfg.yaw;
+    this.yawVelocity = 0;
+    this.keyRotateDir = 0;
+    this.desiredYaw =
+      snap || this.reducedMotion
+        ? cfg.yaw
+        : this.yaw + shortestAngularDelta(this.yaw, cfg.yaw);
     this.desiredPitch = cfg.pitch;
     this.desiredZoom = cfg.zoom;
     // Slight North shift on eye_level so towering silhouettes frame nicely
@@ -166,6 +233,7 @@ export class CameraController {
       this.zoom = this.desiredZoom;
       this.target.copy(this.desiredTarget);
       this.syncCameraTransform(false);
+      this.emitYawChangeIfNeeded();
     } else {
       this.transformDirty = true;
     }
@@ -220,10 +288,44 @@ export class CameraController {
     return this.baseFitDistance / Math.max(MIN_ZOOM, this.zoom);
   }
 
+  private emitYawChangeIfNeeded(): void {
+    if (!this.onYawChange) return;
+    const deg = Math.round(normalizeYawDegrees(this.yaw)) % 360;
+    if (deg !== this.lastReportedYawDeg) {
+      this.lastReportedYawDeg = deg;
+      this.onYawChange(deg);
+    }
+  }
+
   public update(dt: number): void {
     const clampedDt = Math.min(Math.max(dt, 0), 0.1);
     const eps = 1e-5;
     let moved = false;
+
+    if (this.preset === 'top_down') {
+      this.yawVelocity = 0;
+      this.keyRotateDir = 0;
+      this.desiredYaw = this.yaw + shortestAngularDelta(this.yaw, 0);
+    } else if (this.keyRotateDir !== 0) {
+      this.desiredYaw += this.keyRotateDir * KEY_ROTATE_SPEED * clampedDt;
+      this.yawVelocity = this.reducedMotion ? 0 : this.keyRotateDir * 0.9;
+      moved = true;
+    } else if (
+      this.dragMode !== 'orbit' &&
+      this.dragMode !== 'pinch' &&
+      Math.abs(this.yawVelocity) > 0.002
+    ) {
+      if (this.reducedMotion) {
+        this.yawVelocity = 0;
+      } else {
+        this.desiredYaw += this.yawVelocity * clampedDt;
+        this.yawVelocity *= Math.exp(-YAW_DAMPING_RATE * clampedDt);
+        if (Math.abs(this.yawVelocity) <= 0.002) {
+          this.yawVelocity = 0;
+        }
+        moved = true;
+      }
+    }
 
     if (this.reducedMotion) {
       if (
@@ -277,12 +379,13 @@ export class CameraController {
     if (moved || wasShaking || this.transformDirty) {
       this.syncCameraTransform(true);
     }
+    this.emitYawChangeIfNeeded();
   }
 
   /**
-   * 4-corner projected bounding-box `fitBounds`: binary-searches exact distance
-   * so all 4 tabletop slab corners (plus subtle standee headroom on north edge)
-   * stay completely inside `paddingFactor` of NDC [-1, 1] across every viewport.
+   * Symmetric 4-corner projected bounding-box `fitBounds`: binary-searches exact distance
+   * so all 4 tabletop slab edges (with balanced headroom/bevel on every side) stay
+   * completely inside `paddingFactor` of NDC [-1, 1] across any 0-360° yaw angle.
    */
   private recomputeFitDistance(yaw: number, pitch: number): void {
     if (
@@ -307,23 +410,22 @@ export class CameraController {
     this.transformDirty = true;
 
     const cfg = CAMERA_PRESETS[this.preset];
-    const halfW = this.cols / 2 + SLAB_MARGIN;
-    const halfH = this.rows / 2 + SLAB_MARGIN;
+    const halfW = this.cols / 2 + SLAB_MARGIN + 0.13;
+    const halfH = this.rows / 2 + SLAB_MARGIN + 0.13;
     const isEye = pitch > 0.85;
     const pad = this.viewportW < 520 ? Math.min(cfg.paddingFactor, 0.94) : cfg.paddingFactor;
-    const northHeadroom = isEye ? 1.05 : 0.45;
+    const headroom = isEye ? 1.05 : 0.48;
 
     const corners = this.fitCorners;
-    corners[0].set(-halfW, 0, -halfH);
-    corners[1].set(halfW, 0, -halfH);
-    corners[2].set(-halfW, 0, halfH);
-    corners[3].set(halfW, 0, halfH);
-    // Slight bottom bevel clearance so extruded skirt never clips
-    corners[4].set(-halfW, -0.52, halfH);
-    corners[5].set(halfW, -0.52, halfH);
-    // Modest headroom above north row so standees remain clear in eye-level
-    corners[6].set(-halfW, northHeadroom, -halfH);
-    corners[7].set(halfW, northHeadroom, -halfH);
+    // Symmetric bottom bevel + top standee headroom across all 4 corners for smooth 360° spin
+    corners[0].set(-halfW, -0.42, -halfH);
+    corners[1].set(halfW, -0.42, -halfH);
+    corners[2].set(-halfW, -0.42, halfH);
+    corners[3].set(halfW, -0.42, halfH);
+    corners[4].set(-halfW, headroom, -halfH);
+    corners[5].set(halfW, headroom, -halfH);
+    corners[6].set(-halfW, headroom, halfH);
+    corners[7].set(halfW, headroom, halfH);
 
     const sinY = Math.sin(yaw);
     const cosY = Math.cos(yaw);
@@ -429,8 +531,20 @@ export class CameraController {
   }
 
   private orbitByScreenDelta(dx: number, dy: number): void {
-    this.desiredYaw -= dx * 0.006;
-    this.desiredPitch = THREE.MathUtils.clamp(this.desiredPitch - dy * 0.0055, MIN_PITCH, MAX_PITCH);
+    if (!this.isYawRotationAllowed()) return;
+    const dYaw = -dx * 0.0075;
+    this.desiredYaw += dYaw;
+    this.desiredPitch = THREE.MathUtils.clamp(
+      this.desiredPitch - dy * 0.0055,
+      MIN_TILT_PITCH,
+      MAX_TILT_PITCH
+    );
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const dt = Math.max(0.008, Math.min(0.08, (now - this.lastOrbitTime) / 1000 || 0.016));
+    this.lastOrbitTime = now;
+    if (!this.reducedMotion) {
+      this.yawVelocity = THREE.MathUtils.clamp(dYaw / dt, -5, 5);
+    }
     this.callbacks.onOrbitDelta?.();
   }
 
@@ -448,6 +562,8 @@ export class CameraController {
       this.userGestureCancelledTap = false;
       if (e.button === 2 || e.button === 1 || e.shiftKey || e.altKey) {
         this.dragMode = 'orbit';
+        this.yawVelocity = 0;
+        this.lastOrbitTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
       } else {
         this.dragMode = 'pan';
       }
@@ -455,12 +571,16 @@ export class CameraController {
       this.dragMode = 'pinch';
       this.userGestureCancelledTap = true;
       this.hasMovedPastSlop = true;
+      this.yawVelocity = 0;
       const pts = Array.from(this.activePointers.values());
       this.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       this.lastPinchCenter = {
         x: (pts[0].x + pts[1].x) * 0.5,
         y: (pts[0].y + pts[1].y) * 0.5,
       };
+      this.lastPinchAngle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+      this.pinchTwistAccum = 0;
+      this.lastOrbitTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
     }
   }
 
@@ -494,6 +614,7 @@ export class CameraController {
         x: (pts[0].x + pts[1].x) * 0.5,
         y: (pts[0].y + pts[1].y) * 0.5,
       };
+      const angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
       if (this.lastPinchDist > 1) {
         const scale = dist / this.lastPinchDist;
         this.desiredZoom = THREE.MathUtils.clamp(this.desiredZoom * scale, MIN_ZOOM, MAX_ZOOM);
@@ -501,8 +622,23 @@ export class CameraController {
       if (this.lastPinchCenter) {
         this.panByScreenDelta(center.x - this.lastPinchCenter.x, center.y - this.lastPinchCenter.y);
       }
+      if (this.isYawRotationAllowed() && this.lastPinchAngle !== null) {
+        const dAngle = shortestAngularDelta(this.lastPinchAngle, angle);
+        this.pinchTwistAccum += Math.abs(dAngle);
+        if (this.pinchTwistAccum > TWIST_ACTIVATION_RAD) {
+          this.desiredYaw -= dAngle;
+          const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const dt = Math.max(0.008, Math.min(0.08, (now - this.lastOrbitTime) / 1000 || 0.016));
+          this.lastOrbitTime = now;
+          if (!this.reducedMotion) {
+            this.yawVelocity = THREE.MathUtils.clamp(-dAngle / dt, -5, 5);
+          }
+          this.callbacks.onOrbitDelta?.();
+        }
+      }
       this.lastPinchDist = dist;
       this.lastPinchCenter = center;
+      this.lastPinchAngle = angle;
       this.callbacks.onPointerMove(e.clientX, e.clientY, true);
       return;
     }
@@ -544,6 +680,8 @@ export class CameraController {
       this.primaryPointerId = null;
       this.lastPinchCenter = null;
       this.lastPinchDist = 0;
+      this.lastPinchAngle = null;
+      this.pinchTwistAccum = 0;
       this.hasMovedPastSlop = false;
       this.userGestureCancelledTap = false;
     } else if (this.activePointers.size === 1) {
@@ -552,6 +690,8 @@ export class CameraController {
       this.dragMode = 'pan';
       this.lastPinchCenter = null;
       this.lastPinchDist = 0;
+      this.lastPinchAngle = null;
+      this.pinchTwistAccum = 0;
     }
   }
 
@@ -562,6 +702,8 @@ export class CameraController {
       this.primaryPointerId = null;
       this.lastPinchCenter = null;
       this.lastPinchDist = 0;
+      this.lastPinchAngle = null;
+      this.pinchTwistAccum = 0;
       this.hasMovedPastSlop = false;
       this.userGestureCancelledTap = false;
     } else if (this.activePointers.size === 1) {
@@ -570,6 +712,8 @@ export class CameraController {
       this.dragMode = 'pan';
       this.lastPinchCenter = null;
       this.lastPinchDist = 0;
+      this.lastPinchAngle = null;
+      this.pinchTwistAccum = 0;
     }
   }
 
